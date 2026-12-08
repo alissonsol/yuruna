@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"yuruna.com/test/extension/extension-sdk/hostinfo"
 )
 
 const testHostID = "42512149deadbeef"
@@ -31,6 +33,7 @@ func TestHostInfo(t *testing.T) {
 		LocalHostID string `json:"localHostId"`
 		Version     string `json:"version"`
 		ServerIps   string `json:"serverIps"`
+		HostName    string `json:"hostName"`
 	}
 	b, _ := io.ReadAll(resp.Body)
 	if err := json.Unmarshal(b, &info); err != nil {
@@ -38,6 +41,9 @@ func TestHostInfo(t *testing.T) {
 	}
 	if !info.OK || info.LocalHostID != testHostID || info.Version != "2026.10.30" {
 		t.Fatalf("hostinfo should carry the host id and version; got %+v", info)
+	}
+	if info.HostName != hostinfo.HostName() {
+		t.Fatalf("hostinfo hostName = %q, want %q (the page header shows it)", info.HostName, hostinfo.HostName())
 	}
 	// Every reported line must be a comma-list of parseable IPs (no stray
 	// whitespace, no link-local/loopback leaking through).

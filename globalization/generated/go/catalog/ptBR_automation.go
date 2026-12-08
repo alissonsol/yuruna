@@ -4693,7 +4693,7 @@ const DataptBRautomation = `{
   "automation.operator_de05acb3122a8284": "um pool meramente NAMED default -- o guard liga-se ao autoInrollment.targetPoolId.",
   "automation.operator_de580b5b7b4a75be": "A gravação do host terminou antes que um instantâneo de convidados sobreposto pudesse ser capturado.",
   "automation.operator_df08720fd08e0df4": [
-    "setup.type deve ser 'standalone' ou 'lab' (tem '",
+    "setup.type deve ser 'standalone', 'lab' ou 'worker' (valor recebido '",
     {
       "arg": "setupType",
       "type": "detail",
@@ -5404,6 +5404,17 @@ const DataptBRautomation = `{
     },
     ")"
   ],
+  "automation.setup_worker_complete": [
+    "A configuração do nó de trabalho Syzygy foi concluída. Grupo: ",
+    {
+      "arg": "poolId",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "automation.setup_worker_next_runner": "  Próxima etapa: pwsh test/Start-TestRunner.ps1",
+  "automation.setup_worker_unassigned": "Esta máquina entrou no laboratório Syzygy sem um grupo: o laboratório não tem seu grupo Syzygy nem um grupo 'default'. Execute Start-Syzygy.ps1 no host do laboratório para criar o grupo e execute a configuração novamente.",
+  "automation.setup_worker_unfinished": "A configuração do nó de trabalho Syzygy tem etapas não concluídas.",
   "automation.stale_temp_remove_action": "Remover a entrada temporária obsoleta do Yuruna",
   "automation.system_diagnostic_deep_mode": "Modo de diagnóstico aprofundado",
   "automation.system_diagnostic_deep_mode_malformed": [

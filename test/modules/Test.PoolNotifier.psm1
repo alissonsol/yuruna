@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e65ede-af28-4c1f-8f0d-b5461e23110d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,9 +28,10 @@
     root-owned + timer-transient NAS mount). So delivery is owned HERE, on the host
     the operator configured:
 
-      read the latched gauge over HTTP  ->  enqueue a message file on the poolStorage
-      NAS  (notifications/outgoing/)    ->  deliver via Send-Notification  ->  move to
-      delivered/  (or failed/ after MaxAttempts).
+      read the latched gauge through the dashboard's Prometheus data source  ->
+      enqueue a message file on the poolStorage NAS (notifications/outgoing/)  ->
+      deliver via Send-Notification  ->  move to delivered/ (or failed/ after
+      MaxAttempts).
 
     The NAS spool gives durability (a failed delivery is retried next cycle) + an audit
     trail, and decouples the detector (the guest aggregator) from the deliverer (this
@@ -139,61 +140,45 @@ function ConvertFrom-PrometheusPoolGauge {
     return $pools
 }
 
-function Get-PoolMetricsCandidateUrl {
-    <#
-    .SYNOPSIS
-        PURE: from an http(s):// metrics URL, return the candidate URLs to try in order
-        -- HTTPS first (the aggregator serves TLS when its proxy-CA leaf is present), then
-        HTTP (a proxy not yet upgraded), so the notifier works across a TLS rollout.
-    #>
-    [CmdletBinding()]
-    [OutputType([string[]], [object[]])]
-    param([Parameter(Mandatory)][string]$MetricsUrl)
-    if ($MetricsUrl -match '^https?://(.+)$') {
-        $rest = $Matches[1]
-        return @("https://$rest", "http://$rest")
-    }
-    return @($MetricsUrl)
-}
-
 function Get-PoolAlertGaugeState {
     <#
     .SYNOPSIS
-        Bounded fetch of the aggregator's /metrics + parse. Tries HTTPS then HTTP (TLS
-        rollout tolerance). Returns the per-pool gauge hashtable, or $null on any failure
-        (so the caller PRESERVES last state -- an unreachable aggregator is not a "clear").
+        Bounded read of the per-pool gating gauges from the dashboard's Prometheus data
+        source on the caching-proxy-service's Grafana. Returns the per-pool gauge
+        hashtable, or $null on any failure (so the caller PRESERVES last state -- an
+        unreadable dashboard is not a "clear").
     .DESCRIPTION
-        /metrics is an OPEN, hostname-free, non-sensitive read, so the HTTPS attempt uses
-        -SkipCertificateCheck (encryption without leaf-pinning) on the trusted LAN -- this
-        avoids the scriptblock-as-cert-callback trap on the alert-delivery path. The
-        token-bearing PUSH path (the forwarder) pins the pool CA, where the secret flows.
+        The aggregator serves /metrics to its own VM only. Prometheus scrapes it there,
+        and Grafana's data source proxy answers anonymous viewers on the LAN, which is
+        how the dashboard itself reads these gauges. Prometheus drops the series of an
+        aggregator that stopped answering, so an answer with no recognized series is
+        treated as unreadable, never as "no pools alerting".
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
-        [Parameter(Mandatory)][string]$MetricsUrl,
+        [Parameter(Mandatory)][string]$DashboardBaseUrl,
         [Parameter()][int]$TimeoutSeconds = 10
     )
-    foreach ($u in (Get-PoolMetricsCandidateUrl -MetricsUrl $MetricsUrl)) {
-        try {
-            $iwrArgs = @{ Uri = $u; TimeoutSec = $TimeoutSeconds; UseBasicParsing = $true; ErrorAction = 'Stop' }
-            if ($u -like 'https://*') { $iwrArgs['SkipCertificateCheck'] = $true }
-            $resp = Invoke-WebRequest @iwrArgs -Verbose:$false
-            if ($resp.StatusCode -eq 200) {
-                $parsed = ConvertFrom-PrometheusPoolGauge -MetricsText ([string]$resp.Content)
-                if ($parsed -and $parsed.Count -gt 0) { return $parsed }
-                # A 200 whose body has NO recognized yuruna_pool_* series is not a valid scrape
-                # (proxy/error page, wrong endpoint, truncated body). Do NOT parse it as
-                # "no pools alerting" -- fall through so the loop ends at $null and the caller
-                # PRESERVES prior alert state instead of falsely clearing a live alert.
-                Write-Verbose "pool metrics ${u}: 200 but no recognized yuruna_pool_* series; treating as unrecognized."
-            } else {
-                Write-Verbose "pool metrics ${u} HTTP $($resp.StatusCode)"
-            }
-        } catch {
-            Write-Verbose "Get-PoolAlertGaugeState ${u}: $($_.Exception.Message)"
-        }
+    $selector = '{__name__=~"yuruna_pool_(alert_active|degraded|healthy_fraction|healthy_threshold|members_healthy|members_total)",pool!=""}'
+    $uri = "$($DashboardBaseUrl.TrimEnd('/'))/api/datasources/proxy/uid/yuruna-prometheus/api/v1/query?query=$([uri]::EscapeDataString($selector))"
+    try {
+        $reply = Invoke-RestMethod -Uri $uri -Method Get -TimeoutSec $TimeoutSeconds -NoProxy -MaximumRedirection 0 -ErrorAction Stop -Verbose:$false
+    } catch {
+        Write-Verbose "Get-PoolAlertGaugeState ${DashboardBaseUrl}: $($_.Exception.Message)"
+        return $null
     }
+    if ($reply.status -cne 'success' -or $reply.data.resultType -cne 'vector') {
+        Write-Verbose "pool gauges ${DashboardBaseUrl}: the data source did not answer with an instant vector"
+        return $null
+    }
+    # Rendered back as exposition lines so one invariant-culture parser reads both forms.
+    $lines = foreach ($series in @($reply.data.result)) {
+        '{0}{{pool="{1}"}} {2}' -f [string]$series.metric.__name__, [string]$series.metric.pool, [string]@($series.value)[1]
+    }
+    $parsed = ConvertFrom-PrometheusPoolGauge -MetricsText (@($lines) -join "`n")
+    if ($parsed.Count -gt 0) { return $parsed }
+    Write-Verbose "pool gauges ${DashboardBaseUrl}: no recognized yuruna_pool_* series"
     return $null
 }
 
@@ -704,9 +689,9 @@ function Invoke-PoolNotifierCycle {
     <#
     .SYNOPSIS
         One bounded pass of the host-side pool notifier (the cycle-end hook). Self-elects
-        via Get-PoolNotifierReadiness; reads the aggregator's latched alert gauge over HTTP;
-        enqueues rising edges to the NAS spool; delivers queued messages and moves them to
-        delivered/ on confirm. Best-effort + fully bounded; never throws. Returns a summary
+        via Get-PoolNotifierReadiness; reads the aggregator's latched alert gauge through the
+        dashboard's Prometheus data source; enqueues rising edges to the NAS spool; delivers
+        queued messages and moves them to delivered/ on confirm. Best-effort + fully bounded; never throws. Returns a summary
         hashtable for logging.
     #>
     [CmdletBinding()]
@@ -717,7 +702,7 @@ function Invoke-PoolNotifierCycle {
     [OutputType([hashtable])]
     param(
         [Parameter()][AllowNull()]$Config,
-        [Parameter()][int]$MetricsPort = 9400,
+        [Parameter()][int]$DashboardPort = 3000,
         [Parameter()][int]$HttpTimeoutSeconds = 10,
         [Parameter()][int]$MaxMessages = 25
     )
@@ -769,7 +754,7 @@ function Invoke-PoolNotifierCycle {
         $null = Initialize-PoolNotifierSpool -SpoolRoot $spoolRoot -Confirm:$false
 
         if (-not $unreadable) {
-            # Resolve the aggregator's /metrics endpoint on the shared caching-proxy-service.
+            # Resolve the dashboard on the shared caching-proxy-service.
             $ip = ''
             if (Get-Command Read-CachingProxyServiceState -ErrorAction SilentlyContinue) {
                 try { $st = Read-CachingProxyServiceState; if ($st -and $st.ipAddress) { $ip = [string]$st.ipAddress } } catch { $null = $_ }
@@ -779,8 +764,8 @@ function Invoke-PoolNotifierCycle {
             if ([string]::IsNullOrWhiteSpace($ip)) {
                 $summary.reason = (Format-YurunaOperatorMessage -Key 'runner.operator_f67e91959f7d5ea3')
             } else {
-                $metricsUrl = "http://${ip}:$MetricsPort/metrics"
-                $gauge = Get-PoolAlertGaugeState -MetricsUrl $metricsUrl -TimeoutSec $HttpTimeoutSeconds
+                $metricsUrl = [UriBuilder]::new('http', $ip, $DashboardPort).Uri.GetLeftPart([UriPartial]::Authority)
+                $gauge = Get-PoolAlertGaugeState -DashboardBaseUrl $metricsUrl -TimeoutSeconds $HttpTimeoutSeconds
                 if ($null -eq $gauge) {
                     $summary.reason = (Format-YurunaOperatorMessage -Key 'runner.operator_fa10410dc0050ce8' -Arguments @{ metricsUrl = "$metricsUrl" })
                 }
@@ -847,7 +832,7 @@ function Write-PoolNotifierSetupNotice {
 
 Export-ModuleMember -Function `
     Get-PoolNotifierSpoolRoot, Initialize-PoolNotifierSpool, ConvertFrom-PrometheusPoolGauge, `
-    Get-PoolMetricsCandidateUrl, Get-PoolAlertGaugeState, Get-PoolNotifierReadiness, `
+    Get-PoolAlertGaugeState, Get-PoolNotifierReadiness, `
     Test-PoolNotifierReady, New-PoolAlertSpoolMessage, New-RecoveryDisabledSpoolMessage, `
     Write-PoolSpoolMessage, Read-PoolNotifierState, Write-PoolNotifierState, `
     Add-PoolAlertSpoolEntry, Add-RecoveryDisabledSpoolEntry, Send-PoolAlertViaExtension, Invoke-PoolNotifierDelivery, `

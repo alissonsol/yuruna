@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427d5263-0226-4480-81d1-9a13f2b7a4b1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -263,7 +263,7 @@ if ($daemonReady) {
         Write-Verbose "  UI:   not published -- this host cannot reach the daemon, so no URL is advertised. The pool still"
         Write-Verbose "        resolves the service from its own announce; the Yuruna hosts dashboard links it there."
     }
-    if ($vmIp) { Write-Information "  SSH:  ssh pool-control-service-admin@$vmIp  (harness key authorized)" -InformationAction Continue }
+    if ($vmIp) { Write-Verbose "  SSH:  ssh pool-control-service-admin@$vmIp  (harness key authorized)" }
     Write-Verbose "  Stop: test/service/Stop-PoolControlServiceVM.ps1"
     exit $ExitOk
 }

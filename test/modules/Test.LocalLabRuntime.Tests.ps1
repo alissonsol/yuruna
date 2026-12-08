@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427d7835-537a-46e8-a963-5fe9f73d0a55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,6 +20,7 @@ BeforeAll {
     $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive runtime
     $null = New-Item -ItemType Directory $env:YURUNA_RUNTIME_DIR -Force
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -Global -Force
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
     Import-Module powershell-yaml -Global
     Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -Force
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Global -Force -DisableNameChecking
@@ -47,6 +48,7 @@ BeforeAll {
     . (Get-FixtureFunction 'New-LocalTestUser.ps1' Invoke-SelfElevation)
     . (Get-FixtureFunction 'modules/Test.HostAddressBeacon.psm1' Get-HostBridgeDhcpIdentity)
     . (Get-FixtureFunction 'modules/Test.RunnerElevation.psm1' Test-RunnerElevationReady)
+    . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Get-PoolWorkerServiceState)
     . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Invoke-PoolWorkerServiceTeardown)
     . (Get-FixtureFunction 'modules/Test.PoolWorker.psm1' Invoke-PoolWorkerShareWithdrawal)
     . (Get-FixtureFunction 'modules/Test.VMUtility.psm1' Invoke-GuestDhcpRelease)
@@ -56,7 +58,9 @@ BeforeAll {
     function Invoke-GuestSsh { [CmdletBinding()]param($VMName, $GuestKey, $Command, $TimeoutSeconds, $AddressWaitSeconds); throw 'Unexpected SSH attempt' }
     function Stop-VM { [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Mock boundary that never changes machine state.')][CmdletBinding(SupportsShouldProcess)]param([string]$VMName, [switch]$Force); throw 'Unexpected VM stop' }
     function Remove-VM { [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Mock boundary that never changes machine state.')][CmdletBinding(SupportsShouldProcess)]param([string]$VMName); throw 'Unexpected VM removal' }
-    function Get-VMState { throw 'Unexpected VM state probe' }
+    function Get-VMState { param([string]$VMName) throw 'Unexpected VM state probe' }
+    function Get-YurunaServiceVmRoster { throw 'Unexpected service roster lookup' }
+    function Get-YurunaServiceVmIdentitySet { throw 'Unexpected service identity lookup' }
     function Get-PoolAggregatorServiceSeedUrl { throw 'Unexpected service discovery' }
     function Get-BestHostIp { '192.0.2.10' }
 }
@@ -160,8 +164,9 @@ Describe 'pool worker child progress does not enter the result stream' {
         $root = Join-Path $TestDrive 'worker with spaces'
         $dir = Join-Path $root service
         $null = New-Item -ItemType Directory $dir -Force
-        Set-Content (Join-Path $dir 'Stop-Fixture.ps1') "Write-Output 'native progress'; Write-Host 'host progress'; exit $Code"
-        $r = @(Invoke-PoolWorkerServiceTeardown -TestRoot $root -Plan @(@{Key='fixture'; DisplayName='fixture';VMName='never-a-real-vm';Action='retire';StopScript='Stop-Fixture.ps1';State='running'}) -Confirm:$false)
+        $fixture = 'param([string]$VMName); if ($VMName -ne "yuruna-stash-42") { exit 99 }; Write-Output "native progress"; Write-Host "host progress"; exit '
+        Set-Content (Join-Path $dir 'Stop-Fixture.ps1') ($fixture + $Code)
+        $r = @(Invoke-PoolWorkerServiceTeardown -TestRoot $root -Plan @(@{Key='stash'; DisplayName='stash service';VMName='yuruna-stash-42';Action='retire';StopScript='Stop-Fixture.ps1';State='running'}) -Confirm:$false)
         $r.Count | Should -Be 1
         $r[0] | Should -BeOfType [pscustomobject]
         $r[0].Action | Should -Be $Action
@@ -177,6 +182,23 @@ Describe 'pool worker child progress does not enter the result stream' {
         $r.Count | Should -Be 1
         $r[0].Action | Should -Be $Action
         $r[0].ExitCode | Should -Be $Code
+    }
+}
+
+Describe 'pool worker conversion detects deployed service VMs' {
+    It 'observes the named deployment alongside its legacy VM' {
+        Mock Get-YurunaServiceVmRoster {
+            [pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'stash service'; StartScript = 'Start-StashServiceVM.ps1'; HealthPort = 80 }
+        }
+        Mock Get-YurunaServiceVmIdentitySet {
+            [pscustomobject]@{ Rows = @([pscustomobject]@{ Key = 'stash'; VMName = 'yuruna-stash-42'; HostingMode = 'vm'; Ambiguity = '' }) }
+        }
+        Mock Get-VMState {
+            if ($VMName -eq 'yuruna-stash-42') { 'running' } else { 'stopped' }
+        }
+        $services = @(Get-PoolWorkerServiceState)
+        $services.VMName | Should -Be @('yuruna-stash-42', 'yuruna-stash-service')
+        $services.State | Should -Be @('running', 'stopped')
     }
 }
 
@@ -302,14 +324,15 @@ Describe 'host-side pool-control launch boundaries' {
         $build = Get-FixtureRegion -Path 'service/Start-PoolControlServiceVM.ps1' -Start '$goArgs = ' -End '# A stop published'
         $launch = Get-FixtureRegion -Path 'service/Start-PoolControlServiceVM.ps1' -Start '    $launch = ' -End '    Start-Sleep -Seconds 1'
         & {
-            param($repoRoot, $pwshExe, $poolControlLanguage, $configurationGitUrl, $AggregatorUrl, $hostId, $Port, $AllowPseudoLocale)
+            param($repoRoot, $pwshExe, $poolControlLanguage, $configurationGitUrl, $defaultPoolId, $AggregatorUrl, $hostId, $Port, $AllowPseudoLocale)
             . $build
             . $launch
             try { $proc.WaitForExit(); $proc.ExitCode | Should -Be 0 } finally { $proc.Dispose() }
-        } 'C:\repository folder' 'C:\Program Files\PowerShell\pwsh.exe' 'en-US' 'https://example.test/a b.git' 'https://192.0.2.42:9400' 'fixture-host-id' 8081 $true
+        } 'C:\repository folder' 'C:\Program Files\PowerShell\pwsh.exe' 'en-US' 'https://example.test/a b.git' 'syzygy-ubuntu-42' 'https://192.0.2.42:9400' 'fixture-host-id' 8081 $true
         $argv = @(Get-Content -Raw $outputPath | ConvertFrom-Json)
         $argv | Should -Be @('--http-addr','0.0.0.0:8081','--repo-dir','C:\repository folder','--pwsh','C:\Program Files\PowerShell\pwsh.exe',
-            '--language','en-US','--configuration-git-url','https://example.test/a b.git','--aggregator-url','https://192.0.2.42:9400','--host-id','fixture-host-id','--allow-pseudo-locale')
+            '--language','en-US','--configuration-git-url','https://example.test/a b.git','--default-pool-id','syzygy-ubuntu-42',
+            '--aggregator-url','https://192.0.2.42:9400','--host-id','fixture-host-id','--allow-pseudo-locale')
     }
     It 'initializes identity and writes registration from the host-proof path' {
         function Get-YurunaHostId { 'fixture-host-id' }

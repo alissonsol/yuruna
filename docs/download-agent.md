@@ -524,9 +524,9 @@ A rejected code answers `401`, and eight rejections from one address inside ten
 minutes answer `429` without troubling the aggregator -- so a typo loop cannot
 burn through the lab's shared attempt budget. Every attempt, accepted or not, is recorded in the audit log.
 
-**The code is public on the LAN by design.** The aggregator publishes it on its
-open `/metrics` and paints it on a dashboard tile, so anyone who can reach the
-dashboard can read it. That is the point: the gate stops a stray click on a
+**The code is public on the LAN by design.** The aggregator publishes it to the
+dashboard's Prometheus and the dashboard paints it on a tile, so anyone who can
+reach the dashboard can read it. That is the point: the gate stops a stray click on a
 Delete button, it is not a secret. Its value is the rotation -- unlike a stored
 passcode, a code that walks out of the lab expires by itself.
 
@@ -553,11 +553,11 @@ dashboard row:
 
 ### UTM Shared NAT and port 8082
 
-vmnet cannot bridge a Wi-Fi uplink, so on a Wi-Fi Mac the VM is built on UTM
-Shared NAT, where its address is inside a segment no peer can route to. The start
-script therefore forwards **host `:8082` to guest `:80`** and writes the marker's
-`downloadAgentServiceBaseUrl` as `http://<mac-lan-ip>:8082/`. On a bridged host
-the marker carries the VM's own address and no forward is needed.
+A standalone UTM service start defaults to Shared NAT on Wi-Fi. In that mode
+the start script forwards **host `:8082` to guest `:80`** and writes the marker's
+`downloadAgentServiceBaseUrl` as `http://<mac-lan-ip>:8082/`. With a bridged
+bundle, the marker carries the VM's own LAN address. For the macOS lab's
+Bridged default and the Shared NAT option, see the [Syzygy network mode instructions](lab-operator.md#b4-start-the-stash-service).
 
 The port is fixed, not picked at runtime: `:80` is the caching-proxy-service's
 CA-cert endpoint, `:2222` is the stash service, and `:8081` is the pool-control
@@ -641,7 +641,7 @@ held only live credentials.
 | UI actions return `503 auth-unconfigured` | The VM was built with no aggregator URL and no internal authentication key, so neither gate exists | Enroll the host with `test/lab/Set-LabToken.ps1` so it stores the internal authentication key, then rebuild the agent VM so the seed carries the aggregator URL |
 | UI actions return "read-only" / show a `leaseHolder` | Another agent on the same NAS holds the lease | Expected. Use that agent's UI, or stop it -- the lease expires after three scan intervals |
 | An entry is stale and refuses to refresh | The origin is unreachable directly | The pool keeps serving the previous verified generation. Nothing to do but restore origin reachability; the next scan retries |
-| `guest.windows.11` never appears in the pool, or stays `absent` after a Force refresh | Best-effort family: no PowerShell, no Fido, or Fido could not mint a URL under Linux pwsh | Open the **Diagnostics** page: the family card carries the exact failure, the last resolver run shows both output streams, and the gated Resolver test reruns the resolve on demand. A VM built before this family (or before the platform-gate patch) needs a Stop/Start rebuild. Hosts are unaffected either way: Hyper-V and UTM run Fido themselves, KVM stays manual |
+| `guest.windows.11` never appears in the pool, or stays `absent` after a Force refresh | Best-effort family: no PowerShell, no Fido, or Fido could not mint a URL under Linux pwsh | Open the **Diagnostics** page: the family card carries the exact failure, the last resolver run shows both output streams, and the gated Resolver test re-runs the resolve on demand. A VM built before this family (or before the platform-gate patch) needs a Stop/Start rebuild. Hosts are unaffected either way: Hyper-V and UTM run Fido themselves, KVM stays manual |
 | `Fido failed: exit status 3 (Error: Sentinel marked this request as rejected.)` | Microsoft refused the session; their front end, not the agent or the network | Follow the instructions on the row: fetch the ISO from the page it links and copy it into the folder it links. The agent adopts it within one scan and serves it to every host. Retrying sooner mostly spends more sessions from the same address, which is what earns the refusal -- the agent already spaces its own attempts out |
 | Host warns that the agent "holds"/"offers" an artifact "this host stages" cannot use | The agent VM runs an older resolver that maps that guest key to the x86-64 publisher platform for every Hyper-V host, whatever its architecture | Harmless in the moment -- the host falls back to the publisher and the cycle continues. Rebuild the agent VM (Stop then Start) so its resolver is current, then Force-refresh that row; the stale generation is replaced on the next scan either way |
 | Pool is eating the share | Retention is current + previous per identity | Prune previous on the fat rows, or Delete entries for host types this lab no longer runs |
@@ -672,6 +672,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

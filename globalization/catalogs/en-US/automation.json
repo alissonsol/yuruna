@@ -6579,7 +6579,7 @@
       "lifecycle": "active"
     },
     "automation.operator_df08720fd08e0df4": {
-      "message": "setup.type must be 'standalone' or 'lab' (got '{setupType}').",
+      "message": "setup.type must be 'standalone', 'lab', or 'worker' (got '{setupType}').",
       "description": "Whole Write-SetupError message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -7536,6 +7536,33 @@
           "example": "timeout"
         }
       }
+    },
+    "automation.setup_worker_unfinished": {
+      "message": "Syzygy worker setup has unfinished steps.",
+      "description": "Write-SetupWarning in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) after the step report when a worker setup step failed; setup then exits 1. Preserve the name Syzygy.",
+      "lifecycle": "active"
+    },
+    "automation.setup_worker_unassigned": {
+      "message": "This machine joined the Syzygy lab without a pool: the lab has neither its Syzygy pool nor a 'default' pool. Run Start-Syzygy.ps1 on the lab host to create its pool, then run setup again.",
+      "description": "Write-SetupWarning in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) when the join left this machine in no pool. Preserve the name Syzygy, the pool ID 'default' and the script name.",
+      "lifecycle": "active"
+    },
+    "automation.setup_worker_complete": {
+      "message": "Syzygy worker setup is complete. Pool: {poolId}",
+      "description": "Write-SetupMessage in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) when every worker setup step succeeded; poolId is the pool this machine joined. Preserve the name Syzygy.",
+      "lifecycle": "active",
+      "placeholders": {
+        "poolId": {
+          "type": "detail",
+          "trust": "external",
+          "example": "default"
+        }
+      }
+    },
+    "automation.setup_worker_next_runner": {
+      "message": "  Next: pwsh test/Start-TestRunner.ps1",
+      "description": "Write-SetupMessage in install/setup.ps1 (4b. Join an existing Syzygy lab -- worker) after a complete worker setup, naming the command that starts the test runner; the two leading spaces indent it under the completion line. Preserve the command exactly.",
+      "lifecycle": "active"
     },
     "automation.stale_temp_remove_action": {
       "message": "Remove the stale Yuruna temp entry",

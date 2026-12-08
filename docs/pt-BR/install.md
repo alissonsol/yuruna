@@ -34,7 +34,12 @@ Os instaladores levam as ferramentas que gerenciam à release mais recente que a
 fonte de cada uma oferece, comparam-nas com os mínimos em
 `automation/Yuruna.Requirement.yml` e relatam versões abaixo dos mínimos sem
 transformar uma instalação concluída em falha. Um mínimo é a versão mais antiga
-que o framework aceita, não uma versão em que ficar. Cada instalador termina
+que o framework aceita, não uma versão em que ficar. No Ubuntu, uma execução
+assistida sem `--all-users` deixa onde está um pacote que já atende ao seu
+mínimo e lista a release mais nova em vez de instalá-la, de modo que uma
+execução em um hospedeiro preparado não precisa de `sudo`; o `--all-users` e
+a atualização do hospedeiro levam cada ferramenta à mais nova como antes. Cada
+instalador termina
 com um relatório "Newer versions available": cada ferramenta gerenciada cuja
 fonte ainda oferece uma versão mais nova, com o motivo pelo qual a execução não
 a atualizou, e `unknown` para uma consulta que não respondeu. As verificações
@@ -245,7 +250,8 @@ As reexecuções do instalador precisam poder atualizar no lugar os pacotes
 instalados e o repositório. Uma execução de testes ou um serviço de status
 do Yuruna ativo brigaria com a atualização pela árvore de trabalho e pela
 porta 8080. O instalador força a parada do executor externo, do pwsh
-interno de cada ciclo e do servidor HTTP de status desacoplado, e então
+interno de cada ciclo, do servidor HTTP de status desacoplado com seu
+beacon de endereço do host e do serviço de configuração, e então
 ESPERA que eles saiam antes que a atualização do repositório renomeie o
 checkout para o lado -- a renomeação falha enquanto qualquer um deles ainda
 mantiver um handle dentro da árvore.
@@ -267,7 +273,9 @@ capturado mesmo quando um dos canais o perde:
    `Start-TestRunner.ps1`, `Invoke-TestRunnerInnerLoop.ps1`,
    `Debug-TestSequence.ps1`, `Start-StatusService.ps1`, mais o nome de
    script gerado do servidor desacoplado, `.status-service.ps1`, que NÃO
-   contém "Start-StatusService.ps1".
+   contém "Start-StatusService.ps1", e depois `Invoke-HostAddressBeacon.ps1`
+   e `Start-ConfigService.ps1`, que não escrevem nenhum arquivo de PID que o
+   instalador leia.
 3. O dono que está escutando na porta de status (a porta configurada mais
    o padrão 8080), para que a porta 8080 seja liberada mesmo se o serviço
    de status tiver sido iniciado de outra maneira.
@@ -780,6 +788,50 @@ superior do script encerra o processo PowerShell hospedeiro, o que fecharia
 o próprio shell do usuário quando o script é invocado via `irm | iex` no
 console não administrativo dele.
 
+O `-AllUsers` é levado pelas três reexecuções (a materialização de busca
+única, a cópia elevada e a reexecução no PowerShell 7). Sem ele, uma
+execução assistida não instala um `windows_exporter` ausente: o executor de
+testes instala esse serviço para a máquina no seu primeiro ciclo, de modo
+que o instalador apenas atualiza um exporter que já existe. O `-AllUsers` e
+uma execução não assistida também instalam um ausente.
+
+Uma execução assistida sem `-AllUsers` que começa sem elevação, de uma
+conta do grupo Administradores, primeiro instala um Git ou GitHub CLI
+ausente com `winget install --scope user`, antes do aviso do UAC; a cópia
+elevada então os encontra e os atualiza onde estão. Uma instalação por
+usuário que falha chega à cópia elevada como um parâmetro interno e é
+listada entre os problemas da execução, e a cópia elevada instala esse
+pacote para a máquina. Quando o aviso do UAC é respondido com as
+credenciais de outra conta, a cópia elevada roda como essa conta, não vê
+os pacotes da primeira conta e diz isso. O Tesseract continua para a
+máquina até que um hospedeiro mostre que o instalador dele roda sem
+elevação e onde ele coloca os arquivos. Com
+`-AllUsers`, o Git e o GitHub CLI são instalados com `--scope machine`;
+sem um escopo o winget escolhe um, e os dois publicam um instalador de
+escopo de usuário.
+
+Uma execução assistida sem `-AllUsers` primeiro pergunta se algo que ela
+faz precisa de um token de Administrador: o winget lista o PowerShell 7, o
+ADK, o QEMU e o Tesseract; o serviço `vmms` e o Gerenciador do Hyper-V estão
+presentes; e o checkout não tem nenhuma pasta de `test\status` que um
+executor de testes escreve (`runtime`, `perf`, `log`, `extension`,
+`captures`, `ssh`) e o `~\.yuruna` não tem pasta `host-repair` nem
+`host-refresh`; e o checkout e seu `.git` pertencem a esta conta. Um
+executor sempre roda elevado, e ainda não se mostrou em um hospedeiro se uma
+execução sem elevação consegue mover ou restaurar o que ele deixou, então só
+uma execução elevada mexe nesse estado. Um checkout que uma execução elevada
+clonou pertence a outro dono que não o token sem elevação desta conta, e o
+git recusa esse repositório ("dubious ownership"), então uma execução
+elevada o atualiza. Quando tudo
+isso vale, a execução fica sem elevação: sem aviso do UAC, sem DISM, sem
+atualização do PowerShell depois da execução, sem remoção de VMs de teste e
+sem o Gerenciador do Hyper-V. Ela atualiza só os pacotes instalados para
+esta conta (`winget list --scope user`), instala para esta conta um pacote
+ausente, deixa os da máquina em sua versão para a lista final de versões
+mais novas, e seus próximos passos dizem que o executor e o
+`Enable-TestAutomation.ps1` precisam de uma janela elevada. Nos outros
+casos ela se reexecuta elevada e nomeia o que precisa do token.
+
 <a id="429fb30b-001c"></a>
 
 ### Fixação de winget --source winget
@@ -1129,9 +1181,26 @@ em vez de tentar automatizar.
 
 ### Anúncio do sudo + keepalive
 
-Todo script do Yuruna que precisa de elevação diz isso logo no início. O
-instalador prepara o sudo uma única vez, para que o instalador do Homebrew
-e os pós-instaladores dos casks reutilizem todos o mesmo timestamp. Um
+Todo script do Yuruna que precisa de elevação diz isso logo no início. Antes
+de pedir, o instalador lista as etapas para as quais precisa de root: sempre
+as configurações do hospedeiro (o `host/macos.utm/Enable-TestAutomation.ps1`
+precisa de root para as configurações sem as quais um ciclo não começa, e
+só executá-lo diz se alguma está pendente), e o Homebrew, o UTM ou o link do
+`utmctl` quando faltam. Ele prepara o sudo uma única vez, para que o
+instalador do Homebrew e os pós-instaladores dos casks reutilizem todos o
+mesmo timestamp. Executado sozinho (à mão, pelo `install/setup.ps1` ou na
+fase de habilitação de uma atualização do hospedeiro), o script de
+configurações lê cada configuração primeiro e pede a credencial ele mesmo,
+uma vez por processo e com cada escrita que pode fazer na tela, quando a
+primeira que precisa de root tem de mudar, ou quando sua entrada do sudoers
+não está em vigor (o `sudo -n -l` lista os dois comandos da entrada como
+`NOPASSWD` sem uma credencial); com uma credencial que já tem, ele mostra a
+mesma lista antes da primeira escrita. A sincronização do relógio é
+consultiva e só roda com uma credencial já obtida. Sem `--all-users`, ele não escreve `/usr/local/bin/utmctl`
+onde um novo shell de login já encontra o `utmctl` do bundle, como acontece
+pelo link do cask no `bin` do Homebrew quando o `/etc/paths.d/homebrew`
+coloca esse diretório no `PATH` de todo login; o `--all-users` e uma
+execução não assistida escrevem o link como antes. Um
 keepalive em segundo plano reexecuta `sudo -n true` a cada 30s para que o
 timestamp não expire no meio da instalação enquanto o brew faz suas
 próprias chamadas internas de sudo.
@@ -1160,6 +1229,42 @@ corrigir a sessão atual.
 <a id="429fb30b-002d"></a>
 
 ## Ubuntu KVM/libvirt
+
+<a id="429fb30b-003d"></a>
+
+### sudo apenas para as etapas que precisam dele
+
+Antes da primeira alteração, uma execução assistida lista as etapas de nível
+de máquina para as quais precisa de root, com uma sonda que não precisa de
+privilégio para cada uma: um pacote do conjunto que o `dpkg` não informa como
+`install ok installed` ou `hold ok installed`, o `gh` ausente, o `libvirtd` ou o
+`virtlogd` não habilitados ou parados (um serviço ocioso por trás de um
+socket ativo conta como em execução), a conta fora de `libvirt` ou `kvm`, a
+rede `default` inativa ou sem autostart e, na plataforma AMD, um `python3`
+que encobre o do sistema. Uma sonda que não consegue decidir lista a sua
+etapa. A execução pede o `sudo` uma vez, depois da lista, e somente quando a
+lista não está vazia; uma conta que não pode elevar é então recusada antes
+que algo mude.
+
+Dois tipos de etapa são julgados depois do checkout, porque aquilo com que
+comparam vive nele: os mínimos de versão (PowerShell, as ferramentas do
+conjunto de pacotes, o curl, o qemu-img e o git da plataforma AMD) e a
+concessão do sudoers para a identidade DHCP da bridge. Uma etapa assim pede
+nesse momento, uma vez; um pedido recusado fica registrado como problema e a
+execução segue até o relatório final. A concessão está em vigor quando a
+listagem `sudo -n -k -l` da própria conta traz o comando da regra como
+`NOPASSWD`, com qualquer nome de bridge. Substituir um arquivo que contém
+outra regra imprime `yuruna-bridge-pin: <anterior> -> <nova>` e mantém o
+arquivo anterior ao lado, com um nome que contém um ponto, que o `sudo` não
+lê.
+
+Uma execução sem credencial não atualiza o índice do apt nem atualiza
+pacotes; um bloco final "Not performed" lista cada etapa deixada de fora,
+com o seu comando. O `--all-users` (ou `YURUNA_ALL_USERS=1`, também como
+`bash -c "$(curl ...)" --all-users`) pede o `sudo` no início e executa todas
+as etapas, como quer um administrador que prepara um hospedeiro para todas
+as contas. Uma execução não assistida ignora a opção e executa todas as
+etapas.
 
 <a id="429fb30b-002e"></a>
 
@@ -1195,7 +1300,8 @@ disponível. O `apt-get update -q` (um quiet, não `-qq`) mantém visíveis os
 avisos do apt e os erros de conectividade. Com `-qq`, um mirror travado ou
 uma falha de verificação de assinatura aborta o script sem nenhuma saída,
 tornando a saída silenciosa "logo depois de Refreshing apt index"
-impossível de diagnosticar sem reexecutar com `-x`.
+impossível de diagnosticar sem reexecutar com `-x`. Uma execução sem
+`--all-users` que não tem credencial pula a atualização.
 
 <a id="429fb30b-0031"></a>
 
@@ -1224,7 +1330,8 @@ aqui ANTES de começarmos a instalar qualquer coisa, com o mesmo
 diagnóstico "X depends Y but it is not going to be installed" que a
 instalação real emitiria. O `set -e` + o trap de ERR significam que uma
 saída diferente de zero do apt-get imprime o bloco de aborto nomeando esta
-etapa.
+etapa. A simulação não altera nada, então roda com a conta que instala, sem
+`sudo`.
 
 <a id="429fb30b-0033"></a>
 
@@ -1241,7 +1348,10 @@ Atualização upstream de melhor esforço: raspar
 `releases.pagure.org/libosinfo/` em busca do `osinfo-db-YYYYMMDD.tar.xz`
 mais recente, baixá-lo e importá-lo para todo o sistema via
 `osinfo-db-import --local` (que escreve em `/usr/local/share/osinfo`, onde
-o libosinfo busca incondicionalmente no Ubuntu). Qualquer falha (sem rede,
+o libosinfo busca incondicionalmente no Ubuntu) quando a execução tem uma
+credencial do `sudo`, e para o banco da própria conta com `--user` caso
+contrário ou quando a importação no sistema falha: o `virt-install` roda com
+essa conta. Qualquer falha (sem rede,
 pagure.org fora do ar, tarball malformado) emite uma linha de `warn` e
 segue em frente.
 
@@ -1257,6 +1367,20 @@ perpetuamente.
 <a id="429fb30b-0034"></a>
 
 ### PowerShell via apt ou tarball conforme a arquitetura
+
+Uma execução sem `--all-users` em um hospedeiro sem PowerShell o instala
+apenas para a conta, sem `sudo`: o tarball verificado da release
+desempacotado em `~/.local/opt/microsoft/powershell/7`, um único diretório
+seja qual for a versão, e ligado como `~/.local/bin/pwsh`. A execução coloca
+esse diretório no seu próprio `PATH`, um novo shell de login o recebe do
+`~/.profile` da distribuição, e o `Enable-TestAutomation.ps1` dá à unidade
+do controlador do hospedeiro uma linha `PATH` para ele (todo outro
+hospedeiro mantém a sua unidade inalterada). As atualizações e o reparo de
+mínimo dessa cópia também não precisam de `sudo`, e a atualização do
+hospedeiro a atualiza no lugar. Um hospedeiro que já tem PowerShell o mantém
+onde está. As fontes para a máquina inteira, abaixo, servem ao
+`--all-users` e a uma execução cuja cópia própria não pôde ser instalada,
+que pede o `sudo` nesse momento.
 
 No x86_64, o instalador tenta cada fonte por vez até que o `pwsh` responda:
 o repositório apt da Microsoft para a release do hospedeiro; o `.deb` que a
@@ -1425,8 +1549,8 @@ que impede o usuário `libvirt-qemu` (uid 64055, gid kvm), que executa os
 processos qemu dos convidados, de atravessar `$HOME` para alcançar os
 arquivos de disco das VMs. O `virt-install` então falha com "Cannot access
 storage file ... Permission denied". O instalador aplica a ACL POSIX
-apenas de travessia (`setfacl -m u:libvirt-qemu:--x "$HOME"`) logo no
-início, para que o operador não descubra isso na primeira vez que o
+apenas de travessia (`setfacl -m u:libvirt-qemu:--x "$HOME"`, executado
+pela conta dona de `$HOME`, portanto sem `sudo`) logo no início, para que o operador não descubra isso na primeira vez que o
 `New-VM.ps1` rodar.
 
 O preflight final verifica se o `libvirt-qemu` consegue de fato alcançar
@@ -1434,7 +1558,9 @@ arquivos sob `$HOME` criando um arquivo de sonda com `mktemp` (modo 0644 --
 o padrão 0600 do `mktemp` sempre falharia na leitura entre usuários,
 independentemente da travessia) e então `sudo -u libvirt-qemu test -r
 <probe>`. O teste isola a questão da travessia de diretório da questão do
-modo do arquivo.
+modo do arquivo. Uma execução sem credencial lê, em vez disso, a lista de
+acesso de `$HOME` (ou o seu bit de execução para outros), o que mostra a
+concessão sem prová-la, e avisa isso.
 
 <a id="429fb30b-0037"></a>
 
@@ -1443,7 +1569,10 @@ modo do arquivo.
 A rede NAT `default` (`192.168.122.0/24`) é distribuída pelo
 `libvirt-daemon-system`, mas começa desabilitada. O instalador garante que
 ela esteja com autostart + no ar, para que o `virt-install` possa anexar
-convidados sem um `virsh net-start` manual.
+convidados sem um `virsh net-start` manual. Uma execução sem credencial lê a
+rede pelo grupo `libvirt` (com `sg libvirt` quando a sessão é anterior à
+participação no grupo) e a altera somente quando a lista a nomeou; uma rede
+ausente é relatada, não redefinida.
 
 <a id="429fb30b-0038"></a>
 
@@ -1460,7 +1589,8 @@ etapas que as teriam reaplicado.
 As verificações cobrem: `kvm-ok`, o dispositivo de caractere `/dev/kvm`, a
 participação em grupos em `/etc/group` (o conjunto de grupos obsoleto do
 shell pai é problema do operador, exposto como uma dica de NEXT STEPS), os
-serviços systemd `libvirtd` + `virtlogd` ativos, o usuário de sistema
+serviços systemd `libvirtd` + `virtlogd` ativos (ou ociosos por trás de um
+socket ativo), o usuário de sistema
 `libvirt-qemu` presente, a rede `default` do libvirt rodando + com
 autostart, a ACL de travessia de `$HOME` do `libvirt-qemu` funcionando na
 prática, o construtor de seed do cloud-init (`genisoimage` ou
@@ -1505,6 +1635,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.11.23
+Última revisão: 2026.12.07
 
 Voltar para [Yuruna](../../README.md)

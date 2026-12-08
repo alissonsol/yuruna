@@ -6495,13 +6495,13 @@ const DataptBRrunner = `{
     ")"
   ],
   "runner.operator_26dda5a61641423a": [
-    "poolStorage: nenhuma senha disponível para '",
+    "Nenhuma senha disponível para '",
     {
       "arg": "networkUser",
       "type": "detail",
       "trust": "external"
     },
-    "'; não é possível montar a partilha."
+    "'; não é possível montar o compartilhamento."
   ],
   "runner.operator_26e46bcd3899a7d0": "Causas provavelmente do lado do hospedeiro (verifique estas Primeiro):",
   "runner.operator_26faefb48e0a9157": [
@@ -6666,7 +6666,7 @@ const DataptBRrunner = `{
   "runner.operator_28f2c58cec967f94": "requer testes de daemon-layout e guest-preservation passando em um host suportado; ainda não qualificado",
   "runner.operator_2911629c58691e3f": "um ciclo pararia no meio de um prompt de senha que ninguém é",
   "runner.operator_29160309e2dd574e": "/dev/kvm presente.",
-  "runner.operator_29205489a1013ab0": "host.windows.hyper-v requer elevação. Re-run Start-TestRunner.ps1 como Administrador.",
+  "runner.operator_29205489a1013ab0": "host.windows.hyper-v requer elevação. Execute este comando novamente em uma janela do PowerShell aberta com Executar como administrador.",
   "runner.operator_292bf0f1ef450037": "Invoke-HostRepair: o hipervisor está respondendo; o corredor está morto ou ausente. A execução 1 (reclamação) não é implementada nesta fatia -- inicia-a manualmente: pwsh test/Start-TestRunner.ps1",
   "runner.operator_29607e704f43acdc": [
     "users.yml[",
@@ -11870,7 +11870,7 @@ const DataptBRrunner = `{
   ],
   "runner.operator_6872dfb5a82ac8a9": "O painel canônico não carrega nenhum AGGREGATOR BASE PLACEHOLDER. Parece uma cópia já substituída, que iria assar o endereço agregador de um laboratório no painel de outro.",
   "runner.operator_6887723b4475d137": [
-    "poolStorage: A operação SMB excedeu ",
+    "A operação SMB excedeu ",
     {
       "arg": "timeoutSeconds",
       "type": "detail",
@@ -15272,13 +15272,12 @@ const DataptBRrunner = `{
   "runner.operator_92f3da73bdbf3747": "Evacuem o laboratório.",
   "runner.operator_92fcfd32f2581e9f": "nenhum assinante configurado",
   "runner.operator_933b194d28de8e2c": [
-    "poolStorage: ",
     {
       "arg": "localPath",
       "type": "detail",
       "trust": "external"
     },
-    " é montado, mas não responde; liberando o monte morto antes de remontar."
+    " está montado, mas não responde; liberando a montagem inativa antes de montar de novo."
   ],
   "runner.operator_936654f35dc1384e": "endereço em vez do endereço loopback, e uma cópia de",
   "runner.operator_93724a8a6a68d0e6": [
@@ -15878,7 +15877,7 @@ const DataptBRrunner = `{
   "runner.operator_9adf9c3e3080cfe9": "Envie uma tecla única chamada.",
   "runner.operator_9afb7feae8a625ef": "A conta pode entrar sem assistência -- sem rotação de primeiro login.",
   "runner.operator_9b1a2ac24fe5a57d": [
-    "poolStorage: não foi possível liberar a montagem morta no ",
+    "Não foi possível liberar a montagem morta no ",
     {
       "arg": "localPath",
       "type": "detail",
@@ -15946,19 +15945,18 @@ const DataptBRrunner = `{
     }
   ],
   "runner.operator_9b9e7a8e3088e064": [
-    "poolStorage: ",
     {
       "arg": "networkPath",
       "type": "detail",
       "trust": "external"
     },
-    " montado em ",
+    " está montado em ",
     {
       "arg": "localPath",
       "type": "detail",
       "trust": "external"
     },
-    " mas não é gravável por '",
+    ", mas não é gravável por '",
     {
       "arg": "networkUser",
       "type": "detail",
@@ -15970,7 +15968,7 @@ const DataptBRrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    ". A montagem fica no lugar; corrija as permissões da partilha para essa conta."
+    ". A montagem foi mantida; corrija as permissões do compartilhamento para essa conta."
   ],
   "runner.operator_9ba18d5e6791dd85": [
     "ufw é inativo; nenhum DROP de entrada aberto para TCP :",
@@ -20800,13 +20798,12 @@ const DataptBRrunner = `{
     " -> não publicado aqui"
   ],
   "runner.operator_db4097cfaa3c91f0": [
-    "armazenamento: montado ",
     {
       "arg": "networkPath",
       "type": "detail",
       "trust": "external"
     },
-    " em ",
+    " montado em ",
     {
       "arg": "localPath",
       "type": "detail",
@@ -21851,19 +21848,19 @@ const DataptBRrunner = `{
   ],
   "runner.operator_e6d3f6473ab79834": "Validar, atualizar atomicamente e recarregar o filtro métrico pool-host Prometeus",
   "runner.operator_e72d4f99a676e7f8": [
-    "armazenamento: não foi possível montar o ",
+    "A montagem de ",
     {
       "arg": "networkPath",
       "type": "detail",
       "trust": "external"
     },
-    " no ",
+    " em ",
     {
       "arg": "localPath",
       "type": "detail",
       "trust": "external"
     },
-    ": ",
+    " falhou: ",
     {
       "arg": "message",
       "type": "detail",
@@ -24032,6 +24029,55 @@ const DataptBRrunner = `{
     },
     "). Atualize este checkout antes de alterar a configuração do grupo."
   ],
+  "runner.pool_configuration_store_git_timed_out": [
+    "O git não terminou em ",
+    {
+      "arg": "seconds",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " segundos e foi interrompido; o compartilhamento pode não estar respondendo."
+  ],
+  "runner.pool_configuration_store_step_failed": [
+    "Não foi possível preparar o repositório pool-configuration '",
+    {
+      "arg": "path",
+      "type": "detail",
+      "trust": "external"
+    },
+    "': git ",
+    {
+      "arg": "step",
+      "type": "detail",
+      "trust": "internal"
+    },
+    " falhou (código de saída ",
+    {
+      "arg": "exitCode",
+      "type": "integer",
+      "trust": "external"
+    },
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.pool_configuration_store_unusable": [
+    "O repositório pool-configuration (",
+    {
+      "arg": "configurationGitUrl",
+      "type": "detail",
+      "trust": "external"
+    },
+    ") existe, mas não pôde ser preparado: ",
+    {
+      "arg": "reason",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "runner.pool_framework_ring_canary_not_member": [
     "  pools.yml: o pool ",
     {
@@ -24096,6 +24142,40 @@ const DataptBRrunner = `{
       "trust": "external"
     },
     "' não pode ser escrito exatamente na regra do sudoers (contém espaço em branco, aspas ou um caractere curinga); escolha um compartilhamento e um ponto de montagem sem eles."
+  ],
+  "runner.port_netsh_label_unreadable": [
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " mostra a fila de solicitações desta porta sob um rótulo no idioma de exibição do Windows que esta verificação não consegue ler; por isso, o processo que ocupa a porta não foi identificado nem interrompido, e a elevação não muda isso. Execute ",
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " para ver qual processo registrou a porta."
+  ],
+  "runner.port_netsh_queue_unrecognized": [
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " lista :",
+    {
+      "arg": "port",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " sem uma linha 'Request queue name:', então nenhum ID de processo foi associado à porta; execute ",
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " para ver qual processo a registrou."
   ],
   "runner.preflight_network_diagnostics": [
     "Diagnósticos de rede: ",
@@ -24194,6 +24274,185 @@ const DataptBRrunner = `{
     },
     "."
   ],
+  "runner.proxy_ca_enrollment_builder_key_refused": "A chave de autenticação interna do próprio hospedeiro que criou este proxy foi recusada por conter espaço em branco ou aspas; por isso, este proxy não tem nenhuma chave com a qual os outros hospedeiros possam se registrar. Armazene uma cópia limpa da chave do laboratório no cofre do hospedeiro que criou este proxy e depois execute novamente a inicialização que o criou.",
+  "runner.proxy_ca_enrollment_clock_skew": [
+    "O relógio desse hospedeiro marca ",
+    {
+      "arg": "hostTime",
+      "type": "datetime",
+      "trust": "external"
+    },
+    ", enquanto o do hospedeiro que criou este proxy marca ",
+    {
+      "arg": "builderTime",
+      "type": "datetime",
+      "trust": "internal"
+    },
+    ": uma diferença grande demais para as provas de controle dele. Acerte a hora naquele dos dois que estiver errado."
+  ],
+  "runner.proxy_ca_enrollment_config_unreadable": "O test.config.yml desse hospedeiro contém em repositories.mirror um valor que o hospedeiro que criou este proxy não consegue ler, como uma chave de verificação malformada ou com menos de 3072 bits. Corrija-o nesse hospedeiro.",
+  "runner.proxy_ca_enrollment_control_refused": [
+    "O hospedeiro que criou este proxy não conseguiu determinar por que esse hospedeiro recusou a prova de controle. Verifique se a resposta de /control/control-status desse hospedeiro mostra hostId ",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ", o mesmo tokenTag da resposta do próprio hospedeiro que criou o proxy e um utcNow próximo do relógio dele; corrija o que for diferente e reinicie o status service desse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart."
+  ],
+  "runner.proxy_ca_enrollment_enrolled": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": confiança na CA do proxy registrada; CA sha256=",
+    {
+      "arg": "caSha256",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "; chave de assinatura=",
+    {
+      "arg": "keyId",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "; esse hospedeiro guardou o arquivo anterior como test.config.yml.backup."
+  ],
+  "runner.proxy_ca_enrollment_identity_mismatch": [
+    "O status service desse hospedeiro responde com o identificador de hospedeiro ",
+    {
+      "arg": "reportedHostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ", e não ",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": a linha do inventário do grupo está desatualizada ou esse serviço ainda mantém uma identidade antiga. Reinicie-o nesse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart."
+  ],
+  "runner.proxy_ca_enrollment_key_mismatch": [
+    "Esse hospedeiro não tem a chave de autenticação interna do hospedeiro que criou este proxy. Nesse hospedeiro, execute pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService ",
+    {
+      "arg": "cacheHost",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -BounceStatusService, em que <code> é o token do laboratório exibido no momento no painel de hospedeiros Yuruna deste proxy."
+  ],
+  "runner.proxy_ca_enrollment_not_requested": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": nenhuma alteração da confiança na CA do proxy foi solicitada em ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); o test.config.yml desse hospedeiro não foi alterado."
+  ],
+  "runner.proxy_ca_enrollment_pending": [
+    "O proxy de cache está pronto, mas a chave de assinatura da CA dele não está confirmada como registrada em ",
+    {
+      "arg": "count",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " de ",
+    {
+      "arg": "total",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " hospedeiros do grupo: ",
+    {
+      "arg": "pending",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". As fixações de CA existentes permanecem; veja acima o aviso de cada um desses hospedeiros."
+  ],
+  "runner.proxy_ca_enrollment_refused": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " recusou a alteração da confiança na CA do proxy em ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); o test.config.yml dele não foi alterado."
+  ],
+  "runner.proxy_ca_enrollment_requested": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " repositories.mirror.verificationPublicKeys: [",
+    {
+      "arg": "previous",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "] -> [",
+    {
+      "arg": "next",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "] (solicitado em ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    "; esse hospedeiro guarda o arquivo anterior como test.config.yml.backup quando aceita a alteração)"
+  ],
+  "runner.proxy_ca_enrollment_retry": "Depois, no hospedeiro que criou este proxy, execute novamente a inicialização que o criou: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório e omita -RepairPoolCaTrust:$false); ela recria o proxy e mantém as chaves já registradas.",
+  "runner.proxy_ca_enrollment_service_check": "Verifique se o status service desse hospedeiro responde nesse endereço (pwsh test/service/Start-StatusService.ps1 o inicia lá) e leia test/status/runtime/server.err nesse hospedeiro para saber o motivo.",
+  "runner.proxy_ca_enrollment_unconfirmed": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": a alteração da confiança na CA do proxy solicitada em ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " não foi confirmada (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); o test.config.yml desse hospedeiro pode não conter a nova chave."
+  ],
   "runner.proxy_ca_pin_mismatch": [
     "O proxy de cache em ",
     {
@@ -24214,6 +24473,66 @@ const DataptBRrunner = `{
       "trust": "internal"
     },
     " para ele; a CA confiável é mantida. Mantenha a fixação. No hospedeiro que cria o proxy, execute Start-CachingProxyServiceVM.ps1 -ForceRebuild -RepairPoolCaTrust para registrar sua chave de assinatura verificada por meio do controle autenticado dos hospedeiros. Um hospedeiro sem uma chave registrada não pode verificar uma rotação de CA."
+  ],
+  "runner.proxy_ca_recovery_counts": [
+    "recuperação da CA do proxy: verificados: ",
+    {
+      "arg": "checked",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; registrados: ",
+    {
+      "arg": "enrolled",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; já registrados: ",
+    {
+      "arg": "alreadyEnrolled",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; usando outro proxy: ",
+    {
+      "arg": "otherProxy",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; pré-visualizados: ",
+    {
+      "arg": "previewed",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; com falha: ",
+    {
+      "arg": "failed",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "."
+  ],
+  "runner.proxy_ca_recovery_stopped": [
+    "O proxy de cache '",
+    {
+      "arg": "vmName",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "' está em execução em ",
+    {
+      "arg": "cacheIp",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ", mas a recuperação da confiança na CA do grupo parou antes de alterar qualquer hospedeiro do grupo: ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". Consulte https://yuruna.link/42f6b05f-0038 sobre essa parada e depois, no hospedeiro que criou este proxy, execute novamente pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
   ],
   "runner.proxy_ca_statement_absent": [
     "O proxy de cache em ",

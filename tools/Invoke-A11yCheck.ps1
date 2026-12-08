@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 420b9d4a-e9ff-472b-9afa-d978ada39114
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -119,6 +119,19 @@
 .PARAMETER Concurrency
     Page-views measured at once, each in a browser tab of its own. Default: half
     the logical processors, at least 1 and at most 16.
+.PARAMETER BrowserThrottleLimit
+    Browser instances measuring at once when the run serves local pages:
+    Chrome is one, and Firefox one per color scheme and pointer type. Each
+    runs in a process of its own, with its own page server, and their lines
+    are printed in the order a run with 1 prints them. The stage waits on
+    page loads more than on processors, so the instances side by side end it
+    in about the time of the longest one. Default: a quarter of the logical
+    processors, at least 1 and at most 8; 1 measures one browser at a time in
+    this process. A -Url run always measures one browser at a time.
+.PARAMETER GroupPlanPath
+    Internal: measure one browser instance described by this plan file and
+    print its lines. A run that measures browsers side by side starts itself
+    this way for each of them.
 .PARAMETER Quiet
     Print the summary only.
 .EXAMPLE
@@ -168,11 +181,40 @@ param(
     [switch]$CheckFocusTargets,
     [ValidateRange(1, 64)]
     [int]$Concurrency = [Math]::Clamp([int][Math]::Floor([Environment]::ProcessorCount / 2), 1, 16),
+    [ValidateRange(1, 16)]
+    [int]$BrowserThrottleLimit = [Math]::Clamp([int][Math]::Floor([Environment]::ProcessorCount / 4), 1, 8),
+    [Parameter(DontShow)]
+    [string]$GroupPlanPath,
     [switch]$Quiet
 )
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+
+# A browser instance measured for a run that measures several side by side.
+# The plan carries the resolved page roots, so this process neither exports
+# pages nor names the browsers again; the run that started it does both once.
+$planTouch = $null
+$planDirectory = $null
+if ($GroupPlanPath) {
+    $plan = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($GroupPlanPath))
+    $Serve = [string[]]@($plan.Serve)
+    $Browser = [string[]]@($plan.Browser)
+    $Scheme = [string[]]@($plan.Scheme)
+    $Width = [int[]]@($plan.Width)
+    $Phone = [string[]]@($plan.Phone)
+    $State = [string[]]@($plan.State)
+    $PageFilter = [string]$plan.PageFilter
+    $RequireDirection = [switch][bool]$plan.RequireDirection
+    $CheckFocusTargets = [switch][bool]$plan.CheckFocusTargets
+    if ($plan.ExpectedLanguage) { $ExpectedLanguage = [string]$plan.ExpectedLanguage }
+    if ($plan.ExpectedDirection) { $ExpectedDirection = [string]$plan.ExpectedDirection }
+    $Concurrency = [int]$plan.Concurrency
+    $Quiet = [switch][bool]$plan.Quiet
+    $BrowserThrottleLimit = 1
+    if ($null -ne $plan.Touch) { $planTouch = [bool]$plan.Touch }
+    $planDirectory = [string]$plan.Directory
+}
 
 if ($Serve -and $Url) {
     Write-Error '-Serve and -Url are mutually exclusive; live URLs may not share the relaxed local-file browser session.' -ErrorAction Continue
@@ -189,7 +231,8 @@ function Start-A11yBrowserProcess {
         [Parameter(Mandatory)][string[]]$ArgumentList,
         # Firefox writes the console messages of the pages it renders to its
         # standard output, which would otherwise land in this gate's report.
-        [switch]$DiscardStandardOutput
+        [switch]$DiscardStandardOutput,
+        [hashtable]$Environment = @{}
     )
 
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
@@ -199,6 +242,7 @@ function Start-A11yBrowserProcess {
     $startInfo.RedirectStandardError = $true
     $startInfo.RedirectStandardOutput = [bool]$DiscardStandardOutput
     foreach ($argument in $ArgumentList) { [void]$startInfo.ArgumentList.Add($argument) }
+    foreach ($name in $Environment.Keys) { $startInfo.Environment[$name] = [string]$Environment[$name] }
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
     try {
@@ -274,7 +318,7 @@ function Stop-A11yBrowserProfile {
     return $stopped
 }
 
-# --- REGION: targets
+# --- REGION: Targets
 if (-not $Serve -and -not $Url) {
     # The page roots come from the shared registry rather than a list kept
     # here. A service added to the tree and missing from one tool's private
@@ -356,7 +400,7 @@ if ($pages.Count -eq 0) {
     exit 2
 }
 
-# --- REGION: browsers
+# --- REGION: Browsers
 $chrome = $null
 $browserVersion = $null
 if ('chrome' -in $Browser) {
@@ -395,7 +439,7 @@ if ('chrome' -in $Browser) {
         Write-Line ("{0} page(s), 0 measured -- SKIPPED: browser version could not be established" -f $pages.Count)
         exit 2
     }
-    Write-Line "browser: $browserVersion"
+    if (-not $GroupPlanPath) { Write-Line "browser: $browserVersion" }
 }
 
 # Firefox is measured where it is installed: in the default list a missing
@@ -433,7 +477,7 @@ if ('firefox' -in $Browser) {
         if ($firefoxVersion -notmatch '\d+(?:\.\d+){1,3}') {
             $firefoxSkip = 'browser version could not be established'
             $firefox = $null
-        } else {
+        } elseif (-not $GroupPlanPath) {
             Write-Line "browser: $firefoxVersion"
         }
     }
@@ -448,7 +492,7 @@ if ('firefox' -in $Browser) {
 # throws: a probe that dies takes the whole gate's verdict with it.
 $probe = @'
 (function () {
-  var out = { reflow: null, findings: [] };
+  var out = { reflow: null, findings: [], elements: document.getElementsByTagName('*').length };
   function add(kind, detail) { out.findings.push({ kind: kind, detail: detail }); }
   function lum(c) {
     var m = c.match(/[\d.]+/g); if (!m || m.length < 3) return null;
@@ -681,7 +725,88 @@ $probe = $probe.Replace('__CHECK_FOCUS_TARGETS__', ([bool]$CheckFocusTargets).To
 $probe = $probe.Replace('__EXPECTED_LANGUAGE__', (ConvertTo-Json -InputObject ([string]$ExpectedLanguage) -Compress))
 $probe = $probe.Replace('__EXPECTED_DIRECTION__', (ConvertTo-Json -InputObject ([string]$ExpectedDirection) -Compress))
 
-# --- REGION: static file server
+function Get-A11yBrowserUnit {
+    <#
+    .SYNOPSIS
+        The browser instances a run measures, in the order it prints them.
+    #>
+    param([bool]$Chrome, [bool]$Firefox, [string[]]$Scheme, [bool]$Desktop, [bool]$Phone)
+    if ($Chrome) { [pscustomobject]@{ Name = 'chrome'; Browser = 'chrome'; Scheme = $Scheme; Touch = $null } }
+    if ($Firefox) {
+        foreach ($unitScheme in $Scheme) {
+            foreach ($touch in @($false, $true)) {
+                if (($touch -and -not $Phone) -or (-not $touch -and -not $Desktop)) { continue }
+                [pscustomobject]@{
+                    Name = 'firefox {0} {1}' -f $unitScheme, $(if ($touch) { 'touch' } else { 'pointer' })
+                    Browser = 'firefox'; Scheme = @($unitScheme); Touch = $touch
+                }
+            }
+        }
+    }
+}
+
+function Merge-A11yUnitOutput {
+    <#
+    .SYNOPSIS
+        Replay the units' lines in unit order and add up what they measured.
+    .DESCRIPTION
+        Mirrors a run that measures one browser at a time. A Chrome unit that
+        could not set up its browser ends the run, as Chrome is measured
+        first. The first Firefox unit that could not set up its browser ends
+        Firefox: earlier units keep their lines and counts, and later units
+        are discarded even when they finished. A unit that ended without its
+        summary line is an error, never a clean unit.
+    .PARAMETER Unit
+        Units in print order, each with Name, Browser, Code and Lines.
+    #>
+    param([Parameter(Mandatory)][object[]]$Unit)
+    $merged = [pscustomobject]@{
+        Lines = [Collections.Generic.List[string]]::new(); Verbose = [Collections.Generic.List[string]]::new()
+        Measured = 0; Findings = 0; ChromeSetup = $null; FirefoxSkip = $null; FirefoxUnit = $null
+        FirefoxReady = $false; Error = $null
+    }
+    foreach ($item in $Unit) {
+        $own = @($item.Lines | Where-Object { -not $_.StartsWith('VERBOSE: ') })
+        $summary = @($own | Where-Object { $_ -match '^(\d+) page-view\(s\) measured across \d+ page\(s\), (\d+) finding\(s\)$' })
+        if ($item.Browser -eq 'chrome' -and $item.Code -eq 2 -and @($own | Where-Object { $_ -match '^\d+ page\(s\), 0 measured -- SKIPPED: ' }).Count -gt 0) {
+            $merged.ChromeSetup = $own
+            return $merged
+        }
+        if ($item.Browser -eq 'firefox' -and $item.Code -eq 2) {
+            $skip = @($own | ForEach-Object { if ($_ -match '^\d+ page\(s\), 0 measured in Firefox -- SKIPPED: (.+)$') { $Matches[1] } })
+            if ($skip.Count -gt 0) {
+                $merged.FirefoxSkip = $skip[0]
+                $merged.FirefoxUnit = $item
+                return $merged
+            }
+        }
+        if ($summary.Count -ne 1) {
+            $merged.Error = "the $($item.Name) browser ended with exit $($item.Code) and without its summary:`n" + (@($item.Lines) + @($item.ErrorText) -join "`n").TrimEnd()
+            return $merged
+        }
+        $null = $summary[0] -match '^(\d+) page-view\(s\) measured across \d+ page\(s\), (\d+) finding\(s\)$'
+        $merged.Measured += [int]$Matches[1]
+        $merged.Findings += [int]$Matches[2]
+        if ($item.Browser -eq 'firefox') { $merged.FirefoxReady = $true }
+        foreach ($line in $item.Lines) {
+            if ($line -ceq $summary[0]) { continue }
+            if ($line.StartsWith('VERBOSE: ')) { $merged.Verbose.Add($line.Substring(9)); continue }
+            $merged.Lines.Add($line)
+        }
+    }
+    return $merged
+}
+
+# --- REGION: Browser units
+# Chrome is one unit; Firefox is one per color scheme and pointer, because it
+# reads both from preferences at launch. When the run serves local pages and
+# may measure several units at once, each unit runs in a process of its own.
+$fanUnits = @(Get-A11yBrowserUnit -Chrome ([bool]$chrome) -Firefox ([bool]$firefox) -Scheme $Scheme `
+        -Desktop ($Width.Count -gt 0) -Phone ($Phone.Count -gt 0))
+$fanOut = -not $GroupPlanPath -and $roots.Count -gt 0 -and @($Url | Where-Object { $_ }).Count -eq 0 -and
+    $BrowserThrottleLimit -gt 1 -and $fanUnits.Count -gt 1
+
+# --- REGION: Static file server
 # Every page in this repository references its assets from the ORIGIN root
 # (`/assets/style.css`, not `assets/style.css`). Serving several web roots under
 # one origin with a path prefix therefore sends all of them to the FIRST root's
@@ -698,15 +823,29 @@ $sharedAssets = Join-Path $RepoRoot 'test/extension/extension-sdk/webui/assets'
 $listener = $null
 $serverRunspace = $null
 $rootPort = @{}
-if ($roots.Count -gt 0) {
-    $listener = [Net.HttpListener]::new()
-    foreach ($r in $roots) {
-        $probeSocket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-        $probeSocket.Start(); $p = $probeSocket.LocalEndpoint.Port; $probeSocket.Stop()
-        $rootPort[$r] = $p
-        $listener.Prefixes.Add("http://127.0.0.1:$p/")
+if ($roots.Count -gt 0 -and -not $fanOut) {
+    # Every probe socket stays open until each root has a port, so one run
+    # cannot draw the same port twice. Another process can still take a port
+    # between its probe closing and the listener binding it, so a listener
+    # that cannot start is replaced with freshly drawn ports.
+    for ($attempt = 1; ; $attempt++) {
+        $rootPort.Clear()
+        $listener = [Net.HttpListener]::new()
+        $probeSockets = @(foreach ($r in $roots) {
+                $probeSocket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+                $probeSocket.Start()
+                $rootPort[$r] = $probeSocket.LocalEndpoint.Port
+                $probeSocket
+            })
+        foreach ($probeSocket in $probeSockets) { $probeSocket.Stop() }
+        foreach ($r in $roots) { $listener.Prefixes.Add("http://127.0.0.1:$($rootPort[$r])/") }
+        try { $listener.Start(); break }
+        catch {
+            $listener.Close()
+            if ($attempt -ge 5) { throw }
+            Write-Verbose "page server ports were taken before the server started: $($_.Exception.Message)"
+        }
     }
-    $listener.Start()
 
     $serve = {
         param($listener, $rootPort, $sharedAssets)
@@ -767,7 +906,7 @@ if ($roots.Count -gt 0) {
         })
 }
 
-# --- REGION: page states
+# --- REGION: Page states
 # Each script puts a loaded page into one further state and returns '' when it
 # got there, or the reason it did not. A state the page offers but that does
 # not open is a finding: a menu that never opens must not pass by never being
@@ -814,7 +953,7 @@ window.addEventListener('securitypolicyviolation', function (event) {
 });
 '@
 
-# --- REGION: views
+# --- REGION: Views
 # A profile is one viewport and pointer: the desktop widths with a fine
 # pointer, the phones as a mobile viewport with touch.
 $profiles = [Collections.Generic.List[object]]::new()
@@ -858,10 +997,93 @@ function Get-A11yDefaultView {
     }
 }
 
-# --- REGION: browser protocols
+# --- REGION: Browser protocols
 $findings = [Collections.Generic.List[string]]::new()
 $measured = 0
 $nextId = 0
+
+# --- REGION: Browser units side by side
+if ($fanOut) {
+    $unitRoot = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-a11y-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
+    $null = New-Item -ItemType Directory -Path $unitRoot
+    $started = [Collections.Generic.List[object]]::new()
+    try {
+        $index = 0
+        foreach ($unit in $fanUnits) {
+            $index++
+            $directory = Join-Path $unitRoot "unit-$index"
+            $null = New-Item -ItemType Directory -Path $directory
+            $planPath = Join-Path $directory 'plan.json'
+            [IO.File]::WriteAllText($planPath, (ConvertTo-Json -Depth 4 -InputObject ([ordered]@{
+                            Serve = [string[]]$roots; Browser = @($unit.Browser); Scheme = [string[]]$unit.Scheme; Touch = $unit.Touch
+                            Width = [int[]]$Width; Phone = [string[]]$Phone; State = [string[]]$State; PageFilter = $PageFilter
+                            RequireDirection = [bool]$RequireDirection; CheckFocusTargets = [bool]$CheckFocusTargets
+                            ExpectedLanguage = [string]$ExpectedLanguage; ExpectedDirection = [string]$ExpectedDirection
+                            Concurrency = $Concurrency; Quiet = [bool]$Quiet; Directory = $directory
+                        })), [Text.UTF8Encoding]::new($false))
+            $started.Add([pscustomobject]@{ Unit = $unit; Plan = $planPath; Process = $null; Out = $null; Err = $null })
+        }
+        $shell = (Get-Process -Id $PID).Path
+        $pendingStart = [Collections.Generic.Queue[object]]::new([object[]]$started)
+        while ($pendingStart.Count -gt 0 -or @($started | Where-Object { $_.Process -and -not $_.Process.HasExited }).Count -gt 0) {
+            while ($pendingStart.Count -gt 0 -and @($started | Where-Object { $_.Process -and -not $_.Process.HasExited }).Count -lt $BrowserThrottleLimit) {
+                $entry = $pendingStart.Dequeue()
+                $start = [Diagnostics.ProcessStartInfo]::new($shell)
+                $childArguments = @('-NoProfile', '-NonInteractive', '-File', $PSCommandPath, '-GroupPlanPath', $entry.Plan)
+                if ($VerbosePreference -eq 'Continue') { $childArguments += '-Verbose' }
+                foreach ($argument in $childArguments) { $start.ArgumentList.Add($argument) }
+                $start.UseShellExecute = $false
+                $start.RedirectStandardOutput = $true
+                $start.RedirectStandardError = $true
+                # Processes started together would otherwise share one .NET
+                # startup profile, which can crash a starting process.
+                $start.Environment['DOTNET_MultiCoreJitProfile'] = '(D)'
+                $start.Environment['NO_COLOR'] = '1'
+                $entry.Process = [Diagnostics.Process]::Start($start)
+                $entry.Out = $entry.Process.StandardOutput.ReadToEndAsync()
+                $entry.Err = $entry.Process.StandardError.ReadToEndAsync()
+            }
+            Start-Sleep -Milliseconds 100
+        }
+        $units = @(foreach ($entry in $started) {
+                $entry.Process.WaitForExit()
+                [pscustomobject]@{
+                    Name = $entry.Unit.Name; Browser = $entry.Unit.Browser; Code = $entry.Process.ExitCode
+                    Lines = [string[]]@(($entry.Out.GetAwaiter().GetResult() -split "`r?`n") | Where-Object { $_ })
+                    ErrorText = $entry.Err.GetAwaiter().GetResult()
+                    Directory = Split-Path -Parent $entry.Plan
+                }
+            })
+        $merged = Merge-A11yUnitOutput -Unit $units
+        if ($merged.Error) { throw $merged.Error }
+        if ($merged.ChromeSetup) {
+            foreach ($line in $merged.ChromeSetup) { Write-Line $line }
+            exit 2
+        }
+        foreach ($line in $merged.Lines) { Write-Line $line }
+        foreach ($line in $merged.Verbose) { Write-Verbose $line }
+        $measured = $merged.Measured
+        for ($n = 1; $n -le $merged.Findings; $n++) { $findings.Add("finding $n") }
+        # The Firefox log in the temp folder holds what a run measuring one
+        # browser at a time leaves: the failing unit's error output, or
+        # nothing once a Firefox unit was ready.
+        $sharedFirefoxLog = Join-Path ([IO.Path]::GetTempPath()) 'yuruna-a11y-firefox.log'
+        if ($merged.FirefoxReady) { Remove-Item -LiteralPath $sharedFirefoxLog -Force -ErrorAction SilentlyContinue }
+        if ($merged.FirefoxSkip) {
+            $firefoxSkip = $merged.FirefoxSkip
+            $unitLog = Join-Path $merged.FirefoxUnit.Directory 'yuruna-a11y-firefox.log'
+            if (Test-Path -LiteralPath $unitLog) { Copy-Item -LiteralPath $unitLog -Destination $sharedFirefoxLog -Force }
+        }
+    } finally {
+        foreach ($entry in $started) {
+            if ($entry.Process -and -not $entry.Process.HasExited) {
+                try { $entry.Process.Kill($true); $null = $entry.Process.WaitForExit(10000) }
+                catch { Write-Verbose "browser unit stop: $($_.Exception.Message)" }
+            }
+        }
+        Remove-Item -LiteralPath $unitRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 
 # One request and its reply over the browser's WebSocket. The DevTools Protocol
 # and WebDriver BiDi share the shape: an id that the reply echoes, with events
@@ -992,7 +1214,7 @@ function Wait-A11yTabLoaded {
     return [pscustomobject]@{ Loaded = $false; ReadyState = $state[0]; Url = $state[1] }
 }
 
-# --- REGION: batches
+# --- REGION: Batches
 # Page-views are measured a batch at a time, each in a tab of its own with its
 # own viewport and color scheme, so the browser renders a batch in parallel.
 # Each tab is probed only after its document finished loading and the batch
@@ -1051,6 +1273,10 @@ function Measure-A11yBatch {
             }
             if (-not $view.Report) { continue }
             $script:measured++
+            # How much of the page there was to probe: a page that builds itself
+            # after load reads clean while it is still empty, which no finding
+            # count shows.
+            Write-Verbose ('probe {0} elements={1}' -f $view.Tag, $data.elements)
             $viewFindings = [Collections.Generic.List[object]]::new()
             foreach ($f in @($data.findings)) { $viewFindings.Add($f) }
             if ($tab.StateError) {
@@ -1120,7 +1346,7 @@ $chromeLog = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath 'yuruna-a11y-
 $browserReady = $false
 $browserPrerequisiteFailure = $null
 
-if ($chrome) {
+if ($chrome -and -not $fanOut) {
     try {
         # Chrome selects and owns its DevTools port atomically. The chosen port is
         # reported through DevToolsActivePort below; pre-allocating then releasing
@@ -1219,7 +1445,7 @@ if ($chrome) {
 # The listening port comes from WebDriverBiDiServer.json in the throwaway
 # profile, which Firefox writes after binding the port it chose, for the same
 # reason Chrome's DevToolsActivePort is read rather than a port chosen here.
-$firefoxLog = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath 'yuruna-a11y-firefox.log'
+$firefoxLog = Join-Path -Path $(if ($planDirectory) { $planDirectory } else { [IO.Path]::GetTempPath() }) -ChildPath 'yuruna-a11y-firefox.log'
 function Invoke-A11yFirefoxGroup {
     param([Parameter(Mandatory)][string]$GroupScheme, [Parameter(Mandatory)][bool]$Touch, [Parameter(Mandatory)][object[]]$GroupProfile)
     $ffProfile = Join-Path ([IO.Path]::GetTempPath()) ("yuruna-a11y-" + [Guid]::NewGuid().ToString('N').Substring(0, 12))
@@ -1236,7 +1462,16 @@ function Invoke-A11yFirefoxGroup {
                 "user_pref(`"ui.primaryPointerCapabilities`", $pointer);"
                 "user_pref(`"ui.allPointerCapabilities`", $pointer);"
                 'user_pref("browser.shell.checkDefaultBrowser", false);'), [Text.UTF8Encoding]::new($false))
-        $launch = Start-A11yBrowserProcess -FilePath $firefox -DiscardStandardOutput -ArgumentList @(
+        $browserEnvironment = @{}
+        if ($IsMacOS) {
+            # Firefox initializes app data even with an explicit profile.
+            # Keep the CLI launch in disposable paths on macOS, which can
+            # deny access to Firefox's normal app data (Mozilla bug 2060476).
+            $appData = Join-Path $ffProfile 'app-data'
+            $null = New-Item -ItemType Directory -Path $appData
+            $browserEnvironment.MOZ_APP_DATA = $appData
+        }
+        $launch = Start-A11yBrowserProcess -FilePath $firefox -DiscardStandardOutput -Environment $browserEnvironment -ArgumentList @(
             '--headless', '--no-remote', '--profile', $ffProfile, '--remote-debugging-port=0', 'about:blank')
         $ffProc = $launch.Process
         $ffErrorTask = $launch.StandardErrorTask
@@ -1295,9 +1530,10 @@ function Invoke-A11yFirefoxGroup {
     return $null
 }
 
-if ($firefox -and -not $browserPrerequisiteFailure) {
+if ($firefox -and -not $browserPrerequisiteFailure -and -not $fanOut) {
     foreach ($sch in $Scheme) {
         foreach ($touch in @($false, $true)) {
+            if ($null -ne $planTouch -and $touch -ne $planTouch) { continue }
             $groupProfiles = @($profiles | Where-Object { $_.Mobile -eq $touch })
             if ($groupProfiles.Count -eq 0) { continue }
             $failure = Invoke-A11yFirefoxGroup -GroupScheme $sch -Touch $touch -GroupProfile $groupProfiles
@@ -1307,7 +1543,7 @@ if ($firefox -and -not $browserPrerequisiteFailure) {
     }
 }
 
-# --- REGION: verdict
+# --- REGION: Verdict
 if ($listener) { try { $listener.Stop(); $listener.Close() } catch { Write-Verbose "listener stop: $($_.Exception.Message)" } }
 foreach ($runspace in @($serverRunspace)) {
     if ($runspace) { try { $runspace.Dispose() } catch { Write-Verbose "runspace dispose: $($_.Exception.Message)" } }

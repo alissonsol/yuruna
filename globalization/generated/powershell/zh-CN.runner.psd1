@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42dba0ee-ceaf-a7ec-5c0b-f7f0ef9d34c6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -6529,7 +6529,7 @@
         '个文件）'
     )
     'runner.operator_26dda5a61641423a' = @(
-        "poolStorage：`“"
+        "`“"
         @{
             'arg' = 'networkUser'
             'type' = 'detail'
@@ -6701,7 +6701,7 @@
     'runner.operator_28f2c58cec967f94' = '需要在受支持的宿主机上同时通过daemon-layout和guest-preservation测试；尚未通过资格验证'
     'runner.operator_2911629c58691e3f' = '  否则周期会在运行中途停在密码提示处，而无人'
     'runner.operator_29160309e2dd574e' = '/dev/kvm存在。'
-    'runner.operator_29205489a1013ab0' = 'host.windows.hyper-v需要提升权限。请以管理员身份重新运行Start-TestRunner.ps1。'
+    'runner.operator_29205489a1013ab0' = "host.windows.hyper-v需要提升权限。请在以`“以管理员身份运行`”方式打开的PowerShell窗口中重新运行此命令。"
     'runner.operator_292bf0f1ef450037' = 'Invoke-HostRepair：虚拟机监控程序响应正常；运行器已终止或不存在。此部分尚未实现第1级（回收）——请手动启动运行器：pwsh test/Start-TestRunner.ps1'
     'runner.operator_29607e704f43acdc' = @(
         'users.yml['
@@ -11919,7 +11919,7 @@
     )
     'runner.operator_6872dfb5a82ac8a9' = '标准仪表板不含AGGREGATOR_BASE_PLACEHOLDER。它看起来是已完成替换的副本，这会将一个实验室的聚合器地址固化到另一个实验室的仪表板中。'
     'runner.operator_6887723b4475d137' = @(
-        'poolStorage：SMB操作已超过'
+        'SMB操作已超过'
         @{
             'arg' = 'timeoutSeconds'
             'type' = 'detail'
@@ -15331,7 +15331,6 @@
     'runner.operator_92f3da73bdbf3747' = '解除实验室的暂缓状态'
     'runner.operator_92fcfd32f2581e9f' = '未配置订阅者'
     'runner.operator_933b194d28de8e2c' = @(
-        'poolStorage：'
         @{
             'arg' = 'localPath'
             'type' = 'detail'
@@ -15941,7 +15940,7 @@
     'runner.operator_9adf9c3e3080cfe9' = '发送一次指定名称的按键。'
     'runner.operator_9afb7feae8a625ef' = '     该账户可无人值守登录——首次登录无需更改密码。'
     'runner.operator_9b1a2ac24fe5a57d' = @(
-        'poolStorage：无法释放'
+        '无法释放'
         @{
             'arg' = 'localPath'
             'type' = 'detail'
@@ -16009,7 +16008,6 @@
         }
     )
     'runner.operator_9b9e7a8e3088e064' = @(
-        'poolStorage：'
         @{
             'arg' = 'networkPath'
             'type' = 'detail'
@@ -20878,7 +20876,7 @@
         ' -> 未在此处发布'
     )
     'runner.operator_db4097cfaa3c91f0' = @(
-        'poolStorage：已将'
+        '已将'
         @{
             'arg' = 'networkPath'
             'type' = 'detail'
@@ -21934,7 +21932,7 @@
     )
     'runner.operator_e6d3f6473ab79834' = '验证、原子更新并重新加载池宿主机的Prometheus指标筛选器'
     'runner.operator_e72d4f99a676e7f8' = @(
-        'poolStorage：无法将'
+        '将'
         @{
             'arg' = 'networkPath'
             'type' = 'detail'
@@ -21946,7 +21944,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '：'
+        '失败：'
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -24120,6 +24118,55 @@
         }
         '）更新。请先更新此检出版本，再更改池配置。'
     )
+    'runner.pool_configuration_store_git_timed_out' = @(
+        'git未在'
+        @{
+            'arg' = 'seconds'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '秒内完成，已被停止；该共享可能无响应。'
+    )
+    'runner.pool_configuration_store_step_failed' = @(
+        "无法准备池配置存储`“"
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        "`”：git "
+        @{
+            'arg' = 'step'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        '失败（退出代码'
+        @{
+            'arg' = 'exitCode'
+            'type' = 'integer'
+            'trust' = 'external'
+        }
+        '）。'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_configuration_store_unusable' = @(
+        '池配置存储（'
+        @{
+            'arg' = 'configurationGitUrl'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '）已存在，但无法准备：'
+        @{
+            'arg' = 'reason'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'runner.pool_framework_ring_canary_not_member' = @(
         '  pools.yml：池 '
         @{
@@ -24184,6 +24231,40 @@
             'trust' = 'external'
         }
         "`”无法准确写入 sudoers 规则（其中包含空白、引号或通配符）；请选择不含这些字符的共享和挂载点。"
+    )
+    'runner.port_netsh_label_unreadable' = @(
+        @{
+            'arg' = 'command'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        '以Windows显示语言中的标签列出此端口的请求队列，此检查无法读取该标签，因此未能识别或停止占用该端口的进程；提升权限也无法改变这一点。请运行'
+        @{
+            'arg' = 'command'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        '，查看是哪个进程注册了该端口。'
+    )
+    'runner.port_netsh_queue_unrecognized' = @(
+        @{
+            'arg' = 'command'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        '列出了:'
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '，但没有''Request queue name:''行，因此没有进程ID与该端口关联；请运行'
+        @{
+            'arg' = 'command'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+        '，查看是哪个进程注册了该端口。'
     )
     'runner.preflight_network_diagnostics' = @(
         '网络诊断：'
@@ -24282,6 +24363,185 @@
         }
         '。'
     )
+    'runner.proxy_ca_enrollment_builder_key_refused' = '构建此代理的宿主机自身的内部身份验证密钥因包含空白或引号字符而被拒绝，因此此代理不持有其他宿主机可用于注册的任何密钥。请将实验室密钥的干净副本存储到构建此代理的宿主机的保管库中，然后再次运行当初构建此代理的启动命令。'
+    'runner.proxy_ca_enrollment_clock_skew' = @(
+        '该宿主机的时钟为 '
+        @{
+            'arg' = 'hostTime'
+            'type' = 'datetime'
+            'trust' = 'external'
+        }
+        '，而构建此代理的宿主机的时钟为 '
+        @{
+            'arg' = 'builderTime'
+            'type' = 'datetime'
+            'trust' = 'internal'
+        }
+        '，两者相差过大，后者的控制证明无法通过验证。请校正两者中时间不正确的那一台。'
+    )
+    'runner.proxy_ca_enrollment_config_unreadable' = '该宿主机的 test.config.yml 中，repositories.mirror 含有构建此代理的宿主机无法读取的值，例如格式错误或短于 3072 位的验证密钥。请在该宿主机上更正它。'
+    'runner.proxy_ca_enrollment_control_refused' = @(
+        '构建此代理的宿主机无法确定该宿主机拒绝其控制证明的原因。请检查该宿主机的 /control/control-status 响应：hostId 应为 '
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '，tokenTag 应与构建宿主机自身响应中的相同，utcNow 应接近构建宿主机的时钟；更正不一致之处，然后运行 pwsh test/service/Start-StatusService.ps1 -Restart 重启该宿主机的 status service。'
+    )
+    'runner.proxy_ca_enrollment_enrolled' = @(
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '：已注册代理 CA 信任；CA sha256='
+        @{
+            'arg' = 'caSha256'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '；签名密钥='
+        @{
+            'arg' = 'keyId'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '；该宿主机已将先前的文件保留为 test.config.yml.backup。'
+    )
+    'runner.proxy_ca_enrollment_identity_mismatch' = @(
+        '该宿主机的 status service 返回的宿主机 ID 为 '
+        @{
+            'arg' = 'reportedHostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '，而不是 '
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '：池清单中的这一行已过时，或者该服务仍持有旧的身份。请在该宿主机上运行 pwsh test/service/Start-StatusService.ps1 -Restart 重启它。'
+    )
+    'runner.proxy_ca_enrollment_key_mismatch' = @(
+        '该宿主机没有构建此代理的宿主机所持有的内部身份验证密钥。请在该宿主机上运行 pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService '
+        @{
+            'arg' = 'cacheHost'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' -BounceStatusService，其中 <code> 是此代理的 Yuruna 宿主机仪表板上当前的实验室令牌。'
+    )
+    'runner.proxy_ca_enrollment_not_requested' = @(
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '：未向 '
+        @{
+            'arg' = 'baseUrl'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' 请求任何代理 CA 信任更改（'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        '）；该宿主机的 test.config.yml 未更改。'
+    )
+    'runner.proxy_ca_enrollment_pending' = @(
+        '缓存代理已就绪，但其 CA 签名密钥在 '
+        @{
+            'arg' = 'total'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' 台池宿主机中的 '
+        @{
+            'arg' = 'count'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' 台上尚未确认已注册：'
+        @{
+            'arg' = 'pending'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。现有的 CA 固定保持不变；请查看上方针对其中每台宿主机的警告。'
+    )
+    'runner.proxy_ca_enrollment_refused' = @(
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' 在 '
+        @{
+            'arg' = 'baseUrl'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' 拒绝了代理 CA 信任更改（'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        '）；其 test.config.yml 未更改。'
+    )
+    'runner.proxy_ca_enrollment_requested' = @(
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' repositories.mirror.verificationPublicKeys: ['
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        '] -> ['
+        @{
+            'arg' = 'next'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        ']（已向 '
+        @{
+            'arg' = 'baseUrl'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' 发出请求；该宿主机接受此更改时，会将先前的文件保留为 test.config.yml.backup）'
+    )
+    'runner.proxy_ca_enrollment_retry' = '然后在构建此代理的宿主机上再次运行当初构建此代理的启动命令：对于 Syzygy，运行 pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行 pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由 install/setup.ps1 为实验室构建的，请添加 -Lab，并且不要使用 -RepairPoolCaTrust:$false）；它会重建代理，并保留已注册的密钥。'
+    'runner.proxy_ca_enrollment_service_check' = '请检查该宿主机的 status service 是否在该地址上响应（在该宿主机上运行 pwsh test/service/Start-StatusService.ps1 可启动它），并查看该宿主机上的 test/status/runtime/server.err 以了解原因。'
+    'runner.proxy_ca_enrollment_unconfirmed' = @(
+        @{
+            'arg' = 'hostId'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '：向 '
+        @{
+            'arg' = 'baseUrl'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' 请求的代理 CA 信任更改未得到确认（'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        '）；该宿主机的 test.config.yml 可能不含新密钥。'
+    )
     'runner.proxy_ca_pin_mismatch' = @(
         '位于 '
         @{
@@ -24302,6 +24562,66 @@
             'trust' = 'internal'
         }
         '；保留受信任的 CA。请保留固定的证书。在构建代理的主机上运行 Start-CachingProxyServiceVM.ps1 -ForceRebuild -RepairPoolCaTrust，通过经过身份验证的主机控制注册其已验证的签名密钥。未注册密钥的主机无法验证 CA 轮换。'
+    )
+    'runner.proxy_ca_recovery_counts' = @(
+        '代理 CA 恢复：已检查 '
+        @{
+            'arg' = 'checked'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '，已注册 '
+        @{
+            'arg' = 'enrolled'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '，此前已注册 '
+        @{
+            'arg' = 'alreadyEnrolled'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '，使用其他代理 '
+        @{
+            'arg' = 'otherProxy'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '，已预览 '
+        @{
+            'arg' = 'previewed'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '，失败 '
+        @{
+            'arg' = 'failed'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        '。'
+    )
+    'runner.proxy_ca_recovery_stopped' = @(
+        '缓存代理 '''
+        @{
+            'arg' = 'vmName'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ''' 正在 '
+        @{
+            'arg' = 'cacheIp'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 上运行，但池 CA 信任恢复在更改任何池宿主机之前就已停止：'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。请参阅 https://yuruna.link/42f6b05f-0038 了解此次停止，然后在构建此代理的宿主机上：对于 Syzygy，再次运行 pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行 pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由 install/setup.ps1 为实验室构建的，请添加 -Lab）。'
     )
     'runner.proxy_ca_statement_absent' = @(
         @{

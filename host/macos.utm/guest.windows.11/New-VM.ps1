@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4224d5e4-9d07-4231-afd5-1a7a005a431d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,18 +54,18 @@ $downloadDir = "$HOME/yuruna/image/windows.env"
 $macosVersion = & sw_vers -productVersion 2>$null
 $macosMajor = [int]($macosVersion -split '\.')[0]
 if ($macosMajor -lt 12) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_f51ff9819bafacb5' -Arguments @{ macosVersion = "$macosVersion" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_f51ff9819bafacb5' -Arguments @{ macosVersion = "$macosVersion" }) -ErrorAction Continue
     exit 1
 }
 Write-Verbose "macOS version: $macosVersion (OK)"
 
 $chipName = (& system_profiler SPHardwareDataType 2>$null | Select-String "Chip" | ForEach-Object { $_ -replace '.*Chip:\s*', '' }).Trim()
 if (-not $chipName) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a985d0dcd1b4057')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a985d0dcd1b4057') -ErrorAction Continue
     exit 1
 }
 if ($chipName -notmatch 'Apple M\d') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6428deaf8329b8f4' -Arguments @{ chipName = "$chipName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6428deaf8329b8f4' -Arguments @{ chipName = "$chipName" }) -ErrorAction Continue
     exit 1
 }
 Write-Verbose "Chip: $chipName (OK)"
@@ -73,7 +73,7 @@ Write-Verbose "Chip: $chipName (OK)"
 # Check UTM version (requires v4.0.0 or later for ConfigurationVersion 4 / QEMU backend)
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
     exit 1
 }
 $utmVersion = (& /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" $utmPlist 2>$null)
@@ -81,8 +81,8 @@ if ($utmVersion) {
     $utmParts = $utmVersion -split '\.'
     $utmMajor = [int]$utmParts[0]
     if ($utmMajor -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce8e82f0d1b545c8' -Arguments @{ utmVersion = "$utmVersion" })
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9c80476fdd14c462')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce8e82f0d1b545c8' -Arguments @{ utmVersion = "$utmVersion" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9c80476fdd14c462') -ErrorAction Continue
         exit 1
     }
     Write-Verbose "UTM version: $utmVersion (OK)"
@@ -98,8 +98,8 @@ if ($NetworkMode -eq "Bridged") {
     if (-not $BridgeInterface) {
         $BridgeInterface = Get-MacDefaultRouteInterface
         if (-not $BridgeInterface) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_84b2ff2c0bf73bc0')
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a57c3a4beb072a46')
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_84b2ff2c0bf73bc0') -ErrorAction Continue
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a57c3a4beb072a46') -ErrorAction Continue
             exit 1
         }
     }
@@ -137,7 +137,7 @@ if (-not (Test-Path $spiceImageFile)) {
 # Runs AFTER the base image is confirmed so a failed image fetch never
 # destroys a working VM.
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 # --- REGION: Create copies and files for VM
@@ -151,7 +151,7 @@ $DiskImage = "$DataDir/disk.qcow2"
 Write-Verbose "Creating 512GB disk image (qcow2 format for QEMU backend)..."
 & qemu-img create -f qcow2 "$DiskImage" 512G 2>&1 | ForEach-Object { Write-Verbose $_ }
 if ($LASTEXITCODE -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_15c7a852ad128a63')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_15c7a852ad128a63') -ErrorAction Continue
     exit 1
 }
 
@@ -172,7 +172,7 @@ try {
     $VmConfigDir = Join-Path $ScriptDir "vmconfig"
     $AnswerFileTemplate = Join-Path $VmConfigDir "autounattend.xml"
     if (-not (Test-Path $AnswerFileTemplate)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_659701d157b56883' -Arguments @{ answerFileTemplate = "$AnswerFileTemplate" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_659701d157b56883' -Arguments @{ answerFileTemplate = "$AnswerFileTemplate" }) -ErrorAction Continue
         exit 1
     }
 
@@ -208,7 +208,7 @@ try {
     # OEMDRV volume label causes Windows Setup to automatically pick up autounattend.xml
     & hdiutil makehybrid -o "$($seedWorkspace.Image)" -joliet -iso -default-volume-name OEMDRV "$SeedDir" 2>&1 | ForEach-Object { Write-Verbose $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88') -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
@@ -217,7 +217,7 @@ try {
     # config.plist selects the QEMU backend.
     $TemplatePath = Join-Path $ScriptDir "config.plist.template"
     if (-not (Test-Path $TemplatePath)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" }) -ErrorAction Continue
         exit 1
     }
 
@@ -233,7 +233,7 @@ try {
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& /usr/sbin/sysctl -n hw.physicalcpu)
     if ($hostCores -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
         exit 1
     }
     $vmCores = [math]::Max(4, [math]::Floor($hostCores / 2))
@@ -260,12 +260,12 @@ try {
         # the VM would come up on the wrong network while the script reports success.
         & plutil -replace "Network.0.Mode" -string "Bridged" "$UtmDir/config.plist"
         if ($LASTEXITCODE -ne 0) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b488eb4173bc6e6b')
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b488eb4173bc6e6b') -ErrorAction Continue
             exit 1
         }
         & plutil -insert "Network.0.BridgedInterface" -string $BridgeInterface "$UtmDir/config.plist"
         if ($LASTEXITCODE -ne 0) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_cd34e65cd33797fc')
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_cd34e65cd33797fc') -ErrorAction Continue
             exit 1
         }
         Write-Verbose "Network patched to Bridged (interface: $BridgeInterface)."

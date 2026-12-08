@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42cfa437-bd81-47fb-8d48-e2ca1335fa07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -571,7 +571,8 @@ function Get-GuestAddressFootprintTally {
 function Reset-GuestAddressFootprintTally {
 <#
 .SYNOPSIS
-    Zero the guest-address tally at a cycle boundary.
+    Zero the guest-address tally at a cycle boundary, or when a guest is built
+    again in the cycle.
 #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([void])]
@@ -712,18 +713,17 @@ function Update-StashServiceMarkerAddress {
         Best-effort and never throws -- telemetry must not fail a bring-up or a
         cycle. The stash-service VM's guest address is not known until the host's
         virtualization stack reports it (KVP / dhcpd_leases / utmctl), which can
-        lag minutes after boot on a Hyper-V External vSwitch, so callers poll:
-        pass a -TimeoutSeconds budget when the VM may have just started
-        (Start-StashServiceVM), or 0 for a single-shot refresh on an established VM
-        (the per-cycle runner call). Resolution goes through the host contract
-        Get-VMIp resolved at call time after Initialize-YurunaHost (the same
-        late-bind the teardown helpers use); a host without it loaded is a no-op.
+        lag minutes after boot on a Hyper-V External vSwitch. A caller with an
+        address from its readiness check can supply it directly for an HTTP probe.
+        Otherwise resolution goes through the host contract Get-VMIp after
+        Initialize-YurunaHost. A host without that contract loaded is a no-op.
+        Use -TimeoutSeconds to bound polling, or 0 for a single-shot refresh.
         The marker is rewritten only when the URL changes, atomic temp+rename so a
         polling aggregator never reads a torn file. Format-IpUrlHost brackets an
         IPv6 literal for the URL authority.
 
-        An address is confirmed against /healthz before it is published, because
-        a rebuilt VM's first seconds are exactly when the discovery layer can
+        A discovered address is checked against /healthz before it is published,
+        because a rebuilt VM's first seconds are when the discovery layer can
         return a dead predecessor's lease (see the poll loop). A budget that runs
         out with nothing confirmed still publishes the last address reported, and
         warns.
@@ -738,6 +738,10 @@ function Update-StashServiceMarkerAddress {
         retracted. The service is left running and locally usable; only the claim
         to the pool is withdrawn, and the daemon's own announce still registers
         it if it is genuinely reachable (the pool confirms that by probing).
+    .PARAMETER PreferredAddress
+        IP literal from the caller's readiness check. For a matching active
+        marker, check /healthz at this address before applying the pool-segment
+        check. Leave the marker alone if the probe cannot confirm the address.
     .OUTPUTS
         System.String -- the resolved stash base URL, or $null when unresolved.
     #>
@@ -752,7 +756,8 @@ function Update-StashServiceMarkerAddress {
         # Pre-resolved pool-facing segment (Get-PoolFacingIpv4Segment). Passed by
         # tests so the verdict does not depend on the network the suite runs on;
         # resolved live otherwise.
-        [pscustomobject]$PoolSegment
+        [pscustomobject]$PoolSegment,
+        [AllowEmptyString()][string]$PreferredAddress
     )
     try {
         if ([string]::IsNullOrWhiteSpace($RuntimeDir)) { return $null }
@@ -763,47 +768,50 @@ function Update-StashServiceMarkerAddress {
         if ($null -ne $marker.active -and -not [bool]$marker.active) { return $null }
         if (-not $VMName) { $VMName = [string]$marker.vmName }
         if ([string]::IsNullOrWhiteSpace($VMName)) { return $null }
-        if (-not (Get-Command Get-VMIp -ErrorAction SilentlyContinue)) { return $null }
-
-        # See https://yuruna.link/4213a0b3-018c
-        $probe = Get-StashServiceProbeCommand
-        if (-not $probe) {
-            Write-Verbose 'Update-StashServiceMarkerAddress: no stash-service probe available; publishing the first address Get-VMIp reports without confirming it.'
-        }
-        $ip            = $null
-        $lastCandidate = $null
-        $deadline      = (Get-Date).AddSeconds([Math]::Max(0, $TimeoutSeconds))
-        while ($true) {
-            $candidate = $null
-            try { $candidate = [string](Get-VMIp -VMName $VMName) }
-            catch { Write-Verbose "Update-StashServiceMarkerAddress: Get-VMIp '$VMName' failed: $($_.Exception.Message)" }
-            if ($candidate -and (Test-IpAddress $candidate)) {
-                $lastCandidate = $candidate
-                if (-not $probe) { $ip = $candidate; break }
-                # Two short attempts, not one wide one: this loop is already the
-                # outer retry, and a generous per-probe deadline would spend the
-                # entire budget confirming a single dead predecessor. The second
-                # attempt absorbs the connect-latency tail a first packet pays
-                # (ARP resolution, a Wi-Fi radio waking from power-save).
-                if (& $probe -Address $candidate -Attempts 2 -TimeoutSeconds 3 -BackoffMs 250) {
-                    $ip = $candidate
-                    break
-                }
-                Write-Verbose "Update-StashServiceMarkerAddress: '$candidate' did not answer /healthz; still waiting for '$VMName'."
-            }
-            if ((Get-Date) -ge $deadline) { break }
-            Start-Sleep -Seconds 3
-        }
-        # Budget gone with nothing confirmed: fall back to the last address
-        # Get-VMIp reported rather than publishing nothing. By this point the
-        # stale-lease window is long past, so the candidate is the current VM's
-        # address whose daemon is merely slower than the budget -- dropping a
-        # correct address because the service had not finished starting would
-        # trade this bug for the opposite one.
         $unconfirmed = $false
-        if (-not $ip -and $lastCandidate) {
-            $ip = $lastCandidate
-            $unconfirmed = $true
+        $probeParameters = @{ Attempts = 2; TimeoutSeconds = 3; BackoffMs = 250 }
+        if ($PSBoundParameters.ContainsKey('PreferredAddress')) {
+            if ([string]$marker.vmName -cne $VMName -or -not (Test-IpAddress $PreferredAddress)) { return $null }
+            # The startup wait proves TCP reachability. Advertising the web
+            # URL needs a response from the stash's HTTP health route.
+            $probe = Get-StashServiceProbeCommand
+            if (-not $probe -or -not (& $probe -Address $PreferredAddress @probeParameters)) { return $null }
+            $ip = $PreferredAddress
+        } else {
+            if (-not (Get-Command Get-VMIp -ErrorAction SilentlyContinue)) { return $null }
+
+            # See https://yuruna.link/4213a0b3-018c
+            $probe = Get-StashServiceProbeCommand
+            if (-not $probe) {
+                Write-Verbose 'Update-StashServiceMarkerAddress: no stash-service probe available; publishing the first address Get-VMIp reports without confirming it.'
+            }
+            $ip            = $null
+            $lastCandidate = $null
+            $deadline      = (Get-Date).AddSeconds([Math]::Max(0, $TimeoutSeconds))
+            while ($true) {
+                $candidate = $null
+                try { $candidate = [string](Get-VMIp -VMName $VMName) }
+                catch { Write-Verbose "Update-StashServiceMarkerAddress: Get-VMIp '$VMName' failed: $($_.Exception.Message)" }
+                if ($candidate -and (Test-IpAddress $candidate)) {
+                    $lastCandidate = $candidate
+                    if (-not $probe) { $ip = $candidate; break }
+                    # Two short attempts cover connection setup without using
+                    # the entire poll budget on a dead predecessor's address.
+                    if (& $probe -Address $candidate @probeParameters) {
+                        $ip = $candidate
+                        break
+                    }
+                    Write-Verbose "Update-StashServiceMarkerAddress: '$candidate' did not answer /healthz; still waiting for '$VMName'."
+                }
+                if ((Get-Date) -ge $deadline) { break }
+                Start-Sleep -Seconds 3
+            }
+            # Keep the last reported candidate available when the health probe
+            # cannot confirm it during the refresh budget.
+            if (-not $ip -and $lastCandidate) {
+                $ip = $lastCandidate
+                $unconfirmed = $true
+            }
         }
         if (-not $ip) { return $null }
 
@@ -936,6 +944,9 @@ function Wait-YurunaServiceVmEndpoint {
     the extension decision and the progress reporting, so it has to be a repeated
     question rather than a single verdict -- but each one costs an SSH round
     trip, so it is deliberately far coarser than -PollSeconds.
+.PARAMETER ProgressMode
+    Auto shows one transient line on a terminal and uses Verbose for redirected
+    progress. Lines explicitly reports progress on the information stream.
 .PARAMETER ResolveAddress
 .PARAMETER TestPortOpen
 .PARAMETER InvokeInGuest
@@ -990,6 +1001,17 @@ function Wait-YurunaServiceVmEndpoint {
             return $null
         }
     }
+    # A verbose line is a line of its own, so it first retires the live one.
+    $note = {
+        param([string]$Message)
+        if ($VerbosePreference -ne 'SilentlyContinue') { Close-YurunaWaitProgress }
+        Write-Verbose $Message
+    }
+    $narrate = {
+        param([string]$Message)
+        if ($ProgressMode -eq 'lines') { Close-YurunaWaitProgress; Write-Information $Message -InformationAction Continue; return }
+        & $note $Message
+    }
     $probeStart      = Get-Date
     $deadline        = $probeStart.AddSeconds($TimeoutSeconds)
     $hardDeadline    = $probeStart.AddSeconds($MaxTimeoutSeconds)
@@ -1012,12 +1034,11 @@ function Wait-YurunaServiceVmEndpoint {
         # discover no address -- a documented fallback for ssh, useless as a
         # probe target -- so that answer is discarded rather than dialed.
         $resolved = ''
-        try { $resolved = [string](& $ResolveAddress $VMName) } catch { Write-Verbose "Wait-YurunaServiceVmEndpoint: address resolve: $($_.Exception.Message)" }
+        try { $resolved = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVmEndpoint: address resolve: $($_.Exception.Message)" }
         if ($resolved -eq $VMName) { $resolved = '' }
         if ($resolved -and $resolved -ne $current) {
             if ($current) {
-                Close-YurunaWaitProgress
-                Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_541e28e3451a6069' -Arguments @{ vMName = "$VMName"; current = "$current"; resolved = "$resolved" }) -InformationAction Continue
+                & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_541e28e3451a6069' -Arguments @{ vMName = "$VMName"; current = "$current"; resolved = "$resolved" })
                 $addressChanges++
                 # A new address deserves a fresh verdict now, not at the next
                 # interval: a listener check made against the old one proves
@@ -1026,6 +1047,8 @@ function Wait-YurunaServiceVmEndpoint {
             }
             $current = $resolved
             if ($OnAddressChanged) {
+                # The callback writes lines of its own, such as a port map's.
+                Close-YurunaWaitProgress
                 try { & $OnAddressChanged $current } catch { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3bd37c4c4fa991cf' -Arguments @{ current = "${current}"; message = "$($_.Exception.Message)" }) }
             }
         }
@@ -1050,7 +1073,7 @@ function Wait-YurunaServiceVmEndpoint {
             # in the key too, because the throttle state is module-scoped -- a
             # later wait opening on the same text as an earlier one's last line
             # would otherwise stay silent until the interval elapsed.
-            Write-YurunaWaitProgress -Message $line -Mode $(if ($ProgressMode -eq 'auto') { 'auto' } else { $ProgressMode }) `
+            Write-YurunaWaitProgress -Message $line -Mode $ProgressMode -VerboseLines:($ProgressMode -eq 'auto') `
                 -IdentityKey "$VMName|$($probeStart.Ticks)|$ProgressLabel|$detail"
         }
         if ($elapsed -ge $nextTick) {
@@ -1087,7 +1110,7 @@ function Wait-YurunaServiceVmEndpoint {
                      ' | grep -vE "^[[:space:]]*[+|][-+| .oOE=*@%&#SB^~:]*[+|]?[[:space:]]*$"' +
                      ' | tail -n 1)"')
                 ) -join "`n")
-            } catch { Write-Verbose "Wait-YurunaServiceVmEndpoint: in-guest probe: $($_.Exception.Message)" }
+            } catch { & $note "Wait-YurunaServiceVmEndpoint: in-guest probe: $($_.Exception.Message)" }
             if ($inGuest -and "$($inGuest.output)" -match 'YURUNA_(NOT_)?LISTENING') {
                 $nextInGuestCheck = $elapsed + [Math]::Max(1, $InGuestCheckEverySeconds)
                 $answer = "$($inGuest.output)"
@@ -1099,8 +1122,7 @@ function Wait-YurunaServiceVmEndpoint {
                     # that do move.
                     if ($progress -and $progress -ne $lastProgress) {
                         $lastProgress = $progress
-                        Close-YurunaWaitProgress
-                        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_bad2e0cc6cbf2536' -Arguments @{ cloudInitStatus = "$cloudInitStatus"; progress = "$progress" }) -InformationAction Continue
+                        & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_bad2e0cc6cbf2536' -Arguments @{ cloudInitStatus = "$cloudInitStatus"; progress = "$progress" })
                     }
                 }
                 if ($answer -match 'YURUNA_LISTENING') {
@@ -1109,14 +1131,14 @@ function Wait-YurunaServiceVmEndpoint {
                     # being probed, the probe target is simply stale -- adopt the
                     # working one and keep waiting instead of reporting a fault.
                     $sshAddress = ''
-                    try { $sshAddress = [string](& $ResolveAddress $VMName) } catch { Write-Verbose "Wait-YurunaServiceVmEndpoint: post-SSH resolve: $($_.Exception.Message)" }
+                    try { $sshAddress = [string](& $ResolveAddress $VMName) } catch { & $note "Wait-YurunaServiceVmEndpoint: post-SSH resolve: $($_.Exception.Message)" }
                     if ($sshAddress -and $sshAddress -ne $VMName -and $sshAddress -ne $current) {
-                        Close-YurunaWaitProgress
-                        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fca25ad3ba618f96' -Arguments @{ vMName = "$VMName"; sshAddress = "$sshAddress"; port = "$Port"; current = "$current" }) -InformationAction Continue
+                        & $narrate (Format-YurunaOperatorMessage -Key 'runner.operator_fca25ad3ba618f96' -Arguments @{ vMName = "$VMName"; sshAddress = "$sshAddress"; port = "$Port"; current = "$current" })
                         $current = $sshAddress
                         $addressChanges++
                         $nextInGuestCheck = $elapsed
                         if ($OnAddressChanged) {
+                            Close-YurunaWaitProgress
                             try { & $OnAddressChanged $current } catch { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_a80e5f25687bd914' -Arguments @{ current = "${current}"; message = "$($_.Exception.Message)" }) }
                         }
                         continue
@@ -1139,7 +1161,7 @@ function Wait-YurunaServiceVmEndpoint {
                     if ($wanted -gt $deadline) {
                         $extendedSeconds += [int]($wanted - $deadline).TotalSeconds
                         $deadline = $wanted
-                        Write-Verbose "Wait-YurunaServiceVmEndpoint: cloud-init still running; extended to $([int](($deadline - $probeStart)).TotalSeconds)s (cap ${MaxTimeoutSeconds}s)."
+                        & $note "Wait-YurunaServiceVmEndpoint: cloud-init still running; extended to $([int](($deadline - $probeStart)).TotalSeconds)s (cap ${MaxTimeoutSeconds}s)."
                     }
                 }
             }
@@ -1227,6 +1249,9 @@ function Write-YurunaWaitProgress {
 .PARAMETER Mode
     'auto' asks the console (the normal case). 'inplace' and 'lines' force one
     behavior, which is what makes both paths testable off a terminal.
+.PARAMETER VerboseLines
+    Send separate progress lines to the verbose stream. Transient terminal
+    progress still uses the console.
 .PARAMETER IdentityKey
     What counts as "the same line" for the throttle. Defaults to the message.
 
@@ -1251,18 +1276,26 @@ function Write-YurunaWaitProgress {
         [Parameter(Mandatory)][string]$Message,
         [ValidateSet('auto', 'inplace', 'lines')][string]$Mode = 'auto',
         [int]$RedirectedEverySeconds = 60,
-        [AllowEmptyString()][string]$IdentityKey = ''
+        [AllowEmptyString()][string]$IdentityKey = '',
+        [switch]$VerboseLines
     )
     if ($Mode -eq 'auto') { $Mode = if (Test-YurunaProgressLineSupported) { 'inplace' } else { 'lines' } }
     if ($Mode -eq 'inplace') {
         $spinner = '-\|/'[$script:WaitProgressFrame % 4]
         $script:WaitProgressFrame++
-        $text = "  $spinner $Message"
+        # A frame wider than the window wraps, and the carriage return rewinds
+        # only its last row: the rows above stay behind as a trail that neither
+        # the next frame nor the erase reaches. The last column stays free,
+        # because some consoles wrap as soon as it is written. Widths are
+        # columns, not characters: a CJK character takes two.
+        $width = Get-YurunaWaitProgressWidth
+        $frame = Limit-YurunaConsoleText -Text "  $spinner $Message" -MaxColumns $(if ($width -gt 1) { $width - 1 } else { 0 })
         # Pad to the previous width: a shorter frame would otherwise leave the
         # tail of the longer one behind it and the line would read as garbage.
-        $pad = [Math]::Max(0, $script:WaitProgressLastLength - $text.Length)
-        [Console]::Write("`r" + $text + (' ' * $pad))
-        $script:WaitProgressLastLength = $text.Length
+        $pad = [Math]::Max(0, $script:WaitProgressLastLength - $frame.Columns)
+        if ($width -gt 1) { $pad = [Math]::Min($pad, $width - 1 - $frame.Columns) }
+        [Console]::Write("`r" + $frame.Text + (' ' * $pad))
+        $script:WaitProgressLastLength = $frame.Columns
         $script:WaitProgressOpen = $true
         return
     }
@@ -1272,7 +1305,8 @@ function Write-YurunaWaitProgress {
         ($now - $script:WaitProgressLastEmit).TotalSeconds -lt $RedirectedEverySeconds) { return }
     $script:WaitProgressLastText = $identity
     $script:WaitProgressLastEmit = $now
-    Write-Information "  $Message" -InformationAction Continue
+    if ($VerboseLines) { Write-Verbose "  $Message" }
+    else { Write-Information "  $Message" -InformationAction Continue }
 }
 
 function Close-YurunaWaitProgress {
@@ -1296,9 +1330,68 @@ function Close-YurunaWaitProgress {
         Justification = 'Erasing a line in place needs a carriage return with no newline, which no PowerShell write cmdlet can emit. Reached only when Write-YurunaWaitProgress opened an in-place line, which happens only with a real console attached.')]
     param()
     if (-not $script:WaitProgressOpen) { return }
-    [Console]::Write("`r" + (' ' * ($script:WaitProgressLastLength + 1)) + "`r")
+    $erase = $script:WaitProgressLastLength + 1
+    $width = Get-YurunaWaitProgressWidth
+    if ($width -gt 1) { $erase = [Math]::Min($erase, $width - 1) }
+    [Console]::Write("`r" + (' ' * $erase) + "`r")
     $script:WaitProgressOpen = $false
     $script:WaitProgressLastLength = 0
+}
+
+function Limit-YurunaConsoleText {
+<#
+.SYNOPSIS
+    Cut text to a number of console columns: {Text; Columns}.
+.DESCRIPTION
+    East Asian wide and fullwidth characters, and characters outside the
+    Basic Multilingual Plane (mostly emoji), take two columns; combining marks
+    take none. Control characters, such as a tab or a stray carriage return,
+    would move the cursor, so each becomes one space. MaxColumns 0 keeps the
+    whole text.
+#>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Text,
+        [ValidateRange(0, [int]::MaxValue)][int]$MaxColumns = 0
+    )
+    $builder = [Text.StringBuilder]::new()
+    $columns = 0
+    for ($index = 0; $index -lt $Text.Length; $index++) {
+        $char = $Text[$index]
+        $piece = [string]$char
+        $code = [int]$char
+        $cost = 1
+        if ([char]::IsHighSurrogate($char) -and $index + 1 -lt $Text.Length) { $piece = $Text.Substring($index, 2); $cost = 2 }
+        elseif ([char]::IsControl($char)) { $piece = ' ' }
+        elseif ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($char) -eq 'NonSpacingMark') { $cost = 0 }
+        elseif (($code -ge 0x1100 -and $code -le 0x115F) -or ($code -ge 0x2E80 -and $code -le 0x303E) -or
+            ($code -ge 0x3041 -and $code -le 0x33FF) -or ($code -ge 0x3400 -and $code -le 0x4DBF) -or
+            ($code -ge 0x4E00 -and $code -le 0x9FFF) -or ($code -ge 0xA000 -and $code -le 0xA4CF) -or
+            ($code -ge 0xAC00 -and $code -le 0xD7A3) -or ($code -ge 0xF900 -and $code -le 0xFAFF) -or
+            ($code -ge 0xFE30 -and $code -le 0xFE4F) -or ($code -ge 0xFF00 -and $code -le 0xFF60) -or
+            ($code -ge 0xFFE0 -and $code -le 0xFFE6)) { $cost = 2 }
+        if ($MaxColumns -gt 0 -and $columns + $cost -gt $MaxColumns) { break }
+        [void]$builder.Append($piece)
+        $columns += $cost
+        if ($piece.Length -eq 2) { $index++ }
+    }
+    return @{ Text = $builder.ToString(); Columns = $columns }
+}
+
+function Get-YurunaWaitProgressWidth {
+<#
+.SYNOPSIS
+    The console window's width in columns, or 0 when no window answers.
+#>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param()
+    try { return [int][Console]::WindowWidth }
+    catch {
+        Write-Verbose "Get-YurunaWaitProgressWidth: $($_.Exception.Message)"
+        return 0
+    }
 }
 
 function Test-TcpEndpointOpen {

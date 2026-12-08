@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<SoftwareIdentity xmlns="http://standards.iso.org/iso/19770/-2/2015/schema.xsd" xmlns:sbom="urn:yuruna:sbom:1" name="yuruna-hosts" tagId="urn:uuid:eb8a9126-a3d7-5889-bdca-7d800d5cd322" version="2026.11.23" versionScheme="alphanumeric" tagVersion="0" corpus="true">
+<SoftwareIdentity xmlns="http://standards.iso.org/iso/19770/-2/2015/schema.xsd" xmlns:sbom="urn:yuruna:sbom:1" name="yuruna-hosts" tagId="urn:uuid:c7611dec-082e-5b2d-9ef9-40bb6dd9029a" version="2026.12.07" versionScheme="alphanumeric" tagVersion="0" corpus="true">
   <Entity name="Alisson Sol et al." regid="yuruna.com" role="tagCreator" />
   <Meta sbom:generator="tools/Sync-Sbom.py" sbom:scope="hosts" sbom:inventory-kind="declared-source" />
   <Link rel="requires" href="swid/hosts-71d8a121f927884b22c4.swidtag" />
@@ -89,6 +89,7 @@
   <Link rel="requires" href="swid/hosts-21caed0f5f09538e99b9.swidtag" />
   <Link rel="requires" href="swid/hosts-623a79724605de2ddce8.swidtag" />
   <Link rel="requires" href="swid/hosts-4b6149e6e24e861c30be.swidtag" />
+  <Link rel="requires" href="swid/hosts-bdb337ff1afe1dcaf9d8.swidtag" />
   <Link rel="requires" href="swid/hosts-f66aece12acf506469ab.swidtag" />
   <Link rel="requires" href="swid/hosts-df85c12ef0ff8a9cbf5e.swidtag" />
   <Link rel="requires" href="swid/hosts-dede3d560b781942e602.swidtag" />

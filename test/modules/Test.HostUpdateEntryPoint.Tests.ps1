@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e90f6c-0b72-4240-a71f-926777e3e0da
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,6 +45,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.SingleFlightLock.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.CriticalRecord.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.HostOperationJournal.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $here 'Test.SingleInstance.psm1') -Global -DisableNameChecking
     $script:Entry = Join-Path $script:RepoRoot 'test/lab/Invoke-HostUpdate.ps1'
     $script:Pwsh = (Get-Process -Id $PID).Path
     $script:UserName = [Environment]::UserName
@@ -351,11 +352,10 @@ exit 1
 
     function Test-TestEnableDecoyAlive {
         param([Parameter(Mandatory)]$Decoy)
-        $cmdline = "/proc/$($Decoy.Pid)/cmdline"
-        if (-not [IO.File]::Exists($cmdline)) { return $false }
-        try { $text = [IO.File]::ReadAllText($cmdline) } catch { return $false }
-        # A pid the system gave to another process, or a zombie, is not it.
-        $text.Contains($Decoy.Script)
+        # The script path distinguishes the decoy from a recycled PID.
+        $table = Get-YurunaProcessTable -ProcessId $Decoy.Pid
+        $row = $table.Rows | Where-Object Pid -eq $Decoy.Pid | Select-Object -First 1
+        return [bool]($table.Complete -and $row -and ([string]$row.CommandLine).Contains($Decoy.Script))
     }
 
     function Stop-TestEnableDecoy {
@@ -708,9 +708,8 @@ foreach (`$m in @(Get-Module | Where-Object { `$_.Name -like 'Test.*' })) { 'MOD
     }
 
     # The host type comes from the update's row, so these run the macOS
-    # release on any host. The process table and the process ends are
-    # stand-ins, so no process of this host is ever read or signaled, and
-    # sudo is a stand-in.
+    # release on either POSIX host. The release gets a stand-in process table,
+    # process stop calls, and sudo. The suite reads the decoy's own identity.
     It 'on macOS ends the update''s installer, then removes the rule with the one rm the entry allows, before it opens the gate' {
         $fixture = New-EntryEnvironment
         $sudo = New-TestMacSudoStub -Fixture $fixture

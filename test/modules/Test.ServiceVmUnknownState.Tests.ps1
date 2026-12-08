@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42117e6a-8e6c-4f6c-9d1a-2b8f9a0c7d3e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -117,17 +117,24 @@ BeforeAll {
         [pscustomobject]@{ StateRoot = $root; RuntimeDir = $runtime }
     }
 
-    function Test-LoopbackAddressReachable {
-        # Linux and Windows answer for all of 127.0.0.0/8; macOS configures only
-        # 127.0.0.1 on lo0, so a guest address such as 127.0.0.2 never connects.
-        param([Parameter(Mandatory)][string]$Address)
-        $listener = New-YurunaTestTcpListener -AnyAddress
+    function New-ServiceVmEndpointFixture {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Starts isolated loopback listeners that the caller stops.')]
+        [CmdletBinding()]
+        param()
+        # macOS configures only 127.0.0.1 on its IPv4 loopback. Use its IPv6
+        # loopback so the guest address is distinct from the advertisement.
+        $guestAddress = if ($IsMacOS) { [Net.IPAddress]::IPv6Loopback } else { [Net.IPAddress]::Parse('127.0.0.2') }
+        $guest = New-YurunaTestTcpListener -Address $guestAddress -NoStart
+        $forwarder = New-YurunaTestTcpListener
         try {
-            $client = [System.Net.Sockets.TcpClient]::new()
-            try { return ($client.ConnectAsync($Address, ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port).Wait(2000) -and $client.Connected) }
-            catch { return $false }
-            finally { $client.Dispose() }
-        } finally { $listener.Stop() }
+            $guest.Start()
+        } catch {
+            $guest.Stop()
+            $forwarder.Stop()
+            throw
+        }
+        return [pscustomobject]@{ Guest = $guest; GuestAddress = $guestAddress.ToString(); Forwarder = $forwarder }
     }
 }
 
@@ -352,6 +359,32 @@ Describe 'Restore-YurunaServiceVM -- unknown state never authorizes a start' {
         $script:Fake.StartCalls | Should -Be @('custom-stash-7')
     }
 
+    It 'resumes the recorded Syzygy VM after a reboot while leaving the legacy guest stopped' {
+        $vmName = 'yuruna-stash-42'
+        $start = Enter-YurunaServiceOperation -Key 'stash' -VMName $vmName -Operation Start -Script 'fixture' -StateRoot $script:Env.StateRoot -Confirm:$false
+        $null = Exit-YurunaServiceOperation -Context $start -Result confirmed -FinalState 'running' -Confirm:$false
+        $script:Fake.State[$vmName] = 'stopped'
+        $script:Fake.State['yuruna-stash-service'] = 'stopped'
+        $r = @(Restore-YurunaServiceVM -Key 'stash' -HealthTimeoutSeconds 0 -StateRoot $script:Env.StateRoot -RuntimeDir $script:Env.RuntimeDir `
+                -ClockTicks $script:Time.Clock -SleepMilliseconds $script:Time.Sleep -Confirm:$false)
+        $r.Count | Should -Be 1
+        $r[0].Outcome | Should -Be 'started'
+        $r[0].VMName | Should -Be $vmName
+        $script:Fake.StartCalls | Should -Be @($vmName)
+        $script:Fake.State['yuruna-stash-service'] | Should -Be 'stopped'
+    }
+
+    It 'does not start a legacy VM when a new Syzygy identity was recorded after the restore snapshot' {
+        $snapshot = Read-YurunaServiceCensus -StateRoot $script:Env.StateRoot
+        $start = Enter-YurunaServiceOperation -Key 'stash' -VMName 'yuruna-stash-42' -Operation Start -Script 'fixture' -StateRoot $script:Env.StateRoot -Confirm:$false
+        $null = Exit-YurunaServiceOperation -Context $start -Result confirmed -FinalState 'running' -Confirm:$false
+        $script:Fake.State['yuruna-stash-service'] = 'stopped'
+        $r = @(Restore-YurunaServiceVM -Key 'stash' -Census $snapshot -HealthTimeoutSeconds 0 -StateRoot $script:Env.StateRoot `
+                -RuntimeDir $script:Env.RuntimeDir -Confirm:$false)
+        $r[0].Outcome | Should -Be 'state-unknown'
+        $script:Fake.StartCalls | Should -HaveCount 0
+    }
+
     It 'accepts identity rows read back from JSON as hashtables' {
         $json = ConvertTo-Json -InputObject @(@{ Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = 80; HostingMode = 'vm' }) -Depth 5
         $rows = @(ConvertFrom-Json -InputObject $json -AsHashtable)
@@ -547,25 +580,22 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'flags a stale advertisement even while the old forwarder still accepts connections' {
-        if (-not (Test-LoopbackAddressReachable -Address '127.0.0.2')) { Set-ItResult -Skipped -Because 'this host does not answer 127.0.0.2 (macOS configures only 127.0.0.1 on lo0)'; return }
-        $port = Get-YurunaTestFreePort
-        $listener = New-YurunaTestTcpListener -Port $port -AnyAddress
+        $endpoint = New-ServiceVmEndpointFixture
+        $port = $endpoint.Forwarder.LocalEndpoint.Port
         try {
-            # The guest re-leased to 127.0.0.2; the advertised endpoint is a
-            # host forwarder still pointing at the old 127.0.0.3. The forwarder
-            # port accepts (the listener answers every loopback address), which
-            # is exactly what must not be read as proof.
+            # The guest has a new address. The advertised forwarder still
+            # points at the old address and accepts connections on its own port.
             $identity = @([pscustomobject]@{
-                    Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = $port; HostingMode = 'vm'
+                    Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = $endpoint.Guest.LocalEndpoint.Port; HostingMode = 'vm'
                     Advertised = [pscustomobject]@{ Address = '127.0.0.1'; Port = $port; Url = "http://127.0.0.1:$port"; Origin = 'marker' }
                     Forwarders = @([pscustomobject]@{ HostPort = $port; TargetAddress = '127.0.0.3'; TargetPort = 80; OwnerPid = 1; OwnerVerified = $true; Origin = 'forwarder-pidfile' })
                     ForwardersCaptured = $true
                 })
             $script:Fake.State['yuruna-stash-service'] = 'running'
-            $script:Fake.Ip['yuruna-stash-service'] = '127.0.0.2'
+            $script:Fake.Ip['yuruna-stash-service'] = $endpoint.GuestAddress
             $r = @(Restore-YurunaServiceVM -Identity $identity -ObserveOnly -HealthTimeoutSeconds 10 -StateRoot $script:Env.StateRoot `
                     -RuntimeDir $script:Env.RuntimeDir -ClockTicks $script:Time.Clock -SleepMilliseconds $script:Time.Sleep -Confirm:$false)
-        } finally { $listener.Stop() }
+        } finally { $endpoint.Guest.Stop(); $endpoint.Forwarder.Stop() }
         $r[0].Healthy | Should -BeTrue
         $r[0].ConsumerEndpointState | Should -Be 'stale-advertisement'
         $r[0].Obligation | Should -Be 'endpoint-repoint-required'
@@ -573,24 +603,23 @@ Describe 'Restore-YurunaServiceVM -ObserveOnly -- never starts anything' {
     }
 
     It 'leaves a forwarder it cannot tie to an owner unchecked, never stale' {
-        if (-not (Test-LoopbackAddressReachable -Address '127.0.0.2')) { Set-ItResult -Skipped -Because 'this host does not answer 127.0.0.2 (macOS configures only 127.0.0.1 on lo0)'; return }
-        $port = Get-YurunaTestFreePort
-        $listener = New-YurunaTestTcpListener -Port $port -AnyAddress
+        $endpoint = New-ServiceVmEndpointFixture
+        $port = $endpoint.Forwarder.LocalEndpoint.Port
         try {
             # The advertised endpoint is this host's own, the forwarder table
             # was captured, and the forwarder on that port has an owner nobody
             # could verify: it may be the very one that reaches the guest.
             $identity = @([pscustomobject]@{
-                    Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = $port; HostingMode = 'vm'
+                    Key = 'stash'; VMName = 'yuruna-stash-service'; DisplayName = 'Stash service'; HealthPort = $endpoint.Guest.LocalEndpoint.Port; HostingMode = 'vm'
                     Advertised = [pscustomobject]@{ Address = '127.0.0.1'; Port = $port; Url = "http://127.0.0.1:$port"; Origin = 'marker' }
-                    Forwarders = @([pscustomobject]@{ HostPort = $port; TargetAddress = '127.0.0.2'; TargetPort = 80; OwnerPid = 1; OwnerVerified = $false; Origin = 'forwarder-pidfile' })
+                    Forwarders = @([pscustomobject]@{ HostPort = $port; TargetAddress = $endpoint.GuestAddress; TargetPort = $endpoint.Guest.LocalEndpoint.Port; OwnerPid = 1; OwnerVerified = $false; Origin = 'forwarder-pidfile' })
                     ForwardersCaptured = $true
                 })
             $script:Fake.State['yuruna-stash-service'] = 'running'
-            $script:Fake.Ip['yuruna-stash-service'] = '127.0.0.2'
+            $script:Fake.Ip['yuruna-stash-service'] = $endpoint.GuestAddress
             $r = @(Restore-YurunaServiceVM -Identity $identity -ObserveOnly -HealthTimeoutSeconds 10 -StateRoot $script:Env.StateRoot `
                     -RuntimeDir $script:Env.RuntimeDir -ClockTicks $script:Time.Clock -SleepMilliseconds $script:Time.Sleep -Confirm:$false)
-        } finally { $listener.Stop() }
+        } finally { $endpoint.Guest.Stop(); $endpoint.Forwarder.Stop() }
         $r[0].Healthy | Should -BeTrue
         $r[0].ConsumerEndpointState | Should -Be 'not-checked'
         $r[0].Obligation | Should -Be 'endpoint-unverified'

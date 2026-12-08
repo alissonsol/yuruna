@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42fcd8c5-0a6a-4e17-b89b-9c4d030faa8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -801,6 +801,29 @@ function Select-YurunaRoutableAddress {
     return $null
 }
 
+function Get-YurunaGitInstallRoot {
+    <#
+    .SYNOPSIS
+        The install root of Git for Windows, from the path of its git.exe.
+    .DESCRIPTION
+        Git for Windows puts git.exe on PATH from <root>\cmd, and carries
+        bin\git.exe and mingw64\bin\git.exe too. Its bundled tools
+        (usr\bin\openssl.exe, bin\bash.exe) are found under that root whether
+        Git was installed for the machine (Program Files) or for one account
+        (%LOCALAPPDATA%\Programs\Git). Either separator is accepted, so the
+        answer does not depend on the platform the code runs on.
+    .PARAMETER GitPath
+        The resolved path of git.exe.
+    .OUTPUTS
+        [string] the root, or $null when the path is not one of those three.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyString()][string]$GitPath)
+    if ("$GitPath" -match '\A(?<root>.+?)[\\/](?:cmd|bin|mingw64[\\/]bin)[\\/]git(?:\.exe)?\z') { return $Matches['root'] }
+    return $null
+}
+
 function ConvertTo-Sha512CryptHash {
 <#
 .SYNOPSIS
@@ -860,6 +883,10 @@ function ConvertTo-Sha512CryptHash {
         $candidates += $OpenSslPath
     } else {
         if ($IsWindows) {
+            # Git installed for one account lives under its profile, not under
+            # Program Files: the copy beside the git.exe on PATH comes first.
+            $gitRoot = Get-YurunaGitInstallRoot -GitPath (Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+            if ($gitRoot) { $candidates += @("$gitRoot\usr\bin\openssl.exe", "$gitRoot\mingw64\bin\openssl.exe") }
             $candidates += @(
                 "$env:ProgramFiles\Git\usr\bin\openssl.exe",
                 "$env:ProgramFiles\Git\mingw64\bin\openssl.exe",
@@ -1666,8 +1693,8 @@ function Select-DhcpLeaseIpAddress {
 
     2. Several blocks can carry the same name: the live guest plus stale
        leases from deleted predecessors that reused the name. The lease's
-       hw_address is a DHCP DUID rather than the bundle's link MAC, so it
-       cannot disambiguate. The live guest keeps RENEWING while a dead one's
+       hw_address can be a DHCP DUID, so name-only lookups cannot rely on
+       it. The live guest keeps RENEWING while a dead one's
        lease only ages, so the largest `lease=` expiry is the live one. A
        block with no parseable `lease=` cannot prove it is renewing and is
        skipped outright rather than allowed to displace one that can.
@@ -1685,6 +1712,9 @@ function Select-DhcpLeaseIpAddress {
 .PARAMETER OnLinkVerdict
     Scriptblock taking one IPv4 string and returning 'onlink' | 'offlink' |
     'unknown'. Defaults to Get-Ipv4OnLinkVerdict against the live host.
+.PARAMETER CurrentEthernetMac
+    Require an unexpired lease whose type-1 hardware address matches this
+    colon-separated Ethernet MAC. DHCP DUIDs do not qualify.
 .OUTPUTS
     [string] the selected IPv4, or $null when no name yields one.
 #>
@@ -1693,7 +1723,8 @@ function Select-DhcpLeaseIpAddress {
     param(
         [Parameter(Mandatory)][AllowEmptyString()][AllowNull()][string]$LeaseText,
         [Parameter(Mandatory)][string[]]$Name,
-        [scriptblock]$OnLinkVerdict
+        [scriptblock]$OnLinkVerdict,
+        [ValidatePattern('^(?:[0-9a-f]{1,2}:){5}[0-9a-f]{1,2}$')][string]$CurrentEthernetMac
     )
     if ([string]::IsNullOrWhiteSpace($LeaseText)) { return $null }
     if (-not $OnLinkVerdict) {
@@ -1703,6 +1734,8 @@ function Select-DhcpLeaseIpAddress {
         $OnLinkVerdict = { param($ip) Get-Ipv4OnLinkVerdict -IpAddress $ip -Subnet $subnetTable }.GetNewClosure()
     }
     $blocks = [regex]::Matches($LeaseText, '\{[^}]*\}')
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $macNeedle = $CurrentEthernetMac -replace '\b0([0-9a-f])', '$1'
     foreach ($candidateName in $Name) {
         if ([string]::IsNullOrWhiteSpace($candidateName)) { continue }
         # Compile the name pattern once per name; building it inside the
@@ -1718,6 +1751,9 @@ function Select-DhcpLeaseIpAddress {
             if (-not (Test-Ipv4Address $ip)) { continue }
             if ($text -notmatch "(?m)^\s*lease=0x([0-9a-fA-F]+)\s*$") { continue }
             $leaseVal = [Convert]::ToInt64($Matches[1], 16)
+            if ($CurrentEthernetMac -and ($leaseVal -le $now -or
+                $text -notmatch '(?m)^\s*hw_address=1,((?:[0-9a-f]{1,2}:){5}[0-9a-f]{1,2})\s*$' -or
+                ($Matches[1] -replace '\b0([0-9a-f])', '$1') -ne $macNeedle)) { continue }
             if ((& $OnLinkVerdict $ip) -eq 'offlink') {
                 Write-Debug "Select-DhcpLeaseIpAddress: rejecting lease $ip for '$candidateName' -- not on any live host interface subnet, so it is unreachable except by the default route."
                 continue
@@ -2375,8 +2411,7 @@ function Get-HostPhysicalMemoryMb {
 function Get-YurunaServiceVmName {
 <#
 .SYNOPSIS
-    The VM names that host this framework's SERVICES, as opposed to the guests a
-    cycle creates and destroys.
+    The default VM names for the four managed service roles.
 .DESCRIPTION
     Concurrency guards exist to keep leftover TEST guests from competing with a
     cycle. These four are the opposite kind of VM: the cycle consumes them. The
@@ -2390,8 +2425,9 @@ function Get-YurunaServiceVmName {
     There is one definition because there is more than one guard, and a name
     present in one list and missing from the other produces the worst outcome of
     the two: a service stopped by the first guard, then a refusal from the second
-    because it is somehow still running. Callers that let an operator rename a
-    service VM pass the new name explicitly.
+    because it is somehow still running. Syzygy derives names from the host
+    address; guards also recognize these through Test-YurunaSyzygyServiceVmName.
+    Callers that let an operator rename a service VM pass the new name explicitly.
 .OUTPUTS
     System.String[]
 #>
@@ -2399,6 +2435,20 @@ function Get-YurunaServiceVmName {
     [OutputType([string[]])]
     param()
     return [string[]]@('yuruna-caching-proxy-service', 'yuruna-stash-service', 'yuruna-pool-control-service', 'yuruna-download-agent-service')
+}
+
+function Test-YurunaSyzygyServiceVmName {
+<#
+.SYNOPSIS
+    Test whether a name follows the Syzygy service VM naming convention.
+.DESCRIPTION
+    The suffix is a decimal IPv4 octet or the final hexadecimal group of an
+    IPv6 address. Recognize these names even if the host's address has changed.
+#>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowEmptyString()][string]$VMName)
+    return $VMName -cmatch '\Ayuruna-(?:caching-proxy|stash|pool-control|download-agent)-[0-9a-f]{1,4}\z'
 }
 
 function Select-NameByPrefix {
@@ -2460,13 +2510,105 @@ function Initialize-BoundedNativeCleanup {
     # even when tree enumeration or a redirected stream's disposal stalls.
     Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 namespace Yuruna {
     public static class NativeCleanup {
         sealed class KillAttempt {
             public long RequestedTicks;
+        }
+        // The same numbers on every Linux architecture PowerShell runs on.
+        const int SignalKill = 9;
+        const int SignalStop = 19;
+        const int NoSuchProcess = 3;
+        [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+        static extern int SendSignal(int processId, int signal);
+        // The parent of a process as its stat file names it, or -1 for a
+        // process that is gone or unreadable. The command name between the
+        // parentheses may itself hold spaces and parentheses, so the parent
+        // is located from the last ')'.
+        static int ReadLinuxParent(string processDirectory, byte[] buffer) {
+            int length;
+            try {
+                using (SafeFileHandle handle = File.OpenHandle(processDirectory + "/stat"))
+                    length = RandomAccess.Read(handle, buffer, 0);
+            }
+            catch (IOException) { return -1; }
+            catch (UnauthorizedAccessException) { return -1; }
+            int close = length > 0 ? Array.LastIndexOf(buffer, (byte)')', length - 1, length) : -1;
+            int index = close + 4;
+            if (close < 0 || index >= length) return -1;
+            int parent = 0;
+            for (; index < length && buffer[index] != (byte)' '; index++) {
+                int digit = buffer[index] - (byte)'0';
+                if (digit < 0 || digit > 9) return -1;
+                parent = parent * 10 + digit;
+            }
+            return parent;
+        }
+        static bool LinuxTreeHoldsCaller(int root, byte[] buffer) {
+            int id = Environment.ProcessId;
+            while (id > 0) {
+                if (id == root) return true;
+                id = ReadLinuxParent("/proc/" + id.ToString(CultureInfo.InvariantCulture), buffer);
+            }
+            return false;
+        }
+        static bool SignalLinux(int id, int signal, ref bool clean) {
+            if (SendSignal(id, signal) == 0) return true;
+            if (Marshal.GetLastPInvokeError() != NoSuchProcess) clean = false;
+            return false;
+        }
+        // Process.Kill(true) reads every process of the host together with
+        // every one of its threads, once to rule out the caller and again
+        // for each member of the tree, so on a host that carries thousands
+        // of threads the search alone can outlast the reserve a bounded
+        // command keeps for its kill. One stat file per process names the
+        // same children. The steps keep the runtime's order and its refusal
+        // of a tree that holds the caller: stop a process so it cannot start
+        // children unseen, list its children, kill it, go on with the
+        // children. Returns false when the tree could not be walked this
+        // way, after killing whatever the walk had stopped; clean reports
+        // whether every signal reached a process that was still there.
+        static bool TryKillLinuxTree(Process process, out bool clean) {
+            clean = true;
+            var stopped = new HashSet<int>();
+            try {
+                // A process seen to exit is never signaled: its id may
+                // already name another process.
+                if (process.HasExited) return true;
+                int root = process.Id;
+                var buffer = new byte[512];
+                if (LinuxTreeHoldsCaller(root, buffer)) { clean = false; return true; }
+                if (!SignalLinux(root, SignalStop, ref clean)) return true;
+                stopped.Add(root);
+                var level = new List<int> { root };
+                while (level.Count > 0) {
+                    var parents = new HashSet<int>(level);
+                    var children = new List<int>();
+                    foreach (string directory in Directory.EnumerateDirectories("/proc")) {
+                        int id;
+                        if (!int.TryParse(Path.GetFileName(directory), NumberStyles.None, CultureInfo.InvariantCulture, out id)) continue;
+                        if (!parents.Contains(ReadLinuxParent(directory, buffer))) continue;
+                        // Stopped before its parent dies, a child can neither
+                        // exit and orphan its own children nor start more.
+                        if (SignalLinux(id, SignalStop, ref clean)) { stopped.Add(id); children.Add(id); }
+                    }
+                    foreach (int id in level) { SignalLinux(id, SignalKill, ref clean); stopped.Remove(id); }
+                    level = children;
+                }
+                return true;
+            }
+            catch {
+                foreach (int id in stopped) SendSignal(id, SignalKill);
+                return false;
+            }
         }
         public static Task ObserveExit(Process process) {
             var source = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2497,6 +2639,9 @@ namespace Yuruna {
                         } else if (process.HasExited) { return true; }
                     }
                     Interlocked.Exchange(ref attempt.RequestedTicks, Stopwatch.GetTimestamp());
+                    bool clean;
+                    if (OperatingSystem.IsLinux() && TryKillLinuxTree(process, out clean))
+                        return clean || process.HasExited;
                     process.Kill(true);
                     return true;
                 }
@@ -2546,12 +2691,13 @@ function Invoke-BoundedNativeTreeKill {
     into a no-op and leave a timed-out child running past the cap its
     caller was promised.
 
-    Process.Kill($true) signals the child and every descendant it can still
-    enumerate. A descendant that already detached itself (a double fork
-    re-parents it to init) is not reached, and an application the tool asked
-    a window server or service manager to launch was never a descendant at
-    all, so a successful kill is not proof that everything the tool started
-    has stopped.
+    The kill signals the child and every descendant it can still enumerate.
+    On Linux the descendants are found from one stat file per process;
+    elsewhere Process.Kill($true) finds them. A descendant that already
+    detached itself (a double fork re-parents it to init) is not reached,
+    and an application the tool asked a window server or service manager to
+    launch was never a descendant at all, so a successful kill is not proof
+    that everything the tool started has stopped.
 .PARAMETER Process
     The started child process.
 .PARAMETER DeadlineTimestamp
@@ -2645,16 +2791,19 @@ function Invoke-BoundedNativeCommand {
     scheduling pause or output observer cannot postpone it. Cleanup delegates run independently
     of the caller, so a stalled runtime cleanup cannot extend the cap. The
     floor is sized for the kill itself:
-    Process.Kill($true) walks the whole process table to find descendants,
-    which takes well over 100 ms on an idle Linux host and longer under load,
-    and a reserve smaller than that reports a child it did kill as a failed
-    kill and returns after the cap. A descendant that escaped the kill (it
-    detached before the kill enumerated the tree) can hold both pipes open
-    for as long as it lives; the call still returns by the cap and reports
-    DrainTimedOut. The price is that a tool gets the cap minus the reserve to
-    run: 14 seconds of the default 15, half a second of a one-second cap.
+    finding the descendants means walking the whole process table, and a
+    reserve smaller than that walk reports a child it did kill as a failed
+    kill and returns after the cap. Process.Kill($true) reads every thread
+    of every process on the way, which takes well over 100 ms on an idle
+    host and grows with the host's thread count and load, so on Linux the
+    walk reads one stat file per process instead. A descendant that escaped
+    the kill (it detached before the kill enumerated the tree) can hold both
+    pipes open for as long as it lives; the call still returns by the cap and
+    reports DrainTimedOut. The price is that a tool gets the cap minus the
+    reserve to run: 14 seconds of the default 15, half a second of a
+    one-second cap.
 
-    Process.Kill($true) does not prove that every descendant, or an
+    A kill that succeeded does not prove that every descendant, or an
     application the tool launched through a window server, has stopped.
     Validate ownership and postconditions separately. A killed or timed-out
     mutation has an unknown outcome -- the tool may have acted before it was
@@ -2697,6 +2846,12 @@ function Invoke-BoundedNativeCommand {
     (stdout or stderr) while the child is running. Output past MaxCapturedChars
     is drained without calling the handler. Handler failures are recorded in
     OutputHandlerError while the process remains supervised.
+.PARAMETER IdleHandler
+    Optional fast callback, called with no arguments when a wait slice of up
+    to half a second ends with no output and the child still running, such as
+    to redraw a progress line whose clock must keep moving. Like the output
+    handler it runs on the caller's thread. A failure is recorded in
+    OutputHandlerError, and neither handler is called again.
 .PARAMETER MaxCapturedChars
     Per-stream cap on retained output. Defaults to 256K characters, generous
     for any diagnostic tool this wraps while keeping a runaway or malicious
@@ -2746,6 +2901,7 @@ function Invoke-BoundedNativeCommand {
         [hashtable]$Environment,
         [string]$WorkingDirectory,
         [scriptblock]$OutputHandler,
+        [scriptblock]$IdleHandler,
         [ValidateRange(4096, 67108864)][int]$MaxCapturedChars = 262144,
         [System.Text.Encoding]$StreamEncoding,
         [ValidateNotNull()][psobject]$Deadline,
@@ -2772,7 +2928,7 @@ function Invoke-BoundedNativeCommand {
     }
     # The reserve is carved out of the cap, never added to it: the kill, the
     # exit confirmation and the last drain must all fit before the cap. The
-    # 500 ms floor covers the process-table walk Kill($true) performs.
+    # 500 ms floor covers the process-table walk that finds the tree.
     $reserveMs = [long][Math]::Min(1000, [Math]::Max(500, [Math]::Floor($capMs / 10)))
     $execMs    = $capMs - $reserveMs
 
@@ -2894,7 +3050,12 @@ function Invoke-BoundedNativeCommand {
         $slice = [int][Math]::Min($sliceCap, $remaining)
         if ($slice -le 0) { break }
         $idx = [System.Threading.Tasks.Task]::WaitAny($pending.ToArray(), $slice)
-        if ($idx -lt 0) { continue }
+        if ($idx -lt 0) {
+            if ($IdleHandler -and -not $exited -and -not $killIssued -and -not $result.OutputHandlerError) {
+                try { & $IdleHandler | Out-Null } catch { $result.OutputHandlerError = $_.Exception.Message }
+            }
+            continue
+        }
         $finished = $pending[$idx]
         if ($finished -eq $exitTask -and -not $exited) {
             $exited = $true
@@ -3644,14 +3805,17 @@ function Get-YurunaCurrentOwnerId {
     lookup is never cached and never guessed: callers refuse on Resolved
     $false.
 .PARAMETER TimeoutSeconds
-    Cap for the `id` process.
+    Cap for the `id` process. The first native process a pwsh session
+    launches can take seconds on a loaded host, and a lookup that gives up
+    leaves every caller without a private root, so the cap is the bounded
+    call's own default for a merely busy host.
 .OUTPUTS
     [pscustomobject] @{ Resolved; OwnerId [string]; UserName; IsRoot; Elevated;
     PrimaryGroupId; PrimaryGroupName; Reason ok|lookup-failed }
 #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
-    param([ValidateRange(1, 60)][int]$TimeoutSeconds = 5)
+    param([ValidateRange(1, 60)][int]$TimeoutSeconds = 15)
     if ($script:YurunaCurrentOwnerCache) { return $script:YurunaCurrentOwnerCache }
     $record = [ordered]@{
         Resolved = $false; OwnerId = $null; UserName = $null; IsRoot = $false; Elevated = $false
@@ -3721,7 +3885,7 @@ function Get-YurunaPasswdHome {
     [OutputType([string])]
     param(
         [ValidateSet('linux', 'macos', 'windows')][string]$Platform,
-        [ValidateRange(1, 60)][int]$TimeoutSeconds = 5
+        [ValidateRange(1, 60)][int]$TimeoutSeconds = 15
     )
     if (-not $Platform) { $Platform = Get-YurunaPlatformName }
     if ($Platform -eq 'windows') {
@@ -5593,4 +5757,4 @@ function New-YurunaVirtualizationProbeRecord {
     }
 }
 
-Export-ModuleMember -Function New-YurunaVirtualizationProbeRecord, Save-YurunaHostProxyBackup, Read-YurunaHostProxyBackup, Remove-YurunaHostProxyBackup, ConvertFrom-YurunaPemCertificate, Test-Utf8TextByte, Test-YurunaServiceHealth, Invoke-YurunaTcpProbeSet, Get-YurunaProcessIdentityLiveness, Get-YurunaProcessStartUtc, Test-YurunaPidFileLockLive, Enter-YurunaPidFileLock, Exit-YurunaPidFileLock, Get-YurunaPlatformName, Format-YurunaVirtualizationProbeDiagnostic, New-YurunaVirtualizationStartAction, New-YurunaVirtualizationStartResult, New-YurunaTimestampedBackup, Get-HostProxyBackupPath, ConvertTo-ProxyHostPort, Get-PortMapStatePath, Test-IsAdministrator, Get-PwshApplicationPath, Get-SudoPwshArgumentList, Invoke-YurunaSudo, Test-YurunaSudoRefusal, Test-YurunaCanPrompt, Assert-YurunaPromptable, Get-CachingProxyServicePort, Get-CachingProxyMemoryProfile, Test-Ipv4Address, Test-Ipv6Address, Format-IpUrlHost, Test-IpAddress, Select-YurunaRoutableAddress, ConvertTo-Sha512CryptHash, ConvertTo-YurunaMacAddress, Get-YurunaHostMacSeed, Get-YurunaGuestMacAddress, Test-YurunaGuestMacMatchesName, Resolve-YurunaRenameMac, Register-YurunaRenameMac, ConvertTo-Ipv4UInt32, Get-HostIpv4Subnet, Get-Ipv4OnLinkVerdict, Get-PoolFacingIpv4Segment, Get-Ipv4PoolSegmentVerdict, Test-TcpConnectOutcome, Get-TcpOutcomeExplanation, Select-DhcpLeaseIpAddress, Select-StaleDhcpLeaseBlock, Remove-DhcpLeaseBlockText, Get-UtmGuestSeedHostname, ConvertTo-MemoryStartupBytes, Get-GuestBuilderMemoryMb, Get-ServiceVmMemoryMb, Select-SetupServiceVmKey, Get-ServiceVmMemoryVerdict, Get-HostPhysicalMemoryMb, Select-NameByPrefix, Get-YurunaServiceVmName, Invoke-BoundedNativeCommand, Get-BoundedNativeOutputLine, Test-BoundedNativeResultComplete, New-YurunaDeadline, New-YurunaDeadlineFromExpiry, Get-YurunaDeadlineRemainingMs, Test-YurunaDeadlineExpired, Get-YurunaDeadlineBoundedSeconds, Wait-YurunaDeadlineInterval, Get-YurunaIoFailureKind, Get-YurunaTempRoot, Get-YurunaRuntimeIpcEntry, Get-YurunaRuntimeIpcOwnerState, Test-YurunaProcessNameMatch, Remove-YurunaOrphanedRuntimeIpc, Test-YurunaPowerShellTranscriptFile, Remove-YurunaStaleTempEntry, Get-YurunaStaleTempPattern, Resolve-YurunaCanonicalPath, Get-YurunaPathDriveInfo, Get-YurunaPathOwnerId, Get-YurunaCurrentOwnerId, Get-YurunaPrivateStateRoot, Get-YurunaPrivateStatePath, Get-YurunaGuestChannelKey, Get-YurunaGuestChannelProof
+Export-ModuleMember -Function New-YurunaVirtualizationProbeRecord, Save-YurunaHostProxyBackup, Read-YurunaHostProxyBackup, Remove-YurunaHostProxyBackup, ConvertFrom-YurunaPemCertificate, Test-Utf8TextByte, Test-YurunaServiceHealth, Invoke-YurunaTcpProbeSet, Get-YurunaProcessIdentityLiveness, Get-YurunaProcessStartUtc, Test-YurunaPidFileLockLive, Enter-YurunaPidFileLock, Exit-YurunaPidFileLock, Get-YurunaPlatformName, Format-YurunaVirtualizationProbeDiagnostic, New-YurunaVirtualizationStartAction, New-YurunaVirtualizationStartResult, New-YurunaTimestampedBackup, Get-HostProxyBackupPath, ConvertTo-ProxyHostPort, Get-PortMapStatePath, Test-IsAdministrator, Get-PwshApplicationPath, Get-SudoPwshArgumentList, Invoke-YurunaSudo, Test-YurunaSudoRefusal, Test-YurunaCanPrompt, Assert-YurunaPromptable, Get-CachingProxyServicePort, Get-CachingProxyMemoryProfile, Test-Ipv4Address, Test-Ipv6Address, Format-IpUrlHost, Test-IpAddress, Select-YurunaRoutableAddress, ConvertTo-Sha512CryptHash, Get-YurunaGitInstallRoot, ConvertTo-YurunaMacAddress, Get-YurunaHostMacSeed, Get-YurunaGuestMacAddress, Test-YurunaGuestMacMatchesName, Resolve-YurunaRenameMac, Register-YurunaRenameMac, ConvertTo-Ipv4UInt32, Get-HostIpv4Subnet, Get-Ipv4OnLinkVerdict, Get-PoolFacingIpv4Segment, Get-Ipv4PoolSegmentVerdict, Test-TcpConnectOutcome, Get-TcpOutcomeExplanation, Select-DhcpLeaseIpAddress, Select-StaleDhcpLeaseBlock, Remove-DhcpLeaseBlockText, Get-UtmGuestSeedHostname, ConvertTo-MemoryStartupBytes, Get-GuestBuilderMemoryMb, Get-ServiceVmMemoryMb, Select-SetupServiceVmKey, Get-ServiceVmMemoryVerdict, Get-HostPhysicalMemoryMb, Select-NameByPrefix, Get-YurunaServiceVmName, Test-YurunaSyzygyServiceVmName, Invoke-BoundedNativeCommand, Get-BoundedNativeOutputLine, Test-BoundedNativeResultComplete, New-YurunaDeadline, New-YurunaDeadlineFromExpiry, Get-YurunaDeadlineRemainingMs, Test-YurunaDeadlineExpired, Get-YurunaDeadlineBoundedSeconds, Wait-YurunaDeadlineInterval, Get-YurunaIoFailureKind, Get-YurunaTempRoot, Get-YurunaRuntimeIpcEntry, Get-YurunaRuntimeIpcOwnerState, Test-YurunaProcessNameMatch, Remove-YurunaOrphanedRuntimeIpc, Test-YurunaPowerShellTranscriptFile, Remove-YurunaStaleTempEntry, Get-YurunaStaleTempPattern, Resolve-YurunaCanonicalPath, Get-YurunaPathDriveInfo, Get-YurunaPathOwnerId, Get-YurunaCurrentOwnerId, Get-YurunaPrivateStateRoot, Get-YurunaPrivateStatePath, Get-YurunaGuestChannelKey, Get-YurunaGuestChannelProof

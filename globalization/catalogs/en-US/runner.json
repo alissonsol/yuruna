@@ -7030,8 +7030,8 @@
       }
     },
     "runner.operator_26dda5a61641423a": {
-      "message": "poolStorage: no password available for '{networkUser}'; cannot mount the share.",
-      "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "No password is available for '{networkUser}'; the share cannot be mounted.",
+      "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1 (Connect-YurunaPoolStorage, for a pool or a stash account); preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "networkUser": {
@@ -7286,7 +7286,7 @@
       "lifecycle": "active"
     },
     "runner.operator_29205489a1013ab0": {
-      "message": "host.windows.hyper-v requires elevation. Re-run Start-TestRunner.ps1 as Administrator.",
+      "message": "host.windows.hyper-v requires elevation. Run this command again from a PowerShell window opened with Run as Administrator.",
       "description": "Whole Write-Error message in test/modules/Test.HostDetection.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -14724,7 +14724,7 @@
       "lifecycle": "active"
     },
     "runner.operator_6887723b4475d137": {
-      "message": "poolStorage: SMB operation exceeded {timeoutSeconds}s; abandoning (the redirector releases the orphaned call on its own timeout).",
+      "message": "SMB operation exceeded {timeoutSeconds}s; abandoning (the redirector releases the orphaned call on its own timeout).",
       "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -19674,7 +19674,7 @@
       "lifecycle": "tombstone"
     },
     "runner.operator_933b194d28de8e2c": {
-      "message": "poolStorage: {localPath} is mounted but not answering; releasing the dead mount before remounting.",
+      "message": "{localPath} is mounted but not answering; releasing the dead mount before remounting.",
       "description": "Whole Write-Information message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -20580,7 +20580,7 @@
       "lifecycle": "active"
     },
     "runner.operator_9b1a2ac24fe5a57d": {
-      "message": "poolStorage: could not release the dead mount at {localPath}; the remount below may fail with 'File exists' or 'device is busy'.",
+      "message": "Could not release the dead mount at {localPath}; the remount below may fail with 'File exists' or 'device is busy'.",
       "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -20665,8 +20665,8 @@
       }
     },
     "runner.operator_9b9e7a8e3088e064": {
-      "message": "poolStorage: {networkPath} mounted at {localPath} but is NOT writable by '{networkUser}': {error}. The mount is left in place; fix the share's permissions for that account.",
-      "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "{networkPath} is mounted at {localPath} but is not writable by '{networkUser}': {error}. The mount is left in place; fix the share's permissions for that account.",
+      "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1 (Connect-YurunaPoolStorage, for a pool or a stash share); preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "networkPath": {
@@ -27601,8 +27601,8 @@
       }
     },
     "runner.operator_db4097cfaa3c91f0": {
-      "message": "poolStorage: mounted {networkPath} at {localPath}",
-      "description": "Whole Write-Information message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Mounted {networkPath} at {localPath}",
+      "description": "Whole Write-Information message in test/modules/Test.PoolStorage.psm1 (Connect-YurunaPoolStorage, for a pool or a stash share; written to the verbose stream for a temporary mount); preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "networkPath": {
@@ -29050,8 +29050,8 @@
       "lifecycle": "active"
     },
     "runner.operator_e72d4f99a676e7f8": {
-      "message": "poolStorage: failed to mount {networkPath} at {localPath}: {message}",
-      "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Mounting {networkPath} at {localPath} failed: {message}",
+      "description": "Whole Write-Warning message in test/modules/Test.PoolStorage.psm1 (Connect-YurunaPoolStorage, for a pool or a stash share); preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "networkPath": {
@@ -33397,7 +33397,7 @@
     },
     "runner.config_port_firewall_unconfirmed": {
       "message": "The config service could not confirm that inbound TCP :{port} is open to service guests, which fetch their NAS credential there: {detail}",
-      "description": "Write-Warning in test/service/Start-ConfigService.ps1 when its launch could not confirm the host firewall admits the config service port. The detail is the firewall helper's own outcome: ufw absent, ufw unreadable, the allow refused, or an error inside the helper. Keep the placeholders unchanged.",
+      "description": "Write-Warning in test/service/Start-ConfigService.ps1 when its launch could not confirm the host firewall admits the config service port. On Linux the detail is the firewall helper's own outcome: ufw absent, ufw unreadable, the allow refused, or an error inside the helper. On Windows the detail is the quoted rule name 'Yuruna config service', a colon and the error of the Windows Defender Firewall cmdlet that could not create or enable that rule, for example 'Yuruna config service': Access is denied. Keep the placeholders unchanged.",
       "lifecycle": "active",
       "placeholders": {
         "port": {
@@ -37076,6 +37076,365 @@
           "type": "detail",
           "trust": "external",
           "example": "/home/user/git/yuruna/test/test.config.yml.bak"
+        }
+      }
+    },
+    "runner.pool_configuration_store_step_failed": {
+      "message": "Could not prepare the pool-configuration store '{path}': git {step} failed (exit {exitCode}). {detail}",
+      "description": "Whole thrown message in test/modules/Test.PoolAdmin.psm1 when a git step that creates, completes or reads a pool-configuration store fails; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "detail",
+          "trust": "external",
+          "example": "y:\\pool-configuration.git"
+        },
+        "step": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "config receive.updateServerInfo true"
+        },
+        "exitCode": {
+          "type": "integer",
+          "trust": "external",
+          "example": "128"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "fatal: not a git repository: 'y:\\pool-configuration.git'"
+        }
+      }
+    },
+    "runner.pool_configuration_store_unusable": {
+      "message": "The pool-configuration store ({configurationGitUrl}) exists but could not be prepared: {reason}",
+      "description": "Whole Write-Error message in test/pool/New-Pool.ps1 when the pool-configuration store already exists, half-created or unreadable by git, and could not be prepared; reason is the failed store step's own message; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "configurationGitUrl": {
+          "type": "detail",
+          "trust": "external",
+          "example": "y:\\pool-configuration.git"
+        },
+        "reason": {
+          "type": "detail",
+          "trust": "external",
+          "example": "Could not prepare the pool-configuration store 'y:\\pool-configuration.git': git show-ref failed (exit 128). fatal: not a git repository: 'y:\\pool-configuration.git'"
+        }
+      }
+    },
+    "runner.pool_configuration_store_git_timed_out": {
+      "message": "git did not finish within {seconds} seconds and was stopped; the share may be unresponsive.",
+      "description": "Reason returned by Get-PoolAdminGitReason in test/modules/Test.PoolAdmin.psm1 when a bounded git step on a pool-configuration store reached its time limit and was stopped; it fills the detail of that step's failure message; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "seconds": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 60
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_requested": {
+      "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}] (requested at {baseUrl}; that host keeps its previous file as test.config.yml.backup when it accepts the change)",
+      "description": "Whole Write-Information message in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust), printed for each pool host before the enrollment write is sent, so the previous key list stays on record whatever that host answers; previous and next are comma-separated key ids, and previous is empty for a host with no enrolled key; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "425197975bcdcca3c5e4dfdc315ed508"
+        },
+        "previous": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "0c400b5121d09e4c7ca1da47b533f740e9977fd4d2eaf345442295dc1ff216fe"
+        },
+        "next": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "0c400b5121d09e4c7ca1da47b533f740e9977fd4d2eaf345442295dc1ff216fe,da1392ba38800e26f1a94c81d5d79a94e6748af90eaf8607f29be49e9ce1384d"
+        },
+        "baseUrl": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "http://192.168.7.208:8080"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_enrolled": {
+      "message": "{hostId} proxy CA trust enrolled; CA sha256={caSha256}; signing key={keyId}; that host kept its previous file as test.config.yml.backup.",
+      "description": "Whole Write-Information message in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) after a pool host accepted the enrollment write and a re-read showed the key; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "427b7f1a9ebcc61ca9f35370ad5ad384"
+        },
+        "caSha256": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "9dfd80268d7a064470acb7a8d847bb41af5c82ba017720a84756057b572b1e35"
+        },
+        "keyId": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "da1392ba38800e26f1a94c81d5d79a94e6748af90eaf8607f29be49e9ce1384d"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_not_requested": {
+      "message": "{hostId}: no proxy CA trust change was requested at {baseUrl} ({detail}); that host's test.config.yml is unchanged.",
+      "description": "First sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a pool host that failed before any write was sent (invalid inventory row, failed read, or a configuration this builder cannot read); detail joins the stage token, HTTP status and control reason that apply, such as host-config-read; a next-step sentence may follow; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "42e5f36c22a9b470bf8ba00f74b89175"
+        },
+        "baseUrl": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "http://192.168.7.205:8080"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "host-config-read"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_refused": {
+      "message": "{hostId} refused the proxy CA trust change at {baseUrl} ({detail}); its test.config.yml is unchanged.",
+      "description": "First sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a pool host whose status service answered the enrollment write with an HTTP error, which it sends before its configuration file is replaced; detail joins the stage token, HTTP status and control reason, such as host-config-write; HTTP 403; control=proof-invalid; a next-step sentence follows; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "425197975bcdcca3c5e4dfdc315ed508"
+        },
+        "baseUrl": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "http://192.168.7.208:8080"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "host-config-write; HTTP 403; control=proof-invalid"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_unconfirmed": {
+      "message": "{hostId}: the proxy CA trust change requested at {baseUrl} is unconfirmed ({detail}); that host's test.config.yml may not hold the new key.",
+      "description": "First sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when the enrollment write got no HTTP answer, an answer without ok, or the re-read did not show the key; detail joins the stage token and HTTP status, such as host-config-verification; a next-step sentence follows; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "425197975bcdcca3c5e4dfdc315ed508"
+        },
+        "baseUrl": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "http://192.168.7.208:8080"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "host-config-verification"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_key_mismatch": {
+      "message": "That host does not hold this builder's internal authentication key. On that host run pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceStatusService, where <code> is the current Lab token on this proxy's Yuruna hosts dashboard.",
+      "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when the refusing host's /control/control-status tokenTag differs from this builder's, or its gate reported host-token-missing; <code> is a literal argument placeholder the operator replaces; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cacheHost": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "192.168.7.43"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_builder_key_refused": {
+      "message": "This builder's own internal authentication key was refused because it contains whitespace or a quote character, so this proxy holds no key the other hosts could enroll with. Store a clean copy of the lab's key in this builder's vault, then run the start that built this proxy again.",
+      "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when a host refused this builder's control proof and this builder's own internal authentication key contains whitespace or a quote character: the proxy build refuses such a key and bakes none, so the fix is on this builder, not on that host; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active"
+    },
+    "runner.proxy_ca_enrollment_identity_mismatch": {
+      "message": "That host's status service answers with host id {reportedHostId}, not {hostId}: the pool inventory row is out of date, or that service still holds an older identity. Restart it on that host with pwsh test/service/Start-StatusService.ps1 -Restart.",
+      "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when the refusing host's /control/control-status hostId is a well-formed id other than the inventory row's; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "reportedHostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "42e5f36c22a9b470bf8ba00f74b89175"
+        },
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "425197975bcdcca3c5e4dfdc315ed508"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_clock_skew": {
+      "message": "That host's clock reads {hostTime} while this builder's reads {builderTime}, too far apart for this builder's control proofs. Set the correct time on whichever of the two is wrong.",
+      "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when the refusing host's /control/control-status utcNow is outside the window a proof from this builder verifies in; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostTime": {
+          "type": "datetime",
+          "trust": "external",
+          "example": "2026-12-07T15:11:40Z"
+        },
+        "builderTime": {
+          "type": "datetime",
+          "trust": "internal",
+          "example": "2026-12-07T15:41:40Z"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_control_refused": {
+      "message": "This builder could not tell why that host refused its control proof. Check that the host's /control/control-status reply shows hostId {hostId}, the tokenTag this builder's own reply shows, and a utcNow close to this builder's clock; correct what differs, then restart that host's status service with pwsh test/service/Start-StatusService.ps1 -Restart.",
+      "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a control refusal the one /control/control-status read could not explain (no answer, an older listener, or nothing that differs); hostId, tokenTag and utcNow are reply field names; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "hostId": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "425197975bcdcca3c5e4dfdc315ed508"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_service_check": {
+      "message": "Check that its status service answers at that address (pwsh test/service/Start-StatusService.ps1 starts it there) and read test/status/runtime/server.err on that host for the reason.",
+      "description": "Step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a host that did not answer, answered with an HTTP error that is not a control refusal, or left the change unconfirmed; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active"
+    },
+    "runner.proxy_ca_enrollment_config_unreadable": {
+      "message": "That host's test.config.yml holds a repositories.mirror value this builder cannot read, such as a verification key that is malformed or shorter than 3072 bits. Correct it on that host.",
+      "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when a host's configuration was read but failed this builder's checks (stage host-config-check); preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active"
+    },
+    "runner.proxy_ca_enrollment_retry": {
+      "message": "Then, on this builder, run the start that built this proxy again: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab, and leave out -RepairPoolCaTrust:$false); it rebuilds the proxy and keeps the keys already enrolled.",
+      "description": "Closing sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust), after the step to take on the failed host; it names both start commands because install/setup.ps1 adopts a healthy proxy and does not repeat recovery, which a start with -RepairPoolCaTrust:$false also does; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active"
+    },
+    "runner.proxy_ca_recovery_counts": {
+      "message": "proxy CA recovery: {checked} checked, {enrolled} enrolled, {alreadyEnrolled} already enrolled, {otherProxy} using another proxy, {previewed} previewed, {failed} failed.",
+      "description": "Whole Write-Information message in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) closing the pool fan-out with one count per outcome; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "checked": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "3"
+        },
+        "enrolled": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "1"
+        },
+        "alreadyEnrolled": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "0"
+        },
+        "otherProxy": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "0"
+        },
+        "previewed": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "0"
+        },
+        "failed": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "2"
+        }
+      }
+    },
+    "runner.proxy_ca_enrollment_pending": {
+      "message": "The caching proxy is ready, but its CA signing key is not confirmed as enrolled on {count} of {total} pool hosts: {pending}. Existing CA pins stay in place; see the warning above for each of those hosts.",
+      "description": "Whole Write-Warning message in test/service/Start-CachingProxyServiceVM.ps1 after automatic recovery left pool hosts pending; pending lists 'hostId: stage (HTTP status; reason; cause)' items, each with only the facts that host's result holds; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "count": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "2"
+        },
+        "total": {
+          "type": "integer",
+          "trust": "internal",
+          "example": "3"
+        },
+        "pending": {
+          "type": "detail",
+          "trust": "external",
+          "example": "425197975bcdcca3c5e4dfdc315ed508: host-config-write (HTTP 403; proof-invalid; key-mismatch); 42e5f36c22a9b470bf8ba00f74b89175: host-config-write (HTTP 403; proof-invalid; key-mismatch)"
+        }
+      }
+    },
+    "runner.proxy_ca_recovery_stopped": {
+      "message": "The caching proxy '{vmName}' is running at {cacheIp}, but pool CA trust recovery stopped before it changed any pool host: {detail}. See https://yuruna.link/42f6b05f-0038 for that stop, then, on this builder, run pwsh test/lab/Start-Syzygy.ps1 again for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab).",
+      "description": "Exception message thrown by test/service/Start-CachingProxyServiceVM.ps1 when Repair-CachingProxyPoolCaTrust stops before touching any pool host while recovery is on; detail is that stop's own message, such as proxy-ca-repair-aggregator-unavailable: no hosts changed; it names both start commands because install/setup.ps1 adopts a healthy proxy and does not repeat recovery; preserve command names, paths, codes, URLs, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "vmName": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "yuruna-caching-proxy-159"
+        },
+        "cacheIp": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "192.168.7.43"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "proxy-ca-repair-aggregator-unavailable: no hosts changed"
+        }
+      }
+    },
+    "runner.port_netsh_queue_unrecognized": {
+      "message": "{command} lists :{port} without a 'Request queue name:' line, so no process ID was tied to the port; run {command} to see which process registered it.",
+      "description": "Whole diagnostic-detail message in test/modules/Test.PortOwner.psm1 (ConvertFrom-HttpServiceState), shown after 'Diagnostic:' in the status-service port banner when the netsh http show servicestate listing names the port but no line starts with the request-queue label the parser reads; preserve command names, paths, codes, and argument boundaries, and keep 'Request queue name:' in English, because it is the netsh label the parser looks for.",
+      "lifecycle": "active",
+      "placeholders": {
+        "command": {
+          "type": "token",
+          "trust": "internal",
+          "example": "netsh http show servicestate"
+        },
+        "port": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "8080"
+        }
+      }
+    },
+    "runner.port_netsh_label_unreadable": {
+      "message": "{command} prints this port's request queue under a label in the Windows display language that this check cannot read, so the holder was not identified or stopped; elevation does not change that. Run {command} to see which process registered the port.",
+      "description": "Whole recovery-guidance line in test/modules/Test.PortOwner.psm1 (Resolve-PortOrphan), shown in the status-service port banner when the netsh http show servicestate listing names the port but prints its request queue under a label this check cannot read, as on Windows with another display language; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "command": {
+          "type": "token",
+          "trust": "internal",
+          "example": "netsh http show servicestate"
         }
       }
     }

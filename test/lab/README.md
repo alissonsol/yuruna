@@ -38,9 +38,10 @@ stop and unregister the test VMs *and* sweep, use
 
 | Script | Purpose |
 |---|---|
-| `Start-Syzygy.ps1` | start the caching proxy, stash, pool control, and download agent service VMs in that order, with pseudo locales enabled; the caching proxy uses MAC address `42:42:42:42:42:42` |
-| `Stop-Syzygy.ps1` | run the service VM stop scripts in reverse order: download agent, pool control, stash, caching proxy |
-| `Update-Syzygy.ps1` | wait for a new commit on the upstream of the current branch, pull it, then run `Start-Syzygy.ps1`; it asks for the optional GitHub token and the sudo password before the wait, so the start needs nobody at the keyboard |
+| `Start-Syzygy.ps1` | start the caching proxy, stash, pool-control, and download-agent service VMs in that order, with pseudo locales enabled. The script checks storage first and prompts for missing values for local shares or an existing NAS. It tests the NAS account and password before storing them and asks for an IP address if this machine cannot resolve the NAS name. A run that cannot ask reports the missing values before building any VM. After startup, the pool VMs report their mounts over SSH and retry any missing mount. The stash daemon reports its mount over HTTP. A confirmed missing share fails the run with repair guidance. An older stash daemon without mount reporting produces a warning. The console shows prompts, outcomes, warnings, and failures. Use `-Verbose` for VM build and startup details. |
+| `Stop-Syzygy.ps1` | run the service VM stop scripts in reverse startup order, then stop the host config and status services and wait for the status service's host-address beacon to exit, so no process holds files in the checkout; a test runner on this host starts both services again at its next cycle |
+| `Remove-Syzygy.ps1` | offer to stop active Syzygy VMs and, with them, the host config and status services, then delete a LabFolder from its local storage or NAS parents after a separate confirmation |
+| `Update-Syzygy.ps1` | take sudo authorization on macOS and Linux, then review the lab settings, then wait for a new upstream commit and run `Start-Syzygy.ps1` unattended after pulling it |
 | `New-Lab.ps1` | create a lab: its storage layout, config and identity |
 | `New-LocalLabStorage.ps1` | publish this machine's own pool/stash SMB shares and the accounts scoped to them |
 | `Clear-LocalLabStorage.ps1` | withdraw those shares and accounts (leaves the data) |
@@ -69,6 +70,71 @@ directory from their own location, so an absolute invocation works from any
 working directory. Common parameters such as `-WhatIf` and `-Confirm` are
 passed to each service script.
 
+Run `pwsh test/lab/Remove-Syzygy.ps1` to remove a LabFolder. If the host has
+active Syzygy service VMs, the script first lists them and asks you to type
+`STOP` before running the shared Syzygy teardown. Teardown removes the listed
+service VMs and their files. Any other answer ends the run before the script
+asks about storage or mounts a share.
+
+The script then asks for the LabFolder. For local storage, it uses the saved
+storage parent. For a NAS, it asks for each parent, account, and password. It
+shows the full storage paths and asks you to type `DELETE`. It releases any
+configured host mounts for the selected trees, deletes the trees, and prunes
+their empty ancestors. The storage parents, nonempty ancestor folders, saved
+lab configuration, and credentials stay in place. For NAS storage, the next
+`Start-Syzygy.ps1` that keeps these settings recreates the removed LabFolder
+directories, empty. If a temporary NAS mount is still busy after a few retries,
+the script warns with the command that releases it instead of failing the
+removal.
+
+After checking storage, `Start-Syzygy.ps1` starts or reuses the host status
+service. It publishes the caching proxy builder's host ID even if the host
+has never run a test cycle, so worker setup can find it through the pool
+aggregator.
+
+Both launchers show the saved pool and stash shares and accounts, and the
+path to `vault.yml` when it contains the configured GitHub PAT. The
+30-second prompt keeps those settings on Enter, Y, or timeout. Enter N to
+redefine the shares, accounts, passwords and PAT. Enter at the PAT prompt
+keeps the stored token. An unattended start reuses complete settings
+immediately.
+
+On Linux and macOS, an attended start requests sudo before the settings
+review. When changing a lab's storage folder, the previous local mounts stay
+in place until the new shares are verified. If releasing a previous mount
+reports that it is busy, close any file manager window or other process using
+that mount and run the start again. The script does not force an unmount while
+files may still be open.
+
+Use the **Lab dashboard** URL on the last line of `Start-Syzygy.ps1` output for
+the lab index. The line is green on a clean run and yellow when startup
+reports a warning or error.
+On a Hyper-V External vSwitch, the index runs on the caching proxy VM's own
+LAN address. With host forwarding, use the forwarded address. The host status
+page runs on the physical host's address, on port 8080 by default.
+
+`Start-Syzygy.ps1` names the VMs and their guest hostnames `yuruna-caching-proxy-N`,
+`yuruna-stash-N`, `yuruna-pool-control-N`, and `yuruna-download-agent-N`. `N` is
+the last octet of the host's LAN IPv4 address. On an IPv6-only host it is the
+last hextet in lowercase hexadecimal without leading zeros. The guests get
+their own addresses by DHCP. Start retires a previous suffixed deployment if
+the address suffix changes. Stop prefers the names of active local Syzygy VMs and falls back to the recorded names. Stop any deployment
+with the old `-service` names before the first start with the new naming scheme.
+
+Before pool-control starts, `Start-Syzygy.ps1` creates the Syzygy's pool when it
+is missing. Its name is `syzygy-<host type>-N` with the same `N`, for example
+`syzygy-macos-159`. Pool-control reports it to joining workers as the pool to
+join. A `default` pool from an older lab is left as it is.
+
+The service pages show their VM name: the caching proxy page heading reads
+`Caching proxy service - yuruna-caching-proxy-N`, and the stash, pool-control
+and download-agent headers read `Yuruna Stash: yuruna-stash-N` and so on.
+
+`Start-Syzygy.ps1` defaults the caching proxy guest MAC address
+to `42:42:42:42:42:42` on Ubuntu KVM, `42:42:42:42:42:43` on Windows Hyper-V,
+and `42:42:42:42:42:44` on macOS UTM. Pass `-MacAddress` to override the
+default for that run.
+
 A caching-proxy rebuild enrolls its verified signing key on discovered pool
 hosts through authenticated host control. To repair existing hosts through the
 same lab entry point, run `pwsh test/lab/Start-Syzygy.ps1`.
@@ -79,10 +145,9 @@ signed rotation verifies.
 
 To restart the services when the next commit lands, run
 `pwsh test/lab/Update-Syzygy.ps1` and answer its questions; `-IntervalSeconds`
-sets how often it checks (default 5). Everything `Start-Syzygy.ps1` would ask
-at its start is asked first: the optional GitHub token, and the sudo password
-on macOS and Linux, which is then kept valid for the length of the wait. On
-Windows it needs an elevated session, as the start does. The start then runs in
+sets how often it checks (default 5). The settings review and any first-time
+setup happen before the wait. On macOS and Linux, sudo authorization is kept
+valid for the length of the wait. On Windows, use an elevated session. The start then runs in
 a new PowerShell process with `YURUNA_NONINTERACTIVE=1`, so it loads the pulled
 code and asks nothing. A fetch or pull that fails ends the script without
 starting anything; its exit code is otherwise the one `Start-Syzygy.ps1`
@@ -103,6 +168,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../../README.md)

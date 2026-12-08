@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42baeedc-3176-482c-b82b-04bd087fb651
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -295,6 +295,168 @@ Describe 'The UTM state record and inventory tell failure from absence' {
         Assert-Equal $Listed $inventory.Listed
         Assert-StringEqual $Reason $inventory.Reason
         Assert-Equal 0 @(Get-RunningVmName).Count -Because 'the wrapper still emits nothing in either case'
+    }
+}
+
+Describe 'UTM service network selection' {
+    It 'returns <Expected> on the selected uplink with mode override <Override>' -TestCases @(
+        @{ Override = 'bridged'; Wifi = $true; Expected = 'Bridged' }
+        @{ Override = 'shared'; Wifi = $false; Expected = 'Shared' }
+        @{ Override = $null; Wifi = $true; Expected = 'Shared' }
+        @{ Override = $null; Wifi = $false; Expected = 'Bridged' }
+    ) {
+        param($Override, $Wifi, $Expected)
+        $usesWifi = [bool]$Wifi
+        Mock -CommandName Test-MacUplinkNotBridgeable -ModuleName Yuruna.Host -MockWith { $usesWifi }.GetNewClosure()
+        $previous = Save-YurunaTestEnvironment -Name 'YURUNA_UTM_SERVICE_NETWORK_MODE'
+        try {
+            $env:YURUNA_UTM_SERVICE_NETWORK_MODE = $Override
+            Resolve-UtmNetworkMode | Should -BeExactly $Expected
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $previous
+        }
+    }
+}
+
+Describe 'UTM service readiness address evidence' {
+    BeforeEach {
+        $script:ProbePlist = Join-Path $TestDrive 'config.plist'
+        [IO.File]::WriteAllText($script:ProbePlist, @"
+<plist version="1.0">
+<dict><key>Network</key><array>
+<dict><key>MacAddress</key><string>$script:GuestMac</string><key>Mode</key><string>Shared</string></dict>
+</array></dict>
+</plist>
+"@)
+        Mock -CommandName Invoke-UtmHostTool -ModuleName Yuruna.Host -ParameterFilter { $Tool -eq 'arp' } -MockWith {
+            @{ Started = $true; TimedOut = $false; ExitCode = 0; StdOut = $script:ProbeArpLine }
+        }
+    }
+
+    It 'retries Squid on the guest agent LAN address even when Wi-Fi uses the host MAC' {
+        Mock -CommandName Resolve-UtmctlExecutable -ModuleName Yuruna.Host -MockWith { @{ Source = 'path'; Path = 'fixture-utmctl' } }
+        Mock -CommandName Invoke-UtmctlProbe -ModuleName Yuruna.Host -MockWith {
+            @{ Started = $true; TimedOut = $false; ExitCode = 0; StdOut = "fe80::1`n192.168.64.4`n192.168.7.102`n192.168.7.160" }
+        }
+        $script:ProbeArpLine = '? (192.168.7.160) at 2:90:0:0:0:1 on en0'
+        $attempt = @{ Count = 0 }
+        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith {
+            $attempt.Count++
+            if ($attempt.Count -eq 1) { return @{ Outcome = 'refused'; Reachable = $false } }
+            return @{ Outcome = 'reachable'; Reachable = $true }
+        }.GetNewClosure()
+        $evidence = $null
+        $address = Resolve-UtmGuestIpByMac -PlistPath $script:ProbePlist -SubnetPrefix '192.168.7.' -HostIp '192.168.7.102' `
+            -GuestAgentVmName 'yuruna-caching-proxy-102' -ProbePort 3128 -PollSeconds 0 -MaxAttempt 2 -ProbeEvidence ([ref]$evidence)
+        Assert-StringEqual '192.168.7.160' $address
+        Assert-StringEqual 'guest-agent' $evidence.Source
+        Should -Invoke -CommandName Invoke-UtmctlProbe -ModuleName Yuruna.Host -Times 2 -Exactly -ParameterFilter {
+            ($Arguments -join ' ') -eq 'ip-address yuruna-caching-proxy-102' -and $TimeoutSeconds -eq 5 -and $Deadline
+        }
+        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 2 -Exactly -ParameterFilter {
+            $IpAddress -eq '192.168.7.160' -and $Port -eq 3128
+        }
+    }
+
+    It 'uses the bundle MAC in ARP when the guest agent has no address on the LAN' {
+        Mock -CommandName Resolve-UtmctlExecutable -ModuleName Yuruna.Host -MockWith { @{ Source = 'path'; Path = 'fixture-utmctl' } }
+        Mock -CommandName Invoke-UtmctlProbe -ModuleName Yuruna.Host -MockWith {
+            @{ Started = $true; TimedOut = $false; ExitCode = 0; StdOut = "192.168.64.4`n192.168.70.5`n192.168.7.102" }
+        }
+        $script:ProbeArpLine = '? (192.168.7.152) at e6:1:bc:6d:21:cd on en0'
+        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith { @{ Outcome = 'reachable'; Reachable = $true } }
+        $evidence = $null
+        $address = Resolve-UtmGuestIpByMac -PlistPath $script:ProbePlist -SubnetPrefix '192.168.7.' -HostIp '192.168.7.102' `
+            -GuestAgentVmName 'yuruna-caching-proxy-102' -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
+        Assert-StringEqual '192.168.7.152' $address
+        Assert-StringEqual 'arp' $evidence.Source
+        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
+            $IpAddress -eq '192.168.7.152' -and $Port -eq 3128
+        }
+    }
+
+    It 'reports no evidence when the ARP table has no matching guest MAC' {
+        $script:ProbeArpLine = '? (127.0.0.5) at aa:bb:cc:dd:ee:ff on lo0'
+        # The fixture already provides every ARP row the sweep can find.
+        Mock -CommandName Where-Object -ModuleName Yuruna.Host -MockWith {} -ParameterFilter { "$FilterScript" -like '*"$SubnetPrefix$_" -ne $HostIp*' }
+        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith { throw 'A foreign MAC must not be probed.' }
+        $evidence = @{ Address = '127.0.0.7' }
+        $address = Resolve-UtmGuestIpByMac -PlistPath $script:ProbePlist -SubnetPrefix '127.0.0.' `
+            -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
+        Assert-Null $address
+        Assert-Null $evidence 'evidence from an earlier resolver call is cleared'
+        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 0 -Exactly
+    }
+
+    It 'retains address and TCP evidence when the connection is <Outcome>' -TestCases @(
+        @{ Outcome = 'refused'; ErrorCode = 'ConnectionRefused'; ExpectedAddress = $null }
+        @{ Outcome = 'unreachable'; ErrorCode = 'HostUnreachable'; ExpectedAddress = $null }
+        @{ Outcome = 'reachable'; ErrorCode = ''; ExpectedAddress = '127.0.0.5' }
+    ) {
+        param($Outcome, $ErrorCode, $ExpectedAddress)
+        $script:ProbeArpLine = '? (127.0.0.5) at e6:1:bc:6d:21:cd on lo0'
+        $tcpEvidence = @{ Outcome = $Outcome; Reachable = [bool]$ExpectedAddress; SocketErrorCode = $ErrorCode }
+        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith { $tcpEvidence }.GetNewClosure()
+        $evidence = $null
+        $address = Resolve-UtmGuestIpByMac -PlistPath $script:ProbePlist -SubnetPrefix '127.0.0.' `
+            -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
+        Assert-Equal $ExpectedAddress $address
+        Assert-StringEqual '127.0.0.5' $evidence.Address
+        Assert-StringEqual $Outcome $evidence.TcpOutcome.Outcome
+        Assert-StringEqual $ErrorCode $evidence.TcpOutcome.SocketErrorCode
+        Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
+            $IpAddress -eq '127.0.0.5' -and $Port -eq 3128 -and $TimeoutMs -eq 500
+        }
+    }
+
+    It 'probes a Shared-NAT lease only when it identifies this guest (<Case>)' -TestCases @(
+        @{ Case = 'ready'; ExpectedProbe = $true; TcpReady = $true }
+        @{ Case = 'refused'; ExpectedProbe = $true; TcpReady = $false }
+        @{ Case = 'different MAC'; HardwareAddress = '1,aa:bb:cc:dd:ee:ff' }
+        @{ Case = 'DUID'; HardwareAddress = 'ff,00:04:e6:01:bc:6d:21:cd' }
+        @{ Case = 'expired'; LeaseHours = -1 }
+        @{ Case = 'another subnet'; LeaseIp = '192.168.65.5' }
+        @{ Case = 'different hostname'; LeaseName = 'yuruna-caching-proxy-103' }
+        @{ Case = 'contradicting ARP'; ArpLine = '? (192.168.64.5) at aa:bb:cc:dd:ee:ff on bridge100 ifscope [bridge]' }
+    ) {
+        param($Case, [bool]$ExpectedProbe, [bool]$TcpReady, [string]$HardwareAddress = '1,e6:1:bc:6d:21:cd',
+            [int]$LeaseHours = 1, [string]$LeaseIp = '192.168.64.5', [string]$LeaseName = 'yuruna-caching-proxy-102', [string]$ArpLine)
+        $null = $Case
+        $script:ProbeArpLine = $ArpLine
+        # Keep negative lease cases from sending a real subnet sweep.
+        Mock -CommandName Where-Object -ModuleName Yuruna.Host -MockWith {} -ParameterFilter { "$FilterScript" -like '*"$SubnetPrefix$_" -ne $HostIp*' }
+        $expiryHex = [DateTimeOffset]::UtcNow.AddHours($LeaseHours).ToUnixTimeSeconds().ToString('x')
+        $lease = @"
+{
+`tip_address=$LeaseIp
+`thw_address=$HardwareAddress
+`tidentifier=$HardwareAddress
+`tlease=0x$expiryHex
+`tname=$LeaseName
+}
+"@
+        Mock -CommandName Get-UtmSharedLeaseText -ModuleName Yuruna.Host -MockWith {
+            [pscustomobject]@{ Captured = $true; Reason = 'captured'; Text = $lease }
+        }.GetNewClosure()
+        $outcome = if ($TcpReady) { 'reachable' } else { 'refused' }
+        Mock -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -MockWith {
+            @{ Outcome = $outcome; Reachable = $TcpReady }
+        }.GetNewClosure()
+
+        $evidence = $null
+        $address = Resolve-UtmGuestIpByMac -PlistPath $script:ProbePlist -SubnetPrefix '192.168.64.' `
+            -SharedNatLeaseName 'yuruna-caching-proxy-102' -ProbePort 3128 -MaxAttempt 1 -ProbeEvidence ([ref]$evidence)
+        if ($TcpReady) { Assert-StringEqual $LeaseIp $address } else { Assert-Null $address }
+        if ($ExpectedProbe) {
+            Assert-StringEqual 'dhcp-lease' $evidence.Source
+            Assert-StringEqual $LeaseIp $evidence.Address
+            Assert-StringEqual $outcome $evidence.TcpOutcome.Outcome
+            Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 1 -Exactly -ParameterFilter {
+                $IpAddress -eq '192.168.64.5' -and $Port -eq 3128
+            }
+        } else {
+            Should -Invoke -CommandName Test-TcpConnectOutcome -ModuleName Yuruna.Host -Times 0 -Exactly
+        }
     }
 }
 

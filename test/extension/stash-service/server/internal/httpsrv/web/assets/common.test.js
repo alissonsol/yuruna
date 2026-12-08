@@ -233,6 +233,25 @@ function loadWithHash(hash) {
   assert.strictEqual((await Y.hostInfo()).version, '9.9', 'a later caller gets the same answer');
   assert.strictEqual(hostinfoCalls, 2, 'the failure was retried; the success is shared');
 
+  // (3e) initHeader puts the machine name after the service name, which tells
+  // apart the services of one kind in a lab that runs several. A second call
+  // rewrites the same slot rather than appending another name.
+  const header = newPage({
+    fetchImpl: function () {
+      return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true, hostName: 'yuruna-stash-159' }); } });
+    }
+  });
+  const slots = {};
+  const nameSlot = makeElement();
+  nameSlot.children = [];
+  nameSlot.appendChild = function (child) { nameSlot.children.push(child); slots[child.id] = child; };
+  slots['header-name'] = nameSlot;
+  header.document.getElementById = function (id) { return slots[id] || null; };
+  await header.Y.initHeader();
+  await header.Y.initHeader();
+  assert.strictEqual(nameSlot.children.length, 1, 'the machine name has one slot after the service name');
+  assert.strictEqual(nameSlot.children[0].textContent, ': yuruna-stash-159', 'the header reads "<service>: <machine name>"');
+
   // (3d) Y.session never rejects: a daemon that cannot be asked reports a
   // locked, unconfigured gate, which is what makes a page withhold its delete
   // controls rather than offer ones it cannot vouch for.

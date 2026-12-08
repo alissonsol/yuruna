@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f891c9-8b81-4f84-a567-4c9eaa355537
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -244,7 +244,7 @@ if ($daemonReady) {
         Write-Verbose "  UI:   not published -- this host cannot reach the daemon, so no URL is advertised. The pool still"
         Write-Verbose "        resolves the service from its own announce; the Yuruna hosts dashboard links it there."
     }
-    if ($vmIp) { Write-Information "  SSH:  ssh download-agent-service-admin@$vmIp  (harness key authorized)" -InformationAction Continue }
+    if ($vmIp) { Write-Verbose "  SSH:  ssh download-agent-service-admin@$vmIp  (harness key authorized)" }
     Write-Verbose "  Stop: test/service/Stop-DownloadAgentServiceVM.ps1"
     Write-Verbose "  Unlock the UI's actions with the 6-character Lab token from the Yuruna hosts dashboard (docs/download-agent.md)."
     exit $ExitOk

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421ee60b-7cf9-4ac6-8c6b-77960d28d454
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -172,6 +172,14 @@ Describe 'Stop-ConcurrentVM does not claim a clean host it never saw' {
         Stop-ConcurrentVM -Confirm:$false 6>$null | Should -BeTrue
         @($global:__vmHost.Stopped) | Should -Be @('test-guest-a')
     }
+    It 'respects an explicit allowlist for both admission and the stop sweep' {
+        $global:__vmHost.Names = @('yuruna-stash-42', 'operator-vm')
+        $global:__vmHost.States = @{ 'yuruna-stash-42' = 'running'; 'operator-vm' = 'running' }
+        $admission = Get-VmAdmission -AlwaysAllow 'operator-vm' -ProbeDelaySeconds 0
+        @($admission.Occupants) | Should -Be @('yuruna-stash-42')
+        Stop-ConcurrentVM -AlwaysAllow 'operator-vm' -Confirm:$false 6>$null | Should -BeTrue
+        @($global:__vmHost.Stopped) | Should -Be @('yuruna-stash-42')
+    }
 }
 
 Describe 'Invoke-HostVmAdmission' {
@@ -197,6 +205,14 @@ Describe 'Invoke-HostVmAdmission' {
         $a = Invoke-HostVmAdmission -HostType 'host.windows.hyper-v' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
         $a.State | Should -Be 'clear' -Because 'the common case is a guest a dead cycle left behind'
         @($global:__vmHost.Stopped) | Should -Be @('test-guest-a')
+    }
+    It 'leaves address-named Syzygy service VMs running while stopping a leftover guest' {
+        $global:__vmHost.Names = @('yuruna-caching-proxy-42', 'yuruna-stash-42', 'yuruna-pool-control-abcd',
+            'yuruna-download-agent-abcd', 'yuruna-stash-test')
+        foreach ($name in $global:__vmHost.Names) { $global:__vmHost.States[$name] = 'running' }
+        $admission = Invoke-HostVmAdmission -HostType 'host.ubuntu.kvm' -ProbeDelaySeconds 0 -RuntimeDir $script:Runtime 6>$null
+        $admission.State | Should -Be 'clear'
+        @($global:__vmHost.Stopped) | Should -Be @('yuruna-stash-test')
     }
     It 'refuses when a guest will not stop, and names it' {
         $global:__vmHost.Names = @('stubborn')

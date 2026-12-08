@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42fec9c0-cd2a-40fb-b30b-bf873044d79b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -335,6 +335,17 @@ printf '  102   101   101   501 Fri Sep  5 23:01:02 2026 sleep 30\n'
         $envSeen = Get-Content -LiteralPath $capture -Raw
         Assert-Match -Pattern 'LC_ALL=C TZ=UTC0' -Actual $envSeen
         Assert-Match -Pattern 'pid=,ppid=,pgid=,uid=,lstart=,command=' -Actual $envSeen
+    }
+    It 'reads a complete table when ps displays the nobody UID as negative' {
+        $capture = Join-Path $script:Work 'ps-nobody.txt'
+        $body = @'
+printf '  101     1   101    -2 Thu Sep 25 03:37:12 2026 /usr/libexec/example\n'
+printf '  102     1   102   501 Fri Sep  5 23:01:02 2026 sleep 30\n'
+'@
+        $t = Get-YurunaProcessTable -Platform MacOS -PsPath (New-FakePsScript -Body $body -EnvCapture $capture)
+        Assert-True $t.Complete 'a signed nobody UID is a valid ps row'
+        Assert-Equal -Expected 2 -Actual @($t.Rows).Count
+        Assert-StringEqual '-2' @($t.Rows)[0].OwnerId
     }
     It 'is incomplete, not empty, when ps hangs past its bound' {
         $t = Get-YurunaProcessTable -Platform MacOS -TimeoutSeconds 2 -PsPath (New-FakePsScript -Body 'sleep 30' -EnvCapture (Join-Path $script:Work 'ps-hang.txt'))

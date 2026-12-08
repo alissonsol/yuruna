@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4256c18e-dd7e-400d-aa57-445e74e55994
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,6 +45,9 @@
 .PARAMETER WhatIf
     Shows what would change without applying any settings.
 
+.PARAMETER ReportConditions
+    Emit a structured line with the unmet conditions for guided setup.
+
 .EXAMPLE
     .\Enable-TestAutomation.ps1
     .\Enable-TestAutomation.ps1 -WhatIf
@@ -57,7 +60,8 @@ param(
     # end. install/setup.ps1 configures storage itself, in its own order, and
     # would otherwise ask the same questions twice.
     [switch]$SkipPoolStorage,
-    [switch]$NoOperatorPrompt
+    [switch]$NoOperatorPrompt,
+    [switch]$ReportConditions
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -70,7 +74,7 @@ $InformationPreference = 'Continue'
 
 # --- REGION: Platform guard
 if (-not $IsWindows) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_ffd2efb19a40de43')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_ffd2efb19a40de43') -ErrorAction Continue
     exit 1
 }
 
@@ -91,6 +95,7 @@ if ($NoOperatorPrompt) {
     $SkipPoolStorage = $true
 }
 $exitCode = 0
+$unmet = [System.Collections.Generic.List[string]]::new()
 try {
 
 # --- REGION: Initialize host setup
@@ -113,17 +118,18 @@ $capturePath = Save-HostAutomationState -Platform 'windows.hyper-v' -WhatIf:$Wha
 if ($capturePath) { Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_18ab1c2a314eaf6a' -Arguments @{ capturePath = "$capturePath" }) }
 
 # --- REGION: Host condition set
-# -SkipPoolStorage is ours, not Set-WindowsHostConditionSet's; splatting it
-# through would fail parameter binding.
+# -SkipPoolStorage, -NoOperatorPrompt and -ReportConditions are ours, not
+# Set-WindowsHostConditionSet's; splatting them through would fail parameter
+# binding. The no-prompt mode maps onto -Confirm:$false instead.
 $conditionArgs = @{}
-foreach ($k in $PSBoundParameters.Keys) { if ($k -notin @('SkipPoolStorage', 'NoOperatorPrompt')) { $conditionArgs[$k] = $PSBoundParameters[$k] } }
+foreach ($k in $PSBoundParameters.Keys) { if ($k -notin @('SkipPoolStorage', 'NoOperatorPrompt', 'ReportConditions')) { $conditionArgs[$k] = $PSBoundParameters[$k] } }
 if ($NoOperatorPrompt) { $conditionArgs['Confirm'] = $false }
 # Select the count out of whatever came back rather than casting the lot.
 # Set-WindowsHostConditionSet shells out to powercfg, dism and w32tm, and one
 # uncaptured line from any of them would make its return an array -- which a
 # straight [int] cast turns into a thrown error, converting a cosmetic leak into
 # a failed setup step.
-$conditionResult = @(Set-WindowsHostConditionSet @conditionArgs)
+$conditionResult = @(Set-WindowsHostConditionSet -UnmetConditions $unmet @conditionArgs)
 $unmetCount = @($conditionResult | Where-Object { $_ -is [int] } | Select-Object -Last 1)
 $unmetCount = if ($unmetCount.Count) { [int]$unmetCount[0] } else { 0 }
 
@@ -173,6 +179,7 @@ if ($NoOperatorPrompt) {
     }
     if ($deployment -ne 'ready') {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_not_verified' -Arguments @{ reason = "$deployment" })
+        $unmet.Add("Host controller could not be verified ($deployment)")
         $unmetCount++
     }
 } elseif (-not $WhatIfPreference) {
@@ -182,6 +189,7 @@ if ($NoOperatorPrompt) {
     # deployment the shim can start.
     if ($files.Reason -notin @('installed', 'unchanged')) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_task_files_failed' -Arguments @{ reason = "$($files.Reason)" })
+        $unmet.Add('Host controller files could not be installed')
         $unmetCount++
     } else {
         $controllerRoot = Split-Path -Parent $files.Shim
@@ -195,10 +203,12 @@ if ($NoOperatorPrompt) {
             'running' { Write-Output (Format-YurunaOperatorMessage -Key 'host.host_controller_task_running' -Arguments @{ snapshot = "$($files.Snapshot)" }) }
             'not-running' {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_task_not_running' -Arguments @{ path = "$controllerRoot" })
+                $unmet.Add('Host controller did not acquire its lock')
                 $unmetCount++
             }
             default {
                 Write-Warning (Format-YurunaOperatorMessage -Key 'host.host_controller_task_failed' -Arguments @{ detail = "$($task.Detail)" })
+                $unmet.Add('Host controller task could not be started')
                 $unmetCount++
             }
         }
@@ -211,7 +221,14 @@ if ($unmetCount -gt 0) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_6661089d0f925ca8' -Arguments @{ unmetCount = "$unmetCount" })
     $exitCode = 2
 }
+} catch {
+    $unmet.Clear()
+    if ($_.Exception.Message) { $unmet.Add($_.Exception.Message) }
+    throw
 } finally {
+    if ($ReportConditions -and $unmet.Count) {
+        Write-Output ('YURUNA_HOST_AUTOMATION_CONDITIONS ' + (ConvertTo-Json -InputObject ($unmet.ToArray()) -Compress))
+    }
     if ($NoOperatorPrompt) {
         if ($null -eq $savedNonInteractive) { Remove-Item -LiteralPath 'Env:YURUNA_NONINTERACTIVE' -ErrorAction SilentlyContinue }
         else { $env:YURUNA_NONINTERACTIVE = $savedNonInteractive }

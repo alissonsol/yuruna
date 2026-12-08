@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a98740-f91d-4449-a691-90bbcafc57af
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -241,6 +241,7 @@ Describe 'extension UI chrome: one header, one menu, page-first titles' {
             foreach ($needle in @(
                     '<header class="app">',
                     'class="name"',
+                    'id="header-name"',
                     'id="header-version"',
                     'id="machine"',
                     'class="spacer"')) {
@@ -248,7 +249,7 @@ Describe 'extension UI chrome: one header, one menu, page-first titles' {
             }
         }
         foreach ($p in $pages) {
-            $brand = '<span class="name"><a href="/"[^>]*>' + [regex]::Escape($p.Service) + '</a></span>'
+            $brand = '<span class="name" id="header-name"><a href="/"[^>]*>' + [regex]::Escape($p.Service) + '</a></span>'
             if (-not [regex]::IsMatch($p.Text, $brand)) { $findings += "$($p.Id): header brand label/link changed" }
         }
         Assert-NoFinding $findings 'the header shape is what makes the three services read as one product'

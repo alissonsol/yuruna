@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42693904-5594-400c-b81a-812929c53f21
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,10 @@
     every run with an exit, the address wait to the one shared step the
     pool-control and download-agent parts run, and a real start, run against
     stand-ins for every host effect, to the exit code and operation result its
-    part decides.
+    part decides. A refusal, the framework-source gate's included, must reach
+    a caller that runs the start under ErrorActionPreference Stop, as
+    Start-Syzygy does, as an exit code rather than a terminating error; the
+    starts are run that way in a runspace and in a process of their own.
 #>
 
 BeforeAll {
@@ -60,19 +63,31 @@ BeforeAll {
     # Build: '' adopts the running VM; 'ok' or 'fails' rebuilds it.
     # Preview: run the entry script with -WhatIf.
     # Address: what the hypervisor reports for the guest; '' is none.
+    # Refusal: the refusal a stand-in answers with -- 'runtime' (no runtime
+    # directory), 'operation' (the start cannot be recorded), 'storage' (no
+    # storage configured), 'credential' (no NAS password stored) or 'builder'
+    # (no New-VM.ps1); '' refuses nothing.
+    # CallerStops: run the entry script the way Start-Syzygy does, with no
+    # -ErrorAction of its own from a session whose ErrorActionPreference is
+    # Stop, and record whether the statement after the call ran.
     # The stand-ins read the case through $Fixture* names: the parts keep
     # variables such as $endpoint and $build of their own, which a stand-in
     # called from them would otherwise find first.
     function Invoke-ServiceStartFixture {
         param([string]$Name, [string]$Endpoint = 'ready', [string]$Build = '', [switch]$Preview,
-            [bool]$SourceAccepted = $true, [bool]$StillWanted = $true, [string]$Address = '192.0.2.5')
+            [bool]$SourceAccepted = $true, [bool]$StillWanted = $true, [string]$Address = '192.0.2.5',
+            [string]$HostType = 'test.host', [string]$NetworkMode = '', [string]$BundleMode = '', [string]$ReadyAddress,
+            [string]$Refusal = '', [string]$VMName = '', [switch]$HostSideProof, [switch]$CallerStops)
+        if (-not $PSBoundParameters.ContainsKey('ReadyAddress')) { $ReadyAddress = $Address }
         $driver = {
-            param($Path, $FixtureEndpoint, $FixtureBuild, $Preview, $OutcomeBody, $FixtureSourceAccepted, $FixtureStillWanted, $FixtureAddress)
-            $null = $FixtureEndpoint, $FixtureBuild, $FixtureAddress
+            param($Path, $FixtureEndpoint, $FixtureBuild, $Preview, $OutcomeBody, $FixtureSourceAccepted, $FixtureStillWanted, $FixtureAddress,
+                $FixtureHostType, $FixtureBundleMode, $FixtureReadyAddress, $FixtureRefusal, $FixtureVMName, $HostSideProof, $CallerStops)
+            $null = $FixtureEndpoint, $FixtureBuild, $FixtureAddress, $FixtureHostType, $FixtureReadyAddress, $FixtureRefusal
             Set-Variable IsWindows -Value $false -Force
             $fixture = @{ Calls = [System.Collections.Generic.List[string]]::new(); Enter = $null; Result = ''
                 SourceAccepted = $FixtureSourceAccepted; StillWanted = $FixtureStillWanted; Active = $null; SourceChecked = $false
-                AddressWaits = 0; WaitAddress = $null }
+                AddressWaits = 0; WaitAddress = $null; BundleMode = $FixtureBundleMode; AdoptionChecks = 0; StashMarkerAddress = $null
+                StashForwardAddresses = [System.Collections.Generic.List[string]]::new() }
             function Import-Module {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
                     Justification = 'Isolated test stub blocks real module loading.')]
@@ -80,22 +95,22 @@ BeforeAll {
             }
             function Test-Path {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
-                    Justification = 'Isolated test stub: every configured path exists.')]
-                param()
-                $true
+                    Justification = 'Isolated test stub: every configured path exists, but for a builder the case removes.')]
+                param([string]$LiteralPath)
+                -not ($FixtureRefusal -eq 'builder' -and $LiteralPath -like '*New-VM.ps1')
             }
             function Use-LogLevelFromEnv {}
             function Initialize-YurunaEntryPoint { @{ RepoRoot = '/unused'; ModulesDir = '/unused/modules' } }
             function Get-EntryPointExitCode { param([string]$Outcome) if ($Outcome -eq 'Ok') { 0 } else { 1 } }
             function Invoke-LibvirtGroupReExecIfNeeded {}
-            function Get-HostType { 'test.host' }
+            function Get-HostType { $FixtureHostType }
             function Get-HostFolder { 'host/test' }
             function Initialize-YurunaHost { $true }
-            function Initialize-YurunaRuntimeDir { '/unused/runtime' }
+            function Initialize-YurunaRuntimeDir { if ($FixtureRefusal -eq 'runtime') { '' } else { '/unused/runtime' } }
             function Enter-YurunaServiceOperation {
                 param([string]$Key, [string]$Script)
                 $fixture.Enter = "$Key|$Script"
-                [pscustomobject]@{ Proceed = $true; Message = '' }
+                [pscustomobject]@{ Proceed = ($FixtureRefusal -ne 'operation'); Message = 'refused by fixture' }
             }
             function Exit-YurunaServiceOperation {
                 param([string]$Result)
@@ -103,9 +118,9 @@ BeforeAll {
             }
             function Import-Extension {}
             function Read-TestConfig { @{} }
-            function Get-YurunaStashStorageConfig { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/stash' } }
-            function Get-YurunaPoolStorageConfig { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/pool' } }
-            function Test-PoolStorageStoredCredential { $true }
+            function Get-YurunaStashStorageConfig { if ($FixtureRefusal -ne 'storage') { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/stash' } } }
+            function Get-YurunaPoolStorageConfig { if ($FixtureRefusal -ne 'storage') { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/pool' } } }
+            function Test-PoolStorageStoredCredential { $FixtureRefusal -ne 'credential' }
             function Connect-YurunaPoolStorage { $true }
             function Start-YurunaStatusServiceIfEnabled {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -118,22 +133,48 @@ BeforeAll {
             # statement, which the suites reserve for Test.Assert.psm1's helpers.
             Set-Item -Path 'function:Assert-GuestFrameworkSource' -Value { $true }
             function Resolve-YurunaServiceVmAdoption {
+                $fixture.AdoptionChecks++
                 if ($FixtureBuild) { [pscustomobject]@{ Decision = 'rebuild'; Reason = 'absent'; Address = '' } }
                 else { [pscustomobject]@{ Decision = 'adopt'; Reason = 'serving'; Address = '192.0.2.5' } }
             }
+            function Get-UtmNetworkModeFromBundle { $fixture.BundleMode }
+            function Resolve-UtmNetworkMode {
+                if ($env:YURUNA_UTM_SERVICE_NETWORK_MODE -in @('Bridged', 'Shared')) { $env:YURUNA_UTM_SERVICE_NETWORK_MODE } else { 'Shared' }
+            }
             function Format-YurunaOperatorMessage { param([string]$Key) $Key }
-            function Test-YurunaServiceVmBuildPlan { [pscustomobject]@{ Ok = $true } }
+            function Test-YurunaServiceVmBuildPlan {
+                [pscustomobject]@{ Ok = ($FixtureBuild -ne 'plan-fails'); Error = 'plan refused' }
+            }
             function Remove-YurunaServiceVmAdvertisement {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                     Justification = 'Isolated stand-in records the call without touching any state.')]
                 param()
                 $fixture.Calls.Add('withdraw'); $true
             }
+            function Remove-PortMap {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                    Justification = 'Isolated stand-in records the call without touching any state.')]
+                param([string]$Owner)
+                $fixture.Calls.Add("release-$Owner"); $true
+            }
+            function Add-PortMap {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                    Justification = 'Isolated stand-in records the call without touching any state.')]
+                param([string]$Owner, [string]$VMIp)
+                $fixture.Calls.Add("forward-$Owner")
+                if ($Owner -eq 'stash-service') { $fixture.StashForwardAddresses.Add($VMIp) }
+                $true
+            }
             function Invoke-YurunaServiceVmBuild {
                 $fixture.Calls.Add('build')
                 if ($FixtureBuild -eq 'fails') { [pscustomobject]@{ Ok = $false; Error = 'builder refused'; ExitCode = 124; Degraded = @() } }
-                else { [pscustomobject]@{ Ok = $true; Error = ''; ExitCode = 0; Degraded = @() } }
+                else {
+                    $fixture.BundleMode = $env:YURUNA_UTM_SERVICE_NETWORK_MODE
+                    [pscustomobject]@{ Ok = $true; Error = ''; ExitCode = 0; Degraded = @() }
+                }
             }
+            function Get-BestHostIp { '192.0.2.1' }
+            function Get-VMIp { $FixtureAddress }
             function Wait-VMIp { $fixture.AddressWaits++; $FixtureAddress }
             function Get-ExtensionServiceReadyTimeoutSeconds {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Stand-in carries the real command''s name.')]
@@ -146,9 +187,10 @@ BeforeAll {
                 60
             }
             function Wait-YurunaServiceVmDaemon {
-                param([string]$Address)
+                param([string]$Address, [scriptblock]$OnAddressChanged)
                 $fixture.Calls.Add('wait'); $fixture.WaitAddress = $Address
-                [pscustomobject]@{ Ready = ($FixtureEndpoint -eq 'ready'); Unreachable = $false; StillBuilding = $false; Address = '192.0.2.5'
+                if ($OnAddressChanged -and $FixtureReadyAddress -and $FixtureReadyAddress -ne $Address) { & $OnAddressChanged $FixtureReadyAddress }
+                [pscustomobject]@{ Ready = ($FixtureEndpoint -eq 'ready'); Unreachable = $false; StillBuilding = $false; Address = $FixtureReadyAddress
                     WaitedSeconds = 60; ExtendedSeconds = 0; ObservedState = 'fixture'; CloudInitStatus = 'done'; LastProgress = '' }
             }
             function Get-ServiceVmReadinessVerdict {
@@ -179,7 +221,8 @@ BeforeAll {
             function Update-StashServiceMarkerAddress {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                     Justification = 'Isolated stand-in changes no state.')]
-                param()
+                param([string]$PreferredAddress)
+                $fixture.StashMarkerAddress = $PreferredAddress
                 'http://192.0.2.5'
             }
             function Get-YurunaHostId { 'fixture-host' }
@@ -188,10 +231,27 @@ BeforeAll {
             function Invoke-YurunaServiceVmFailureDiagnostic { $fixture.Calls.Add('diagnostics') }
             function Format-GuestSshDiagnosticHint { 'hint' }
             function Test-TcpEndpointOpen { $true }
+            $arguments = @{ WhatIf = [bool]$Preview; Confirm = $false }
+            if ($FixtureVMName) { $arguments.VMName = $FixtureVMName }
+            if ($HostSideProof) { $arguments.HostSideProof = $true }
             $info = $null
             $warned = $null
-            $output = @(& $Path -WhatIf:$Preview -Confirm:$false -InformationVariable info -WarningAction SilentlyContinue -WarningVariable warned `
-                    -ErrorAction SilentlyContinue 4>$null 6>$null)
+            $records = @()
+            $succeeded = $null
+            $afterCall = $false
+            $threw = ''
+            if ($CallerStops) {
+                $ErrorActionPreference = 'Stop'
+                try {
+                    $records = @(& $Path @arguments -InformationVariable info -WarningAction SilentlyContinue -WarningVariable warned 2>&1 4>$null 6>$null)
+                    $succeeded = $?
+                    $afterCall = $true
+                } catch { $threw = $_.Exception.Message }
+            } else {
+                $records = @(& $Path @arguments -InformationVariable info -WarningAction SilentlyContinue -WarningVariable warned `
+                        -ErrorAction SilentlyContinue 4>$null 6>$null)
+            }
+            $output = @($records | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
             [pscustomobject]@{
                 ExitCode = $LASTEXITCODE
                 Enter = $fixture.Enter
@@ -201,20 +261,135 @@ BeforeAll {
                 SourceChecked = $fixture.SourceChecked
                 AddressWaits = $fixture.AddressWaits
                 WaitAddress = $fixture.WaitAddress
+                StashMarkerAddress = $fixture.StashMarkerAddress
+                StashForwardAddresses = $fixture.StashForwardAddresses.ToArray()
+                AdoptionChecks = $fixture.AdoptionChecks
                 Output = [string[]]@($output | ForEach-Object { "$_" })
                 Information = [string[]]@($info | ForEach-Object { "$($_.MessageData)" })
                 Warnings = [string[]]@($warned | ForEach-Object { "$($_.Message)" })
+                Errors = [string[]]@($records | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+                Succeeded = $succeeded
+                AfterCall = $afterCall
+                Threw = $threw
             }
         }
         $shell = [PowerShell]::Create()
+        $previousNetworkMode = Save-YurunaTestEnvironment -Name 'YURUNA_UTM_SERVICE_NETWORK_MODE'
         try {
+            $env:YURUNA_UTM_SERVICE_NETWORK_MODE = $NetworkMode
             [void]$shell.AddScript($driver.ToString()).AddArgument((Join-Path $script:ServiceDir $Name)).AddArgument($Endpoint).AddArgument($Build).AddArgument([bool]$Preview).
-                AddArgument($script:OutcomeBody).AddArgument($SourceAccepted).AddArgument($StillWanted).AddArgument($Address)
+                AddArgument($script:OutcomeBody).AddArgument($SourceAccepted).AddArgument($StillWanted).AddArgument($Address).AddArgument($HostType).AddArgument($BundleMode).
+                AddArgument($ReadyAddress).AddArgument($Refusal).AddArgument($VMName).AddArgument([bool]$HostSideProof).AddArgument([bool]$CallerStops)
             $row = @($shell.Invoke()) | Select-Object -Last 1
             if ($shell.HadErrors -and -not $row) { throw "The $Name fixture failed: $($shell.Streams.Error[0])" }
             return $row
         } finally {
+            Restore-YurunaTestEnvironment -Saved $previousNetworkMode
             $shell.Dispose()
+        }
+    }
+
+    # A copy of the three start entry scripts, the shared pipeline with its
+    # parts and the real framework-source module beside stand-in modules
+    # under the given root, so each start runs as the -File target of a
+    # process of its own. The stand-ins read the case from
+    # $global:FixtureCase, which the launcher sets: 'runtime', 'operation'
+    # and 'storage' refuse as Invoke-ServiceStartFixture's do, and every
+    # other case reaches the framework-source gate, which refuses because
+    # the tree has no status service.
+    function New-StartScriptTree {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Creates only disposable test fixtures under TestDrive.')]
+        param([string]$Root)
+        $modules = Join-Path $Root 'test/modules'
+        $service = Join-Path $Root 'test/service'
+        $null = New-Item -ItemType Directory -Force -Path $modules, $service, (Join-Path $Root 'automation')
+        foreach ($name in 'Start-StashServiceVM.ps1', 'Start-PoolControlServiceVM.ps1', 'Start-DownloadAgentServiceVM.ps1', 'Start-ExtensionService.ps1',
+            'Start-ExtensionService.stash.ps1', 'Start-ExtensionService.pool-control.ps1', 'Start-ExtensionService.download-agent.ps1') {
+            Copy-Item -LiteralPath (Join-Path $script:ServiceDir $name) -Destination (Join-Path $service $name)
+        }
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test.FrameworkSource.psm1') -Destination (Join-Path $modules 'Test.FrameworkSource.psm1')
+        foreach ($area in 'stash-service', 'pool-control-service', 'download-agent-service') {
+            $guest = Join-Path $Root "host/fixture/guest.$area"
+            $null = New-Item -ItemType Directory -Force -Path $guest
+            Set-Content -LiteralPath (Join-Path $guest 'New-VM.ps1') -Value '# stand-in builder'
+        }
+        Set-Content -LiteralPath (Join-Path $Root 'test/test.config.yml') -Value '# stand-in configuration'
+        Set-Content -LiteralPath (Join-Path $Root 'automation/Yuruna.Globalization.psm1') -Value @'
+function Format-YurunaOperatorMessage {
+    param([string]$Key, [hashtable]$Arguments)
+    $text = $Key
+    if ($Arguments) { $text += ' ' + ((@($Arguments.Keys) | Sort-Object | ForEach-Object { "$_=$($Arguments[$_])" }) -join ' ') }
+    $text
+}
+'@
+        $standIn = [ordered]@{
+            'Test.LogLevel.psm1'             = 'function Use-LogLevelFromEnv {}'
+            'Test.Prelude.psm1'              = @'
+function Initialize-YurunaEntryPoint {
+    param([string]$ScriptRoot, [switch]$InsideSubfolder)
+    $null = $InsideSubfolder
+    $testRoot = Split-Path -Parent $ScriptRoot
+    @{ RepoRoot = (Split-Path -Parent $testRoot); ModulesDir = (Join-Path $testRoot 'modules') }
+}
+function Get-EntryPointExitCode { param([string]$Outcome) if ($Outcome -eq 'Ok') { 0 } else { 1 } }
+'@
+            'Test.ServiceVm.psm1'            = '# stand-in: nothing a refusal reaches'
+            'Test.YurunaDir.psm1'            = "function Initialize-YurunaRuntimeDir { if (`$global:FixtureCase -eq 'runtime') { '' } else { Join-Path `$PSScriptRoot '../runtime' } }"
+            'Test.Config.psm1'               = 'function Read-TestConfig { @{ fixture = $true } }'
+            'Test.Locale.psm1'               = '# stand-in: nothing a refusal reaches'
+            'Test.DownloadAgentService.psm1' = '# stand-in: nothing a refusal reaches'
+            'Test.HostContract.psm1'         = @'
+function Invoke-LibvirtGroupReExecIfNeeded {}
+function Get-HostType { 'host.fixture' }
+function Initialize-YurunaHost { $true }
+function Get-HostFolder { 'host/fixture' }
+'@
+            'Test.ServiceCensus.psm1'        = @'
+function Enter-YurunaServiceOperation {
+    [pscustomobject]@{ Proceed = ($global:FixtureCase -ne 'operation'); Message = 'refused by fixture' }
+}
+function Exit-YurunaServiceOperation {}
+'@
+            'Test.PoolStorage.psm1'          = @'
+function Get-YurunaStashStorageConfig { if ($global:FixtureCase -ne 'storage') { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/stash' } } }
+function Get-YurunaPoolStorageConfig { if ($global:FixtureCase -ne 'storage') { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/pool' } } }
+function Test-PoolStorageStoredCredential { $true }
+function Connect-YurunaPoolStorage { $true }
+'@
+            'Test.Extension.psm1'            = 'function Import-Extension {}'
+        }
+        foreach ($name in $standIn.Keys) { Set-Content -LiteralPath (Join-Path $modules $name) -Value $standIn[$name] }
+        return $Root
+    }
+
+    # Runs one start of a stand-in tree as the -File target of a new pwsh,
+    # from a launcher that names the case for the stand-ins and, with
+    # -CallerStops, sets ErrorActionPreference Stop first: the preference
+    # Start-Syzygy runs its service starts under, global here as it is when
+    # Start-Syzygy is itself a -File launch (Update-Syzygy starts it that
+    # way). The launcher clears $IsWindows, so no host asks for elevation, and
+    # prints whether the statement after the call ran.
+    function Invoke-StartScriptProcess {
+        param([string]$Root, [string]$Script, [string]$Arguments = '', [string]$Case = '', [switch]$CallerStops)
+        $launcher = Join-Path $Root 'launch.ps1'
+        $target = (Join-Path $Root "test/service/$Script") -replace "'", "''"
+        $lines = [System.Collections.Generic.List[string]]::new()
+        $lines.Add('$PSStyle.OutputRendering = ''PlainText''')
+        # ConciseView joins and wraps a message at the inherited console width; NormalView writes it as given.
+        $lines.Add('$ErrorView = ''NormalView''')
+        $lines.Add("`$global:FixtureCase = '$Case'")
+        $lines.Add('Set-Variable -Name IsWindows -Value $false -Force')
+        if ($CallerStops) { $lines.Add('$ErrorActionPreference = ''Stop''') }
+        $lines.Add("& '$target' $Arguments")
+        $lines.Add('"after-call:ok=$?;code=$LASTEXITCODE"')
+        $lines.Add('exit $LASTEXITCODE')
+        Set-Content -LiteralPath $launcher -Value $lines
+        $all = @(& ([Environment]::ProcessPath) -NoProfile -NonInteractive -File $launcher 2>&1)
+        [pscustomobject]@{
+            ExitCode = $LASTEXITCODE
+            Output   = [string[]]@($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+            Error    = (@($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join "`n")
         }
     }
 }
@@ -383,6 +558,21 @@ Describe 'a start runs through the shared pipeline' {
         Assert-StringEqual -Expected '192.0.2.5' -Actual $run.WaitAddress -Because 'the readiness wait starts at the address the adoption reported'
     }
 
+    It 'hands off the address that answered the stash readiness check' {
+        $run = Invoke-ServiceStartFixture -Name 'Start-StashServiceVM.ps1' -Address '192.0.2.77'
+        Assert-Equal -Expected 0 -Actual $run.ExitCode
+        Assert-StringEqual -Expected '192.0.2.5' -Actual $run.WaitAddress
+        Assert-StringEqual -Expected '192.0.2.77' -Actual $run.StashMarkerAddress
+    }
+
+    It 'keeps the Shared NAT forward on the ready stash address when discovery still returns the old lease' {
+        $run = Invoke-ServiceStartFixture -Name 'Start-StashServiceVM.ps1' -HostType 'host.macos.utm' -NetworkMode 'Shared' `
+            -BundleMode 'Shared' -Address '192.168.64.11' -ReadyAddress '192.168.64.77'
+        Assert-Equal -Expected 0 -Actual $run.ExitCode
+        Assert-StringEqual -Expected '192.168.64.77' -Actual $run.StashMarkerAddress
+        Assert-StringEqual -Expected '192.168.64.11,192.168.64.77' -Actual ($run.StashForwardAddresses -join ',')
+    }
+
     It 'a <Key> rebuild withdraws before it builds and ends with the builder''s code when the build fails' -ForEach @(
         @{ Key = 'stash'; Name = 'Start-StashServiceVM.ps1' }
         @{ Key = 'pool-control'; Name = 'Start-PoolControlServiceVM.ps1' }
@@ -397,6 +587,44 @@ Describe 'a start runs through the shared pipeline' {
         Assert-StringEqual -Expected 'withdraw,build' -Actual ($failed.Calls -join ',') -Because 'nothing is waited for or advertised after a failed build'
     }
 
+    It 'an explicit Bridged start replaces the healthy Shared <Area> VM and releases its forwarder' -ForEach @(
+        @{ Area = 'stash-service'; Name = 'Start-StashServiceVM.ps1' }
+        @{ Area = 'pool-control-service'; Name = 'Start-PoolControlServiceVM.ps1' }
+        @{ Area = 'download-agent-service'; Name = 'Start-DownloadAgentServiceVM.ps1' }
+    ) {
+        $run = Invoke-ServiceStartFixture -Name $Name -HostType 'host.macos.utm' -NetworkMode 'Bridged' -BundleMode 'Shared'
+        Assert-Equal -Expected 0 -Actual $run.ExitCode
+        Assert-StringEqual -Expected "withdraw,release-$Area,build,wait,marker" -Actual ($run.Calls -join ',')
+        Assert-Equal -Expected 0 -Actual $run.AdoptionChecks -Because 'the old VM has the wrong topology even if it answers'
+        Assert-True $run.Active 'a ready replacement is advertised'
+    }
+
+    It 'an explicit Shared start replaces a healthy Bridged VM and installs the new forwarder' {
+        $run = Invoke-ServiceStartFixture -Name 'Start-PoolControlServiceVM.ps1' -HostType 'host.macos.utm' -NetworkMode 'Shared' -BundleMode 'Bridged'
+        Assert-Equal -Expected 0 -Actual $run.ExitCode
+        Assert-StringEqual -Expected 'withdraw,build,forward-pool-control-service,wait,marker' -Actual ($run.Calls -join ',')
+        Assert-True $run.Active 'a ready replacement is advertised'
+    }
+
+    It '<Scenario> leaves the healthy VM eligible for adoption' -ForEach @(
+        @{ Scenario = 'matching explicit Bridged mode'; HostType = 'host.macos.utm'; NetworkMode = 'Bridged'; BundleMode = 'Bridged' }
+        @{ Scenario = 'automatic mode selection on macOS'; HostType = 'host.macos.utm'; NetworkMode = ''; BundleMode = 'Bridged' }
+        @{ Scenario = 'an unrecognized UTM mode override'; HostType = 'host.macos.utm'; NetworkMode = 'unknown'; BundleMode = 'Bridged' }
+        @{ Scenario = 'an explicit macOS mode on another host'; HostType = 'host.ubuntu.kvm'; NetworkMode = 'Bridged'; BundleMode = 'Shared' }
+    ) {
+        $run = Invoke-ServiceStartFixture -Name 'Start-PoolControlServiceVM.ps1' -HostType $HostType -NetworkMode $NetworkMode -BundleMode $BundleMode
+        Assert-Equal -Expected 0 -Actual $run.ExitCode
+        Assert-Equal -Expected 1 -Actual $run.AdoptionChecks
+        Assert-StringEqual -Expected 'wait,marker' -Actual ($run.Calls -join ',')
+    }
+
+    It 'a refused build plan keeps the prior Shared VM, advertisement and forwarder' {
+        $run = Invoke-ServiceStartFixture -Name 'Start-PoolControlServiceVM.ps1' -HostType 'host.macos.utm' -NetworkMode 'Bridged' -BundleMode 'Shared' -Build 'plan-fails'
+        Assert-Equal -Expected 1 -Actual $run.ExitCode
+        Assert-Equal -Expected 0 -Actual $run.Calls.Count
+        Assert-Equal -Expected 0 -Actual $run.AdoptionChecks
+    }
+
     It 'a <Key> start changes nothing under -WhatIf' -ForEach @(
         @{ Key = 'stash'; Name = 'Start-StashServiceVM.ps1' }
         @{ Key = 'pool-control'; Name = 'Start-PoolControlServiceVM.ps1' }
@@ -406,5 +634,135 @@ Describe 'a start runs through the shared pipeline' {
         Assert-True ($null -eq $run.Enter) 'no operation is recorded'
         Assert-Equal -Expected 0 -Actual $run.Calls.Count
         Assert-StringEqual -Expected '' -Actual $run.Result
+    }
+}
+
+Describe 'a start refuses without ending a caller that stops on errors' {
+    # Start-Syzygy runs each start in its own session under
+    # ErrorActionPreference Stop and reads a refusal from $?, so a refusal must
+    # reach it as an exit code with the refusal's own error, not as a terminating
+    # error that skips the exit and reaches only Start-Syzygy's catch.
+    It '<Name> refuses <Case> with exit 1, and the caller goes on' -ForEach @(
+        @{ Name = 'Start-StashServiceVM.ps1'; Case = 'an invalid VM name'; Refusal = ''; VMName = 'bad name!'; HostSideProof = $false; Message = "Invalid VMName 'bad name!'"; Enter = ''; Result = '' }
+        @{ Name = 'Start-StashServiceVM.ps1'; Case = 'a start it cannot record'; Refusal = 'operation'; VMName = ''; HostSideProof = $false; Message = 'refused by fixture'; Enter = 'stash|Start-StashServiceVM.ps1'; Result = '' }
+        @{ Name = 'Start-StashServiceVM.ps1'; Case = 'storage that is not configured'; Refusal = 'storage'; VMName = ''; HostSideProof = $false; Message = 'requires the stash storage to be configured'; Enter = 'stash|Start-StashServiceVM.ps1'; Result = 'failed' }
+        @{ Name = 'Start-StashServiceVM.ps1'; Case = 'a NAS password that is not stored'; Refusal = 'credential'; VMName = ''; HostSideProof = $false; Message = 'has NO password stored in the vault'; Enter = 'stash|Start-StashServiceVM.ps1'; Result = 'failed' }
+        @{ Name = 'Start-StashServiceVM.ps1'; Case = 'a missing VM builder'; Refusal = 'builder'; VMName = ''; HostSideProof = $false; Message = 'New-VM.ps1 not found for test.host'; Enter = 'stash|Start-StashServiceVM.ps1'; Result = 'failed' }
+        @{ Name = 'Start-PoolControlServiceVM.ps1'; Case = 'no runtime directory'; Refusal = 'runtime'; VMName = ''; HostSideProof = $false; Message = 'No runtime dir (YURUNA_RUNTIME_DIR).'; Enter = ''; Result = '' }
+        @{ Name = 'Start-PoolControlServiceVM.ps1'; Case = 'a start it cannot record'; Refusal = 'operation'; VMName = ''; HostSideProof = $false; Message = 'refused by fixture'; Enter = 'pool-control|Start-PoolControlServiceVM.ps1'; Result = '' }
+        @{ Name = 'Start-PoolControlServiceVM.ps1'; Case = 'storage that is not configured'; Refusal = 'storage'; VMName = ''; HostSideProof = $false; Message = 'requires the pool storage to be configured'; Enter = 'pool-control|Start-PoolControlServiceVM.ps1'; Result = 'failed' }
+        @{ Name = 'Start-PoolControlServiceVM.ps1'; Case = 'no runtime directory for the host-side proof'; Refusal = 'runtime'; VMName = ''; HostSideProof = $true; Message = 'No runtime dir (YURUNA_RUNTIME_DIR).'; Enter = ''; Result = '' }
+        @{ Name = 'Start-PoolControlServiceVM.ps1'; Case = 'a host-side proof it cannot record'; Refusal = 'operation'; VMName = ''; HostSideProof = $true; Message = 'refused by fixture'; Enter = 'pool-control|Start-PoolControlServiceVM.ps1'; Result = '' }
+        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; Case = 'an invalid VM name'; Refusal = ''; VMName = 'bad name!'; HostSideProof = $false; Message = "Invalid VMName 'bad name!'"; Enter = ''; Result = '' }
+        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; Case = 'no runtime directory'; Refusal = 'runtime'; VMName = ''; HostSideProof = $false; Message = 'No runtime dir (YURUNA_RUNTIME_DIR).'; Enter = ''; Result = '' }
+        @{ Name = 'Start-DownloadAgentServiceVM.ps1'; Case = 'a NAS password that is not stored'; Refusal = 'credential'; VMName = ''; HostSideProof = $false; Message = 'has NO password stored in the vault'; Enter = 'download-agent|Start-DownloadAgentServiceVM.ps1'; Result = 'failed' }
+    ) {
+        $run = Invoke-ServiceStartFixture -Name $Name -Refusal $Refusal -VMName $VMName -HostSideProof:$HostSideProof -CallerStops
+        Assert-StringEqual -Expected '' -Actual $run.Threw -Because 'the refusal is a non-terminating error, so it does not end the caller'
+        Assert-True $run.AfterCall 'the statement after the call runs'
+        Assert-False $run.Succeeded 'the caller reads the failure from $?'
+        Assert-Equal -Expected 1 -Actual $run.ExitCode
+        Assert-Equal -Expected 1 -Actual @($run.Errors | Where-Object { $_.Contains($Message) }).Count -Because "the refusal names its reason once; errors: $($run.Errors -join ' | ')"
+        Assert-StringEqual -Expected $Enter -Actual $run.Enter -Because 'the refusal comes at its own step'
+        Assert-StringEqual -Expected $Result -Actual $run.Result -Because 'only a start that recorded its intent closes it, as failed'
+        Assert-Equal -Expected 0 -Actual $run.Calls.Count -Because 'a refusal builds, waits for and advertises nothing'
+    }
+
+    It 'a <Key> start whose daemon serves still exits 0 and confirms its operation under a caller that stops on errors' -ForEach @(
+        @{ Key = 'stash'; Name = 'Start-StashServiceVM.ps1' }
+        @{ Key = 'pool-control'; Name = 'Start-PoolControlServiceVM.ps1' }
+        @{ Key = 'download-agent'; Name = 'Start-DownloadAgentServiceVM.ps1' }
+    ) {
+        $run = Invoke-ServiceStartFixture -Name $Name -Endpoint 'ready' -CallerStops
+        Assert-StringEqual -Expected '' -Actual $run.Threw
+        Assert-True $run.AfterCall 'the statement after the call runs'
+        Assert-True $run.Succeeded 'the caller reads the success from $?'
+        Assert-Equal -Expected 0 -Actual $run.ExitCode
+        Assert-StringEqual -Expected 'confirmed' -Actual $run.Result
+        Assert-Equal -Expected 0 -Actual @($run.Errors).Count -Because ($run.Errors -join ' | ')
+    }
+}
+
+Describe 'the framework-source gate answers a refusal instead of throwing it' {
+    It 'returns $false with one non-terminating error in a session that stops on errors, and $true with a warning for -AllowMirrorSource' {
+        $repo = Join-Path $TestDrive 'framework-source'
+        $null = New-Item -ItemType Directory -Force -Path $repo
+        $driver = {
+            param($ModulePath, $RepoRoot)
+            # Global, as a pwsh -File launch of Start-Syzygy makes it: a module
+            # function follows the session's preference, not its caller's.
+            $ErrorActionPreference = 'Stop'
+            Import-Module -Name $ModulePath -Force -DisableNameChecking
+            $row = [ordered]@{ Expected = ''; Refused = @(); RefusalErrors = @(); Allowed = @(); AllowedErrors = 0; AllowedWarnings = 0; Threw = '' }
+            $row.Expected = & (Get-Module Test.FrameworkSource) { Format-YurunaOperatorMessage -Key 'runner.operator_090a0a742ee6d009' -Arguments @{ serviceLabel = 'stash-service' } }
+            try {
+                $records = @(Assert-GuestFrameworkSource -RepoRoot $RepoRoot -StatusDecision $null -ServiceLabel 'stash-service' 2>&1 6>$null)
+                $row.Refused = @($records | Where-Object { $_ -is [bool] })
+                $row.RefusalErrors = @($records | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+                $warned = $null
+                $records = @(Assert-GuestFrameworkSource -RepoRoot $RepoRoot -StatusDecision @{ ShouldStart = $false; Port = 8080 } -ServiceLabel 'stash-service' `
+                        -AllowMirrorSource -WarningVariable warned -WarningAction SilentlyContinue 2>&1 6>$null)
+                $row.Allowed = @($records | Where-Object { $_ -is [bool] })
+                $row.AllowedErrors = @($records | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }).Count
+                $row.AllowedWarnings = @($warned).Count
+            } catch { $row.Threw = $_.Exception.Message }
+            [pscustomobject]$row
+        }
+        $shell = [PowerShell]::Create()
+        try {
+            [void]$shell.AddScript($driver.ToString()).AddArgument((Join-Path $PSScriptRoot 'Test.FrameworkSource.psm1')).AddArgument($repo)
+            $row = @($shell.Invoke()) | Select-Object -Last 1
+            if (-not $row) { throw "The framework-source driver failed: $($shell.Streams.Error | Select-Object -First 1)" }
+        } finally {
+            $shell.Dispose()
+        }
+        Assert-StringEqual -Expected '' -Actual $row.Threw -Because 'the refusal is answered, not thrown, so the start can exit with its code'
+        Assert-StringEqual -Expected 'False' -Actual (@($row.Refused) -join ',') -Because 'a guest that could only reach the public mirror is refused'
+        Assert-StringEqual -Expected $row.Expected -Actual (@($row.RefusalErrors) -join ' | ') -Because 'the refusal is one non-terminating error with the catalog text'
+        Assert-StringEqual -Expected 'True' -Actual (@($row.Allowed) -join ',') -Because '-AllowMirrorSource accepts the mirror'
+        Assert-Equal -Expected 0 -Actual $row.AllowedErrors
+        Assert-Equal -Expected 1 -Actual $row.AllowedWarnings -Because 'accepting the mirror is said in one warning'
+    }
+
+    It 'passes -ErrorAction Continue to every Write-Error it answers with a return' {
+        $module = Get-YurunaTestFileAst -Path (Join-Path $PSScriptRoot 'Test.FrameworkSource.psm1')
+        $reports = @($module.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Write-Error' }, $true))
+        Assert-True ($reports.Count -ge 1) 'the module still reports its refusal with Write-Error'
+        $found = foreach ($command in $reports) {
+            $statement = $command.Parent
+            $block = $statement.Parent
+            if ($block -isnot [System.Management.Automation.Language.StatementBlockAst] -and $block -isnot [System.Management.Automation.Language.NamedBlockAst]) { continue }
+            $statements = @($block.Statements)
+            $at = [array]::IndexOf($statements, $statement)
+            if ($at -lt 0 -or $at + 1 -ge $statements.Count -or $statements[$at + 1] -isnot [System.Management.Automation.Language.ReturnStatementAst]) { continue }
+            if ((Get-NamedArgumentText -CommandAst $command -ParameterName 'ErrorAction') -ne 'Continue') { "line $($command.Extent.StartLineNumber): $($command.Extent.Text)" }
+        }
+        Assert-NoFinding -Finding @($found) -Because 'a module function reads the session''s preference, and under a global ErrorActionPreference Stop a bare Write-Error throws instead of returning'
+    }
+}
+
+Describe 'a start in a process of its own refuses with exit 1, whatever the preference of its caller' {
+    BeforeAll {
+        $script:StartTree = New-StartScriptTree -Root (Join-Path $TestDrive 'start-tree')
+    }
+
+    It '<Script> refuses <Case>' -ForEach @(
+        @{ Script = 'Start-StashServiceVM.ps1'; Case = 'an invalid VM name'; Arguments = '-VMName ''bad name!'' -Confirm:$false'; FixtureCase = ''; Message = "Invalid VMName 'bad name!'" }
+        @{ Script = 'Start-StashServiceVM.ps1'; Case = 'a start it cannot record'; Arguments = '-Confirm:$false'; FixtureCase = 'operation'; Message = 'refused by fixture' }
+        @{ Script = 'Start-StashServiceVM.ps1'; Case = 'storage that is not configured'; Arguments = '-Confirm:$false'; FixtureCase = 'storage'; Message = "requires the stash storage to be configured (isolated from the pool):`nset networkStorage.stashStorageNetworkPath" }
+        @{ Script = 'Start-StashServiceVM.ps1'; Case = 'a framework source the guest cannot fetch'; Arguments = '-Confirm:$false'; FixtureCase = 'source'; Message = 'runner.operator_090a0a742ee6d009 serviceLabel=stash-service' }
+        @{ Script = 'Start-PoolControlServiceVM.ps1'; Case = 'no runtime directory'; Arguments = '-Confirm:$false'; FixtureCase = 'runtime'; Message = 'No runtime dir (YURUNA_RUNTIME_DIR).' }
+        @{ Script = 'Start-PoolControlServiceVM.ps1'; Case = 'a framework source the guest cannot fetch'; Arguments = '-Confirm:$false'; FixtureCase = 'source'; Message = 'runner.operator_090a0a742ee6d009 serviceLabel=pool-control-service' }
+        @{ Script = 'Start-PoolControlServiceVM.ps1'; Case = 'a host-side proof it cannot record'; Arguments = '-HostSideProof -Confirm:$false'; FixtureCase = 'operation'; Message = 'refused by fixture' }
+        @{ Script = 'Start-DownloadAgentServiceVM.ps1'; Case = 'storage that is not configured'; Arguments = '-Confirm:$false'; FixtureCase = 'storage'; Message = "requires the pool storage to be configured:`nset networkStorage.poolStorageNetworkPath" }
+    ) {
+        foreach ($callerStops in $false, $true) {
+            $caller = if ($callerStops) { 'a caller that stops on errors' } else { 'a caller with the default preference' }
+            $run = Invoke-StartScriptProcess -Root $script:StartTree -Script $Script -Arguments $Arguments -Case $FixtureCase -CallerStops:$callerStops
+            $seen = "output: $($run.Output -join ' | '); error: $($run.Error)"
+            Assert-Equal -Expected 1 -Actual $run.ExitCode -Because "under $caller; $seen"
+            Assert-True ($run.Error.Contains($Message)) "the refusal reaches stderr as written, line breaks included, under $caller; $seen"
+            Assert-True ($run.Output -contains 'after-call:ok=False;code=1') "under $caller the statement after the call runs and reads the failure; $seen"
+        }
     }
 }

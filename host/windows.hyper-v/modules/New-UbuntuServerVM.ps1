@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42aeab54-8f84-4752-b632-c84283524072
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,13 +78,13 @@ Import-Module -Name $commonModulePath -Force
 
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
 if ($hostCores -lt 4) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
     exit 1
 }
 
 # --- REGION: Environment checks
-Write-Verbose "This script requires elevation (Run as Administrator)."
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Verbose "This script requires elevation (Run as Administrator)."
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d9fd336c78bc7623')
     exit 1
@@ -108,12 +108,12 @@ if (!(Test-Path -Path $downloadDir)) {
 $exposeVirt = $false
 if ($ExposeVirtualizationExtensions) {
     if (-not [bool]::TryParse($ExposeVirtualizationExtensions, [ref]$exposeVirt)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_6ac6dfe19b3c2194' -Arguments @{ exposeVirtualizationExtensions = "$ExposeVirtualizationExtensions" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_6ac6dfe19b3c2194' -Arguments @{ exposeVirtualizationExtensions = "$ExposeVirtualizationExtensions" }) -ErrorAction Continue
         exit 1
     }
 }
 if ($exposeVirt -and [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_09429947681e4567' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_09429947681e4567' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
     exit 1
 }
 
@@ -132,7 +132,7 @@ $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $S
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
 $Password = Get-LocalOsPassword -Username $Username
-if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }); exit 1 }
+if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -143,7 +143,7 @@ Import-Module (Join-Path $_repoRootForExt 'automation/Yuruna.Common.psm1') -Forc
 try {
     $PasswordHash = ConvertTo-Sha512CryptHash -Plaintext $Password
 } catch {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a22129b198b9c117' -Arguments @{ message = "$($_.Exception.Message)" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a22129b198b9c117' -Arguments @{ message = "$($_.Exception.Message)" }) -ErrorAction Continue
     exit 1
 }
 
@@ -175,7 +175,7 @@ if (Test-Path -Path $vhdxFile) {
 Write-Verbose "Creating 64GB dynamically expanding VHDX..."
 $null = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\New-VHD' -Parameter @{ Path = $vhdxFile; SizeBytes = 64GB; Dynamic = $true }
 if (-not (Test-Path -LiteralPath $vhdxFile)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_d95598955978034f' -Arguments @{ vhdxFile = "$vhdxFile" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_d95598955978034f' -Arguments @{ vhdxFile = "$vhdxFile" }) -ErrorAction Continue
     exit 1
 }
 
@@ -202,7 +202,7 @@ try {
     $OverlayUserData = Join-Path $HostVmConfigDir 'ubuntu.server.hyperv.overlay.yml'
     $MetaDataTemplate = Join-Path $HostVmConfigDir 'ubuntu.server.meta-data'
     foreach ($p in @($BaseUserData, $OverlayUserData)) {
-        if (-not (Test-Path -LiteralPath $p)) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fcf4372c1612b691' -Arguments @{ p = "$p" }); exit 1 }
+        if (-not (Test-Path -LiteralPath $p)) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fcf4372c1612b691' -Arguments @{ p = "$p" }) -ErrorAction Continue; exit 1 }
     }
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
@@ -213,7 +213,7 @@ try {
     $TestSshModule = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) "test/modules/Test.Ssh.psm1"
     Import-Module $TestSshModule -Force
     $SshAuthorizedKey = Get-YurunaSshPublicKey
-    if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+    if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
     # --- REGION: Detect the caching-proxy service
     # See https://yuruna.link/42e220c4-0004
@@ -231,7 +231,8 @@ try {
         }
     } else {
     $CachingProxyServiceUrl = ""
-    $cacheVM = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = 'yuruna-caching-proxy-service' } -Optional
+    $cacheVMName = Get-CachingProxyServiceVmName
+    $cacheVM = Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $cacheVMName } -Optional
     if (-not $cacheVM) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_ebeb445282eb5c15')
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_d3a388ccdbaaa347')
@@ -244,7 +245,7 @@ try {
         # producer, and Start-CachingProxyServiceVM.ps1's summary all see the same
         # answer (avoids the regression class where a KVP-only summary
         # reports "discovery failed" while the ARP path already found it).
-        $CachingProxyServiceUrl = Get-WorkingCachingProxyServiceUrl -VMName "yuruna-caching-proxy-service"
+        $CachingProxyServiceUrl = Get-WorkingCachingProxyServiceUrl -VMName $cacheVMName
         if ($CachingProxyServiceUrl) {
             Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_21498b86b803ec5f' -Arguments @{ cachingProxyServiceUrl = "$CachingProxyServiceUrl" })
         } else {
@@ -255,15 +256,15 @@ try {
             $detail = @"
 
 ========
-ERROR: yuruna-caching-proxy-service VM is running but port 3128 is not reachable.
+ERROR: $cacheVMName VM is running but port 3128 is not reachable.
 ========
   Discovered IPs: $ipList
 
 Aborting so this guest install doesn't silently fall back to direct
 CDN access and hit the 429 rate limiter.
 
-Accessing the yuruna-caching-proxy-service VM for debugging:
-  * Console:  vmconnect localhost yuruna-caching-proxy-service
+Accessing the cache VM for debugging:
+  * Console:  vmconnect localhost $cacheVMName
               login:    caching-proxy-service-admin
               password: read the 'password:' field from
                 test/status/runtime/yuruna-caching-proxy-service.yml
@@ -273,7 +274,7 @@ Rebuild the cache VM:
   host\windows.hyper-v\guest.caching-proxy-service\New-VM.ps1
 
 To intentionally skip the cache:
-  Stop-VM yuruna-caching-proxy-service   (guest will then WARN and download direct).
+  Stop-VM $cacheVMName   (guest will then WARN and download direct).
 ========
 "@
             $Host.UI.WriteLine([ConsoleColor]::Red, $Host.UI.RawUI.BackgroundColor, $detail)
@@ -289,7 +290,7 @@ To intentionally skip the cache:
         'X64'   { $primaryUri = 'http://archive.ubuntu.com/ubuntu' }
         'Arm64' { $primaryUri = 'http://ports.ubuntu.com/ubuntu-ports' }
         default {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1f5a3a41f93d6b9f' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1f5a3a41f93d6b9f' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }) -ErrorAction Continue
             exit 1
         }
     }
@@ -368,7 +369,7 @@ To intentionally skip the cache:
 
     # --- REGION: Create and configure the Hyper-V VM
     # See https://yuruna.link/42fa6f45-0016
-    try { $vmMemoryBytes = ConvertTo-MemoryStartupBytes $MemoryStartupBytes } catch { Write-Error $_.Exception.Message; exit 1 }
+    try { $vmMemoryBytes = ConvertTo-MemoryStartupBytes $MemoryStartupBytes } catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
     if ($vmMemoryBytes -le 0) { $vmMemoryBytes = 12288MB }
     Write-Verbose "VM memory: $([math]::Round($vmMemoryBytes / 1GB, 2)) GB ($vmMemoryBytes bytes)."
     Write-Verbose "Creating new VM '$VMName' on switch '$switchName'..."
@@ -382,7 +383,7 @@ To intentionally skip the cache:
     Write-Verbose "Deterministic guest MAC for '$GuestHostname': $YurunaGuestMac"
 
     if (-not (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VM' -Parameter @{ Name = $VMName } -Optional)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b99bf50072be5d3d' -Arguments @{ vMName = "$VMName" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b99bf50072be5d3d' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
         exit 1
     }
     # Static (min=max=startup, dynamic disabled) so a hung swap/paging never
@@ -430,7 +431,7 @@ To intentionally skip the cache:
     if ($Cores) {
         $coresInt = 0
         if (-not [int]::TryParse($Cores, [ref]$coresInt) -or $coresInt -lt 1) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0e7d8993e0f54ff9' -Arguments @{ cores = "$Cores" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0e7d8993e0f54ff9' -Arguments @{ cores = "$Cores" }) -ErrorAction Continue
             exit 1
         }
         if ($coresInt -gt $hostCores) {

@@ -2518,6 +2518,18 @@
         }
       }
     },
+    "status.guest_name_suffix_value1": {
+      "message": ": {value1}",
+      "description": "Separator and machine name shown after a service's name in the page header of test/extension/extension-sdk/webui/assets/yuruna.core.js; the machine name is the service VM's name. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "yuruna-stash-159"
+        }
+      }
+    },
     "status.http_value1": {
       "message": "HTTP {value1}",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",

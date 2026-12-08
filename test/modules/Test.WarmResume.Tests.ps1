@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42bc2da1-ebdb-48ed-9d8a-68099d34d1f5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ Describe 'Warm-resume class eligibility' {
     }
     It 'rejects hard/deterministic classes and blanks' {
         # guest_kernel_stalled: a resume in place would wait again on the same
-        # wedged kernel; only the next attempt's new boot recovers it.
+        # wedged kernel; only a new boot recovers it.
         foreach ($c in 'script_error','provisioning_failure','pattern_matched_failure','ocr_timeout','plan_invalid','guest_kernel_stalled','web_step_failed','') {
             Assert-Equal -Expected $false -Actual (Test-WarmResumeEligibleClass -FailureClass $c) -Because "must not resume: '$c'"
         }

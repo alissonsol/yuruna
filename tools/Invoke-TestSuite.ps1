@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42859ca6-4a84-417f-b9e8-f2a3a4dd84a5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -326,6 +326,48 @@ function Test-SuiteCrashExit {
     [OutputType([bool])]
     param([Parameter(Mandatory)][int]$Rc)
     return ($Rc -ge 129 -and $Rc -le 159) -or ($Rc -lt 0 -and ($Rc -band 0xC0000000) -eq 0xC0000000)
+}
+
+# --- REGION: macOS suite tools
+# The Linux guest and installer fixtures run GNU Bash 4+, coreutils and sed.
+# macOS ships Bash 3.2 and BSD tools first on PATH, where those fixtures fail
+# (no ${var,,} expansion, no `chmod --`, BSD base64 options). Homebrew installs
+# the GNU tools under unprefixed names in its opt directories.
+function Get-SuiteHomebrewPrefix {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    if ($env:HOMEBREW_PREFIX -and (Test-Path -LiteralPath (Join-Path $env:HOMEBREW_PREFIX 'bin/brew') -PathType Leaf)) {
+        return $env:HOMEBREW_PREFIX
+    }
+    $brew = @(Get-Command -Name brew -CommandType Application -ErrorAction SilentlyContinue)
+    if ($brew.Count -gt 0) { return (Split-Path -Parent (Split-Path -Parent $brew[0].Source)) }
+    foreach ($candidate in '/opt/homebrew', '/usr/local') {
+        if (Test-Path -LiteralPath (Join-Path $candidate 'bin/brew') -PathType Leaf) { return $candidate }
+    }
+    return ''
+}
+
+function Get-SuiteToolPath {
+    <#
+    .SYNOPSIS
+        The PATH the suite processes get on macOS: Homebrew's GNU Bash,
+        coreutils and sed, then Homebrew's bin, ahead of the operator's PATH.
+        Missing names each formula whose directory is absent.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([AllowEmptyString()][string]$Path, [AllowEmptyString()][string]$Prefix)
+    $formulaDirectory = [ordered]@{ bash = 'opt/bash/bin'; coreutils = 'opt/coreutils/libexec/gnubin'; 'gnu-sed' = 'opt/gnu-sed/libexec/gnubin' }
+    $first = [Collections.Generic.List[string]]::new()
+    $missing = [Collections.Generic.List[string]]::new()
+    foreach ($formula in $formulaDirectory.Keys) {
+        $directory = if ($Prefix) { Join-Path $Prefix $formulaDirectory[$formula] } else { '' }
+        if ($directory -and (Test-Path -LiteralPath $directory -PathType Container)) { $first.Add($directory) } else { $missing.Add($formula) }
+    }
+    if ($Prefix -and (Test-Path -LiteralPath (Join-Path $Prefix 'bin') -PathType Container)) { $first.Add((Join-Path $Prefix 'bin')) }
+    $rest = @(([string]$Path).Split([IO.Path]::PathSeparator) | Where-Object { $_ -and $_ -notin $first })
+    return [pscustomobject]@{ Path = (@($first) + $rest) -join [IO.Path]::PathSeparator; Missing = [string[]]@($missing) }
 }
 
 # --- REGION: Assert-RefreshBaseline
@@ -687,6 +729,18 @@ if ($ListOnly) {
     exit 0
 }
 
+# Only the suite processes get this PATH; the operator's shell is unchanged.
+$suiteToolPath = ''
+if ($IsMacOS) {
+    $suiteTools = Get-SuiteToolPath -Path $env:PATH -Prefix (Get-SuiteHomebrewPrefix)
+    $suiteToolPath = $suiteTools.Path
+    if ($suiteTools.Missing.Count -gt 0) {
+        Write-Warning ("The Linux guest and installer fixtures need GNU Bash, coreutils and sed on macOS, and the suites " +
+            "that run them fail without these Homebrew formulas: $($suiteTools.Missing -join ', '). " +
+            "Install them with: brew install $($suiteTools.Missing -join ' ')")
+    }
+}
+
 # --- REGION: Load the baseline
 $baseline = $null
 $baselineHash = $null
@@ -878,7 +932,11 @@ try {
     # for every later bash process. The lock is held for the whole run: the
     # stale-temp sweep treats a master whose lock cannot be taken as belonging
     # to a live run, and a crashed run releases the lock with its process.
-    $runTempBase = if ($IsWindows) { [IO.Path]::GetTempPath() } else { '/tmp' }
+    # Use a short physical path so paths resolved by native tools compare
+    # equal to the paths inherited by the workers.
+    $runTempBase = if ($IsWindows) { [IO.Path]::GetTempPath() }
+                   elseif ($IsMacOS) { '/private/tmp' }
+                   else { '/tmp' }
     $runTemp = Join-Path $runTempBase ('yrn-run-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
     $null = New-Item -ItemType Directory -Force -Path $runTemp
     $runLock = [IO.File]::Open((Join-Path $runTemp 'run.lock'), [IO.FileMode]::CreateNew,
@@ -938,18 +996,9 @@ try {
                     seconds = 0; message = $reason; stdoutLog = $stdoutLog; stderrLog = $stderrLog; impact = $impactNote
                 }
             }
-            # Each suite gets a temp folder of its own under the run's master
-            # folder. Every process the suite starts inherits it through TMPDIR
-            # (Unix) and TMP/TEMP (Windows), so a test that leaks, a child that is
-            # killed mid-write and Pester's own TestDrive all land in a folder the
-            # run removes. The folder is kept after the worker exits, including
-            # after a timeout or cancellation kill: a cygwin process started later
-            # in the run would otherwise inherit a dangling /tmp. The master is
-            # removed when the run ends. /tmp rather than a long $TMPDIR on Unix: the
-            # runtime's sockets live in this folder and a Unix socket path is capped
-            # near 104 bytes on macOS. DOTNET_EnableDiagnostics=0 stops every .NET
-            # child from creating the debugger FIFOs and diagnostic socket at all;
-            # nobody attaches a debugger to a suite worker.
+            # Each suite's processes share a temp folder under the run's master,
+            # kept until the run ends; .NET diagnostics stay off in suite workers.
+            # See https://yuruna.link/42d38664-0026
             $suiteTemp = Join-Path $runTempRoot ('yrn-suite-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
             $null = New-Item -ItemType Directory -Force -Path $suiteTemp
 
@@ -990,6 +1039,7 @@ try {
                 # Disable both playback and recording before startup, including in
                 # nested shells: https://github.com/dotnet/runtime/issues/121977.
                 $psi.Environment['DOTNET_MultiCoreJitProfile'] = '(D)'
+                if ($using:suiteToolPath) { $psi.Environment['PATH'] = $using:suiteToolPath }
                 # NonInteractive is process-local; every nested launcher must set it so
                 # an unexpected host prompt fails instead of waiting on the operator.
                 foreach ($a in @('-NoProfile', '-NonInteractive', '-File', $shim, '-Suite', (Join-Path $root $rel), '-Xml', $xml)) {

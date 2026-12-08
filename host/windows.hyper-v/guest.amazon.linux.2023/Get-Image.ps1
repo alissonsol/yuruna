@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f7b3b7-64ca-41c6-96ad-88a15026c482
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,13 +53,13 @@ Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1'
 
 # --- REGION: Platform guard
 if (-not $IsWindows) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_f403b438cea77392')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_f403b438cea77392') -ErrorAction Continue
     exit 1
 }
 
 # --- REGION: Elevation check
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d9fd336c78bc7623')
     exit 1
@@ -74,7 +74,7 @@ switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
     default {
         $message = Format-YurunaOperatorMessage -Key 'host.operator_1f5a3a41f93d6b9f' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }
         Write-YurunaProvisionResult -Kind unsupported -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
 }
@@ -149,7 +149,7 @@ if (-not $agentServed) {
     $html = Invoke-WebRequest -Uri $sourceUrl -ErrorAction Stop
     $artifactLink = ($html.Links | Where-Object { $_.href -match "\.$downloadExtension$" } | Select-Object -First 1).href
     if (-not $artifactLink) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_19852b316c3dcde1' -Arguments @{ downloadExtension = "$downloadExtension"; sourceUrl = "$sourceUrl" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_19852b316c3dcde1' -Arguments @{ downloadExtension = "$downloadExtension"; sourceUrl = "$sourceUrl" }) -ErrorAction Continue
         exit 1
     }
     $downloadUrl = $sourceUrl + $artifactLink
@@ -184,7 +184,7 @@ if (-not $agentServed) {
         -OnMismatch 'WarnAndDelete' `
         -Confirm:$false
     if (-not $downloaded) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_877d321158118deb' -Arguments @{ downloadUrl = "$downloadUrl" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_877d321158118deb' -Arguments @{ downloadUrl = "$downloadUrl" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -217,7 +217,7 @@ if ($hostArch -eq 'amd64') {
     } else {
         $message = Format-YurunaOperatorMessage -Key 'host.operator_a987e4f99dc9ede6'
         Write-YurunaProvisionResult -Kind integrity -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         $zip.Dispose()
         exit 1
     }
@@ -231,7 +231,7 @@ if ($hostArch -eq 'amd64') {
     if (-not (Convert-Qcow2ToVhdx -SourcePath $downloadFile -DestPath $extractedFile -SizeBytes 0)) {
         $message = Format-YurunaOperatorMessage -Key 'host.operator_9eb8129c37e792c7' -Arguments @{ downloadFile = "$downloadFile" }
         Write-YurunaProvisionResult -Kind tool -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         Remove-Item $extractedFile -Force -ErrorAction SilentlyContinue
         exit 1
     }
@@ -247,7 +247,7 @@ try {
 } catch {
     $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
     Write-YurunaProvisionResult -Kind tool -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     exit 1
 }
 if ($keptPrevious) {

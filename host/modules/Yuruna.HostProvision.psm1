@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 429be071-3a67-44e5-91dc-fd9c3fe536b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -919,6 +919,9 @@ function Invoke-CachingProxyServiceAvailableProbe {
         if (Get-Command Get-YurunaServiceVmRoster -ErrorAction SilentlyContinue) {
             $entry = @(Get-YurunaServiceVmRoster -Key 'caching-proxy')
             if ($entry.Count -gt 0 -and $entry[0].VMName) { $cacheVmName = [string]$entry[0].VMName }
+        }
+        if (Get-Command Get-CachingProxyServiceVmName -ErrorAction SilentlyContinue) {
+            $cacheVmName = Get-CachingProxyServiceVmName -DefaultName $cacheVmName
         }
         $vmState = ''
         try { $vmState = [string](Get-VMState -VMName $cacheVmName) } catch {

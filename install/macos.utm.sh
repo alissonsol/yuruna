@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42f9c4ac-c6ad-4def-81e6-8822c5a6abdb
@@ -51,6 +51,19 @@ for _yuruna_arg in "$@"; do
   esac
 done
 if (( YURUNA_UNATTENDED )); then exec </dev/null; fi
+
+# --- REGION: All-users mode
+# --all-users (or YURUNA_ALL_USERS=1) writes every machine-wide link, as an
+# administrator preparing a Mac for every account wants. Without it a link is
+# written only where no login shell would find the tool otherwise.
+# `bash -c "$(curl ...)" --all-users` hands the switch over as $0, so $0 is
+# read too. An unattended run ignores the switch: the host update runs every step.
+[[ "${YURUNA_ALL_USERS:-0}" == 1 ]] && YURUNA_ALL_USERS=1 || YURUNA_ALL_USERS=0
+[[ "${0:-}" == --all-users ]] && YURUNA_ALL_USERS=1
+for _yuruna_arg in "$@"; do
+  [[ "$_yuruna_arg" == --all-users ]] && YURUNA_ALL_USERS=1
+done
+if (( YURUNA_UNATTENDED )); then YURUNA_ALL_USERS=0; fi
 
 # Where a tool is linked when it has to be reachable by name from the whole
 # machine rather than from a shell that ran `brew shellenv`: the stock
@@ -198,6 +211,31 @@ note_remark() {
   local r
   for r in ${YURUNA_REMARKS[@]+"${YURUNA_REMARKS[@]}"}; do [[ "$r" == "$1" ]] && return 0; done
   YURUNA_REMARKS+=("$1")
+}
+
+# --- REGION: Required machine-level steps
+# What this run needs root for is decided before its first change, and sudo is
+# asked for once, after the list says why, only when the list is not empty. A
+# step that only moves a sufficient package to a newer release runs on a
+# credential the run already holds and is otherwise reported at the end. The
+# Ubuntu installer carries these functions word for word.
+YURUNA_REQUIRED_STEPS=()
+YURUNA_NOT_PERFORMED=()
+YURUNA_SUDO_HELD=0
+yuruna_require_step() {
+  YURUNA_REQUIRED_STEPS+=("$*")
+}
+yuruna_holds_sudo() {
+  (( YURUNA_SUDO_HELD ))
+}
+yuruna_not_performed() {
+  YURUNA_NOT_PERFORMED+=("$*")
+}
+report_not_performed() {
+  local item
+  [[ ${#YURUNA_NOT_PERFORMED[@]} -gt 0 ]] || return 0
+  log "Not performed (they need administrator rights this run did not ask for; --all-users runs them)"
+  for item in ${YURUNA_NOT_PERFORMED[@]+"${YURUNA_NOT_PERFORMED[@]}"}; do log "  $item"; done
 }
 
 # --- REGION: https://yuruna.link/429fb30b-0003
@@ -559,22 +597,60 @@ preflight_system_requirements
 # SUDO_ASKPASS names a program that fails, so a sudo that would read a password
 # fails at once instead of waiting on the terminal the step runs in.
 SUDO_KEEPALIVE_PID=""
+# Whether utmctl resolves to the bundle's copy on the PATH a new login shell
+# gets: the directories /etc/paths and /etc/paths.d list, which path_helper
+# reads, not this shell's PATH, which ran `brew shellenv`. The link directory
+# itself is left out, because its link is what this answers for.
+utmctl_on_login_path() {
+  local list dir
+  for list in /etc/paths /etc/paths.d/*; do
+    [[ -r "$list" ]] || continue
+    while IFS= read -r dir || [[ -n "$dir" ]]; do
+      [[ -n "$dir" && "$dir" != "$PATH_LINK_DIR" ]] || continue
+      [[ "$dir/utmctl" -ef "$UTMCTL_BUNDLE" ]] && return 0
+    done < "$list"
+  done
+  return 1
+}
+# What an attended run needs root for. The host settings step is always on the
+# list: the installer cannot tell without running it whether a setting is unmet,
+# and it needs root for the settings a cycle cannot start without.
+collect_required_steps() {
+  local prefix owner
+  yuruna_require_step "host settings: display sleep, screen lock, power management and network time (host/macos.utm/Enable-TestAutomation.ps1)"
+  if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
+    yuruna_require_step "Homebrew: install it into /opt/homebrew"
+  else
+    prefix=/opt/homebrew
+    [[ -x /opt/homebrew/bin/brew ]] || prefix=/usr/local
+    if [[ ! -w "$prefix" ]]; then
+      owner="$(stat -f %Su "$prefix" 2>/dev/null || printf 'another account')"
+      yuruna_require_step "Homebrew: take over $prefix, which belongs to $owner"
+    fi
+  fi
+  [[ -d "$UTM_APP" ]] || yuruna_require_step "UTM: install the cask into $UTM_APP"
+  if [[ "$(readlink "$PATH_LINK_DIR/utmctl" 2>/dev/null || true)" != "$UTMCTL_BUNDLE" ]] \
+     && { (( YURUNA_ALL_USERS )) || ! utmctl_on_login_path; }; then
+    yuruna_require_step "utmctl: link $PATH_LINK_DIR/utmctl to $UTMCTL_BUNDLE"
+  fi
+  return 0
+}
 if (( YURUNA_UNATTENDED )); then
   export YURUNA_SUDO_PRIMED=1 NONINTERACTIVE=1 SUDO_ASKPASS=/usr/bin/false
+  YURUNA_SUDO_HELD=1
 else
-cat <<'SUDO_NOTICE'
-
-  +---------------------------------------------------------------+
-  |  This installer needs sudo for:                               |
-  |    * Homebrew install + cask post-install scripts             |
-  |  You will be prompted for your macOS password ONCE, below.    |
-  +---------------------------------------------------------------+
-
-SUDO_NOTICE
-sudo -v || die "sudo did not authorize this run; the installer needs root for the Homebrew install and the cask post-install scripts."
-export YURUNA_SUDO_PRIMED=1
-( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) &
-SUDO_KEEPALIVE_PID=$!
+  collect_required_steps
+  if (( YURUNA_ALL_USERS )); then
+    log "All users (--all-users): every machine-wide link is written; sudo is asked for once, now, for:"
+  else
+    log "This run needs administrator rights (sudo), asked for once, now, for:"
+  fi
+  for _yuruna_step_text in ${YURUNA_REQUIRED_STEPS[@]+"${YURUNA_REQUIRED_STEPS[@]}"}; do log "  - $_yuruna_step_text"; done
+  sudo -v || die "sudo did not authorize this run; the steps listed above need root."
+  YURUNA_SUDO_HELD=1
+  export YURUNA_SUDO_PRIMED=1
+  ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) &
+  SUDO_KEEPALIVE_PID=$!
 fi
 
 # --- REGION: Xcode Command Line Tools
@@ -1058,7 +1134,8 @@ restore_installer_state() {
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
-# Stop the runner/inner/status-service and WAIT before the checkout rename.
+# Stop the runner/inner/status-service, its beacon and the config service and
+# WAIT before the checkout rename.
 # VMs (the yuruna-caching-proxy-service cache, a UTM domain) are never touched here;
 # UTM quit is gated separately on PRESERVE_SERVICE_VM.
 stop_yuruna_processes() {
@@ -1073,6 +1150,8 @@ stop_yuruna_processes() {
     "Debug-TestSequence.ps1"
     "Start-StatusService.ps1"
     ".status-service.ps1"
+    "Invoke-HostAddressBeacon.ps1"
+    "Start-ConfigService.ps1"
   )
 
   # (1) PID files -- readable even when a process's command line is not. A
@@ -1472,8 +1551,17 @@ record_dotnet_install_location() {
   else
     log "Recording the .NET runtime location at $location_file"
   fi
-  sudo -n mkdir -p "$(dirname "$location_file")"
-  printf '%s\n' "$wanted" | sudo -n tee "$location_file" >/dev/null
+  # A refused write ends an unattended run, as a host update expects of a step
+  # it cannot finish; an attended run records it and goes on, because the
+  # runner works without the file until a nested 'sudo pwsh' needs it.
+  if ! { sudo -n mkdir -p "$(dirname "$location_file")" \
+         && printf '%s\n' "$wanted" | sudo -n tee "$location_file" >/dev/null; }; then
+    local repair="sudo mkdir -p $(dirname "$location_file") && echo '$wanted' | sudo tee $location_file"
+    if (( ${YURUNA_UNATTENDED:-0} )); then
+      die "Could not record the .NET runtime location in $location_file. Run: $repair"
+    fi
+    note_issue "Could not record the .NET runtime location in $location_file, so a nested 'sudo pwsh' may not find its runtime. Run: $repair"
+  fi
 }
 if command -v pwsh >/dev/null 2>&1 && dotnet_libexec="$(brew --prefix dotnet 2>/dev/null)/libexec" \
    && [[ -d "$dotnet_libexec" ]]; then
@@ -1510,6 +1598,8 @@ UTMCTL_LINK_DIR="$PATH_LINK_DIR"
 UTMCTL_LINK_PREVIOUS="$(readlink "$UTMCTL_LINK" 2>/dev/null || true)"
 if [[ "$UTMCTL_LINK_PREVIOUS" == "$UTMCTL_BUNDLE" ]]; then
   log "utmctl already on PATH: $UTMCTL_LINK -> $UTMCTL_BUNDLE"
+elif (( ! YURUNA_UNATTENDED && ! YURUNA_ALL_USERS )) && utmctl_on_login_path; then
+  log "utmctl resolves to $UTMCTL_BUNDLE on the PATH a login shell gets, so no link in $PATH_LINK_DIR is written (--all-users writes one)"
 else
   UTMCTL_LINK_READY=1
   if [[ -e "$UTMCTL_LINK" && ! -L "$UTMCTL_LINK" ]]; then

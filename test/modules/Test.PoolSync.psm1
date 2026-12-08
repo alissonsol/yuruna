@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4238dc49-0c94-4ba6-a7be-b24343a6ca42
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -89,6 +89,70 @@ function Test-PoolConfigurationCloneOrigin {
         return $v.TrimEnd('/').ToLowerInvariant()
     }
     return ((& $normalize ([string]$r.StdOut)) -ceq (& $normalize $Url))
+}
+
+function Resolve-PoolConfigurationStorePath {
+    <#
+    .SYNOPSIS
+        Returns the absolute filesystem path a pool configuration url names, or an empty
+        string when the url names a store on another machine.
+    .DESCRIPTION
+        A scheme (http, https, ssh, git) or an scp-like [user@]host:path names a remote
+        store, as git reads it: a colon before any slash, after more than a one-letter
+        drive. file:// still names a path and is unwrapped to it. Anything else is a path:
+        an absolute one is returned exactly as written, because git matches safe.directory
+        against the spelling a store is reached by, and a relative one is resolved against
+        the PowerShell location the operator typed it in, not the process directory git
+        would use. A drive this session does not have throws, naming the drive.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$ConfigurationGitUrl)
+    $target = $ConfigurationGitUrl.Trim()
+    if (-not $target) { return '' }
+    if ($target -match '^file://') { $target = ([uri]$target).LocalPath }
+    elseif ($target -match '^[A-Za-z][A-Za-z0-9+.-]*://' -or $target -match '^[^/\\:]{2,}:') { return '' }
+    # Resolved for an absolute path too, so a drive this session lacks fails here and not
+    # after a clone's retries. The method call wraps PowerShell's own error; its message is
+    # the one that names the drive.
+    try { $resolved = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($target) }
+    catch { throw $_.Exception.GetBaseException() }
+    if ([System.IO.Path]::IsPathFullyQualified($target)) { return $target }
+    return [System.IO.Path]::GetFullPath($resolved)
+}
+
+function Get-PoolConfigurationStoreGitArgument {
+    <#
+    .SYNOPSIS
+        Returns @{ StorePath; Clone; Push }: the per-command git arguments that let this
+        account clone from and push to a store reached as a filesystem path. Both argument
+        lists are empty for a remote store.
+    .DESCRIPTION
+        git refuses a repository whose directory another account owns (safe.directory). A
+        store on an SMB share mounted by Windows belongs to the share's account, so a clone
+        of it or a push to it ends in exit 128 ('detected dubious ownership'); Linux and
+        macOS mounts present the files as the mounting user's. The exception names exactly
+        this store and lives only on the command line: nothing is written to any git
+        configuration, and the trust it grants equals what Linux and macOS hosts, and the
+        pool-control VM's own configuration, already give the share. A clone reads the store
+        in its own process, so -c reaches it; a push runs receive-pack as a separate git
+        process, so the exception travels in --receive-pack. A fetch needs none, because git
+        does not ownership-check upload-pack, and commands that run inside the store name it
+        with --git-dir, which git does not ownership-check either.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$ConfigurationGitUrl)
+    $store = Resolve-PoolConfigurationStorePath -ConfigurationGitUrl $ConfigurationGitUrl
+    if (-not $store) { return @{ StorePath = ''; Clone = @(); Push = @() } }
+    # git runs the --receive-pack value through sh (Git for Windows ships its own), so the
+    # path is single-quoted and an embedded quote is closed, escaped and reopened.
+    $quoted = $store.Replace("'", "'\''")
+    return @{
+        StorePath = $store
+        Clone     = @('-c', "safe.directory=$store")
+        Push      = @("--receive-pack=git -c safe.directory='$quoted' receive-pack")
+    }
 }
 
 function Get-YurunaPoolConfig {
@@ -544,7 +608,12 @@ function Sync-YurunaPoolConfiguration {
             if ($parent -and -not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
             # The proxy serves static Git files, whose transport cannot perform
             # shallow operations. This configuration repository is intentionally small.
-            $rc = Invoke-PoolSyncGit -ArgumentList @('clone', '--quiet', $pcfg.ConfigurationGitUrl, $clone) -TimeoutSeconds $script:PoolSyncCloneTimeoutSeconds
+            # A store this session cannot resolve gets no exception; the clone itself then
+            # reports the failure the way every other unreachable store is reported.
+            $cloneArguments = @()
+            try { $cloneArguments = @((Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $pcfg.ConfigurationGitUrl).Clone) }
+            catch { Write-Verbose "Sync-YurunaPoolConfiguration: cloning without a store exception: $($_.Exception.Message)" }
+            $rc = Invoke-PoolSyncGit -ArgumentList ($cloneArguments + @('clone', '--quiet', $pcfg.ConfigurationGitUrl, $clone)) -TimeoutSeconds $script:PoolSyncCloneTimeoutSeconds
             $pullOk = ($rc -eq 0)
         }
     } catch { $rc = -1; Write-Verbose "Sync-YurunaPoolConfiguration: git step threw: $($_.Exception.Message)" }
@@ -616,6 +685,7 @@ function Sync-YurunaPoolConfiguration {
 
 Export-ModuleMember -Function `
     Get-YurunaPoolConfig, Sync-YurunaPoolConfiguration, Test-PoolConfigurationCloneOrigin, `
+    Resolve-PoolConfigurationStorePath, Get-PoolConfigurationStoreGitArgument, `
     Resolve-YurunaPoolForHost, Resolve-YurunaPoolConfiguredState, `
     Test-PoolConfigurationHasMember, `
     Write-YurunaPoolState, Write-YurunaPoolManifest, Invoke-PoolSyncGit, Invoke-PoolSyncGitCapture, `

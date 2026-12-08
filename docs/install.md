@@ -33,7 +33,11 @@ Installers move the tools they manage to the newest release each tool's own
 source offers, compare them with the floors in
 `automation/Yuruna.Requirement.yml`, and report remaining shortfalls without
 turning a completed installation into a hard failure. A floor is the oldest
-version the framework accepts, not a version to stay at. Each installer ends
+version the framework accepts, not a version to stay at. On Ubuntu an attended
+run without `--all-users` leaves a package that already meets its floor where it
+is and lists the newer release instead of installing it, so a run on a prepared
+host needs no `sudo`; `--all-users` and the host update move every tool as
+before. Each installer ends
 with a "Newer versions available" report: every managed tool whose source still
 offers a newer version, with the reason the run did not upgrade it, and
 `unknown` for a lookup that did not answer. The floor checks omit tools the
@@ -222,8 +226,9 @@ so self-relaunches (UAC elevation, PS5->PS7 bootstrap) do not re-prompt.
 Re-runs of the installer must be able to upgrade installed packages and
 the repository in place. An active Yuruna test run or status service
 would fight with the upgrade for the working tree and port 8080. The
-installer force-stops the outer runner, its per-cycle inner pwsh, and
-the detached status HTTP server, then WAITS for them to exit before the
+installer force-stops the outer runner, its per-cycle inner pwsh, the
+detached status HTTP server with its host-address beacon, and the config
+service, then WAITS for them to exit before the
 repo update renames the checkout aside -- the rename fails while any of
 them still holds a handle inside the tree.
 
@@ -243,7 +248,8 @@ caught even when one channel misses it:
    `Invoke-TestRunnerInnerLoop.ps1`, `Debug-TestSequence.ps1`,
    `Start-StatusService.ps1`, plus the detached server's generated
    script name `.status-service.ps1`, which does NOT contain
-   "Start-StatusService.ps1".
+   "Start-StatusService.ps1", then `Invoke-HostAddressBeacon.ps1` and
+   `Start-ConfigService.ps1`, which write no pidfile the installer reads.
 3. The status port's listening owner (the configured port plus the
    8080 default), so port 8080 is freed even if the status service was
    started some other way.
@@ -733,6 +739,47 @@ top level terminates the hosting PowerShell process, which would close
 the user's own shell when the script is invoked via `irm | iex` in
 their non-admin console.
 
+`-AllUsers` is carried through all three relaunches (the single-fetch
+materialization, the elevated copy and the PowerShell 7 re-execution).
+Without it, an attended run installs no `windows_exporter` that is absent:
+the test runner installs that service machine-wide at its first cycle, so
+the installer only upgrades an exporter already there. `-AllUsers` and an
+unattended run also install an absent one.
+
+An attended run without `-AllUsers` that starts unelevated, from an
+account in the Administrators group, first installs an absent Git or
+GitHub CLI with `winget install --scope user`, before the UAC prompt; the
+elevated copy then finds them and upgrades them where they are. A failed
+per-user install travels to the elevated copy as an internal parameter
+and is listed among the run's issues, and the elevated copy installs that
+package for the machine. When the UAC prompt is answered with another
+account's credentials, the elevated copy runs as that account, does not
+see the first account's packages, and says so. Tesseract stays
+machine-wide until a host shows that its installer runs unelevated and
+where it puts the files. With `-AllUsers`,
+Git and the GitHub CLI are installed with `--scope machine`; without a
+scope winget picks one, and both publish a user-scope installer.
+
+An attended run without `-AllUsers` first asks whether anything it does
+needs an Administrator token: winget lists PowerShell 7, the ADK, QEMU and
+Tesseract; the `vmms` service and Hyper-V Manager are present; and the
+checkout has no `test\status` folder a test runner writes (`runtime`,
+`perf`, `log`, `extension`, `captures`, `ssh`) and `~\.yuruna` no
+`host-repair` or `host-refresh` folder; and the checkout and its `.git`
+belong to this account. A runner always runs elevated, and whether an
+unelevated run can move or restore what it left has not been shown on a
+host, so only an elevated run touches that state. A checkout an elevated
+run cloned belongs to another owner than this account's unelevated token,
+and git refuses such a repository ("dubious ownership"), so an elevated run
+updates it. When all of
+it holds, the run stays unelevated: no UAC prompt, no DISM, no PowerShell
+upgrade after the run, no test-VM removal and no Hyper-V Manager. It
+upgrades only packages installed for this account (`winget list --scope
+user`), installs an absent one for this account, leaves machine-wide ones
+at their version for the closing list of newer versions, and its next
+steps say that the runner and `Enable-TestAutomation.ps1` need an elevated
+window. Otherwise it relaunches elevated and names what needs the token.
+
 <a id="429fb30b-001c"></a>
 
 ### winget --source winget pinning
@@ -1068,9 +1115,25 @@ to automate.
 
 ### sudo announcement + keepalive
 
-Every Yuruna script that needs elevation says so up front. The
-installer primes sudo a single time so the Homebrew installer and cask
-post-installs all reuse the same timestamp. A background keepalive
+Every Yuruna script that needs elevation says so up front. Before it
+asks, the installer lists the steps it needs root for: always the host
+settings (`host/macos.utm/Enable-TestAutomation.ps1` needs root for the
+settings a cycle cannot start without, and only running it tells whether
+one is unmet), and Homebrew, UTM or the `utmctl` link when they are
+missing. It primes sudo a single time so the Homebrew installer and cask
+post-installs all reuse the same timestamp. Run on its own (by hand, from
+`install/setup.ps1` or in a host update's enable phase), the settings
+script reads each setting first and asks for the credential itself, once
+per process with every write it may make on screen, when the first one
+that needs root has to change, or when its sudoers entry is not in force
+(`sudo -n -l` lists the entry's two commands as `NOPASSWD` without a
+credential); on a credential it already holds it shows the same list
+before its first write. The clock sync is advisory and runs only on a
+held credential. Without `--all-users` it
+writes no `/usr/local/bin/utmctl` where a new login shell already finds
+the bundle's `utmctl`, as it does through the cask's link in Homebrew's
+`bin` once `/etc/paths.d/homebrew` puts that directory on every login
+`PATH`; `--all-users` and an unattended run write the link as before. A background keepalive
 re-runs `sudo -n true` every 30s so the timestamp does not expire
 mid-install while brew is running its own internal sudo calls.
 
@@ -1098,6 +1161,39 @@ patch the current session.
 <a id="429fb30b-002d"></a>
 
 ## Ubuntu KVM/libvirt
+
+<a id="429fb30b-003d"></a>
+
+### sudo only for the steps that need it
+
+Before its first change, an attended run lists the machine-level steps it
+needs root for, with a probe that needs no privilege for each: a package of
+the set that `dpkg` does not report as `install ok installed` or
+`hold ok installed`, `gh`
+absent, `libvirtd` or `virtlogd` not enabled or not running (an idle
+service behind an active socket counts as running), the account missing from
+`libvirt` or `kvm`, the `default` network inactive or not set to autostart,
+and on the AMD platform a `python3` that shadows the system one. A probe that
+cannot tell lists its step. The run asks for `sudo` once, after the list, and
+only when the list is not empty; an account that cannot elevate is then
+refused before anything changes.
+
+Two kinds of step are judged after the checkout, because what they compare
+with lives in it: the version floors (PowerShell, the tools of the package
+set, the AMD platform's curl, qemu-img and git) and the bridge DHCP-identity
+sudoers grant. Such a step asks then, once; a refused prompt is recorded as
+an issue and the run goes on to its closing report. The grant is in force
+when the account's own `sudo -n -k -l` listing carries the rule's command as
+`NOPASSWD`, with any bridge name. Replacing a file that holds another rule
+prints `yuruna-bridge-pin: <previous> -> <new>` and keeps the previous file
+beside it, under a name with a dot, which `sudo` does not read.
+
+A run that holds no credential refreshes no apt index and upgrades nothing; a
+closing "Not performed" block lists each step left out, with its command.
+`--all-users` (or `YURUNA_ALL_USERS=1`, also as `bash -c "$(curl ...)"
+--all-users`) asks for `sudo` at the start and runs every step, as an
+administrator preparing a host for every account wants. An unattended run
+ignores the switch and runs every step.
 
 <a id="429fb30b-002e"></a>
 
@@ -1133,7 +1229,8 @@ though the HWE one is available. `apt-get update -q` (one quiet, not
 `-qq`) keeps apt warnings and connectivity errors visible. With `-qq`,
 a hung mirror or a signature verification failure aborts the script with
 zero output, making the silent exit "just after Refreshing apt index"
-impossible to diagnose without re-running with `-x`.
+impossible to diagnose without re-running with `-x`. A run without
+`--all-users` that holds no credential skips the refresh.
 
 <a id="429fb30b-0031"></a>
 
@@ -1162,7 +1259,8 @@ against the rest of the stack's `ubuntu-virt` -- it surfaces here
 BEFORE we start installing anything, with the same "X depends
 Y but it is not going to be installed" diagnostic the real install
 would emit. `set -e` + the ERR trap means a non-zero apt-get exit
-prints the abort block naming this step.
+prints the abort block naming this step. The simulation changes
+nothing, so it runs as the installing account, without `sudo`.
 
 <a id="429fb30b-0033"></a>
 
@@ -1178,7 +1276,9 @@ Best-effort upstream refresh: scrape `releases.pagure.org/libosinfo/`
 for the latest `osinfo-db-YYYYMMDD.tar.xz`, fetch it, and import
 system-wide via `osinfo-db-import --local` (writes to
 `/usr/local/share/osinfo`, which libosinfo searches unconditionally on
-Ubuntu). Any failure (no network, pagure.org down, malformed tarball)
+Ubuntu) when the run holds a `sudo` credential, and into the account's own
+database with `--user` otherwise or when the system import fails:
+`virt-install` runs as that account. Any failure (no network, pagure.org down, malformed tarball)
 emits a `warn` line and proceeds.
 
 Variant lookup uses a regex match against `virt-install --osinfo list`
@@ -1192,6 +1292,18 @@ perpetuity.
 <a id="429fb30b-0034"></a>
 
 ### PowerShell apt vs tarball by architecture
+
+A run without `--all-users` on a host that has no PowerShell installs it for
+the account alone, with no `sudo`: the verified release tarball unpacked into
+`~/.local/opt/microsoft/powershell/7`, one directory whatever the version, and
+linked as `~/.local/bin/pwsh`. The run puts that directory on its own `PATH`,
+a new login shell gets it from the distribution's `~/.profile`, and
+`Enable-TestAutomation.ps1` gives the host controller's unit a `PATH` line for
+it (every other host keeps its unit unchanged). Upgrades and the floor repair
+of that copy need no `sudo` either, and the host update upgrades it in place.
+A host that already has PowerShell keeps it where it is. The machine-wide
+sources below serve `--all-users`, and a run whose own copy could not be
+installed, which asks for `sudo` then.
 
 On x86_64 the installer tries each source in turn until `pwsh` answers:
 Microsoft's apt repo for the host's release; the `.deb` that PowerShell's
@@ -1345,14 +1457,18 @@ blocks the `libvirt-qemu` user (uid 64055, gid kvm) that runs guest
 qemu processes from traversing `$HOME` to reach VM disk files.
 `virt-install` then errors out with "Cannot access storage file ...
 Permission denied". The installer applies the traverse-only POSIX ACL
-(`setfacl -m u:libvirt-qemu:--x "$HOME"`) up front so the operator
+(`setfacl -m u:libvirt-qemu:--x "$HOME"`, run as the account that owns
+`$HOME`, so without `sudo`) up front so the operator
 does not discover this the first time `New-VM.ps1` runs.
 
 The final preflight verifies `libvirt-qemu` can actually reach files
 under `$HOME` by `mktemp`-ing a probe file (mode 0644 -- `mktemp`'s
 default of 0600 would always fail the cross-user read regardless of
 traverse), then `sudo -u libvirt-qemu test -r <probe>`. The test
-isolates the directory-traverse question from the file-mode question.
+isolates the directory-traverse question from the file-mode question. A
+run that holds no credential reads the access list of `$HOME` instead
+(or its world-execute bit), which shows the grant without proving it, and
+says so in a warning.
 
 <a id="429fb30b-0037"></a>
 
@@ -1361,7 +1477,10 @@ isolates the directory-traverse question from the file-mode question.
 The `default` NAT network (`192.168.122.0/24`) is shipped by
 `libvirt-daemon-system` but starts disabled. The installer ensures
 it's autostart + up so `virt-install` can attach guests without a
-manual `virsh net-start`.
+manual `virsh net-start`. A run that holds no credential reads the network
+through the `libvirt` group (with `sg libvirt` when the session predates the
+membership) and changes it only when the list named it; a missing network
+is reported, not redefined.
 
 <a id="429fb30b-0038"></a>
 
@@ -1377,7 +1496,8 @@ see "looks configured" and skip steps that would have re-applied them.
 The checks cover: `kvm-ok`, `/dev/kvm` character device, group
 membership in `/etc/group` (the parent shell's stale group set is the
 operator's problem, surfaced as a NEXT STEPS hint), `libvirtd` +
-`virtlogd` systemd services active, `libvirt-qemu` system user
+`virtlogd` systemd services active (or idle behind an active socket),
+`libvirt-qemu` system user
 present, libvirt `default` network running + autostart,
 `libvirt-qemu` `$HOME` traverse ACL working in practice, cloud-init
 seed builder (`genisoimage` or `cloud-localds`), `pwsh` on PATH,
@@ -1421,6 +1541,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

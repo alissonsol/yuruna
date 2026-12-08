@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42c2bf4c-4df0-494d-8571-5945ed9ab682
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -167,9 +167,17 @@ Write-Output "<<< Visual Studio Code installation complete."
 
 # --- REGION: Ensure PowerShell is installed
 Write-Output ""
-Write-Output ">>> Installing PowerShell 7..."
-Invoke-GuestWingetInstall -PackageId 'Microsoft.PowerShell'
-Write-Output "<<< PowerShell 7 installation complete."
+Write-Output ">>> Checking for PowerShell 7..."
+$pwshPath = Get-Command pwsh -ErrorAction SilentlyContinue
+if (-not $pwshPath) {
+    Write-Output "PowerShell 7 not found. Installing..."
+    Invoke-GuestWingetInstall -PackageId 'Microsoft.PowerShell'
+    # Refresh PATH so the newly installed pwsh is discoverable
+    $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+    Write-Output "<<< PowerShell 7 installation complete."
+} else {
+    Write-Output "PowerShell 7 found at $($pwshPath.Source)"
+}
 
 # --- REGION: Install GitHub CLI
 Write-Output ""

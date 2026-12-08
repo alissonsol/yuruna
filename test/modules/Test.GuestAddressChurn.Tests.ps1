@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42089573-8998-4e24-a068-6a573905dd7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -133,6 +133,39 @@ Describe 'Wait progress line' {
         Assert-True ($frames[-1] -notmatch 'indeed') 'no remnant of the longer frame may remain.'
     }
 
+    It 'keeps every frame inside the window, so a long step cannot wrap and leave rows behind' {
+        Mock -ModuleName Test.VMUtility Get-YurunaWaitProgressWidth { 24 }
+        $out = [System.IO.StringWriter]::new()
+        $saved = [Console]::Out
+        try {
+            [Console]::SetOut($out)
+            Write-YurunaWaitProgress -Message ('x' * 60) -Mode inplace
+            Write-YurunaWaitProgress -Message 'short' -Mode inplace
+            Close-YurunaWaitProgress
+        } finally { [Console]::SetOut($saved) }
+        $writes = @($out.ToString() -split "`r" | Where-Object { $_ })
+        Assert-StringEqual -Expected '23,23,10' -Actual (($writes | ForEach-Object Length) -join ',') -Because 'the last column stays free, and the erase covers the frame it replaces'
+        Assert-True ($writes[0] -match 'x{19}$') "the long frame is cut, not dropped: $($writes[0])"
+    }
+
+    It 'counts a wide character as two columns and draws a control character as a space' {
+        Mock -ModuleName Test.VMUtility Get-YurunaWaitProgressWidth { 24 }
+        $out = [System.IO.StringWriter]::new()
+        $saved = [Console]::Out
+        try {
+            [Console]::SetOut($out)
+            Write-YurunaWaitProgress -Message ([string]([char]0x4ED8) * 30) -Mode inplace
+            Write-YurunaWaitProgress -Message "a`tb" -Mode inplace
+            Close-YurunaWaitProgress
+        } finally { [Console]::SetOut($saved) }
+        $writes = @($out.ToString() -split "`r" | Where-Object { $_ })
+        # Nine wide characters fill 18 of the 19 columns after the spinner; a
+        # tenth would pass the last free column.
+        Assert-True ($writes[0] -cmatch "^  [-\\|/] $([char]0x4ED8){9}$") 'the frame is cut at a column, not at a character count'
+        Assert-True ($writes[1] -cmatch '^  [-\\|/] a b +$') 'a tab would move the cursor past the erase'
+        Assert-Equal -Expected 22 -Actual $writes[1].Length -Because 'the shorter frame is padded to the 22 columns of the wide one, not to its 13 characters'
+    }
+
     It 'falls back to whole lines when output is redirected, throttled to avoid flooding a log' {
         # The installer drains a child's stdout into a file. Carriage returns
         # there produce one unreadable mega-line, and an unthrottled line per
@@ -259,6 +292,55 @@ Describe 'Wait-YurunaServiceVmEndpoint follows a moving guest' {
         Assert-StringEqual -Expected 0 -Actual $result.ExtendedSeconds -Because 'the build is over; waiting longer cannot help and would only hide the fault.'
         Assert-True (-not $result.StillBuilding)
         Assert-True ($result.WaitedSeconds -le 10) 'it must stop at the original budget.'
+    }
+
+    It 'routes guest address changes and build steps for <Case>' -ForEach @(
+        @{ Case = 'in-place progress'; Mode = 'inplace'; Trace = $false; Printed = $false }
+        @{ Case = 'explicit progress lines'; Mode = 'lines'; Trace = $false; Printed = $true }
+        @{ Case = 'normal redirected output'; Mode = 'auto'; Trace = $false; Printed = $false }
+        @{ Case = 'verbose redirected output'; Mode = 'auto'; Trace = $true; Printed = $false }
+    ) {
+        Mock -ModuleName Test.VMUtility Test-YurunaProgressLineSupported { $false }
+        $out = [System.IO.StringWriter]::new()
+        $saved = [Console]::Out
+        try {
+            [Console]::SetOut($out)
+            $record = @(Wait-YurunaServiceVmEndpoint -VMName 'guest' -Port 80 -TimeoutSeconds 2 `
+                -Address '10.0.0.4' -GuestKey 'guest.x' -User 'x-admin' -ProgressLabel 'starting guest' -ProgressMode $Mode -Verbose:$Trace `
+                -InGuestCheckAfterSeconds 0 -InGuestCheckEverySeconds 1 -PollSeconds 1 `
+                -ResolveAddress { '10.0.0.5' } `
+                -TestPortOpen { $false } `
+                -InvokeInGuest { @{ success = $true; exitCode = 0; output = "YURUNA_NOT_LISTENING`nYURUNA_CLOUDINIT=done`nYURUNA_PROGRESS=Setting up golang-1.26-go" } } 4>&1 6>&1)
+        } finally { Close-YurunaWaitProgress; [Console]::SetOut($saved) }
+        $result = $record | Where-Object { $_ -isnot [Management.Automation.InformationRecord] } | Select-Object -Last 1
+        $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        $verbose = @($record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
+        Assert-StringEqual -Expected 'Setting up golang-1.26-go' -Actual $result.LastProgress
+        Assert-Equal -Expected $Printed -Actual ($shown -contains '  [guest] cloud-init: done -- Setting up golang-1.26-go')
+        Assert-Equal -Expected $Printed -Actual ([bool]($shown -match "^  'guest' moved from 10\.0\.0\.4 to 10\.0\.0\.5 "))
+        Assert-Equal -Expected $Printed -Actual ([bool]($shown -match 'starting guest'))
+        Assert-Equal -Expected $Trace -Actual ([bool]($verbose -match '\[guest\] cloud-init: done -- Setting up golang-1.26-go'))
+        Assert-Equal -Expected $Trace -Actual ([bool]($verbose -match 'starting guest'))
+    }
+
+    It 'retires the live line before an address callback and before a verbose note writes a line of its own' {
+        $script:Sequence = [Collections.Generic.List[string]]::new()
+        $script:Resolves = 0
+        Mock -ModuleName Test.VMUtility Write-YurunaWaitProgress { $script:Sequence.Add('frame') }
+        Mock -ModuleName Test.VMUtility Close-YurunaWaitProgress { $script:Sequence.Add('close') }
+        $null = Wait-YurunaServiceVmEndpoint -VMName 'guest' -Port 80 -TimeoutSeconds 3 -MaxTimeoutSeconds 6 `
+            -Address '10.0.0.4' -GuestKey 'guest.x' -User 'x-admin' -ProgressLabel 'starting guest' -ProgressMode inplace `
+            -InGuestCheckAfterSeconds 0 -InGuestCheckEverySeconds 1 -PollSeconds 1 -Verbose `
+            -ResolveAddress { $script:Resolves++; if ($script:Resolves -lt 3) { '10.0.0.4' } else { '10.0.0.5' } } `
+            -TestPortOpen { $false } -OnAddressChanged { $script:Sequence.Add('callback') } `
+            -InvokeInGuest { @{ success = $true; exitCode = 0; output = "YURUNA_NOT_LISTENING`nYURUNA_CLOUDINIT=running`nYURUNA_PROGRESS=same step" } } 4>&1 |
+            ForEach-Object { if ($_ -is [Management.Automation.VerboseRecord] -and $_.Message -match 'extended to') { $script:Sequence.Add('extended') } }
+        $sequence = $script:Sequence -join ','
+        Assert-True ($sequence -match 'callback') "the address moved: $sequence"
+        Assert-True ($sequence -match 'extended') "cloud-init was still running: $sequence"
+        foreach ($writer in 'callback', 'extended') {
+            Assert-True ($sequence -notmatch "frame,$writer") "a $writer must not land on the open line: $sequence"
+        }
     }
 
     It 'never dials the VM name that address resolution falls back to' {

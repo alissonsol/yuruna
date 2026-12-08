@@ -27,8 +27,7 @@ the host settings alone, `host/<platform>/Enable-TestAutomation.ps1`.
 ## Guided setup
 
 The installer above puts packages and the repo on the machine. [setup.ps1](setup.ps1)
-takes it the rest of the way -- to a working **Standalone host** or **Lab** --
-asking only what it cannot infer:
+configures a **Pool worker**, **Standalone host**, or **Lab**.
 
 ```
 pwsh install/setup.ps1                    # interactive
@@ -39,18 +38,32 @@ pwsh install/setup.ps1 -logLevel Debug    # everything the run and its children 
 
 | Mode | What it sets up |
 |------|-----------------|
+| **Pool worker** | Joins an existing Syzygy lab using its caching-proxy address. Discovers the lab's services, enrolls the host, and adds it to the lab's Syzygy pool when it has no pool membership. A lab set up before Syzygy pools adds it to `default` instead. With neither pool, the host stays unassigned and setup warns. |
 | **Standalone host** | One machine that runs tests by itself: host settings, storage, the caching-proxy-service and the stash service. |
-| **Lab** | A beacon other machines join: shared storage, the caching-proxy-service, the stash, pool-control and download-agent services, this host enrolled, and a `default` pool. |
+| **Lab** | A beacon other machines join: shared storage, the caching-proxy-service, the stash, pool-control and download-agent services, this host enrolled, and the Syzygy's own pool, `syzygy-<host type>-N` (for example `syzygy-macos-159`), where `N` is the suffix of the service VM names. |
 
-Storage is one of the questions, not an assumption: **this machine** (local SMB
-shares, the default for standalone), **existing NAS shares** (mounted, never
-created -- create the shares and their accounts on the NAS first), or **none**, which is
-standalone-only and skips shared storage and the stash service.
+To join Syzygy, answer **Yes** to the first setup question and enter the
+caching proxy's landing URL, for example `http://192.168.7.42/`. Use a lab
+address you trust. Setup uses the lab dashboard's current enrollment code,
+discovers the download-agent and pool-control services, and configures the lab's
+caching proxy, Git mirror trust, and shared storage. If the machine has local
+service VMs or SMB shares, setup lists them and asks before retiring them.
+Share contents remain on disk after withdrawal.
+
+For unattended worker setup, the answer file uses `setup.type: worker` and
+`syzygy.address`. Set `syzygy.retireLocalServices: true` when you authorize
+conversion of a host that already provides local services. Generated worker
+answer files set it to `false` for the next machine.
+
+Standalone and lab beacon setup can use **local SMB shares** or **existing NAS
+shares**. Create the NAS shares and accounts before setup. Standalone setup
+defaults to local shares and also offers **none** to skip storage and the stash
+service.
 
 NAS setup configures and verifies **both pool and stash storage**. In answer
 files, `storage.networkPath` and `storage.networkUser` retain their existing
-meaning as the pool coordinates; `storage.stashNetworkPath` and
-`storage.stashNetworkUser` name the stash share and account. Omitted values use
+meaning as the pool coordinates; `storage.stashStorageNetworkPath` and
+`storage.stashStorageNetworkUser` name the stash share and account. Omitted values use
 the existing `networkStorage.*` configuration, which the interactive questions
 offer as defaults. Existing local mount paths are preserved; platform defaults
 fill missing paths. A chosen replacement is reported as `previous -> new` before
@@ -77,8 +90,8 @@ Required NAS answers must be present in the answer file or existing config.
 Without `-AnswerFile`, redirected or captured input or output stops the run
 when a question cannot reach an operator, rather than selecting an unseen default.
 
-It installs nothing and clones nothing -- it orchestrates the scripts that already
-do each job. Storage is configured **before** the service VMs in both modes,
+Setup orchestrates the repository's existing configuration scripts. Storage is
+configured **before** the service VMs on standalone hosts and lab beacons,
 because the stash service exits 1 without it and the caching-proxy-service bakes
 storage into its guest seed at build time.
 
@@ -223,6 +236,77 @@ To pin to a *specific other* release instead of this installer's baked one,
 pass the tag directly: `-YurunaBranch 2026.06.20` /
 `YURUNA_BRANCH=2026.06.20`.
 
+<a id="420f54a5-0009"></a>
+
+## Install for all users
+
+An attended install asks for administrator rights only for the steps that
+need them, and installs what it can for the account that runs it. Add the
+all-users switch when you prepare a host for every account, as an
+administrator does on the first run on a lab host
+([operator guide, A.1](../docs/operator.md#a1-install-the-framework)):
+`--all-users` or `YURUNA_ALL_USERS=1` on macOS and Ubuntu, `-AllUsers` on
+Windows.
+
+- **Ubuntu.** Without the switch, the installer lists what it needs root for
+  before its first change and asks for `sudo` once, only when that list is
+  not empty, so a run on a prepared host needs no `sudo`. An absent PowerShell
+  is installed for the account alone, under `~/.local`. It leaves installed
+  packages at their versions and lists the newer ones at the end. With the
+  switch it asks for `sudo` at the start and runs every step, upgrades
+  included.
+- **macOS.** Every attended run asks for `sudo` once, for the host settings.
+  Run on its own, the host settings script asks only when it finds a setting
+  to change. Without the switch it writes no `/usr/local/bin/utmctl` where a
+  login shell already finds UTM's `utmctl`.
+- **Windows.** Without the switch, a host where every machine-wide package
+  is installed, Hyper-V is deployed, the checkout belongs to this account and
+  no test runner has left its state in it or under `~\.yuruna` runs without
+  a UAC prompt and upgrades no machine-wide package; the runner then needs
+  an elevated window. Otherwise the run is
+  elevated as a whole: an absent Git or GitHub CLI is installed for the
+  account alone, before the UAC prompt, and an absent `windows_exporter` is
+  left to the test runner, which installs it at its first cycle. With the
+  switch the run is always elevated, and Git and the GitHub CLI are installed
+  for the machine.
+
+The host update's unattended runs ignore the switch and run every step.
+
+**From the web:**
+
+macOS UTM:
+
+```
+/bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh?nocache=$(date +%Y%m%d%H%M%S)")" _ --all-users
+```
+
+Windows Hyper-V:
+
+```
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
+```
+
+Ubuntu KVM/libvirt:
+
+```
+bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/ubuntu.kvm.sh?nocache=$(date +%Y%m%d%H%M%S)") --all-users
+```
+
+**Locally from the repository root:**
+
+```
+# Windows
+.\install\windows.hyper-v.ps1 -AllUsers
+
+# macOS  (env var or flag, equivalent)
+YURUNA_ALL_USERS=1 bash install/macos.utm.sh
+bash install/macos.utm.sh --all-users
+
+# Ubuntu  (env var or flag, equivalent)
+YURUNA_ALL_USERS=1 bash install/ubuntu.kvm.sh
+bash install/ubuntu.kvm.sh --all-users
+```
+
 <a id="420f54a5-0006"></a>
 
 ## Verified install (signed release)
@@ -255,7 +339,7 @@ one statement, so a failed check stops it even when the console runs pasted
 lines one at a time:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.11.23'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/windows.hyper-v.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -267,7 +351,7 @@ $ErrorActionPreference='Continue'; & "$t\windows.hyper-v.ps1" }
 `S=install/ubuntu.kvm.sh` in the first line:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.11.23'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -304,7 +388,7 @@ slot that `bash -c` gives its script text, so `--repair` arrives as an
 argument:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.11.23/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07/install/macos.utm.sh')" _ --repair
 ```
 
 Verified form: run the **macOS UTM / Ubuntu KVM** block under **Verified
@@ -357,6 +441,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

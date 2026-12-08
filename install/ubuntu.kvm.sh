@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42c18f3d-326c-467e-a500-0668e518bf56
@@ -52,6 +52,19 @@ for _yuruna_arg in "$@"; do
 done
 if (( YURUNA_UNATTENDED )); then exec </dev/null; fi
 
+# --- REGION: All-users mode
+# --all-users (or YURUNA_ALL_USERS=1) runs every machine-level step, as an
+# administrator preparing a host for every account wants: sudo is asked for once,
+# at the start. Without it a run asks only when a step needs root.
+# `bash -c "$(curl ...)" --all-users` hands the switch over as $0, so $0 is read
+# too. An unattended run ignores the switch: the host update runs every step.
+[[ "${YURUNA_ALL_USERS:-0}" == 1 ]] && YURUNA_ALL_USERS=1 || YURUNA_ALL_USERS=0
+[[ "${0:-}" == --all-users ]] && YURUNA_ALL_USERS=1
+for _yuruna_arg in "$@"; do
+  [[ "$_yuruna_arg" == --all-users ]] && YURUNA_ALL_USERS=1
+done
+if (( YURUNA_UNATTENDED )); then YURUNA_ALL_USERS=0; fi
+
 # Pinned apt signing-key fingerprints, verified before each key is trusted as
 # an apt anchor (a MITM that swaps the key fetch otherwise plants a permanent
 # trust root). Refresh on a vendor key rotation: re-fetch the key, confirm the
@@ -74,6 +87,31 @@ refuse() { YURUNA_RESULT_REASON="$1"; shift; die "$@"; }
 # Nothing here stops the run, but a problem must not pass unmentioned either.
 YURUNA_ISSUES=()
 note_issue() { YURUNA_ISSUES+=("$*"); warn "$*"; }
+
+# --- REGION: Required machine-level steps
+# What this run needs root for is decided before its first change, and sudo is
+# asked for once, after the list says why, only when the list is not empty. A
+# step that only moves a sufficient package to a newer release runs on a
+# credential the run already holds and is otherwise reported at the end. The
+# macOS installer carries these functions word for word.
+YURUNA_REQUIRED_STEPS=()
+YURUNA_NOT_PERFORMED=()
+YURUNA_SUDO_HELD=0
+yuruna_require_step() {
+  YURUNA_REQUIRED_STEPS+=("$*")
+}
+yuruna_holds_sudo() {
+  (( YURUNA_SUDO_HELD ))
+}
+yuruna_not_performed() {
+  YURUNA_NOT_PERFORMED+=("$*")
+}
+report_not_performed() {
+  local item
+  [[ ${#YURUNA_NOT_PERFORMED[@]} -gt 0 ]] || return 0
+  log "Not performed (they need administrator rights this run did not ask for; --all-users runs them)"
+  for item in ${YURUNA_NOT_PERFORMED[@]+"${YURUNA_NOT_PERFORMED[@]}"}; do log "  $item"; done
+}
 
 # --- REGION: https://yuruna.link/429fb30b-0003
 if [[ -z "${YURUNA_INSTALL_LOG:-}" ]]; then
@@ -295,7 +333,13 @@ _yuruna_whoami="${USER:-$(id -un)}"
 # which asks for a password while any rule of the account lacks NOPASSWD.
 if (( YURUNA_UNATTENDED )); then
   sudo -n true 2>/dev/null || refuse not_elevated "$_yuruna_whoami cannot elevate without a password, and an unattended run never prompts."
-elif ! sudo -n -v 2>/dev/null && ! group_names | grep -xE 'sudo|wheel' >/dev/null; then
+fi
+# Attended, whether the account can elevate matters only to a run that has a
+# step needing root (see the Elevation announcement region).
+yuruna_can_elevate() {
+  sudo -n -v 2>/dev/null || group_names | grep -xE 'sudo|wheel' >/dev/null
+}
+yuruna_refuse_cannot_elevate() {
   die "$_yuruna_whoami cannot elevate: this session is in neither the 'sudo' nor the 'wheel' group, so sudo will refuse and the installer cannot continue.
 
    From an account that can already elevate, run:
@@ -304,7 +348,7 @@ elif ! sudo -n -v 2>/dev/null && ! group_names | grep -xE 'sudo|wheel' >/dev/nul
    Then sign $_yuruna_whoami out and back in -- the group list is fixed when a
    session starts, so an already-open one stays refused -- and start the
    installer again."
-fi
+}
 
 # --- REGION: Preflight: host architecture
 # Recorded here and judged by the system requirements below; aarch64 is supported
@@ -469,30 +513,159 @@ preflight_system_requirements() {
 }
 preflight_system_requirements
 
+# --- REGION: Package set
+case "$ARCH" in
+  x86_64)   qemu_default="qemu-system-x86"   ;;
+  aarch64)  qemu_default="qemu-system-arm"   ;;
+esac
+qemu_kvm_pkg="${YURUNA_QEMU_PKG:-$qemu_default}"
+log "  qemu pkg : $qemu_kvm_pkg (override with YURUNA_QEMU_PKG=... if needed)"
+
+APT_PACKAGES=(
+  "$qemu_kvm_pkg"
+  qemu-utils
+  libvirt-daemon-system
+  libvirt-clients
+  virtinst
+  osinfo-db
+  osinfo-db-tools
+  bridge-utils
+  dnsmasq-base
+  acl
+  cifs-utils       # mount.cifs helper for the optional networkStorage pool (ypool-nas) SMB share
+  cpu-checker
+  swtpm swtpm-tools
+  genisoimage
+  whois
+  cloud-image-utils
+  sshpass
+  git
+  wget curl ca-certificates
+  tesseract-ocr
+  imagemagick
+  virt-viewer
+  xwayland
+  python3 python3-pip
+  jq
+  unzip
+  tmux             # console of a runner the host controller starts (none without it)
+)
+case "$ARCH" in
+  x86_64)   APT_PACKAGES+=(ovmf) ;;
+  aarch64)  APT_PACKAGES+=(qemu-efi-aarch64) ;;
+esac
+
+# Whether Microsoft's powershell package is installed. That package and a tarball
+# this installer unpacked share /opt/microsoft/powershell/7, so dpkg, not the path,
+# says which source owns the copy. A package held with apt-mark reads "hold ok
+# installed"; whether it is held is apt_package_held's answer.
+powershell_deb_installed() {
+  case "$(dpkg-query -W -f='${Status}' powershell 2>/dev/null || true)" in
+    "install ok installed"|"hold ok installed") return 0 ;;
+  esac
+  return 1
+}
+# grep reads all of its input: with pipefail, a grep -q that stops at the first match
+# can fail the producer with SIGPIPE, and a held package would read as not held.
+apt_package_held() {
+  apt-mark showhold 2>/dev/null | grep -x -- "$1" >/dev/null
+}
+
 # --- REGION: Elevation announcement
-# Prime sudo once and keep its timestamp alive for the whole run.
+# Ask for sudo once, only when a step needs root, and keep its timestamp alive
+# for the whole run.
 # See https://yuruna.link/429fb30b-002b
 # Unattended, the preflight above found sudo -n in force; nothing is primed.
 SUDO_KEEPALIVE_PID=""
-if (( YURUNA_UNATTENDED )); then
+yuruna_prime_sudo() {
+  if (( YURUNA_SUDO_HELD )); then return 0; fi
+  if (( ${YURUNA_UNATTENDED:-0} )); then
+    YURUNA_SUDO_HELD=1
+    export YURUNA_SUDO_PRIMED=1
+    return 0
+  fi
+  yuruna_can_elevate || return 2
+  sudo -v || return 1
+  YURUNA_SUDO_HELD=1
   export YURUNA_SUDO_PRIMED=1
+  ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) &
+  SUDO_KEEPALIVE_PID=$!
+}
+# A step whose need is known only after the checkout, or after this run's own
+# upgrades, asks then. A refusal leaves that step undone and recorded, never the
+# run half-done: by now the runner is stopped and the checkout updated.
+yuruna_elevate_late() {
+  yuruna_holds_sudo && return 0
+  log "This step needs administrator rights (sudo): $*"
+  yuruna_prime_sudo
+}
+
+# Probes that need no privilege, run before the first change. Each fails toward
+# "required": a probe that cannot tell lists its step.
+libvirt_system_virsh() {
+  if group_names | grep -x libvirt >/dev/null; then
+    virsh --connect qemu:///system "$@"
+  else
+    sg libvirt -c "virsh --connect qemu:///system $*"
+  fi
+}
+libvirt_unit_ready() {
+  systemctl is-enabled --quiet "$1" 2>/dev/null || return 1
+  systemctl is-active --quiet "$1" 2>/dev/null || systemctl is-active --quiet "$1.socket" 2>/dev/null
+}
+collect_required_steps() {
+  local pkg status svc grp members listing info
+  local -a missing=()
+  for pkg in "${APT_PACKAGES[@]}"; do
+    status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+    case "$status" in
+      "install ok installed"|"hold ok installed") ;;
+      *) missing+=("$pkg") ;;
+    esac
+  done
+  if (( ${#missing[@]} )); then yuruna_require_step "apt: install ${missing[*]}"; fi
+  command -v gh >/dev/null 2>&1 || yuruna_require_step "GitHub CLI: install gh from cli.github.com's apt repository"
+  for svc in libvirtd virtlogd; do
+    libvirt_unit_ready "$svc" || yuruna_require_step "systemd: enable and start $svc"
+  done
+  for grp in libvirt kvm; do
+    members="$(getent group "$grp" 2>/dev/null | awk -F: '{print $4}' || true)"
+    [[ ",$members," == *",$USER,"* ]] || yuruna_require_step "groups: add $USER to $grp"
+  done
+  # The default network, read through the libvirt group. A missing network is
+  # reported, not redefined, so it asks for nothing.
+  members="$(getent group libvirt 2>/dev/null | awk -F: '{print $4}' || true)"
+  if ! command -v virsh >/dev/null 2>&1 || [[ ",$members," != *",$USER,"* ]] \
+     || ! listing="$(libvirt_system_virsh net-list --all --name 2>/dev/null)"; then
+    yuruna_require_step "libvirt: start the default network and set it to autostart (not readable without root yet)"
+  elif printf '%s\n' "$listing" | grep -x default >/dev/null; then
+    info="$(libvirt_system_virsh net-info default 2>/dev/null || true)"
+    if ! printf '%s\n' "$info" | grep -E '^Active:[[:space:]]+yes' >/dev/null \
+       || ! printf '%s\n' "$info" | grep -E '^Autostart:[[:space:]]+yes' >/dev/null; then
+      yuruna_require_step "libvirt: start the default network and set it to autostart"
+    fi
+  fi
+  if is_amd_ryzen_ai_platform && [[ -L /usr/local/bin/python3 && "$(readlink /usr/local/bin/python3)" == /opt/cpython/* ]]; then
+    yuruna_require_step "python3: remove /usr/local/bin/python3, which shadows the system python3 virt-install needs"
+  fi
+  return 0
+}
+
+if (( YURUNA_UNATTENDED )); then
+  yuruna_prime_sudo
+elif (( YURUNA_ALL_USERS )); then
+  log "All users (--all-users): every machine-level step runs, on one sudo authorization asked for now"
+  yuruna_prime_sudo || { rc=$?; (( rc == 2 )) && yuruna_refuse_cannot_elevate; die "sudo did not authorize this run; --all-users needs root for apt-get, usermod and the libvirt services."; }
 else
-cat <<'SUDO_NOTICE'
-
-  +---------------------------------------------------------------+
-  |  This installer needs sudo for:                               |
-  |    * apt-get install (qemu/libvirt/virt-install/pwsh/...)     |
-  |    * usermod -aG libvirt,kvm <you>                            |
-  |    * systemctl enable --now libvirtd virtlogd                 |
-  |    * cloud-init ISO build (genisoimage / cloud-localds)       |
-  |  You will be prompted for your sudo password ONCE, below.     |
-  +---------------------------------------------------------------+
-
-SUDO_NOTICE
-sudo -v || die "sudo did not authorize this run; the installer needs root for apt-get, usermod and the libvirt services."
-export YURUNA_SUDO_PRIMED=1
-( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) &
-SUDO_KEEPALIVE_PID=$!
+  collect_required_steps
+  if (( ${#YURUNA_REQUIRED_STEPS[@]} )); then
+    log "This run needs administrator rights (sudo), asked for once, now, for:"
+    for _yuruna_step_text in "${YURUNA_REQUIRED_STEPS[@]}"; do log "  - $_yuruna_step_text"; done
+    yuruna_prime_sudo || { rc=$?; (( rc == 2 )) && yuruna_refuse_cannot_elevate; die "sudo did not authorize this run; the steps listed above need root."; }
+  else
+    log "No administrator rights are needed for this run's own steps; upgrades of installed packages are listed at the end (--all-users performs them)"
+  fi
+  log "Steps that can be judged only after the checkout ask for sudo then, if they need it: the version floors and the bridge DHCP-identity sudoers grant"
 fi
 
 # --- REGION: Preflight: CPU virtualization
@@ -833,7 +1006,8 @@ restore_installer_state() {
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
-# Stop the runner/inner/status-service and WAIT before the checkout rename.
+# Stop the runner/inner/status-service, its beacon and the config service and
+# WAIT before the checkout rename.
 stop_yuruna_processes() {
   local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}"
   local -a target_pids=()
@@ -846,6 +1020,8 @@ stop_yuruna_processes() {
     "Debug-TestSequence.ps1"
     "Start-StatusService.ps1"
     ".status-service.ps1"
+    "Invoke-HostAddressBeacon.ps1"
+    "Start-ConfigService.ps1"
   )
 
   # (1) PID files -- readable even when a process's command line is not. A
@@ -1046,72 +1222,25 @@ retry_apt_update_without_pwsh_noble_source() {
 }
 
 # --- REGION: Install platform packages
-log "Refreshing apt index"
-sudo apt-get update -q || retry_apt_update_without_pwsh_noble_source
-retire_pwsh_noble_source
-
-case "$ARCH" in
-  x86_64)   qemu_default="qemu-system-x86"   ;;
-  aarch64)  qemu_default="qemu-system-arm"   ;;
-esac
-qemu_kvm_pkg="${YURUNA_QEMU_PKG:-$qemu_default}"
-log "  qemu pkg : $qemu_kvm_pkg (override with YURUNA_QEMU_PKG=... if needed)"
-
-APT_PACKAGES=(
-  "$qemu_kvm_pkg"
-  qemu-utils
-  libvirt-daemon-system
-  libvirt-clients
-  virtinst
-  osinfo-db
-  osinfo-db-tools
-  bridge-utils
-  dnsmasq-base
-  acl
-  cifs-utils       # mount.cifs helper for the optional networkStorage pool (ypool-nas) SMB share
-  cpu-checker
-  swtpm swtpm-tools
-  genisoimage
-  whois
-  cloud-image-utils
-  sshpass
-  git
-  wget curl ca-certificates
-  tesseract-ocr
-  imagemagick
-  virt-viewer
-  xwayland
-  python3 python3-pip
-  jq
-  unzip
-  tmux             # console of a runner the host controller starts (none without it)
-)
-case "$ARCH" in
-  x86_64)   APT_PACKAGES+=(ovmf) ;;
-  aarch64)  APT_PACKAGES+=(qemu-efi-aarch64) ;;
-esac
-
-# Whether Microsoft's powershell package is installed. That package and a tarball
-# this installer unpacked share /opt/microsoft/powershell/7, so dpkg, not the path,
-# says which source owns the copy. A package held with apt-mark reads "hold ok
-# installed"; whether it is held is apt_package_held's answer.
-powershell_deb_installed() {
-  case "$(dpkg-query -W -f='${Status}' powershell 2>/dev/null || true)" in
-    "install ok installed"|"hold ok installed") return 0 ;;
-  esac
-  return 1
+# Without a credential every package of the set is installed (the list above
+# would otherwise have asked), so only the refresh and the upgrade are left out.
+refresh_apt_index() {
+  log "Refreshing apt index"
+  sudo apt-get update -q || retry_apt_update_without_pwsh_noble_source
+  retire_pwsh_noble_source
 }
-# grep reads all of its input: with pipefail, a grep -q that stops at the first match
-# can fail the producer with SIGPIPE, and a held package would read as not held.
-apt_package_held() {
-  apt-mark showhold 2>/dev/null | grep -x -- "$1" >/dev/null
-}
+if yuruna_holds_sudo; then
+  refresh_apt_index
+else
+  yuruna_not_performed "apt: refreshing the package index and upgrading the installed set ('sudo apt-get update && sudo apt-get upgrade', or this installer with --all-users)"
+fi
+
 # Leave held or uninstallable PowerShell packages out of this transaction.
 # The later source repair and closing report handle them independently.
 # See https://yuruna.link/4213a0b3-01b1
 PWSH_APT_UNINSTALLABLE=0
 if powershell_deb_installed && ! apt_package_held powershell; then
-  if sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --simulate powershell >/dev/null 2>&1; then
+  if DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --simulate powershell >/dev/null 2>&1; then
     APT_PACKAGES+=(powershell)
   else
     PWSH_APT_UNINSTALLABLE=1
@@ -1119,8 +1248,10 @@ if powershell_deb_installed && ! apt_package_held powershell; then
   fi
 fi
 
+# A simulation changes nothing, so apt runs it for any account; only the real
+# install below needs root.
 log "Resolving apt dependencies (dry-run)"
-if ! apt_sim_out="$(sudo DEBIAN_FRONTEND=noninteractive \
+if ! apt_sim_out="$(DEBIAN_FRONTEND=noninteractive \
         apt-get install -y --no-install-recommends --simulate \
         "${APT_PACKAGES[@]}" 2>&1)"; then
     printf '%s\n' "$apt_sim_out" >&2
@@ -1134,17 +1265,23 @@ if ! apt_sim_out="$(sudo DEBIAN_FRONTEND=noninteractive \
     die "Dependency resolution failed; see solver output above."
 fi
 
-log "Installing / upgrading required apt packages"
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${APT_PACKAGES[@]}"
+if yuruna_holds_sudo; then
+  log "Installing / upgrading required apt packages"
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${APT_PACKAGES[@]}"
+fi
 
 # --- REGION: virt-manager
 # The operator's libvirt GUI, in its own apt call WITH Recommends: its console widgets
 # live in typelibs it only Recommends, so without them it lists domains but cannot open
 # any. Non-fatal: the harness drives consoles through virt-viewer.
 # See https://yuruna.link/4213a0b3-01b6
-log "Installing virt-manager (with recommends, so its console works)"
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y virt-manager \
-  || note_issue "Installing virt-manager failed; guest consoles remain available through virt-viewer."
+if yuruna_holds_sudo; then
+  log "Installing virt-manager (with recommends, so its console works)"
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y virt-manager \
+    || note_issue "Installing virt-manager failed; guest consoles remain available through virt-viewer."
+else
+  yuruna_not_performed "virt-manager: installing or upgrading it ('sudo apt-get install virt-manager')"
+fi
 
 # --- REGION: Remove a shadowing python3
 # See https://yuruna.link/429fb30b-0035
@@ -1300,13 +1437,15 @@ ensure_osinfo_db_has_ubuntu24() {
   log "  GPG signature verified (libosinfo release key $LIBOSINFO_KEY_FPR)"
   stop_gpg_home "$gpghome"
 
-  log "  importing into /usr/local/share/osinfo (system-local, needs sudo)"
   local imported=0
-  if sudo osinfo-db-import --local "$tmpdir/$latest"; then
+  # virt-install runs as this account, so the user database serves it; the
+  # system-local one is written only on a credential the run already holds.
+  if yuruna_holds_sudo && log "  importing into /usr/local/share/osinfo (system-local, needs sudo)" \
+     && sudo osinfo-db-import --local "$tmpdir/$latest"; then
     log "  imported $latest into /usr/local/share/osinfo"
     imported=1
   else
-    warn "  osinfo-db-import --local failed -- trying --user fallback"
+    yuruna_holds_sudo && warn "  osinfo-db-import --local failed -- trying --user fallback"
     if osinfo-db-import --user "$tmpdir/$latest"; then
       log "  imported $latest into ~/.local/share/osinfo"
       imported=1
@@ -1388,21 +1527,31 @@ pwsh_latest_release() {
 }
 
 PWSH_RELEASE_ASSET=""
+# The fixed directory of a PowerShell this account installs for itself, and the
+# link that puts it on PATH. One directory, never one per version: a long-lived
+# process starts its children from its own image path, so an upgrade replaces
+# the files in place, as it does under /opt/microsoft/powershell/7.
+PWSH_USER_DIR="$HOME/.local/opt/microsoft/powershell/7"
+PWSH_USER_LINK="$HOME/.local/bin/pwsh"
 # --- REGION: fetch_pwsh_release_asset
 # Verify assets in root-owned staging; root must never follow a caller-writable
-# download. Leave the verified path in PWSH_RELEASE_ASSET.
+# download. A copy the account unpacks for itself ("user" as the third argument)
+# is staged in a directory only the account can write. Leave the verified path in
+# PWSH_RELEASE_ASSET.
 # See https://yuruna.link/4213a0b3-01b7
 fetch_pwsh_release_asset() {
   local ver="$1" asset="$2" url="https://github.com/PowerShell/PowerShell/releases/download/v$1" verified line expected actual
   local -a get=(curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 15 --max-time 900 --retry-max-time 900)
-  verified="$(sudo mktemp -d /tmp/yuruna-pwsh.XXXXXXXXXX)" || die "PowerShell $ver: could not create a directory only root can write"
+  local -a as=(sudo)
+  if [[ "${3:-}" == user ]]; then as=(env); fi
+  verified="$("${as[@]}" mktemp -d /tmp/yuruna-pwsh.XXXXXXXXXX)" || die "PowerShell $ver: could not create a staging directory"
   yuruna_track_tmp "$verified"
-  sudo chmod 0755 "$verified" || die "PowerShell $ver: could not let the checks below read $verified"
-  "${get[@]}" "$url/$asset" | sudo tee "$verified/$asset" >/dev/null \
+  "${as[@]}" chmod 0755 "$verified" || die "PowerShell $ver: could not let the checks below read $verified"
+  "${get[@]}" "$url/$asset" | "${as[@]}" tee "$verified/$asset" >/dev/null \
     || die "PowerShell $ver: could not download $asset"
-  "${get[@]}" "$url/hashes.sha256" | sudo tee "$verified/hashes.sha256" >/dev/null \
+  "${get[@]}" "$url/hashes.sha256" | "${as[@]}" tee "$verified/hashes.sha256" >/dev/null \
     || die "PowerShell $ver: could not fetch hashes.sha256 for verification"
-  sudo chmod 0644 "$verified/$asset" "$verified/hashes.sha256" \
+  "${as[@]}" chmod 0644 "$verified/$asset" "$verified/hashes.sha256" \
     || die "PowerShell $ver: could not let the checks below read $asset and hashes.sha256"
   # The release asset is UTF-16 LE with BOM and CRLF, generated on Windows. Read raw, awk
   # matches no filename (NUL bytes interleave every ASCII byte), so normalize to UTF-8/LF
@@ -1418,6 +1567,31 @@ fetch_pwsh_release_asset() {
   [[ "${actual%% *}" == "${expected,,}" ]] \
     || die "PowerShell $ver: $asset SHA-256 does not match hashes.sha256 (possible tamper)"
   PWSH_RELEASE_ASSET="$verified/$asset"
+}
+
+# The release archive unpacked for this account alone, into PWSH_USER_DIR, with
+# PWSH_USER_LINK pointing at it. No step needs root. PWSH_VERSION overrides the
+# discovery of the latest release.
+install_pwsh_user_tarball() {
+  local ver="${PWSH_VERSION:-}" pkg
+  if [[ -z "$ver" ]]; then
+    ver="$(pwsh_latest_release)" || die "PowerShell latest-version discovery failed"
+  fi
+  case "$ARCH" in
+    x86_64)  pkg="powershell-${ver}-linux-x64.tar.gz" ;;
+    aarch64) pkg="powershell-${ver}-linux-arm64.tar.gz" ;;
+    *)       die "no pwsh tarball for $ARCH" ;;
+  esac
+  log "Downloading PowerShell $ver tarball ($ARCH) for $USER alone, into $PWSH_USER_DIR"
+  fetch_pwsh_release_asset "$ver" "$pkg" user
+  mkdir -p "$PWSH_USER_DIR" "$(dirname "$PWSH_USER_LINK")" \
+    || die "PowerShell $ver: could not create $PWSH_USER_DIR"
+  tar -xzf "$PWSH_RELEASE_ASSET" -C "$PWSH_USER_DIR" \
+    || die "PowerShell $ver: $pkg did not unpack into $PWSH_USER_DIR"
+  chmod +x "$PWSH_USER_DIR/pwsh" \
+    || die "PowerShell $ver: $PWSH_USER_DIR/pwsh is missing after the unpack"
+  ln -sfn "$PWSH_USER_DIR/pwsh" "$PWSH_USER_LINK" \
+    || die "PowerShell $ver: could not link $PWSH_USER_LINK"
 }
 
 install_pwsh_tarball() {
@@ -1511,6 +1685,25 @@ run_pwsh_source() {
   return "$rc"
 }
 
+# A run without --all-users installs an absent PowerShell for this account
+# alone, without root; the machine-wide sources below follow only when that
+# fails, on a credential asked for then. The directory goes on this run's PATH,
+# and a new login shell gets it from the distribution's ~/.profile.
+PWSH_USER_BIN="${PWSH_USER_LINK%/*}"
+if [[ -x "$PWSH_USER_LINK" && ":$PATH:" != *":$PWSH_USER_BIN:"* ]]; then
+  export PATH="$PWSH_USER_BIN:$PATH"
+fi
+if ! command -v pwsh >/dev/null 2>&1 && (( ! YURUNA_ALL_USERS && ! YURUNA_UNATTENDED )); then
+  run_pwsh_source install_pwsh_user_tarball || true
+  if [[ -x "$PWSH_USER_LINK" && ":$PATH:" != *":$PWSH_USER_BIN:"* ]]; then
+    export PATH="$PWSH_USER_BIN:$PATH"
+  fi
+  hash -r
+  command -v pwsh >/dev/null 2>&1 || yuruna_holds_sudo \
+    || yuruna_elevate_late "PowerShell could not be installed for $USER alone; the machine-wide sources need root" \
+    || die "pwsh not found after install, and this run could not obtain sudo for the machine-wide sources."
+fi
+
 # Presence only, deliberately: this runs before the checkout exists, so the
 # floor it would have to compare against is not readable yet. An already-present
 # pwsh is moved to the newest release and checked against the floor by the region
@@ -1588,9 +1781,11 @@ YURUNA_MODULE_VERSION="$POWERSHELL_YAML_VERSION" YURUNA_MODULE_SHA512="$POWERSHE
 # --- REGION: libvirt configuration
 # Services, group membership, the libvirt-qemu traverse ACL and the default network.
 # See https://yuruna.link/429fb30b-0036 and https://yuruna.link/429fb30b-0037
-log "Enabling libvirtd + virtlogd"
-sudo systemctl enable --now libvirtd
-sudo systemctl enable --now virtlogd
+if yuruna_holds_sudo; then
+  log "Enabling libvirtd + virtlogd"
+  sudo systemctl enable --now libvirtd
+  sudo systemctl enable --now virtlogd
+fi
 
 NEEDS_RELOG=0
 for grp in libvirt kvm; do
@@ -1603,8 +1798,9 @@ done
 
 if getent passwd libvirt-qemu >/dev/null 2>&1; then
   if command -v setfacl >/dev/null 2>&1; then
+    # The home directory belongs to this account, so its owner sets the ACL.
     log "Granting libvirt-qemu traverse on $HOME (POSIX ACL)"
-    sudo setfacl -m 'u:libvirt-qemu:--x' "$HOME" || \
+    setfacl -m 'u:libvirt-qemu:--x' "$HOME" || \
       warn "  setfacl failed -- preflight will retry / report"
   else
     warn "  setfacl absent -- 'sudo apt-get install acl' (already a hard apt dep, this should not happen)."
@@ -1622,7 +1818,9 @@ ensure_default_network() {
   fi
   sudo virsh net-autostart default >/dev/null 2>&1 || true
 }
-ensure_default_network
+if yuruna_holds_sudo; then
+  ensure_default_network
+fi
 
 # --- REGION: Preserve test/status runtime state
 # See https://yuruna.link/429fb30b-0012
@@ -1896,14 +2094,16 @@ pwsh_version() {
 
 # The source that owns the pwsh on PATH, or the one at the path given: snap, apt
 # (Microsoft's package), tarball (a copy this installer unpacked under
-# /opt/microsoft/powershell/7), other, or none.
+# /opt/microsoft/powershell/7), user (the copy this account unpacked for itself
+# under PWSH_USER_DIR), other, or none.
 pwsh_source() {
-  local path="${1:-}" resolved
+  local path="${1:-}" resolved user_dir="${PWSH_USER_DIR:-${HOME:-}/.local/opt/microsoft/powershell/7}"
   if [[ -z "$path" ]]; then
     path="$(command -v pwsh 2>/dev/null)" || { printf 'none\n'; return 0; }
   fi
   case "$path" in /snap/*) printf 'snap\n'; return 0 ;; esac
   resolved="$(readlink -f "$path" 2>/dev/null || printf '%s' "$path")"
+  if [[ "$resolved" == "$user_dir/pwsh" ]]; then printf 'user\n'; return 0; fi
   if [[ "$resolved" == /opt/microsoft/powershell/7/pwsh ]]; then
     if powershell_deb_installed; then printf 'apt\n'; else printf 'tarball\n'; fi
     return 0
@@ -2016,6 +2216,22 @@ bring_powershell_to_newest() {
         warn "  the PowerShell $want tarball could not be installed; PowerShell stays at ${have:-its version}"
       fi
       ;;
+    user)
+      want="${PWSH_VERSION:-}"
+      if [[ -z "$want" ]] && ! want="$(pwsh_latest_release)"; then
+        warn "GitHub did not name PowerShell's newest release; this account's copy keeps ${have:-its version}"
+        return 0
+      fi
+      if [[ -n "$have" ]] && version_ge "$have" "$want"; then
+        log "PowerShell $have is at or past $want, the release this account's copy would install"
+        return 0
+      fi
+      log "Upgrading this account's PowerShell ${have:-(unreadable)} to $want"
+      PWSH_VERSION="$want" run_pwsh_source install_pwsh_user_tarball || true
+      if ! version_ge "$(pwsh_version || true)" "$want"; then
+        warn "  the PowerShell $want tarball could not be installed under $HOME; PowerShell stays at ${have:-its version}"
+      fi
+      ;;
     *) ;;
   esac
   hash -r
@@ -2067,6 +2283,17 @@ bring_powershell_to_required_version() {
       note_issue "PowerShell $have is below the $floor floor, and $from, which is below it too, so this installer installed nothing; re-run it with PWSH_VERSION set to $floor or later."
       return 0
     fi
+    # This account's own copy is raised where it is, without root: a
+    # machine-wide copy beside it would be hidden by the link that leads PATH.
+    if [[ "$(pwsh_source)" == user ]]; then
+      PWSH_VERSION="$target" run_pwsh_source install_pwsh_user_tarball \
+        || PWSH_UPGRADE_WHY="the release tarball could not be installed under $HOME"
+      have="$(pwsh_version || true)"
+      if version_ge "$have" "$floor"; then log "  PowerShell is now $have"; else
+        note_issue "PowerShell is ${have:-unreadable} after the upgrade attempt, still below the $floor floor${PWSH_UPGRADE_WHY:+: $PWSH_UPGRADE_WHY}."
+      fi
+      return 0
+    fi
     # Judge each source by the version pwsh answers afterward. A package owns
     # its tree even when its source cannot satisfy the floor, so never overwrite it.
     # See https://yuruna.link/4213a0b3-01b8
@@ -2089,8 +2316,22 @@ bring_powershell_to_required_version() {
     note_issue "PowerShell is ${have:-unreadable} after the upgrade attempt, still below the $floor floor${PWSH_UPGRADE_WHY:+: $PWSH_UPGRADE_WHY}."
   fi
 }
-bring_powershell_to_newest
-bring_powershell_to_required_version
+powershell_below_floor() {
+  local floor have
+  floor="$(requirement_floor PowerShell || true)"
+  have="$(pwsh_version || true)"
+  [[ -n "$floor" && -n "$have" ]] && ! version_ge "$have" "$floor"
+}
+if yuruna_holds_sudo || [[ "$(pwsh_source)" == user ]]; then
+  bring_powershell_to_newest
+else
+  yuruna_not_performed "PowerShell: moving it to the newest release its source offers"
+fi
+if yuruna_holds_sudo || ! powershell_below_floor || [[ "$(pwsh_source)" == user ]] || yuruna_elevate_late "PowerShell $(pwsh_version || true) is below its $(requirement_floor PowerShell || true) floor"; then
+  bring_powershell_to_required_version
+else
+  note_issue "PowerShell $(pwsh_version || true) is below its $(requirement_floor PowerShell || true) floor, and this run could not obtain sudo to raise it; re-run this installer from an account that can elevate."
+fi
 
 # --- REGION: AMD Ryzen AI Developer Platform floor repair
 # See https://yuruna.link/429fb30b-0035
@@ -2309,7 +2550,45 @@ bring_amd_ryzen_ai_platform_to_floors() {
     sudo rm -rf "$work" || true
   fi
 }
-bring_amd_ryzen_ai_platform_to_floors
+# Whether the AMD platform has a floor to raise: what the region above acts on.
+amd_platform_floor_shortfall() {
+  local floor
+  is_amd_ryzen_ai_platform || return 1
+  tool_below_floor curl && return 0
+  tool_below_floor qemu-img && return 0
+  tool_below_floor git && return 0
+  floor="$(requirement_floor git || true)"
+  [[ -n "$floor" ]] && local_git_incomplete && [[ "$(tool_version git || true)" == "$floor" ]]
+}
+if yuruna_holds_sudo; then
+  bring_amd_ryzen_ai_platform_to_floors
+elif amd_platform_floor_shortfall; then
+  if yuruna_elevate_late "the AMD Ryzen AI platform's curl, qemu-img or git is below its floor"; then
+    bring_amd_ryzen_ai_platform_to_floors
+  else
+    note_issue "The AMD Ryzen AI platform's curl, qemu-img or git is below its floor, and this run could not obtain sudo to raise it; re-run this installer from an account that can elevate."
+  fi
+fi
+
+# The tools of the package set that carry a floor. A run that refreshed nothing
+# refreshes and reinstalls the set once when one answers below its floor.
+apt_set_below_floor() {
+  local tool
+  for tool in git qemu-img wget tesseract curl python3; do
+    if [[ "$tool" == python3 ]] && is_amd_ryzen_ai_platform; then continue; fi
+    tool_below_floor "$tool" && return 0
+  done
+  return 1
+}
+if ! yuruna_holds_sudo && apt_set_below_floor; then
+  if yuruna_elevate_late "a tool of the apt package set is below its version floor"; then
+    refresh_apt_index
+    log "Upgrading the package set"
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${APT_PACKAGES[@]}"
+  else
+    note_issue "A tool of the apt package set is below its version floor, and this run could not obtain sudo to upgrade it; run 'sudo apt-get update && sudo apt-get upgrade'."
+  fi
+fi
 
 # --- REGION: Seed test.config.yml from template
 TEST_DIR="$YURUNA_DIR/test"
@@ -2334,8 +2613,18 @@ install_bridge_pin_sudoers() {
   # awk compares the field literally where a sed pattern would interpret it.
   awk -v u="$USER" '$1 == "ytest" { $1 = u } { print }' "$src" > "$tmp"
   # Validate BEFORE installing. A malformed drop-in breaks sudo for every
-  # command on the host, including the ones needed to remove it.
+  # command on the host, including the ones needed to remove it. A file that
+  # holds another rule -- another account's, or a bridge name an operator set --
+  # is reported as previous -> new and kept beside the new one; sudo reads no
+  # file whose name holds a dot, so the copy grants nothing.
   if sudo visudo -cf "$tmp" >/dev/null 2>&1; then
+    local previous backup
+    previous="$(sudo cat "$dst" 2>/dev/null || true)"
+    if [[ -n "$previous" ]] && ! sudo cmp -s "$dst" "$tmp"; then
+      backup="$dst.yuruna-backup.$(date +%Y%m%d%H%M%S)"
+      log "  yuruna-bridge-pin: $(printf '%s\n' "$previous" | grep -v '^#' | grep -v '^$' | head -1) -> $(grep -v '^#' "$tmp" | grep -v '^$' | head -1) (the previous file is kept as $backup)"
+      sudo cp -p "$dst" "$backup" || { note_issue "Could not back up $dst to $backup, so it was left unchanged."; rm -f "$tmp"; return 0; }
+    fi
     sudo install -m 0440 -o root -g root "$tmp" "$dst"
     log "  installed $dst (lets the health check pin the bridge DHCP identity)"
   else
@@ -2343,8 +2632,23 @@ install_bridge_pin_sudoers() {
   fi
   rm -f "$tmp"
 }
-log "Installing the bridge DHCP-identity sudoers grant"
-install_bridge_pin_sudoers
+# Whether the grant is in force for this account: the account's own sudo
+# listing carries the rule's command as NOPASSWD. The file cannot be read
+# without root, and a question about permission alone would pass for any member
+# of the sudo group; -k keeps a cached credential from answering. Any bridge
+# name counts, so a name an operator set is not replaced.
+bridge_pin_grant_in_force() {
+  local file="$1" listing
+  [[ -e "$file" ]] || return 1
+  listing="$(sudo -n -k -l 2>/dev/null)" || return 1
+  printf '%s\n' "$listing" | grep -E 'NOPASSWD:.*/usr/bin/nmcli connection modify [^ ,]+ ipv4\.dhcp-client-id mac ipv4\.dhcp-iaid mac ipv4\.dhcp-send-release yes' >/dev/null
+}
+if yuruna_holds_sudo || { ! bridge_pin_grant_in_force /etc/sudoers.d/yuruna-bridge-pin && yuruna_elevate_late "the bridge DHCP-identity sudoers grant is not in force for $USER"; }; then
+  log "Installing the bridge DHCP-identity sudoers grant"
+  install_bridge_pin_sudoers
+elif ! bridge_pin_grant_in_force /etc/sudoers.d/yuruna-bridge-pin; then
+  note_issue "The bridge DHCP-identity sudoers grant is not in force for $USER, and this run could not obtain sudo to install it; the pre-cycle health check then leaves the bridge's DHCP identity unpinned."
+fi
 
 # --- REGION: Baseline reset: remove test-* VMs
 # Unattended, skipped: a cycle that ended has removed its VMs, a VM kept for
@@ -2366,6 +2670,9 @@ elif [[ -f "$REMOVE_TEST_VMS" ]]; then
   fi
 else
   warn "Remove-TestVMFiles.ps1 not found at $REMOVE_TEST_VMS -- skipping test-VM cleanup."
+fi
+if ! yuruna_holds_sudo; then
+  yuruna_not_performed "test VMs: a test-* VM that 'virsh destroy' cannot stop is left running; its qemu process needs 'sudo kill -9 <pid>'"
 fi
 
 # --- REGION: Test modules
@@ -2438,8 +2745,12 @@ log "Running final preflight checks"
 PREFLIGHT_ERRORS=()
 PREFLIGHT_WARNINGS=()
 
+# A run that holds no credential uses the probes that need none: kvm-ok as this
+# account, virsh through the libvirt group, and the home directory's access list
+# for the traverse check, which reads the grant instead of proving it.
 if command -v kvm-ok >/dev/null 2>&1; then
-  if ! sudo kvm-ok >/dev/null 2>&1; then
+  if yuruna_holds_sudo; then kvm_ok_run=(sudo kvm-ok); else kvm_ok_run=(kvm-ok); fi
+  if ! "${kvm_ok_run[@]}" >/dev/null 2>&1; then
     PREFLIGHT_ERRORS+=("KVM hardware acceleration not available. Run 'sudo kvm-ok' for the diagnostic. Likely cause: VT-x/AMD-V disabled in firmware, or nested virtualization not enabled in the L1 hypervisor.")
   fi
 fi
@@ -2455,8 +2766,10 @@ for grp in libvirt kvm; do
   fi
 done
 
+# An inactive service behind an active socket is idle by design: socket
+# activation starts it on the next connection.
 for svc in libvirtd virtlogd; do
-  if ! systemctl is-active --quiet "$svc"; then
+  if ! systemctl is-active --quiet "$svc" && ! systemctl is-active --quiet "$svc.socket"; then
     PREFLIGHT_ERRORS+=("systemd service '$svc' is not active. 'sudo systemctl status $svc' for details.")
   fi
 done
@@ -2465,10 +2778,11 @@ if ! getent passwd libvirt-qemu >/dev/null 2>&1; then
   PREFLIGHT_ERRORS+=("System user 'libvirt-qemu' missing -- libvirt-daemon-system postinst did not run. Try 'sudo dpkg-reconfigure libvirt-daemon-system'.")
 fi
 
-if ! sudo virsh net-list --name 2>/dev/null | grep -qx default; then
+if yuruna_holds_sudo; then virsh_run=(sudo virsh); else virsh_run=(libvirt_system_virsh); fi
+if ! "${virsh_run[@]}" net-list --name 2>/dev/null | grep -qx default; then
   PREFLIGHT_ERRORS+=("libvirt 'default' network is not running. 'sudo virsh net-start default' to retry.")
 fi
-if ! sudo virsh net-list --autostart --name 2>/dev/null | grep -qx default; then
+if ! "${virsh_run[@]}" net-list --autostart --name 2>/dev/null | grep -qx default; then
   PREFLIGHT_ERRORS+=("libvirt 'default' network is not set to autostart. 'sudo virsh net-autostart default' to fix.")
 fi
 
@@ -2476,8 +2790,17 @@ if getent passwd libvirt-qemu >/dev/null 2>&1; then
   TRAVERSE_PROBE=$(mktemp -p "$HOME" .yuruna-acl-probe.XXXXXX 2>/dev/null || true)
   if [[ -n "$TRAVERSE_PROBE" && -f "$TRAVERSE_PROBE" ]]; then
     chmod 644 "$TRAVERSE_PROBE"
-    if ! sudo -u libvirt-qemu test -r "$TRAVERSE_PROBE"; then
-      PREFLIGHT_ERRORS+=("libvirt-qemu cannot read '$TRAVERSE_PROBE' through \$HOME -- traverse ACL did not take. Try: 'sudo setfacl -m u:libvirt-qemu:--x $HOME' or fall back to 'chmod o+x $HOME'. Without this, virt-install errors with 'Cannot access storage file ... Permission denied'.")
+    if yuruna_holds_sudo; then
+      traverse_ok() { sudo -u libvirt-qemu test -r "$TRAVERSE_PROBE"; }
+    else
+      traverse_ok() {
+        getfacl -p "$HOME" 2>/dev/null | grep -E '^user:libvirt-qemu:--x' >/dev/null && return 0
+        [[ "$(stat -c %A "$HOME" 2>/dev/null)" == ????????x? ]]
+      }
+      PREFLIGHT_WARNINGS+=("The traverse check read the access list of \$HOME rather than proving access as libvirt-qemu, because this run holds no sudo credential.")
+    fi
+    if ! traverse_ok; then
+      PREFLIGHT_ERRORS+=("libvirt-qemu cannot read '$TRAVERSE_PROBE' through \$HOME -- traverse ACL did not take. Try: 'setfacl -m u:libvirt-qemu:--x $HOME' or fall back to 'chmod o+x $HOME'. Without this, virt-install errors with 'Cannot access storage file ... Permission denied'.")
     fi
     rm -f "$TRAVERSE_PROBE"
   else
@@ -2600,8 +2923,8 @@ cat <<EOF
      requires an interactive web-or-token flow you have to drive:
        gh auth login
 
-Re-running this installer is safe; it will refresh apt packages and
-fast-forward the Yuruna checkout when possible.
+Re-running this installer is safe; it fast-forwards the Yuruna checkout when
+possible, and with --all-users it also refreshes the apt packages.
 EOF
 
 # --- REGION: Version floor check
@@ -2670,6 +2993,7 @@ apt_newer_lines() {
     elif [[ "$pkg" == gh ]]; then why="this installer installs gh only when it is absent"
     elif [[ "$pkg" == powershell && "${PWSH_APT_UNINSTALLABLE:-0}" -eq 1 ]]; then
       why="apt cannot install that candidate here, so this run left it out of the package list"
+    elif (( ${YURUNA_SUDO_HELD:-1} == 0 )); then why="this run held no administrator rights; --all-users upgrades it"
     else why="apt did not move it in this run"
     fi
     printf '%s: %s -> %s (apt; %s)\n' "$pkg" "$installed" "$candidate" "$why"
@@ -2729,6 +3053,11 @@ pwsh_newer_line() {
     else why="the package upgrade did not complete"
     fi
     printf "PowerShell: %s -> %s (Microsoft's package; %s)\n" "${have:-unreadable}" "$latest" "$why"
+  elif [[ "$source" == user ]]; then
+    if [[ -n "${PWSH_VERSION:-}" ]]; then why="PWSH_VERSION is $PWSH_VERSION"
+    else why="the upgrade of this account's copy did not complete"
+    fi
+    printf "PowerShell: %s -> %s (this account's release tarball; %s)\n" "${have:-unreadable}" "$latest" "$why"
   elif [[ "$source" == tarball ]]; then
     if [[ -n "${PWSH_VERSION:-}" ]]; then why="PWSH_VERSION is $PWSH_VERSION"
     else why="the tarball upgrade did not complete"
@@ -2778,10 +3107,20 @@ amd_git_newer_line() {
     "${have:-unreadable}" "$latest" "$(requirement_floor git || printf 'unreadable')"
   return 0
 }
+# When the apt index was last refreshed, from the newest list it holds.
+apt_index_age() {
+  local newest
+  newest="$(ls -t /var/lib/apt/lists/*Release 2>/dev/null | head -1 || true)"
+  if [[ -n "$newest" ]]; then date -r "$newest" '+on %Y-%m-%d %H:%M'; else printf 'at a time apt does not record'; fi
+}
 report_newer_versions() {
   local lines line
   lines="$(pwsh_newer_line; apt_newer_lines; module_newer_lines; amd_git_newer_line)"
   log "Newer versions available"
+  if [[ -z "$lines" ]] && (( ${YURUNA_SUDO_HELD:-1} == 0 )); then
+    log "  none that this host's apt index knows of; this run did not refresh it (last refreshed $(apt_index_age))"
+    return 0
+  fi
   if [[ -z "$lines" ]]; then
     log "  none: every tool this installer manages is at the newest version its source offers"
     return 0
@@ -2794,6 +3133,7 @@ report_newer_versions() {
 if command -v pwsh >/dev/null 2>&1; then
   report_newer_versions || warn "The check for newer versions did not finish; it is advisory and the install is unaffected."
 fi
+report_not_performed
 
 # --- REGION: Backup notice
 if [[ -n "$YURUNA_BACKUP_CREATED" ]]; then

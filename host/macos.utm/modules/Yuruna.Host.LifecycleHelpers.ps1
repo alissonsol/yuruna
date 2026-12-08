@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42cdd325-97d4-41ad-8d67-4e3593a0e961
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1173,7 +1173,7 @@ function Test-UtmctlResponsive {
     (bridge100 / 192.168.64.1) and all guests route to each other directly
     -- so the split does not occur there. The guard stays for older hosts
     where it still can, but these names never trip the refusal:
-      * the service VMs (Get-YurunaServiceVmName) -- infrastructure meant to run
+      * the default and address-named service VMs -- infrastructure meant to run
         alongside cycles, and consumed BY them. Test guests take squid from the
         caching proxy and, on the shared bridge, reach it directly at its
         192.168.64.x IP; the build uploads to the stash service; the configuration store
@@ -1208,7 +1208,7 @@ function Assert-NoConcurrentUtmVm {
     # Stop-ConcurrentVM's exemption list, because a name exempt from one guard and
     # not the other is worse than being absent from both: the first guard stops
     # the service, and the second still refuses the cycle over it.
-    $alwaysAllow = @(Get-YurunaServiceVmName)
+    $alwaysAllow = @(Get-YurunaServiceVmName) + @($inventory.Name | Where-Object { Test-YurunaSyzygyServiceVmName -VMName $_ })
     $running = @($inventory.Name | Where-Object { $_ -and $alwaysAllow -notcontains $_ })
     if ($ExceptVmName) {
         $running = @($running | Where-Object { $_ -ne $ExceptVmName })

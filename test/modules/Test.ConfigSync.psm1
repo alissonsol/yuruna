@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4250f9af-bcc6-41b0-85fb-2c2f4e968e7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -734,7 +734,7 @@ function Update-TestConfigFromTemplate {
     # writer made in between is read here rather than overwritten.
     return Use-TestConfigLock -Path $ConfigPath -Action {
         if (-not (Test-Path $ConfigPath)) {
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_ed3fe1ac669aaff0' -Arguments @{ configPath = "$ConfigPath" }) -InformationAction Continue
+            Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_ed3fe1ac669aaff0' -Arguments @{ configPath = "$ConfigPath" })
             Copy-Item -Path $TemplatePath -Destination $ConfigPath
             return (Get-Content -Raw $ConfigPath | ConvertFrom-Yaml -Ordered)
         }

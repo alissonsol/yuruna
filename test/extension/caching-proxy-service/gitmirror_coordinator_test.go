@@ -58,7 +58,12 @@ func newMirrorHarnessWithCancelGrace(t *testing.T, cancelGrace time.Duration) *m
 	if runtime.GOOS == "windows" {
 		appendMirrorGitConfig(t, "core.longpaths", "true")
 	}
-	base := t.TempDir()
+	// The CGI requires physical repository paths. macOS can supply a
+	// temporary directory under the /var or /tmp symlink.
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	work := filepath.Join(base, "work")
 	upstream := filepath.Join(base, "upstream.git")
 	if err := os.MkdirAll(work, 0750); err != nil {

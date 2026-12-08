@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b0f1a0-585e-4f1d-8e6b-453c54b16950
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1'
 
 # --- REGION: Platform guard
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_607d7ff275d56f40')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_607d7ff275d56f40') -ErrorAction Continue
     exit 1
 }
 
@@ -77,7 +77,7 @@ New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
 if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
     $message = Format-YurunaOperatorMessage -Key 'host.operator_79fdf80d7c21c98e'
     Write-YurunaProvisionResult -Kind tool -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_30f614d6e42fae94') -InformationAction Continue
     exit 1
 }
@@ -181,7 +181,7 @@ $resolvedLine = ($resolved -split "`n" | Where-Object { ($_ -split "`t").Count -
 if (-not $resolvedLine) {
     $message = (Format-YurunaOperatorMessage -Key 'host.operator_3b5d2f7573930a29' -Arguments @{ n = [string](($resolved -join "`n")) })
     Write-YurunaProvisionResult -Kind tool -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     exit 1
 }
 $fields = $resolvedLine -split "`t"
@@ -205,7 +205,7 @@ Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_7f86dc7594de5a99'
 try {
     Save-CachedHttpUri -Uri $sourceUrl -OutFile $downloadFile
 } catch {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_617808006d5c6420' -Arguments @{ message = "$($_.Exception.Message)" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_617808006d5c6420' -Arguments @{ message = "$($_.Exception.Message)" }) -ErrorAction Continue
     exit 1
 }
 $downloadedSize = (Get-Item -LiteralPath $downloadFile).Length
@@ -255,7 +255,7 @@ $vOut = Invoke-EntitledSwift -Source $validateSrc -ArgumentList @($downloadFile)
 if ($LASTEXITCODE -ne 0) {
     $message = (Format-YurunaOperatorMessage -Key 'host.operator_8fb20ea52d59a761' -Arguments @{ n = [string](($vOut -join "`n")) })
     Write-YurunaProvisionResult -Kind integrity -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     Remove-Item $downloadFile -Force -ErrorAction SilentlyContinue
     exit 1
 }
@@ -271,7 +271,7 @@ try {
 } catch {
     $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
     Write-YurunaProvisionResult -Kind tool -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     exit 1
 }
 if ($keptPrevious) {

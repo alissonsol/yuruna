@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4208c0a7-cacd-4e3f-a54a-dc38c6dcd0b3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,12 +18,34 @@
 
 # See https://yuruna.link/4213a0b3-0090
 
-# Turns a lab vault's poolPath ('<root>/yuruna.pool') into the storage root.
-# Both separators are handled explicitly rather than via Split-Path, which
-# recognizes only the RUNNING platform's separator -- a Windows-written path
-# would otherwise collapse to nothing when this is evaluated anywhere else
-# (the tests, and a vault copied between machines).
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+
+function Resolve-YurunaLabFolder {
+<#
+.SYNOPSIS
+    Validate a relative lab folder that can be used by the SMB clients and guests.
+.PARAMETER LabFolder
+    Slash-separated folder names. Each starts with a letter or digit and can
+    also contain dots, underscores, and hyphens.
+#>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$LabFolder)
+
+    $folder = $LabFolder.Trim()
+    if ($folder -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*\z') {
+        throw 'LabFolder must be a relative path such as syzygy/macos, with letters, digits, dots, underscores, or hyphens in each folder name.'
+    }
+    foreach ($part in $folder.Split('/')) {
+        if ($part.EndsWith('.') -or $part -match '^(?:AUX|CON|PRN|NUL|COM[1-9]|LPT[1-9])(?:\.|$)') {
+            throw "The LabFolder component '$part' cannot be used on all storage platforms."
+        }
+    }
+    return $folder
+}
+
+# Check both separators because the vault may have been copied from a host
+# whose path syntax Split-Path on this machine does not recognize.
 function Get-LabRootFromPoolPath {
     [CmdletBinding()]
     [OutputType([string])]
@@ -175,5 +197,5 @@ function Get-YurunaMachineCredential {
 }
 
 Export-ModuleMember -Function `
-    Select-YurunaLabStorageRoot, Resolve-YurunaLabVaultKey, `
+    Select-YurunaLabStorageRoot, Resolve-YurunaLabVaultKey, Resolve-YurunaLabFolder, `
     Get-YurunaLabStorageRoot, Get-YurunaLabVaultPassword, Get-YurunaMachineCredential

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 425b1941-f370-4155-9842-47cbe6837b47
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,6 +32,11 @@ param(
     # --- REGION: https://yuruna.link/429fb30b-0006
     [switch]$PinVersion,
     [switch]$SkipPreflight,
+    # Install everything machine-wide now, as an administrator preparing the
+    # host for every account wants. Without it the test runner installs the
+    # windows_exporter service itself, when a cycle first needs it. An
+    # unattended run ignores it: the host update runs every step.
+    [switch]$AllUsers,
     # On-disk transcript for this run. Generated once at first launch and
     # forwarded verbatim through every relaunch so all stages append to one
     # file. Operators do not normally pass this.
@@ -42,7 +47,13 @@ param(
     # controller's shim runs this under Windows PowerShell.
     [switch]$UpgradePowerShell,
     [ValidatePattern('^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')][string]$RequestId = '',
-    [ValidateRange(0, 9999)][int]$Attempt = 0
+    [ValidateRange(0, 9999)][int]$Attempt = 0,
+    # Set by the UAC relaunch, never by an operator: what the unelevated first
+    # stage could not install for its own account (base64 UTF-8, one line per
+    # issue), and that account's SID, which the elevated stage compares with
+    # its own.
+    [ValidatePattern('^[A-Za-z0-9+/=]*$')][string]$FirstStageNote = '',
+    [ValidatePattern('^$|^S-1-[0-9-]+$')][string]$FirstStageSid = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -93,6 +104,11 @@ try {
 # the host controller runs it). The step that runs it reads the marker below
 # before it starts this file, because an older copy fails on the parameter.
 $script:YurunaUnattendedProtocolVersion = 1
+# Every relaunch passes -Unattended, -RequestId and -Attempt on, so a relaunched
+# stage is still the same unattended run and records the same request.
+# An unattended run ignores -AllUsers, as the macOS and Ubuntu installers do: it
+# is cleared before any relaunch or step reads it.
+if ($Unattended) { $AllUsers = $false }
 $script:InstallStep = ''
 $script:InstallReason = ''
 # A failure whose cause the result record names with a token of its own.
@@ -525,6 +541,10 @@ if (-not $PSCommandPath) {
     if ($PSBoundParameters.ContainsKey('YurunaRepo'))   { $matArgs += @('-YurunaRepo',   $YurunaRepo) }
     if ($PSBoundParameters.ContainsKey('YurunaBranch')) { $matArgs += @('-YurunaBranch', $YurunaBranch) }
     if ($PinVersion) { $matArgs += '-PinVersion' }
+    if ($AllUsers) { $matArgs += '-AllUsers' }
+    if ($Unattended) { $matArgs += '-Unattended' }
+    if ($RequestId) { $matArgs += @('-RequestId', $RequestId) }
+    if ($Attempt) { $matArgs += @('-Attempt', $Attempt) }
     $matArgs += @('-LogPath', $LogPath)   # forward the one log file to every stage
     & $currentShellExe $matArgs
     # Keep an interactive irm|iex console open so the handoff log stays visible.
@@ -539,7 +559,10 @@ if (-not $PSCommandPath) {
 }
 
 # --- REGION: Elevation announcement
-# Relaunch elevated through UAC unless this session is already Administrator.
+# Announce what may need Administrator and read whether this session holds it.
+# An attended run without -AllUsers skips the UAC relaunch further down only
+# when the machine-level probe below shows that no step needs an
+# Administrator token.
 # See https://yuruna.link/429fb30b-001b
 $principal = New-Object Security.Principal.WindowsPrincipal(
     [Security.Principal.WindowsIdentity]::GetCurrent())
@@ -549,13 +572,18 @@ if (-not $Unattended) {
 @'
 
   +---------------------------------------------------------------+
-  |  This installer needs Administrator privileges for:           |
+  |  This installer may need Administrator privileges for:        |
   |    * winget package installs (PowerShell 7, Git, ADK, ...)    |
   |    * enabling the Hyper-V Windows Feature (via DISM.exe)      |
+  |  A run that needs any of them, or runs with -AllUsers, is     |
+  |  elevated as a whole, shows ONE UAC prompt unless the shell   |
+  |  is already elevated, and upgrades every installed            |
+  |  machine-wide package. Without -AllUsers the test runner      |
+  |  installs windows_exporter itself at its first cycle, and a   |
+  |  host where every machine-wide step is already in place runs  |
+  |  unelevated, with no UAC prompt, and upgrades none of them.   |
   |  All of the above are run automatically -- you do NOT need    |
-  |  to type any command yourself. You will see ONE UAC prompt    |
-  |  if the script was not already launched from an elevated      |
-  |  shell.                                                       |
+  |  to type any command yourself.                                |
   +---------------------------------------------------------------+
 
 '@ | Write-Output
@@ -633,6 +661,87 @@ if ($Unattended) {
     if (Test-YurunaRunnerAlive -YurunaDir $YurunaDir) { Stop-InstallRefused -Reason 'runner_present' -Message 'A Yuruna runner is still running; an unattended run stops nothing.' }
 }
 
+# --- REGION: Required machine-level steps
+# An attended run without -AllUsers stays unelevated when nothing it would do
+# needs an Administrator token, a checkout an elevated run cloned included (git
+# refuses another owner's repository, "dubious ownership"); otherwise it
+# relaunches elevated and the list says why.
+# See https://yuruna.link/429fb30b-001b
+function Get-YurunaMachineStepNeed {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)][string]$YurunaDir,
+        [string]$WindowsDir = $env:WINDIR,
+        [string]$HomeDir = $HOME,
+        [string]$AccountSid = $(if ($IsWindows -or $PSVersionTable.PSEdition -eq 'Desktop') { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value } else { '' }),
+        [scriptblock]$OwnerOf = { param($Path) (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier]).Value }
+    )
+    $need = @()
+    foreach ($package in @(
+            @{ Id = 'Microsoft.PowerShell'; Name = 'PowerShell 7' }
+            @{ Id = 'Microsoft.WindowsADK'; Name = 'Windows ADK' }
+            @{ Id = 'SoftwareFreedomConservancy.QEMU'; Name = 'QEMU' }
+            @{ Id = 'UB-Mannheim.TesseractOCR'; Name = 'Tesseract OCR' })) {
+        $listed = winget list --id $package.Id --exact --source winget --accept-source-agreements 2>$null | Select-String -SimpleMatch $package.Id
+        if (-not $listed) { $need += $package.Name }
+    }
+    $deployed = [bool](Get-Service -Name vmms -ErrorAction SilentlyContinue) -and
+        (Test-Path -LiteralPath (Join-Path $WindowsDir 'System32\virtmgmt.msc'))
+    if (-not $deployed) { $need += 'the Hyper-V feature' }
+    $statusRoot = Join-Path $YurunaDir 'test\status'
+    $runnerState = @('runtime', 'perf', 'log', 'extension', 'captures', 'ssh' | Where-Object { Test-Path -LiteralPath (Join-Path $statusRoot $_) }) +
+        @('host-repair', 'host-refresh' | Where-Object { Test-Path -LiteralPath (Join-Path (Join-Path $HomeDir '.yuruna') $_) })
+    if ($runnerState.Count -gt 0) { $need += 'the state a test runner left' }
+    # git reads the owner of the work tree and of .git; one it cannot read
+    # counts as another owner.
+    foreach ($path in @($YurunaDir, (Join-Path $YurunaDir '.git'))) {
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        $owner = $null
+        try { $owner = & $OwnerOf $path } catch { $owner = $null }
+        if (-not $owner -or $owner -ne $AccountSid) { $need += 'a checkout an elevated run created'; break }
+    }
+    return $need
+}
+$script:RunUnelevated = $false
+$script:MachineStepNeed = @()
+# Package ids an unelevated run left at their version, for the closing list.
+$script:LeftForElevation = @{}
+if (-not $isAdmin -and -not $Unattended -and -not $AllUsers -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    $script:MachineStepNeed = @(Get-YurunaMachineStepNeed -YurunaDir $YurunaDir)
+    $script:RunUnelevated = ($script:MachineStepNeed.Count -eq 0)
+}
+
+# --- REGION: Packages for the current user
+# An attended run without -AllUsers installs Git and the GitHub CLI that are
+# absent for this account alone, before the UAC relaunch: winget's user scope
+# needs no elevation, and the elevated stage then finds them and upgrades them
+# where they are. Only an account that can elevate goes first, so a run that
+# will be refused at the prompt changes nothing; a dismissed prompt leaves the
+# copies in place and the next run reuses them. Tesseract stays with the
+# elevated stage: whether its installer runs unelevated, and where it then
+# puts the files, has not been shown on a host.
+function Test-YurunaCanElevate {
+    $groups = @(& whoami /groups /fo csv 2>$null)
+    return [bool]($groups | Select-String -SimpleMatch '"S-1-5-32-544"')
+}
+$script:FirstStageNotes = @()
+$script:FirstStageInstalled = @()
+if (-not $isAdmin -and -not $Unattended -and -not $AllUsers -and -not $script:RunUnelevated -and (Get-Command winget -ErrorAction SilentlyContinue) -and (Test-YurunaCanElevate)) {
+    foreach ($package in @(@{ Id = 'Git.Git'; Name = 'Git' }, @{ Id = 'GitHub.cli'; Name = 'GitHub CLI' })) {
+        $listed = winget list --id $package.Id --exact --source winget --accept-source-agreements 2>$null | Select-String -SimpleMatch $package.Id
+        if ($listed) { continue }
+        Write-Step "  installing $($package.Name) for $env:USERNAME alone (winget --scope user)"
+        winget install --id $package.Id --exact --silent --source winget --scope user `
+            --accept-package-agreements --accept-source-agreements --disable-interactivity
+        if ($LASTEXITCODE -ne 0) {
+            $script:FirstStageNotes += "winget could not install $($package.Name) for $env:USERNAME alone (exit $LASTEXITCODE), so the elevated stage installed it for the machine."
+        } else {
+            $script:FirstStageInstalled += $package.Name
+        }
+    }
+}
+
 # --- REGION: New-ElevatedInstallerCommand
 # The elevated stage must not run a file in a folder this account can write: a
 # process at the same unelevated level could replace it between the UAC prompt
@@ -684,8 +793,12 @@ exit `$code
     return [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
 }
 
-if (-not $isAdmin) {
-    Write-Step 'Relaunching elevated (UAC prompt)'
+if (-not $isAdmin -and -not $script:RunUnelevated) {
+    if ($script:MachineStepNeed.Count -gt 0) {
+        Write-Step "Relaunching elevated (UAC prompt) for: $($script:MachineStepNeed -join ', ')"
+    } else {
+        Write-Step 'Relaunching elevated (UAC prompt)'
+    }
     $currentShellExe = $null
     try { $currentShellExe = (Get-Process -Id $PID).Path } catch { $currentShellExe = $null }
     if (-not $currentShellExe) { $currentShellExe = 'powershell.exe' }
@@ -698,6 +811,14 @@ if (-not $isAdmin) {
     if ($PSBoundParameters.ContainsKey('YurunaRepo'))   { $elevatedParameter['YurunaRepo']   = $YurunaRepo }
     if ($PSBoundParameters.ContainsKey('YurunaBranch')) { $elevatedParameter['YurunaBranch'] = $YurunaBranch }
     if ($PinVersion) { $elevatedParameter['PinVersion'] = $true }
+    if ($AllUsers) { $elevatedParameter['AllUsers'] = $true }
+    if ($Unattended) { $elevatedParameter['Unattended'] = $true }
+    if ($RequestId) { $elevatedParameter['RequestId'] = $RequestId }
+    if ($Attempt) { $elevatedParameter['Attempt'] = $Attempt }
+    $elevatedParameter['FirstStageSid'] = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    if ($script:FirstStageNotes.Count -gt 0) {
+        $elevatedParameter['FirstStageNote'] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($script:FirstStageNotes -join "`n")))
+    }
     $encoded = New-ElevatedInstallerCommand -SourcePath $PSCommandPath -Sha256 $script:InstallerSelfSha256 -Parameter $elevatedParameter
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded)
     # The elevated window closes the moment it finishes or fails, so name the
@@ -719,27 +840,45 @@ if (-not $isAdmin) {
         Write-Step 'From an account that is one, add it and sign back in:'
         Write-Step "  Add-LocalGroupMember -Member '$env:USERNAME' ``"
         Write-Step "    -Group (Get-LocalGroup | Where-Object { `$_.SID.Value -eq 'S-1-5-32-544' }).Name"
+        if ($script:FirstStageInstalled.Count -gt 0) {
+            Write-Step "Installed for $env:USERNAME before the prompt, and kept for the next run: $($script:FirstStageInstalled -join ', ')."
+        }
         exit 1
     }
     return
 }
 
-# Elevated from here on. Begin the on-disk transcript so a failure in this
-# window (which closes on exit) is recoverable afterward, and echo the path.
+# Elevated from here on, unless every machine-level step is already in place.
+# Begin the on-disk transcript so a failure in this window (which closes on
+# exit) is recoverable afterward, and echo the path.
 # A terminating error outside the main try (a preflight refusal) still leaves
-# an outcome record; the error then ends the run as before.
+# an outcome record; the error then still ends the run.
 trap {
     Write-InstallResult -Outcome 'failed'
     break
 }
 Start-InstallLog -Path $LogPath
 if ($script:InstallLogActive) {
-    Write-Step "Logging this elevated session to: $LogPath"
+    Write-Step "Logging this $(if ($script:RunUnelevated) { 'unelevated' } else { 'elevated' }) session to: $LogPath"
 } else {
     Write-Warn "Proceeding WITHOUT an install transcript (could not open $LogPath)."
 }
 
 Write-Step "Yuruna Windows installer starting"
+if ($script:RunUnelevated) {
+    Write-Step 'Every machine-wide step is already in place: this run stays unelevated, asks for no UAC prompt and upgrades no machine-wide package (-AllUsers runs elevated and upgrades them).'
+}
+# What the unelevated first stage reported. A UAC prompt answered with another
+# account's credentials makes this stage another user, which does not see that
+# account's own packages and installs them for the machine.
+if ($FirstStageNote) {
+    foreach ($line in ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($FirstStageNote)) -split "`n")) {
+        if ($line) { Add-InstallIssue $line }
+    }
+}
+if ($FirstStageSid -and $FirstStageSid -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) {
+    Add-InstallIssue "The UAC prompt was answered by another account than the one that started this installer ($FirstStageSid), so this stage installs for $env:USERNAME and the machine, not for that account: its checkout, modules and per-user packages land in this account's profile."
+}
 Write-Step "  repo   : $YurunaRepo ($YurunaBranch)"
 Write-Step "  target : $YurunaDir"
 Write-Step "  shell  : $((Get-Process -Id $PID).ProcessName) (PowerShell $($PSVersionTable.PSVersion))"
@@ -770,6 +909,8 @@ Microsoft Store (or update Windows) and re-run this script.
         if ($LASTEXITCODE -ne 0) {
             Write-Die "winget install Microsoft.PowerShell exited $LASTEXITCODE. Re-run after resolving the winget source error shown above (e.g. 'winget source reset --force' from an elevated prompt)."
         }
+    } elseif ($script:RunUnelevated) {
+        Write-Step '  PowerShell 7 already installed -- left at its version (this run is not elevated)'
     } else {
         # Safe to upgrade here: this stage runs under Windows PowerShell (powershell.exe), a
         # different binary from the pwsh.exe being replaced. The main package loop runs under pwsh
@@ -799,6 +940,12 @@ re-run this installer.
     if ($PSBoundParameters.ContainsKey('YurunaRepo'))   { $argList += @('-YurunaRepo',   "`"$YurunaRepo`"") }
     if ($PSBoundParameters.ContainsKey('YurunaBranch')) { $argList += @('-YurunaBranch', "`"$YurunaBranch`"") }
     if ($PinVersion) { $argList += '-PinVersion' }
+    if ($AllUsers) { $argList += '-AllUsers' }
+    if ($Unattended) { $argList += '-Unattended' }
+    if ($RequestId) { $argList += @('-RequestId', $RequestId) }
+    if ($Attempt) { $argList += @('-Attempt', $Attempt) }
+    if ($FirstStageSid) { $argList += @('-FirstStageSid', $FirstStageSid) }
+    if ($FirstStageNote) { $argList += @('-FirstStageNote', $FirstStageNote) }
     $argList += @('-LogPath', "`"$LogPath`"")
     # Hand the transcript off to the PS7 child (it re-opens the same file with
     # -Append); release our handle first so its Start-Transcript does not
@@ -1093,7 +1240,8 @@ function Get-StatusServicePort {
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
-# Stop the runner/inner/status-service and WAIT before the checkout rename.
+# Stop the runner/inner/status-service, its beacon and the config service and
+# WAIT before the checkout rename.
 # taskkill /T /F is deliberate: a soft Ctrl+C only requests "exit after the
 # current cycle", which can pin the checkout for a full VM cycle. VMs untouched.
 function Stop-YurunaProcess {
@@ -1105,7 +1253,7 @@ function Stop-YurunaProcess {
     # One process listing serves the command-line match in (2) and the
     # identity check of every PID read in (1); each Win32_Process query
     # enumerates the whole process table.
-    $patterns = @('Start-TestRunner.ps1','Invoke-TestRunnerInnerLoop.ps1','Debug-TestSequence.ps1','Start-StatusService.ps1','.status-service.ps1')
+    $patterns = @('Start-TestRunner.ps1','Invoke-TestRunnerInnerLoop.ps1','Debug-TestSequence.ps1','Start-StatusService.ps1','.status-service.ps1','Invoke-HostAddressBeacon.ps1','Start-ConfigService.ps1')
     $commandLines = @{}
     foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='pwsh.exe' OR Name='powershell.exe'" -ErrorAction SilentlyContinue)) {
         if ($p.CommandLine) { $commandLines[[int]$p.ProcessId] = [string]$p.CommandLine }
@@ -1470,9 +1618,24 @@ function Install-WingetPackage {
     $scopeArg = if ($Scope) { @('--scope', $Scope) } else { @() }
     $installed = winget list --id $Id --exact --source winget --accept-source-agreements 2>$null |
         Select-String -SimpleMatch $Id
-    if ($installed) {
+    # Unelevated, only a copy installed for this account is upgraded: winget
+    # would raise a UAC prompt of its own for a machine-wide one. An absent
+    # package is installed for this account alone.
+    $userCopy = $null
+    if ($installed -and $script:RunUnelevated) {
+        $userCopy = winget list --id $Id --exact --source winget --scope user --accept-source-agreements 2>$null |
+            Select-String -SimpleMatch $Id
+    }
+    if (-not $installed -and $script:RunUnelevated -and -not $Scope) { $scopeArg = @('--scope', 'user') }
+    if ($installed -and $script:RunUnelevated -and -not $userCopy) {
+        $script:LeftForElevation[$Id] = $true
+        Write-Step "  $FriendlyName is installed for the machine -- left at its version (this run is not elevated)"
+    } elseif ($installed) {
+        # Unelevated, the upgrade is held to this account's copy: a machine-wide
+        # copy of the same id would be ambiguous or raise a UAC prompt.
+        $upgradeScopeArg = if ($script:RunUnelevated) { @('--scope', 'user') } else { @() }
         Write-Step "  upgrading $FriendlyName (if outdated)"
-        winget upgrade --id $Id --exact --silent --source winget `
+        winget upgrade --id $Id --exact --silent --source winget @upgradeScopeArg `
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity 2>&1 |
             Where-Object { $_ -notmatch 'No applicable upgrade|No installed package' } |
@@ -1704,7 +1867,13 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
     $pwshListed = $null
     try { $pwshListed = Get-WingetPackageVersion -Id 'Microsoft.PowerShell' } catch { $pwshListed = $null }
     $script:PwshUpgrade = Get-PwshUpgradePlan -Edition $PSVersionTable.PSEdition -Listed $pwshListed
-    if ($script:PwshUpgrade -and $Unattended) {
+    if ($script:PwshUpgrade -and $script:RunUnelevated) {
+        # The upgrade helper runs elevated from a folder only Administrators can
+        # write, which an unelevated run cannot create.
+        Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget offers $($script:PwshUpgrade.To) -- left for an elevated run (this one is not elevated)"
+        $script:LeftForElevation['Microsoft.PowerShell'] = $true
+        $script:PwshUpgrade = $null
+    } elseif ($script:PwshUpgrade -and $Unattended) {
         Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget offers $($script:PwshUpgrade.To) -- recorded for the host controller, which upgrades it after this run"
     } elseif ($script:PwshUpgrade) {
         Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget offers $($script:PwshUpgrade.To) -- the upgrade runs in a separate Windows PowerShell process once this installer exits (upgrading now would terminate it)"
@@ -1717,7 +1886,10 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
 } else {
     Install-WingetPackage -Id 'Microsoft.PowerShell'          -FriendlyName 'PowerShell 7' -Scope machine
 }
-Install-WingetPackage -Id 'Git.Git'                           -FriendlyName 'Git (brings openssl.exe used by Ubuntu guest New-VM.ps1 password hashing)'
+# With -AllUsers, Git and the GitHub CLI are installed for the machine by name:
+# without a scope winget picks one, and both publish a user-scope installer.
+$machineScopeForAllUsers = if ($AllUsers) { 'machine' } else { '' }
+Install-WingetPackage -Id 'Git.Git'                           -FriendlyName 'Git (brings openssl.exe used by Ubuntu guest New-VM.ps1 password hashing)' -Scope $machineScopeForAllUsers
 Install-WingetPackage -Id 'Microsoft.WindowsADK'              -FriendlyName 'Windows ADK (Deployment Tools / oscdimg)'
 Install-WingetPackage -Id 'SoftwareFreedomConservancy.QEMU'   -FriendlyName 'QEMU tools (qemu-img converts the qcow2 cloud images every extension-service guest boots from to VHDX)'
 Install-WingetPackage -Id 'UB-Mannheim.TesseractOCR'          -FriendlyName 'Tesseract OCR'
@@ -1726,8 +1898,19 @@ Install-WingetPackage -Id 'UB-Mannheim.TesseractOCR'          -FriendlyName 'Tes
 # that has cleared a minute later, and nothing else on the machine records the
 # commit charge or the commit limit at that instant. Enable-TestAutomation.ps1
 # converges its collectors, port and firewall scope afterward.
-Install-WingetPackage -Id 'Prometheus.WindowsExporter'        -FriendlyName 'windows_exporter (publishes this host memory commit, CPU, disk and Hyper-V VM state on :9182)' -Scope machine
-Install-WingetPackage -Id 'GitHub.cli'                        -FriendlyName 'GitHub CLI (gh) -- run `gh auth login` after install to authenticate'
+# Without -AllUsers an attended run only upgrades an installed exporter; the
+# runner installs an absent one at its first cycle.
+# See https://yuruna.link/429fb30b-001b
+$exporterListed = $null
+if (-not ($Unattended -or $AllUsers)) {
+    try { $exporterListed = Get-WingetPackageVersion -Id 'Prometheus.WindowsExporter' } catch { $exporterListed = $null; Write-Verbose "winget did not list windows_exporter: $($_.Exception.Message)" }
+}
+if ($Unattended -or $AllUsers -or $exporterListed) {
+    Install-WingetPackage -Id 'Prometheus.WindowsExporter'        -FriendlyName 'windows_exporter (publishes this host memory commit, CPU, disk and Hyper-V VM state on :9182)' -Scope machine
+} else {
+    Write-Step '  leaving windows_exporter to the test runner, which installs it at its first cycle (-AllUsers installs it now)'
+}
+Install-WingetPackage -Id 'GitHub.cli'                        -FriendlyName 'GitHub CLI (gh) -- run `gh auth login` after install to authenticate' -Scope $machineScopeForAllUsers
 
 Write-Step 'Refreshing PATH in current session'
 $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' +
@@ -1883,12 +2066,17 @@ Install-YurunaYamlModule
 # --- REGION: Hyper-V feature
 # See https://yuruna.link/429fb30b-001d and https://yuruna.link/429fb30b-001e
 Write-Step 'Enabling Hyper-V Windows Feature (if not already enabled)'
-$dismExe = Join-Path $env:WINDIR 'System32\dism.exe'
-$infoOut  = & $dismExe /English /Online /Get-FeatureInfo /FeatureName:Microsoft-Hyper-V-All 2>&1
-$infoExit = $LASTEXITCODE
-if ($infoExit -ne 0) {
-    if ($infoOut -match '0x800f080c' -or $infoOut -match 'Feature name .* is unknown') {
-        Write-Die @'
+if ($script:RunUnelevated) {
+    # DISM needs an Administrator token; the machine-level probe found the vmms
+    # service and Hyper-V Manager, which a deployed feature carries.
+    Write-Step '  Hyper-V already enabled and deployed'
+} else {
+    $dismExe = Join-Path $env:WINDIR 'System32\dism.exe'
+    $infoOut  = & $dismExe /English /Online /Get-FeatureInfo /FeatureName:Microsoft-Hyper-V-All 2>&1
+    $infoExit = $LASTEXITCODE
+    if ($infoExit -ne 0) {
+        if ($infoOut -match '0x800f080c' -or $infoOut -match 'Feature name .* is unknown') {
+            Write-Die @'
 Hyper-V is not available on this Windows edition, so the test harness cannot run.
 
 DISM reports the Microsoft-Hyper-V-All feature is unknown on this SKU, which
@@ -1897,36 +2085,37 @@ Windows 11 Pro/Enterprise/Education or Windows Server, or use a different host.
 (The pre-flight edition check normally stops this before elevation; it was
 reached here only because preflight was skipped or the edition was unrecognized.)
 '@
-    } else {
-        Write-Die "dism.exe /Get-FeatureInfo exited $infoExit. Output:`n$($infoOut -join [Environment]::NewLine)"
-    }
-} else {
-    $state = 'Unknown'
-    foreach ($line in $infoOut) {
-        if ($line -match '^State\s*:\s*(\S+)') { $state = $Matches[1]; break }
-    }
-    if ($state -eq 'Enabled') {
-        $vmmsExists     = [bool](Get-Service -Name vmms -ErrorAction SilentlyContinue)
-        $virtmgmtExists = Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\virtmgmt.msc')
-        if ($vmmsExists -and $virtmgmtExists) {
-            Write-Step '  Hyper-V already enabled and deployed'
         } else {
-            Write-Warn '  Hyper-V reports Enabled but the components are not deployed yet'
-            if (-not $vmmsExists)     { Write-Warn '    (vmms service is missing)' }
-            if (-not $virtmgmtExists) { Write-Warn '    (virtmgmt.msc is missing)' }
-            Write-Warn '  This means a Windows RESTART from a previous run of this'
-            Write-Warn '  installer is still pending. Reboot and re-run to finish.'
-            $script:RestartNeeded = $true
+            Write-Die "dism.exe /Get-FeatureInfo exited $infoExit. Output:`n$($infoOut -join [Environment]::NewLine)"
         }
     } else {
-        Write-Step "  current state: $state -- enabling"
-        $enableOut  = & $dismExe /English /Online /Enable-Feature /FeatureName:Microsoft-Hyper-V-All /All /NoRestart /Quiet 2>&1
-        $enableExit = $LASTEXITCODE
-        if ($enableExit -eq 0 -or $enableExit -eq 3010) {
-            Write-Warn 'Hyper-V was just enabled -- a RESTART is required before Start-TestRunner will work.'
-            $script:RestartNeeded = $true
+        $state = 'Unknown'
+        foreach ($line in $infoOut) {
+            if ($line -match '^State\s*:\s*(\S+)') { $state = $Matches[1]; break }
+        }
+        if ($state -eq 'Enabled') {
+            $vmmsExists     = [bool](Get-Service -Name vmms -ErrorAction SilentlyContinue)
+            $virtmgmtExists = Test-Path -LiteralPath (Join-Path $env:WINDIR 'System32\virtmgmt.msc')
+            if ($vmmsExists -and $virtmgmtExists) {
+                Write-Step '  Hyper-V already enabled and deployed'
+            } else {
+                Write-Warn '  Hyper-V reports Enabled but the components are not deployed yet'
+                if (-not $vmmsExists)     { Write-Warn '    (vmms service is missing)' }
+                if (-not $virtmgmtExists) { Write-Warn '    (virtmgmt.msc is missing)' }
+                Write-Warn '  This means a Windows RESTART from a previous run of this'
+                Write-Warn '  installer is still pending. Reboot and re-run to finish.'
+                $script:RestartNeeded = $true
+            }
         } else {
-            Write-Die "dism.exe /Enable-Feature exited $enableExit. Output:`n$($enableOut -join [Environment]::NewLine)"
+            Write-Step "  current state: $state -- enabling"
+            $enableOut  = & $dismExe /English /Online /Enable-Feature /FeatureName:Microsoft-Hyper-V-All /All /NoRestart /Quiet 2>&1
+            $enableExit = $LASTEXITCODE
+            if ($enableExit -eq 0 -or $enableExit -eq 3010) {
+                Write-Warn 'Hyper-V was just enabled -- a RESTART is required before Start-TestRunner will work.'
+                $script:RestartNeeded = $true
+            } else {
+                Write-Die "dism.exe /Enable-Feature exited $enableExit. Output:`n$($enableOut -join [Environment]::NewLine)"
+            }
         }
     }
 }
@@ -2226,6 +2415,8 @@ if ($Unattended) {
     Write-Step 'Leaving test-* VMs to the next cycle (unattended)'
 } elseif ($script:RestartNeeded) {
     Write-Warn 'Skipping test\Remove-TestVMFiles.ps1 until after the pending Hyper-V restart.'
+} elseif ($script:RunUnelevated) {
+    Write-Step "Leaving test-* VMs: removing them needs an elevated shell (pwsh -File `"$removeTestVMs`")"
 } elseif (Test-Path $removeTestVMs) {
     $pwshCmd3 = Get-Command pwsh -ErrorAction SilentlyContinue
     $pwshExe3 = if ($pwshCmd3) { $pwshCmd3.Source } else { $null }
@@ -2300,7 +2491,7 @@ $setHost = Join-Path $YurunaDir 'host\windows.hyper-v\Enable-TestAutomation.ps1'
 Write-Step ''
 Write-Step 'Host configuration (test-host setup) is NOT auto-applied.'
 Write-Step 'To enable this machine as a test host (disables display timeout'
-Write-Step 'and screen lock so Hyper-V screen captures stay readable), run:'
+Write-Step $(if ($script:RunUnelevated) { 'and screen lock so Hyper-V screen captures stay readable), run from an elevated pwsh window (Run as administrator):' } else { 'and screen lock so Hyper-V screen captures stay readable), run:' })
 Write-Step "    pwsh `"$setHost`""
 
 $script:InstallSucceeded = $true
@@ -2357,9 +2548,9 @@ $script:InstallSucceeded = $true
         Write-Warning '  (Either it was just enabled in this run, or a previous'
         Write-Warning '   run enabled it and the reboot is still pending.)'
         Write-Warning '  After the reboot, re-run this installer -- it will finish'
-        Write-Warning '  the host configuration step, open Hyper-V Manager and'
-        Write-Warning '  notepad for test.config.yml if needed, and drop you at'
-        Write-Warning '  a pwsh prompt in the test directory.'
+        Write-Warning '  the remaining steps, open notepad for test.config.yml if'
+        Write-Warning '  needed (and Hyper-V Manager when the run is elevated), and'
+        Write-Warning '  drop you at a pwsh prompt in the test directory.'
         if ($script:YurunaBackupCreated) {
             Write-Warning ''
             Write-Warning '========'
@@ -2384,12 +2575,17 @@ $script:InstallSucceeded = $true
         Write-Step 'Finishing up -- opening handoff windows'
 
         $hypervOpened = $false
-        try {
-            Write-Step '  launching Hyper-V Manager (virtmgmt.msc)'
-            Start-Process -FilePath 'virtmgmt.msc' | Out-Null
-            $hypervOpened = $true
-        } catch {
-            Write-Warn ('  could not launch virtmgmt.msc: ' + $_.Exception.Message)
+        if ($script:RunUnelevated) {
+            # Hyper-V Manager raises a UAC prompt of its own for this account.
+            Write-Step '  not opening Hyper-V Manager (this run is not elevated)'
+        } else {
+            try {
+                Write-Step '  launching Hyper-V Manager (virtmgmt.msc)'
+                Start-Process -FilePath 'virtmgmt.msc' | Out-Null
+                $hypervOpened = $true
+            } catch {
+                Write-Warn ('  could not launch virtmgmt.msc: ' + $_.Exception.Message)
+            }
         }
 
         $notepadOpened = $false
@@ -2431,8 +2627,16 @@ $script:InstallSucceeded = $true
         }
         $null = $lines.Add("Write-Host '  * (Optional) To enable this machine as a test host (display timeout' -ForegroundColor Cyan")
         $null = $lines.Add("Write-Host '    and screen lock off so Hyper-V screen captures stay readable):' -ForegroundColor Cyan")
+        if ($script:RunUnelevated) {
+            $null = $lines.Add("Write-Host '    from an elevated pwsh window (Run as administrator), in this folder:' -ForegroundColor Cyan")
+        }
         $null = $lines.Add("Write-Host '      pwsh ..\host\windows.hyper-v\Enable-TestAutomation.ps1' -ForegroundColor Cyan")
-        $null = $lines.Add("Write-Host '  * Run the test harness from THIS window:' -ForegroundColor Cyan")
+        if ($script:RunUnelevated) {
+            $null = $lines.Add("Write-Host '  * Run the test harness from an elevated pwsh window' -ForegroundColor Cyan")
+            $null = $lines.Add("Write-Host '    (Run as administrator), in this folder:' -ForegroundColor Cyan")
+        } else {
+            $null = $lines.Add("Write-Host '  * Run the test harness from THIS window:' -ForegroundColor Cyan")
+        }
         $null = $lines.Add("Write-Host '      pwsh .\Start-TestRunner.ps1' -ForegroundColor Cyan")
         $null = $lines.Add("Write-Host '  * Authenticate the GitHub CLI (one-time, optional):' -ForegroundColor Cyan")
         $null = $lines.Add("Write-Host '      gh auth login' -ForegroundColor Cyan")
@@ -2497,8 +2701,9 @@ $script:InstallSucceeded = $true
             }
             Write-Output '   * (Optional) Enable this machine as a test host (display timeout'
             Write-Output '     and screen lock off so Hyper-V screen captures stay readable):'
+            if ($script:RunUnelevated) { Write-Output '     from an elevated pwsh window (Run as administrator):' }
             Write-Output ("       pwsh `"" + (Join-Path $YurunaDir 'host\windows.hyper-v\Enable-TestAutomation.ps1') + "`"")
-            Write-Output '   * Open a new pwsh window, then run:'
+            Write-Output $(if ($script:RunUnelevated) { '   * Open a new elevated pwsh window (Run as administrator), then run:' } else { '   * Open a new pwsh window, then run:' })
             Write-Output ("       cd `"$testDirFinal`"")
             Write-Output  '       pwsh .\Start-TestRunner.ps1'
             Write-Output '   * Authenticate the GitHub CLI (one-time, optional):'
@@ -2674,6 +2879,7 @@ if ($script:InstallSucceeded) {
         $note = $null
         if ($row.Available) {
             if ($package.Id -eq 'Microsoft.PowerShell' -and $script:PwshUpgrade) { $note = 'upgrade runs once this installer exits' }
+            elseif ($script:LeftForElevation[$package.Id]) { $note = 'this run is not elevated; an elevated run or -AllUsers upgrades it' }
             elseif ($package.Id -eq 'Microsoft.PowerShell') { $note = 'this run cannot replace the PowerShell it runs in' }
             else { $note = 'winget did not upgrade it in this run' }
         }

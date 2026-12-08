@@ -16,6 +16,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"regexp"
 	"syscall"
 	"time"
 	"yuruna.com/test/extension/extension-sdk/servicecfg"
@@ -32,6 +33,20 @@ import (
 
 var version = "dev"
 
+// poolIDPattern is the pool ID form New-Pool.ps1 accepts.
+var poolIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+// checkedDefaultPoolID returns id when it is empty or a pool ID the pool-admin
+// CLIs accept, and "" otherwise: a joining host must not be pointed at a pool
+// no CLI can create or join.
+func checkedDefaultPoolID(id string) string {
+	if id != "" && !poolIDPattern.MatchString(id) {
+		log.Printf("pool-control-service: ignoring --default-pool-id %q: not a pool ID", id)
+		return ""
+	}
+	return id
+}
+
 func main() {
 	if err := run(); err != nil {
 		os.Exit(1)
@@ -45,6 +60,7 @@ func run() error {
 	presenceInterval := flag.Duration("presence-interval", config.DefaultPresenceInterval, "beacon re-announce cadence")
 	pwshPath := flag.String("pwsh", "pwsh", "path to the pwsh executable")
 	repoDir := flag.String("repo-dir", "", "path to the yuruna framework checkout (the pool-admin CLIs live at <repo-dir>/test/*.ps1) [required]")
+	defaultPoolID := flag.String("default-pool-id", "", "pool a joining host is added to when it has none, reported by /api/hostinfo (empty reports none)")
 	configurationGitURL := flag.String("configuration-git-url", "", "writable pool-configuration git URL forwarded to the CLIs (defaults to test.config.yml's pool.configurationGitUrl when empty)")
 	stateDir := flag.String("state-dir", "", "directory (under poolStorageNetworkPath/pool-control-service/) for the audit log + status.json; empty disables persistence")
 	monitorInterval := flag.Duration("monitor-interval", 60*time.Second, "how often to probe the configuration + refresh status.json")
@@ -67,6 +83,7 @@ func run() error {
 	if *repoDir == "" {
 		log.Fatalf("pool-control-service: --repo-dir is required (the yuruna framework checkout with test/*.ps1)")
 	}
+	*defaultPoolID = checkedDefaultPoolID(*defaultPoolID)
 
 	// An unreadable token file is not a startup failure: it only means the bearer
 	// route into the gate is unavailable, and an operator can still unlock with
@@ -81,7 +98,8 @@ func run() error {
 		Addr: *httpAddr, Version: version, Store: store,
 		PwshPath: *pwshPath, RepoDir: *repoDir, StateDir: *stateDir,
 		AggregatorURL: *aggregatorURL, HostID: *hostID, ConfigurationGitURL: *configurationGitURL,
-		AuthToken: authToken, AuthTokenFile: *authTokenFile,
+		DefaultPoolID: *defaultPoolID,
+		AuthToken:     authToken, AuthTokenFile: *authTokenFile,
 		RepairAuthority: repairAuthority, OperatorCredential: operatorCredential, RepairAuthorityFile: *repairAuthorityFile,
 		UpdateSigningKey: updateSigningKey, UpdateSigningKeyFile: *updateSigningKeyFile,
 		ScanCIDR: *scanCIDR, ScanPort: *scanPort, ScanInterval: *scanInterval, ScanTTL: *scanTTL,

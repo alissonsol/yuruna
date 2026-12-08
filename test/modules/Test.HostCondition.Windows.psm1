@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42475b3f-e79e-40ac-8114-ff6104d9b316
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1391,13 +1391,15 @@ function Set-WindowsHostConditionSet {
     set -- resets display/text scale to 100% (so HiDPI up-scaling doesn't
     defeat OCR on VM screenshots). Requires Admin. Idempotent. Scale changes
     take effect on next sign-in.
+    .PARAMETER UnmetConditions
+    An optional caller-owned list that receives the names of the unmet conditions.
     .EXAMPLE
     Set-WindowsHostConditionSet          # apply all settings
     Set-WindowsHostConditionSet -WhatIf  # show what would change without applying
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([int])]
-    param()
+    param([AllowEmptyCollection()][System.Collections.Generic.List[string]]$UnmetConditions)
 
     if (-not $IsWindows) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_550946089ec508da')
@@ -1420,7 +1422,8 @@ function Set-WindowsHostConditionSet {
     # reads. Only knobs that need an operator -- a reboot, a feature install, a
     # policy this process cannot overrule -- go in here; anything this function
     # can fix by itself is fixed, not counted.
-    $unmet = [System.Collections.Generic.List[string]]::new()
+    $unmet = $UnmetConditions
+    if ($null -eq $unmet) { $unmet = [System.Collections.Generic.List[string]]::new() }
 
     # --- REGION: Hyper-V service
     $svc = Get-Service -Name vmms -ErrorAction SilentlyContinue
@@ -1492,13 +1495,13 @@ function Set-WindowsHostConditionSet {
     }
 
     # --- REGION: Lock screen on resume -> disabled
-    # power-plan consolelock via powercfg
-    $consoleLock = Read-WindowsPowerSetting -Subgroup 'SUB_NONE' -Setting 'CONSOLELOCK'
+    $consoleLock = Read-WindowsResumeLockSetting
     $consoleLockVal = if ($consoleLock) { $consoleLock.Ac } else { $null }
     $consoleLockDc = if ($consoleLock) { $consoleLock.Dc } else { $null }
 
     if ($null -eq $consoleLockVal -or $null -eq $consoleLockDc) {
         $unmet.Add('Resume lock setting could not be read from powercfg.')
+        if ($consoleLock.Detail) { Write-Warning "Resume lock query: $($consoleLock.Detail)" }
     } elseif ($consoleLockVal -ne 0 -or $consoleLockDc -ne 0) {
         if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_9ac9c7e924316ac3'), "Disable")) {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_e23879fc293cffdb')

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42876abe-db94-7e68-a8e3-79694be0d37c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1435,6 +1435,11 @@
             'trust' = 'external'
         }
         '）。'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_a6e757fc71fd4874' = @(
         'Tesseract失败，退出代码为'
@@ -1561,6 +1566,11 @@
             'trust' = 'external'
         }
         '）。'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_d4288d81f5c5acb3' = @(
         "序列动作`“"

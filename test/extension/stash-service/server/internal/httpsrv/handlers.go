@@ -41,6 +41,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/refresh", s.handleRefresh)
 	mux.HandleFunc("GET /api/host", s.handleHostResolve)
 	mux.HandleFunc("GET /api/hostinfo", s.handleHostInfo)
+	mux.HandleFunc("GET /api/share", s.handleShare)
 	// MCP over the same surface. A literal /mcp beats the catch-all
 	// `GET /{id}` short-redirect below on specificity, so the short URLs are
 	// untouched -- see the mount test.

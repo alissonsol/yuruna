@@ -282,6 +282,7 @@ func (d *daemon) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 		"version":     version,
 		"mode":        string(d.mode),
 		"serverIps":   hostinfo.IPLines(),
+		"hostName":    hostinfo.HostName(),
 	})
 }
 

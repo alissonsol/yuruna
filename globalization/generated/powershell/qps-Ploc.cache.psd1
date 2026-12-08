@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42cbc328-28df-cb72-aac1-fff9276bc2ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,6 +22,15 @@
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = '[Áššíğñ ħóšţš ţó ƥóóļš áñď ƥóóļš ţó ţéšţ šéʠúéñçéš ~~~~~~~~~~~~~~~~~~~~]'
     'cache.cache_size_kb' = '[çáçħé šížé (ĶɃ) ~~~~~~]'
     'cache.caching_proxy_service' = '[Çáçħíñğ ƥřóẋý šéřṽíçé ~~~~~~~~~]'
+    'cache.caching_proxy_service_value1' = @(
+        '[Çáçħíñğ ƥřóẋý šéřṽíçé - '
+        @{
+            'arg' = 'value1'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ~~~~~~~~~~~~~]'
+    )
     'cache.caching_proxy_statistics' = '[Çáçħíñğ ƥřóẋý šţáţíšţíçš ~~~~~~~~~~]'
     'cache.canary' = '[çáñářý ~~~]'
     'cache.canary_latency_s' = '[çáñářý ļáţéñçý (š) ~~~~~~~~]'

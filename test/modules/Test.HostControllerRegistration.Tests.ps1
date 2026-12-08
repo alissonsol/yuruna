@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42133455-646c-4f1b-a9ea-06827d9e94e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -947,6 +947,42 @@ Describe 'the host controller task on Windows' {
         Assert-Equal -Expected 'get T,get T' -Actual ($fake.Calls -join ',')
     }
 
+    It 'requests another start when the first task returns to Ready without a controller' {
+        $root = New-TaskRoot
+        $fake = New-FakeTaskService
+        $fake.Service.Start = {
+            param($Name)
+            $fake.Calls.Add("start $Name")
+            $fake.State = if (@($fake.Calls -eq "start $Name").Count -eq 1) { 'Ready' } else { 'Running' }
+        }.GetNewClosure()
+        $fake.Service.LockState = { if ($fake.State -eq 'Running') { 'held' } else { 'free' } }.GetNewClosure()
+        $r = Register-HostUpdateControllerTask -TaskName 'T' -Definition '<Task/>' -DefinitionPath (Join-Path $root 'task.xml') -StopPath (Join-Path $root 'stop') -Service $fake.Service -Confirm:$false
+        $r.Outcome | Should -BeExactly 'running'
+        @($fake.Calls -eq 'start T') | Should -HaveCount 2
+        @($fake.Calls -like 'stop *') | Should -HaveCount 0
+    }
+
+    It 'lets a running task take its lock during the next wait without disturbing it' {
+        $root = New-TaskRoot
+        [IO.File]::WriteAllText((Join-Path $root 'task.xml'), '<Task/>')
+        $fake = New-FakeTaskService -State 'Running' -Lock ((@('free') * 31) + 'held')
+        $r = Register-HostUpdateControllerTask -TaskName 'T' -Definition '<Task/>' -DefinitionPath (Join-Path $root 'task.xml') -StopPath (Join-Path $root 'stop') -Service $fake.Service -Confirm:$false
+        $r.Outcome | Should -BeExactly 'running'
+        @($fake.Calls -like 'start *') | Should -HaveCount 0
+        @($fake.Calls -like 'stop *') | Should -HaveCount 0
+    }
+
+    It 'bounds unsuccessful starts and names the controller logs' {
+        $root = New-TaskRoot
+        $fake = New-FakeTaskService -Lock @('free')
+        $fake.Service.Start = { param($Name) $fake.Calls.Add("start $Name"); $fake.State = 'Ready' }.GetNewClosure()
+        $r = Register-HostUpdateControllerTask -TaskName 'T' -Definition '<Task/>' -DefinitionPath (Join-Path $root 'task.xml') -StopPath (Join-Path $root 'stop') -Service $fake.Service -Confirm:$false
+        $r.Outcome | Should -BeExactly 'not-running'
+        @($fake.Calls -eq 'start T') | Should -HaveCount 3
+        @($fake.Calls -like 'stop *') | Should -HaveCount 0
+        $r.Detail | Should -Match '45-second startup wait.*shim\.log and controller\.log'
+    }
+
     It 'restarts a running task through the stop file when <Case>' -ForEach @(
         @{ Case = 'the definition changed'; Recorded = '<Old/>'; Shim = $false; Change = 'replaced' }
         @{ Case = 'the shim changed'; Recorded = '<Task/>'; Shim = $true; Change = 'none' }
@@ -1059,15 +1095,22 @@ function Get-HostUpdateControllerTaskXml { [Console]::Out.WriteLine('CALL|Get-Ho
 function Register-HostUpdateControllerTask { [Console]::Out.WriteLine('CALL|Register-HostUpdateControllerTask'); [pscustomobject]@{ Change = 'none'; Outcome = 'running'; Detail = '' } }
 '@
         function Invoke-WindowsEnableStep {
-            param([Parameter(Mandatory)][string]$HomePath, [Parameter(Mandatory)]$Stub)
+            # The account SID is a fixed stand-in and SystemRoot a scratch
+            # path, so the region renders its task off Windows too.
+            param([Parameter(Mandatory)][string]$HomePath, [Parameter(Mandatory)]$Stub, [string]$TaskStandIn = $script:TaskStandIn)
             $slice = Get-RegionSlice -Script 'Enable-TestAutomation.ps1' -Region 'Host controller' -NextRegion 'Outcome' -HostDir $script:WindowsHostDir
+            $sid = '[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value'
+            if (-not $slice.Contains($sid)) { throw 'fixture sanity: the region no longer reads the account SID' }
             Invoke-Child -HomePath $HomePath -Stub $Stub -Text @(
                 "`$ErrorActionPreference = 'Stop'"
                 "`$RepoRoot = '$($script:RepoRoot)'"
+                "`$env:SystemRoot = '$($Stub.Base)'"
                 '$NoOperatorPrompt = $false'
+                '$unmet = [System.Collections.Generic.List[string]]::new()'
                 '$unmetCount = 0'
-                (Add-StandIn -Slice $slice -Extra $script:TaskStandIn)
+                (Add-StandIn -Slice $slice.Replace($sid, "'S-1-5-21-0'") -Extra $TaskStandIn)
                 '"UNMET|$unmetCount"'
+                '"CONDITIONS|$($unmet -join '';'')"'
             )
         }
         function Invoke-WindowsDisableRemoval {
@@ -1117,6 +1160,20 @@ function Unregister-HostUpdateControllerTask {
         $result.Text | Should -Match 'MSG\|host\.host_controller_task_files_failed\|reason=current-io-error' -Because $result.Text
         $result.Text | Should -Match '(?m)^UNMET\|1$'
         $result.Text | Should -Not -Match 'CALL\|' -Because 'no task is rendered or registered for a deployment the shim cannot start'
+    }
+
+    It 'Enable warns through the catalog, naming the controller root, when no controller took its lock' {
+        $homePath = New-ScratchHome
+        $notRunning = @'
+function Get-HostUpdateControllerTaskXml { '<Task/>' }
+function Register-HostUpdateControllerTask { [pscustomobject]@{ Change = 'none'; Outcome = 'not-running'; Detail = 'module detail' } }
+'@
+        $result = Invoke-WindowsEnableStep -HomePath $homePath -Stub (New-StubBin) -TaskStandIn $notRunning
+        $root = Join-Path $homePath '.yuruna/host-repair/host-controller'
+        $result.Text | Should -Match "MSG\|host\.host_controller_task_not_running\|path=$([regex]::Escape($root))" -Because $result.Text
+        $result.Text | Should -Not -Match 'module detail' -Because 'the operator reads the localized warning, not the module''s English detail'
+        $result.Text | Should -Match '(?m)^UNMET\|1$'
+        $result.Text | Should -Match '(?m)^CONDITIONS\|Host controller did not acquire its lock$'
     }
 
     It 'Disable goes on with only a queued host update' {

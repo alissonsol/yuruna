@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4252ba0e-8842-420d-b24b-8ad8834b6ea2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -260,8 +260,8 @@ BeforeAll {
     function New-TestContext {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: builds an in-memory value or a scoped mock.')]
-        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Fake)
-        $context = New-HostUpdateControllerContext -ControllerRoot $Fixture.ControllerRoot -Snapshot $Fixture.Snapshot -Checkout $Fixture.Checkout -Service $Fake.Service
+        param([Parameter(Mandatory)]$Fixture, [Parameter(Mandatory)]$Fake, [string]$HostType = (Get-HostUpdateHostType))
+        $context = New-HostUpdateControllerContext -ControllerRoot $Fixture.ControllerRoot -Snapshot $Fixture.Snapshot -Checkout $Fixture.Checkout -Service $Fake.Service -HostType $HostType
         $context.PrivateRoot = $Fixture.PrivateRoot
         $context.RuntimeDir = $Fixture.Runtime
         $context
@@ -748,7 +748,8 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
     It 'publishes its state with the snapshot, heartbeat and scopes' {
         $fixture = New-ControllerFixture
         $id = Add-TestUpdate -Fixture $fixture -Scope full
-        $null = Invoke-TestUpdate -Fixture $fixture -RequestId $id
+        $fake = New-FakeService -Fixture $fixture -ShouldStop (New-StopWhenTerminal -RequestId $id)
+        $null = Invoke-HostUpdateController -Context (New-TestContext -Fixture $fixture -Fake $fake -HostType 'host.ubuntu.kvm')
         $state = Get-Content -LiteralPath (Join-Path $fixture.Runtime 'host-controller.state.json') -Raw | ConvertFrom-Json -AsHashtable
         Assert-Equal -Expected 'schemaVersion,snapshot,protocol,pid,startTimeUnixMs,startedUtc,heartbeatUtc,activity,requestId,session,sessionUsable,scopes' -Actual ($state.Keys -join ',')
         Assert-Equal -Expected $fixture.Snapshot -Actual $state['snapshot']
@@ -2291,7 +2292,8 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
     }
 
     It 'installs the permanent entry: <Case>' -ForEach @(
-        @{ Case = 'absent'; Exit = @{ 'sudo -n /bin/cat *' = 1 }; Out = @{}; Reason = 'installed'; Detail = $null; Installs = $true; Removes = $false }
+        @{ Case = 'absent'; Exit = @{ 'sudo -n /bin/cat *' = 1; 'sudo -n -l' = 1 }; Out = @{}; Reason = 'installed'; Detail = $null; Installs = $true; Removes = $false }
+        @{ Case = 'unreadable without a credential, its rule in force'; Exit = @{ 'sudo -n /bin/cat *' = 1 }; Out = @{ 'sudo -n -l' = "User ytest may run the following commands on mac:`n    (root) NOPASSWD: /usr/bin/tee /etc/sudoers.d/yuruna-host-update, /bin/rm -f /etc/sudoers.d/yuruna-host-update`n" }; Reason = 'unchanged'; Detail = $null; Installs = $false; Removes = $false }
         @{ Case = 'the same text'; Exit = @{}; Out = @{ 'sudo -n /bin/cat *' = 'SAME' }; Reason = 'unchanged'; Detail = $null; Installs = $false; Removes = $false }
         @{ Case = 'another text'; Exit = @{}; Out = @{ 'sudo -n /bin/cat *' = "other ALL=(ALL) ALL`n" }; Reason = 'replaced'; Detail = $null; Installs = $true; Removes = $false }
         @{ Case = 'visudo refuses the text'; Exit = @{ 'sudo -n /bin/cat *' = 1; '/usr/sbin/visudo *' = 1 }; Out = @{}; Reason = 'failed'; Detail = 'visudo-refused'; Installs = $false; Removes = $false }
@@ -2318,6 +2320,17 @@ Describe 'macOS: the declaration, the temporary rule and the permanent entry' {
         }
         Assert-Equal -Expected ([int]$Removes) -Actual @($recorder.Calls | Where-Object { $_ -ceq "sudo -n /bin/rm -f $entry" }).Count
         Assert-Equal -Expected 0 -Actual @(Get-ChildItem -LiteralPath $work -Force).Count 'the private text is removed'
+    }
+
+    It 'reads the permanent entry as in force <Case>' -ForEach @(
+        @{ Case = 'when sudo -n -l lists both commands without a password'; Exit = 0; Out = "    (root) NOPASSWD: /usr/bin/tee /etc/sudoers.d/yuruna-host-update, /bin/rm -f /etc/sudoers.d/yuruna-host-update`n"; Want = $true }
+        @{ Case = 'not, when the listing needs a password'; Exit = 1; Out = ''; Want = $false }
+        @{ Case = 'not, when the rule asks for a password'; Exit = 0; Out = "    (root) /usr/bin/tee /etc/sudoers.d/yuruna-host-update, /bin/rm -f /etc/sudoers.d/yuruna-host-update`n"; Want = $false }
+        @{ Case = 'not, when only one command is granted'; Exit = 0; Out = "    (root) NOPASSWD: /usr/bin/tee /etc/sudoers.d/yuruna-host-update`n"; Want = $false }
+    ) {
+        $recorder = New-NativeRecorder -Exit @{ 'sudo -n -l' = $Exit } -Out @{ 'sudo -n -l' = $Out }
+        Assert-Equal -Expected $Want -Actual (Test-HostUpdateAccessEntryInForce -Native $recorder.Native)
+        Assert-Equal -Expected 'sudo -n -l' -Actual ($recorder.Calls -join ' | ') 'one listing, which never prompts'
     }
 
     It 'previews and removes the permanent entry' {

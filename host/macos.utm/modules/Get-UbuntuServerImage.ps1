@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 422ef6fd-7932-4b4f-914a-157316240cb6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 
 # --- REGION: Platform guard
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey)
+    Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey) -ErrorAction Continue
     exit 1
 }
 
@@ -65,7 +65,7 @@ try {
         -PreferDaily:$daily `
         -EmitProxyDiagnosticOnFailure
 } catch {
-    Write-Error $_.Exception.Message
+    Write-Error $_.Exception.Message -ErrorAction Continue
     exit 1
 }
 

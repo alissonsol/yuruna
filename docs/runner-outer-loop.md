@@ -438,7 +438,10 @@ as a `wait_timeout`, whose repair is the retry; without the budget the same
 hang would repeat after every early end. A wait that ended on a wedged guest
 kernel is filed as `guest_kernel_stalled`, whose budget is its own (180
 minutes, written in its route), so a host whose guests keep wedging spends
-that class's minutes and not the ones real step timeouts are retried on.
+that class's minutes and not the ones real step timeouts are retried on. A
+cycle whose guest was built again after such a wedge and then passed is a pass
+and adds nothing; one whose rebuilt guest failed too adds its whole duration,
+both builds, under the class it finally failed with.
 
 The automatic host-repair decision runs after every dispatch, through
 `Test.HostRepairTrigger` when that module is present (it is off by default;
@@ -1690,6 +1693,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

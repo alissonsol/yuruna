@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 424a2e17-dfe4-4ca3-ae90-6837265945f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -80,6 +80,20 @@ Describe 'Get-ConfigSyncLocalPathDefault' {
 }
 
 Describe 'Convert-ConfigSyncNetworkStorage' {
+    It 'retains local Syzygy folder settings without importing a reference host backing parent' {
+        $reference = [ordered]@{} + $script:unixRef
+        $reference.labFolder = 'syzygy/reference'
+        $reference.labStorageRoot = '/storage/reference'
+        $local = @{ labFolder = 'syzygy/operator'; labStorageRoot = '/storage/operator' }
+
+        $existing = Convert-ConfigSyncNetworkStorage -Reference $reference -Local $local -HostType 'host.macos.utm'
+        Assert-Equal -Expected 'syzygy/operator' -Actual $existing.NetworkStorage.labFolder
+        Assert-Equal -Expected '/storage/operator' -Actual $existing.NetworkStorage.labStorageRoot
+
+        $new = Convert-ConfigSyncNetworkStorage -Reference $reference -Local $null -HostType 'host.macos.utm'
+        Assert-False ($new.NetworkStorage.Contains('labFolder')) 'a reference host folder must not become the local choice'
+        Assert-False ($new.NetworkStorage.Contains('labStorageRoot')) 'a reference host local parent is not portable'
+    }
     It 'converts a unix-style reference for a Windows host: UNC slashes + drive-letter defaults' {
         $r = Convert-ConfigSyncNetworkStorage -Reference $script:unixRef -Local $null -HostType 'host.windows.hyper-v'
         Assert-Equal -Expected '\\ypool-nas\work\yuruna.pool'   -Actual $r.NetworkStorage['poolStorageNetworkPath']

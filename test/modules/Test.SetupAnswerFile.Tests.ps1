@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427bf883-f57a-449e-98af-a9cec3b9704c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -177,9 +177,21 @@ Describe 'the answer document the writer emits' {
             -StorageKind 'nas' -LocalRoot '/srv/yuruna' -NetworkPath '//ypool-nas/work/yuruna.pool' `
             -NetworkUser 'yuruna-pool' -StashNetworkPath '//ystash-nas/work/yuruna.stash' `
             -StashNetworkUser 'yuruna-stash' -OnFailure 'local' -LabName 'workshop'
-        $written = @(Get-DocumentKeyPath -Document $doc) | Sort-Object
+        $worker = New-SetupAnswerDocument -SetupType 'worker' -RunTests $true -SyzygyAddress 'http://192.0.2.42/'
+        $written = @((Get-DocumentKeyPath -Document $doc) + (Get-DocumentKeyPath -Document $worker)) | Sort-Object -Unique
         $read    = @(Get-ReaderKeyPath -Ast $setupAst | Where-Object { $_ -notin $script:obsoleteReaderKey }) | Sort-Object
         Assert-Equal -Expected ($read -join ', ') -Actual ($written -join ', ') -Because 'the writer and the reader must agree on the key set'
+    }
+    It 'writes a reusable worker answer with no local-storage answers or retirement consent' {
+        $doc = New-SetupAnswerDocument -SetupType 'worker' -RunTests $true -SyzygyAddress 'http://192.0.2.42/'
+        Assert-StringEqual 'http://192.0.2.42/' $doc.syzygy.address
+        Assert-Equal $false $doc.syzygy.retireLocalServices
+        Assert-True (-not $doc.Contains('storage'))
+        Assert-Equal 0 @(Test-SetupAnswerSet -SetupType 'worker' -SyzygyAddress $doc.syzygy.address -RetireLocalServices $doc.syzygy.retireLocalServices).Count
+    }
+    It 'requires the worker address and a real boolean for unattended retirement' {
+        Assert-Match 'syzygy.address' ((Test-SetupAnswerSet -SetupType 'worker') -join '; ')
+        Assert-Match 'syzygy.retireLocalServices' ((Test-SetupAnswerSet -SetupType 'worker' -SyzygyAddress 'http://192.0.2.42/' -RetireLocalServices 'false') -join '; ')
     }
     It 'omits the lab section for a standalone setup' {
         $doc = New-SetupAnswerDocument -SetupType 'standalone' -RunTests $false -StorageKind 'local' `
@@ -192,8 +204,8 @@ Describe 'the answer document the writer emits' {
             -StashNetworkPath '//stash.example/archive' -StashNetworkUser 'operator-stash' -OnFailure 'stop'
         Assert-StringEqual '//pool.example/custom-pool' $doc.storage.networkPath 'pool coordinates survive'
         Assert-StringEqual 'operator-pool' $doc.storage.networkUser 'pool account survives'
-        Assert-StringEqual '//stash.example/archive' $doc.storage.stashNetworkPath 'stash coordinates survive independently'
-        Assert-StringEqual 'operator-stash' $doc.storage.stashNetworkUser 'stash account survives independently'
+        Assert-StringEqual '//stash.example/archive' $doc.storage.stashStorageNetworkPath 'stash coordinates survive independently'
+        Assert-StringEqual 'operator-stash' $doc.storage.stashStorageNetworkUser 'stash account survives independently'
         Assert-Equal 0 @((Get-DocumentKeyPath -Document $doc) | Where-Object { $_ -match '(?i)password|credential|secret' }).Count 'answer files contain no credentials'
     }
 }
@@ -219,7 +231,7 @@ Describe 'a document the writer emits is one the validator accepts' {
             $problems = @(Test-SetupAnswerSet -SetupType $doc.setup.type -StorageKind $doc.storage.kind `
                 -LocalRoot $doc.storage.localRoot -NetworkPath $doc.storage.networkPath `
                 -NetworkUser $doc.storage.networkUser -OnFailure $doc.storage.onFailure `
-                -StashNetworkPath $doc.storage.stashNetworkPath -StashNetworkUser $doc.storage.stashNetworkUser `
+                -StashNetworkPath $doc.storage.stashStorageNetworkPath -StashNetworkUser $doc.storage.stashStorageNetworkUser `
                 -LabName $(if ($doc.Contains('lab')) { $doc.lab.name } else { '' }))
             Assert-Equal -Expected 0 -Actual $problems.Count -Because ("the writer emitted a document its own reader rejects for " +
                 "$($case.Type)/$($case.Kind)/onFailure $($case.OnFailure): $($problems -join '; ')")
@@ -274,7 +286,7 @@ Describe 'the validator refuses what an unattended run cannot finish' {
             -NetworkPath '//ypool-nas/work/yuruna.pool' -NetworkUser 'yuruna-pool' `
             -StashNetworkPath '//ystash-nas/work/yuruna.stash' -StashNetworkUser '' -OnFailure 'stop')
         Assert-Equal 1 $problems.Count 'the unresolved stash account is the only problem'
-        Assert-True ($problems[0] -match 'storage.stashNetworkUser') 'the error names the missing stash answer'
+        Assert-True ($problems[0] -match 'storage.stashStorageNetworkUser') 'the error names the missing stash answer'
     }
 }
 
@@ -385,6 +397,67 @@ Describe 'projectUrl in test.config.yml across setup runs' {
             $entries = @(Get-ChildItem -LiteralPath "$cfg.journal" -Filter '*-setup-project-url.backup' -File -ErrorAction SilentlyContinue)
             Assert-Equal -Expected 1 -Actual $entries.Count -Because 'one journal entry under the writer''s name'
             Assert-StringEqual -Expected $edited -Actual ([IO.File]::ReadAllText($entries[0].FullName)) -Because 'the entry holds the bytes read after the holder released the lock'
+        } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# The worker step of setup.ps1, run from its region with its helpers as
+# stand-ins: the join is answered, and the console, the warnings and the exit
+# code are collected instead of reaching the host.
+Describe 'the answer file a Syzygy worker run writes' {
+    BeforeAll {
+        $source = [IO.File]::ReadAllText($setupPs1)
+        $start = $source.IndexOf("# --- REGION: 4b. Join an existing Syzygy lab -- worker`n", [StringComparison]::Ordinal)
+        $end = if ($start -ge 0) { $source.IndexOf('# --- REGION: 5. Storage', $start, [StringComparison]::Ordinal) } else { -1 }
+        if ($start -lt 0 -or $end -le $start) { throw 'setup.ps1 no longer frames the worker step between two region markers' }
+        $script:WorkerRegion = $source.Substring($start, $end - $start)
+
+        function Invoke-WorkerRegion {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '', Justification = 'Variables are the inputs read by the dot-sourced worker region.')]
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'RepoRoot is read by the dot-sourced worker region.')]
+            param([Parameter(Mandatory)][string]$RepoRoot, [string[]]$Failed = @())
+            $out = [System.Collections.Generic.List[string]]::new()
+            $WhatIfPreference = $false
+            $isWorker = $true; $AnswerFile = ''; $setupType = 'worker'; $runTests = $true
+            $syzygyAddress = 'http://192.0.2.42/'; $syzygyLab = 'workshop'; $retireLocalServices = $false
+            $Script:Failed = $Failed
+            function Invoke-SetupStep { param([string]$Name, [switch]$Critical, [scriptblock]$Action) $null = $Name, $Critical; & $Action }
+            function Join-YurunaSyzygy { [pscustomobject]@{ PoolId = 'default'; Added = $false } }
+            function Format-YurunaOperatorMessage {
+                param([string]$Key, [hashtable]$Arguments = @{})
+                return ((@('MSG', $Key) + @($Arguments.Keys | Sort-Object | ForEach-Object { "$_=$($Arguments[$_])" })) -join '|')
+            }
+            function Import-YamlModule { Import-Module powershell-yaml -ErrorAction Stop }
+            function Write-SetupMessage { param([AllowEmptyString()][string]$Message) $out.Add("console|$Message") }
+            function Write-SetupWarning { param([string]$Message) $out.Add("warning|$Message") }
+            function Write-SetupReport { $out.Add('report') }
+            function Exit-Setup { param([int]$Code) $out.Add("exit|$Code"); throw 'exit-setup' }
+            try { . ([scriptblock]::Create($script:WorkerRegion)) } catch { if ("$_" -ne 'exit-setup') { throw } }
+            return $out.ToArray()
+        }
+    }
+
+    It 'replaces the answer file an earlier run left with the answers this run used' {
+        $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
+        try {
+            $null = New-Item -ItemType Directory -Path (Join-Path $d 'install')
+            $answerOut = Join-Path $d 'install/setup.answers.worker.yml'
+            Set-Content -LiteralPath $answerOut -Value @('setup:', '  type: worker', 'syzygy:', '  address: http://192.0.2.1/')
+            $out = Invoke-WorkerRegion -RepoRoot $d
+            $written = Get-Content -Raw -LiteralPath $answerOut | ConvertFrom-Yaml
+            Assert-StringEqual -Expected 'http://192.0.2.42/' -Actual $written.syzygy.address -Because 'the file holds this run''s address, not the earlier one'
+            Assert-True ($out -contains "console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut") ($out -join "`n")
+            Assert-Equal -Expected 'report,console|MSG|automation.setup_worker_complete|poolId=default,console|MSG|automation.setup_worker_next_runner,exit|0' `
+                -Actual (($out | Select-Object -Skip 1) -join ',')
+        } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'says the worker setup is unfinished and exits 1 when a step failed' {
+        $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
+        try {
+            $null = New-Item -ItemType Directory -Path (Join-Path $d 'install')
+            $out = Invoke-WorkerRegion -RepoRoot $d -Failed @('Join the Syzygy lab at http://192.0.2.42/')
+            Assert-Equal -Expected 'report,warning|MSG|automation.setup_worker_unfinished,exit|1' -Actual (($out | Select-Object -Skip 1) -join ',')
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }

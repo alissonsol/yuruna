@@ -303,7 +303,8 @@ $pool.configuredState | ConvertTo-Json -Compress
         state = json.loads((self.root / 'runtime/pool.state.json').read_text())
         self.assertFalse(state['configurationOk'])
 
-    def fetch_pool(self, network_ip="192.0.2.25", mount_exit=0, resolve=False, mounted=False, unmount_exit=0, complete=True):
+    def fetch_pool(self, network_ip="192.0.2.25", mount_exit=0, resolve=False, mounted=False, unmount_exit=0, complete=True,
+                   mounted_share='//nas/pool', table_source='', lazy_exit=0):
         body = TOOL.seed_file_body(SEED, '/usr/local/bin/yuruna-config-fetch.sh')
         host = self.root / 'host-config'
         host.mkdir()
@@ -325,8 +326,16 @@ $pool.configuredState | ConvertTo-Json -Compress
         if mounted:
             (self.root / 'mounted').touch()
             (host / 'pool.version').write_text('previous-version')
-        self.stub('mountpoint', 'test -e ' + shlex.quote((self.root / 'mounted').as_posix()))
-        self.stub('umount', ('rm -f ' + shlex.quote((self.root / 'mounted').as_posix())) if unmount_exit == 0 else 'exit ' + str(unmount_exit))
+            if mounted_share is not None:
+                (host / 'pool.share').write_text(mounted_share + '\n', newline='\n')
+        marker = shlex.quote((self.root / 'mounted').as_posix())
+        self.stub('mountpoint', 'test -e ' + marker)
+        # The mount table names the share only when the test supplies one, so
+        # the host's own table never decides the outcome.
+        self.stub('findmnt', ('printf "%s\\n" ' + shlex.quote(table_source)) if table_source else 'exit 1')
+        self.stub('umount', 'printf "%s\\n" "$*" >> ' + shlex.quote((self.root / 'umount-args').as_posix()) + '\n'
+                  + 'case " $* " in *" -l "*) rc=' + str(lazy_exit) + ' ;; *) rc=' + str(unmount_exit) + ' ;; esac\n'
+                  + '[ "$rc" -ne 0 ] || rm -f ' + marker + '\nexit "$rc"')
         self.stub('getent', 'exit ' + ('0' if resolve else '1'))
         self.stub('mount', 'printf "%s\\n" "$@" > ' + shlex.quote((self.root / 'mount-args').as_posix()) + '\n'
                   + ('touch ' + shlex.quote((self.root / 'mounted').as_posix()) if mount_exit == 0 else 'exit ' + str(mount_exit)))
@@ -381,6 +390,56 @@ $pool.configuredState | ConvertTo-Json -Compress
         self.assertEqual((self.root / 'host-config/pool.version').read_text(), 'previous-version')
         self.assertFalse((self.root / 'mount-args').exists())
         self.assertIn('unmount-failed', (self.root / 'config-fetch-pool-status').read_text())
+        self.assertTrue((self.root / 'mounted').exists())
+        self.assertNotIn('-l', (self.root / 'umount-args').read_text().split())
+
+    def test_a_busy_share_the_configuration_no_longer_names_is_detached_and_named(self):
+        result = self.fetch_pool(mounted=True, unmount_exit=32, mounted_share='//nas/old-lab/pool')
+        self.assertNotEqual(result.returncode, 0)
+        status = (self.root / 'config-fetch-pool-status').read_text()
+        for text in ('mounted=0', 'share-changed-unmount-failed', 'old=//nas/old-lab/pool', 'new=//nas/pool'):
+            self.assertIn(text, status)
+        self.assertFalse((self.root / 'mounted').exists())
+        self.assertEqual((self.root / 'umount-args').read_text().splitlines()[-1].split()[0], '-l')
+        self.assertFalse((self.root / 'mount-args').exists())
+        self.assertEqual((self.root / 'host-config/pool.version').read_text(), 'previous-version')
+
+    def test_a_changed_share_that_cannot_be_detached_is_reported_as_still_mounted(self):
+        result = self.fetch_pool(mounted=True, unmount_exit=32, lazy_exit=32, mounted_share='//nas/old-lab/pool')
+        self.assertNotEqual(result.returncode, 0)
+        status = (self.root / 'config-fetch-pool-status').read_text()
+        for text in ('mounted=1', 'share-changed-detach-failed', 'old=//nas/old-lab/pool', 'new=//nas/pool'):
+            self.assertIn(text, status)
+        self.assertFalse((self.root / 'mount-args').exists())
+
+    def test_an_unidentified_busy_share_is_detached(self):
+        result = self.fetch_pool(mounted=True, unmount_exit=32, mounted_share=None)
+        self.assertNotEqual(result.returncode, 0)
+        status = (self.root / 'config-fetch-pool-status').read_text()
+        self.assertIn('share-changed-unmount-failed (old=unknown new=//nas/pool', status)
+        self.assertFalse((self.root / 'mounted').exists())
+
+    def test_the_mount_table_identifies_a_busy_share_without_a_record(self):
+        result = self.fetch_pool(mounted=True, unmount_exit=32, mounted_share=None, table_source='//nas/pool')
+        self.assertNotEqual(result.returncode, 0)
+        status = (self.root / 'config-fetch-pool-status').read_text()
+        self.assertIn('unmount-failed (', status)
+        self.assertNotIn('share-changed', status)
+        self.assertTrue((self.root / 'mounted').exists())
+
+    def test_a_busy_share_differing_only_in_case_or_a_trailing_slash_is_retained(self):
+        result = self.fetch_pool(mounted=True, unmount_exit=32, mounted_share='//NAS/Pool/')
+        self.assertNotEqual(result.returncode, 0)
+        status = (self.root / 'config-fetch-pool-status').read_text()
+        self.assertIn('unmount-failed (', status)
+        self.assertNotIn('share-changed', status)
+        self.assertTrue((self.root / 'mounted').exists())
+        self.assertNotIn('-l', (self.root / 'umount-args').read_text().split())
+
+    def test_a_successful_mount_records_the_mounted_share(self):
+        result = self.fetch_pool()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'host-config/pool.share').read_text(), '//nas/pool\n')
 
     def test_failed_mount_reports_the_address_and_exit_without_marking_the_version_current(self):
         result = self.fetch_pool(mount_exit=32)

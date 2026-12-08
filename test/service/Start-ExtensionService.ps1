@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a250bd-06e8-40d3-8cee-cc9f04e23650
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -173,8 +173,14 @@ $RepoRoot    = $paths.RepoRoot
 $ModulesDir  = $paths.ModulesDir
 Import-Module (Join-Path $ModulesDir 'Test.ServiceVm.psm1') -Global -DisableNameChecking -Verbose:$false
 
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
+# Start-Syzygy runs this start that way, reads the refusal from the exit
+# code and $?, and reports it once as this script's own error rather than as
+# its 'did not start' warning.
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed."
+    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed." -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -187,7 +193,7 @@ if ($IsWindows -and -not ([Security.Principal.WindowsPrincipal] [Security.Princi
     Write-Output "  * query Hyper-V for the VHD folder (Get-VMHost)"
     Write-Output "  * create and remove the '$VMName' VM and its disk"
     Write-Output $serviceProfile.ElevationRemedy
-    Write-Error "$startName requires Administrator on Windows. Nothing was changed."
+    Write-Error "$startName requires Administrator on Windows. Nothing was changed." -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -200,7 +206,7 @@ if ($serviceProfile.EarlyRuntimeModules) {
     Import-Module (Join-Path $ModulesDir 'Test.YurunaDir.psm1') -Global -Force
     foreach ($module in $serviceProfile.EarlyRuntimeModules) { Import-Module (Join-Path $ModulesDir $module) -Global -Force }
     $runtimeDir = Initialize-YurunaRuntimeDir
-    if ([string]::IsNullOrWhiteSpace($runtimeDir)) { Write-Error 'No runtime dir (YURUNA_RUNTIME_DIR).'; exit $ExitFailure }
+    if ([string]::IsNullOrWhiteSpace($runtimeDir)) { Write-Error 'No runtime dir (YURUNA_RUNTIME_DIR).' -ErrorAction Continue; exit $ExitFailure }
 }
 
 # --- REGION: Initialize host access
@@ -219,7 +225,7 @@ Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Globalization.psm1') -Glob
 Import-Module (Join-Path $ModulesDir 'Test.ServiceCensus.psm1') -Global -Force -DisableNameChecking
 $serviceOp = Enter-YurunaServiceOperation -Key $ServiceKey -VMName $VMName -Operation Start -Script (Split-Path -Leaf $CallerScript) -Confirm:$false
 if (-not $serviceOp.Proceed) {
-    Write-Error $serviceOp.Message
+    Write-Error $serviceOp.Message -ErrorAction Continue
     exit $ExitFailure
 }
 # Every exit below, the service's own readiness phases included, runs the
@@ -247,7 +253,7 @@ if ($tc) {
     } catch { Write-Verbose "$storageKind storage config: $($_.Exception.Message)" }
 }
 if (-not $storageCfg) {
-    Write-Error "$startName $($serviceProfile.StorageUnconfigured)"
+    Write-Error "$startName $($serviceProfile.StorageUnconfigured)" -ErrorAction Continue
     exit $ExitFailure
 }
 # Hard gate: a REAL password must already be stored for the storage's SMB user.
@@ -260,7 +266,7 @@ $storageKind networkUser '$($storageCfg.NetworkUser)' has NO password stored in 
 $($serviceProfile.CredentialImpact)
     Set-Password -Username '$($storageCfg.NetworkUser)' -NewPassword '<the real NAS password>'
 See docs/test-config.md (networkStorage credentials).
-"@
+"@ -ErrorAction Continue
     exit $ExitFailure
 }
 # Soft gate: a credential IS stored -- verify it actually AUTHENTICATES to the
@@ -297,7 +303,7 @@ $hostFolder = Get-HostFolder $HostType
 $guestDir   = Join-Path -Path $RepoRoot -ChildPath $hostFolder -AdditionalChildPath $guestKey
 $newVm      = Join-Path $guestDir 'New-VM.ps1'
 if (-not (Test-Path -LiteralPath $newVm)) {
-    Write-Error "New-VM.ps1 not found for $HostType at $newVm"
+    Write-Error "New-VM.ps1 not found for $HostType at $newVm" -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -327,9 +333,20 @@ if (-not (Assert-GuestFrameworkSource -RepoRoot $RepoRoot -StatusDecision $statu
 # --- REGION: Adopt a running VM
 # See https://yuruna.link/42e220c4-0008
 # A running guest that serves the current build, or is still building it, is
-# kept: a re-run only re-asserts what the host publishes about it.
+# kept unless an explicit UTM mode changes the addresses baked by its builder.
 Import-Module (Join-Path $ModulesDir 'Test.Ssh.psm1') -Global -Force
-$adoption = if ($ForceRebuild) { [pscustomobject]@{ Decision = 'rebuild'; Reason = '-ForceRebuild'; Address = '' } } else {
+$previousUtmMode = ''
+$requestedUtmMode = ''
+if ($HostType -eq 'host.macos.utm' -and $env:YURUNA_UTM_SERVICE_NETWORK_MODE -in @('Bridged', 'Shared')) {
+    $requestedUtmMode = Resolve-UtmNetworkMode
+    $previousUtmMode = Get-UtmNetworkModeFromBundle -VMName $VMName
+}
+$rebuildForUtmMode = $previousUtmMode -and $requestedUtmMode -and $previousUtmMode -ne $requestedUtmMode
+$adoption = if ($ForceRebuild) {
+    [pscustomobject]@{ Decision = 'rebuild'; Reason = '-ForceRebuild'; Address = '' }
+} elseif ($rebuildForUtmMode) {
+    [pscustomobject]@{ Decision = 'rebuild'; Reason = "UTM network mode $previousUtmMode -> $requestedUtmMode"; Address = '' }
+} else {
     Resolve-YurunaServiceVmAdoption -VMName $VMName -Port 80 -GuestKey $guestKey -User $guestUser -SourceCheck {
         param($Address)
         $deployed = Test-ServiceVmFrameworkSource -Address $Address -Port 80 -GuestKey $guestKey -User $guestUser -Expected $frameworkExpected
@@ -347,17 +364,16 @@ if ($adoption.Decision -ne 'rebuild') {
     # lets the builder tear down the prior VM, create the new one, and
     # (Hyper-V + KVM) start it. UTM only builds the bundle;
     # Invoke-YurunaServiceVmBuild registers and starts it.
-    $bringUpLine = "== Bringing up '$VMName' on $HostType ($($adoption.Reason)) =="
-    if ($serviceProfile.OutcomeToOutput) {
-        Write-Verbose ""
-        Write-Output $bringUpLine
-    } else {
-        Write-Information $bringUpLine -InformationAction Continue
-    }
+    Write-Verbose "== Bringing up '$VMName' on $HostType ($($adoption.Reason)) =="
     $plan = Test-YurunaServiceVmBuildPlan -BuilderPath $newVm -VMName $VMName -AllowPseudoLocale:$AllowPseudoLocale
     if (-not $plan.Ok) { Write-Error $plan.Error -ErrorAction Continue; exit $ExitFailure }
     # A stash start has no runtime directory yet; the withdrawal then resolves it.
     [void](Remove-YurunaServiceVmAdvertisement -Area $Area -HostType $HostType -RepoRoot $RepoRoot -RuntimeDir $runtimeDir -Confirm:$false)
+    if ($rebuildForUtmMode -and $previousUtmMode -eq 'Shared') {
+        # A bridged replacement serves on its own address. Retire the old
+        # host listeners before the Shared lease can go to another VM.
+        [void](Remove-PortMap -Owner $Area -Confirm:$false)
+    }
     $build = Invoke-YurunaServiceVmBuild -BuilderPath $newVm -HostType $HostType -VMName $VMName -OperationContext $serviceOp -AllowPseudoLocale:$AllowPseudoLocale -Confirm:$false
     if (-not $build.Ok) { Write-Error $build.Error -ErrorAction Continue; exit $build.ExitCode }
     $buildDegraded = @($build.Degraded)

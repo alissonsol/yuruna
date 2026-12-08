@@ -433,10 +433,10 @@ stash NAS mounts. Its hidden SMB password questions are separate from the sudo
 login password; Enter retains a stored SMB credential. Existing storage
 coordinates and local mount paths are retained unless the operator chooses
 replacements. Answer files use `storage.networkPath` / `storage.networkUser`
-for the pool and `storage.stashNetworkPath` / `storage.stashNetworkUser` for the
-stash, with existing config values filling omissions. Unattended runs require
-the real SMB credentials in the vault beforehand; passwords never belong in an
-answer file.
+for the pool and `storage.stashStorageNetworkPath` /
+`storage.stashStorageNetworkUser` for the stash, with existing config values
+filling omissions. Unattended runs require the real SMB credentials in the
+vault beforehand; passwords never belong in an answer file.
 
 <a id="428405a0-000b"></a>
 
@@ -830,10 +830,34 @@ remounted in place (`mount -o remount`) when the credential changed or when the
 share stops answering a bounded `stat -f`. The kernel keeps the password a share
 was mounted with, so every reconnect after a rotation would otherwise fail; it
 takes the current one on a remount while the session needs to reconnect, which
-is the state a rotation leaves it in. The refresh never unmounts a share and never
-mounts one the bring-up left unmounted: the services decided at boot whether to
-use it, and anything written to the bare mount point would be shadowed by a later
-mount. A failed remount keeps the old mount and is logged in the unit's journal.
+is the state a rotation leaves it in. The share a guest uses is fixed when it is
+built, so when the configured share no longer matches its `/etc/fstab` entry
+(compared without case and ignoring one trailing `/`), the refresh releases the
+old share: it unmounts it, or detaches it with `umount -l` when it is busy, adds
+`noauto,x-yuruna-share-moved` to the entry so it no longer mounts at boot, and
+fails with a journal line that names both shares and says to rebuild the VM. If
+the configuration names the entry's share again, the refresh removes those two
+options and mounts the share as before. A lazy detach does not stop a process
+that already has files open on the old share; that work finishes there. After a
+share change made while the VM was off, the old share mounts at boot and is used
+until the first refresh, 15 minutes later. The remedy is a rebuild, which
+`Start-Syzygy.ps1` performs when the LabFolder storage binding changes. A share
+the bring-up configured in `/etc/fstab` but could not mount at first boot, because
+the credential, the NAS address or the NAS itself was not available yet, is
+mounted by the refresh once it can be. An fstab entry without an `ip=` option
+takes the address the host config service sends, so a NAS name the guest cannot
+resolve still mounts. The guest's bring-up script then runs again, so the service
+picks the paths it skipped while the share was absent, and restarts. It runs
+under the lock the first-boot bring-up holds, so the two never overlap. A mount
+point that already holds files is never mounted over, since the mount would hide
+them. A failed remount keeps the old mount and is logged in the unit's journal.
+
+`Start-Syzygy.ps1` verifies the service mounts after startup. It retries the stash
+HTTP check and looks up the VM's address again if needed. On macOS, if the stash
+mount still cannot be verified over HTTP, UTM's guest agent checks the CIFS mount
+in the named VM. When it finds a missing mount, startup ensures the host config
+service, runs the existing guest refresh unit, and verifies the mount again.
+
 All twelve
 service builders, and the nine test-guest builders, also stage every seed in a private
 workspace beside the disk (`Yuruna.SeedMedia.psm1`: owner-only directory, owner-only
@@ -871,6 +895,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

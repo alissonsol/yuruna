@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 420cb71b-a0c8-4471-9a53-9f8a03416299
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ BeforeDiscovery {
         @{ Program = 'tools/tests/test_sbom_sync.py'; Tests = 21 }
         @{ Program = 'tools/tests/test_utf8_catalog.py'; Tests = 3 }
         @{ Program = 'host/vmconfig/tests/test_collector_seed.py'; Tests = 9 }
-        @{ Program = 'host/vmconfig/tests/test_pool_configuration.py'; Tests = 19 }
+        @{ Program = 'host/vmconfig/tests/test_pool_configuration.py'; Tests = 25 }
     )
 }
 

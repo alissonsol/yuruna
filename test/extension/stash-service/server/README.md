@@ -157,6 +157,7 @@ view, delete). The JSON API it consumes:
 | POST | `/api/refresh` | force a pool-index rescan |
 | GET | `/api/host?host=<id>` | best-effort hostId->stash-UI resolution (pool-aggregator-service) |
 | GET | `/api/hostinfo` | host id, version, this daemon's own IPs |
+| GET | `/api/share` | whether the stash folder sits on the network share (`mounted`), read from the mount table |
 | GET | `/v/{id}` | short URL: 302 to the canonical `/s/{hostId}/{y}/{m}/{d}/{id}` permalink |
 | GET | `/{id}` | the same redirect without the prefix, so `http://yuruna-stash-service/h775` opens the stash. A single-segment wildcard and the catch-all of last resort: every literal route above is more specific and still wins, and a segment that is not an id 404s |
 
@@ -296,6 +297,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../../../../README.md)

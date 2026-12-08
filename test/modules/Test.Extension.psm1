@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f9c779-1132-4dfb-9658-60cfc646620d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -411,8 +411,8 @@ function Import-ConfiguredExtension {
     'stash-service', 'pool-control-service'. Not the hypervisor host type
     Get-HostType returns ('host.windows.hyper-v') -- unrelated vocabulary.
 .PARAMETER VMName
-    VM to ask the host contract about. Defaults to "yuruna-<HostType>", the
-    name the framework's own Start-*VM scripts create. Pass '' to skip the
+    VM to ask the host contract about. Defaults to the recorded Syzygy name
+    or "yuruna-<HostType>". Pass '' to skip the
     local lookup entirely (a caller that already did it).
 .PARAMETER AggregatorBaseUrl
     Pool-aggregator service base URL. Defaults to the one derived from this host's
@@ -452,6 +452,15 @@ function Get-ExtensionHostAddress {
     if (-not [string]::IsNullOrWhiteSpace($localVm)) {
         if (Get-Command Get-VMIp -ErrorAction SilentlyContinue) {
             try {
+                if (-not $PSBoundParameters.ContainsKey('VMName')) {
+                    $serviceModule = Join-Path $PSScriptRoot 'Test.ExtensionService.psm1'
+                    if ((Test-Path -LiteralPath $serviceModule) -and -not (Get-Command Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue)) {
+                        Import-Module $serviceModule -DisableNameChecking
+                    }
+                    if (Get-Command Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue) {
+                        $localVm = Get-ExtensionServiceLocalVmName -Area $HostType
+                    }
+                }
                 $vmIp = [string](Get-VMIp -VMName $localVm)
                 if (-not [string]::IsNullOrWhiteSpace($vmIp)) {
                     [void]$candidates.Add(@{ Address = $vmIp; Source = "VM '$localVm' on this host" })

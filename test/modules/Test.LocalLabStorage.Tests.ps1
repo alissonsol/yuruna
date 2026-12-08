@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42dda961-f475-4e81-85a3-3bc00118dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,6 +76,17 @@ Describe 'Get-LocalLabStorageDefaultRoot' {
 }
 
 Describe 'New-LocalLabStorageTier' {
+    It 'places the <Platform> backing folder under LabFolder while retaining the share and account' -ForEach @(
+        @{ Platform = 'macos'; Root = '/Users/Shared/yuruna'; LabFolder = 'syzygy/macos'; Folder = '/Users/Shared/yuruna/syzygy/macos/yuruna.pool'; Share = '//ypool-nas/yuruna.pool' }
+        @{ Platform = 'linux'; Root = '/srv/yuruna'; LabFolder = 'syzygy/ubuntu'; Folder = '/srv/yuruna/syzygy/ubuntu/yuruna.pool'; Share = '//ypool-nas/yuruna.pool' }
+        @{ Platform = 'windows'; Root = 'D:\Shares\yuruna'; LabFolder = 'syzygy/windows'; Folder = 'D:\Shares\yuruna\syzygy\windows\yuruna.pool'; Share = '\\ypool-nas\yuruna.pool' }
+    ) {
+        $tier = New-LocalLabStorageTier -Kind pool -Root $Root -LabFolder $LabFolder -Account 'yuruna-pool' -Server 'ypool-nas' `
+            -FolderName 'yuruna.pool' -ShareName 'yuruna.pool' -Platform $Platform -DriveLetter 'y:'
+        $tier.FolderPath | Should -BeExactly $Folder
+        $tier.NetworkPath | Should -BeExactly $Share
+        $tier.Account | Should -BeExactly 'yuruna-pool'
+    }
     It 'composes the unix folder, share, and mount paths' {
         $t = Get-TestTier -Platform 'linux'
         Assert-Equal '/srv/yuruna/yuruna.pool' $t.FolderPath
@@ -107,6 +118,176 @@ Describe 'New-LocalLabStorageTier' {
         $stash = New-LocalLabStorageTier -Kind 'stash' -Root '/srv/yuruna' -Account 'yuruna-stash' `
             -Server 'ystash-nas' -FolderName 'yuruna.stash' -ShareName 'yuruna.stash' -Platform 'linux'
         Assert-Equal 'stashStorage' $stash.ConfigPrefix
+    }
+}
+
+Describe 'Set-LocalLabStorageConfigValue for a namespaced lab' {
+    It 'persists the namespace and local parent, preserving the project URL and the existing move setting' {
+        Import-Module powershell-yaml
+        $cfg = Join-Path $TestDrive 'local-storage.yml'
+        @'
+projectUrl: file:///Users/operator/independent-project
+networkStorage:
+  labFolder: syzygy/previous
+  labStorageRoot: /previous
+  moveLogsToPoolStorage: true
+  poolStorageLocalPath: /mnt/operator-pool
+'@ | Set-Content -LiteralPath $cfg
+        $messages = @()
+        $tier = Get-TestTier
+        $result = @(Set-LocalLabStorageConfigValue -ConfigPath $cfg -Tier @($tier) -LabFolder 'syzygy/ubuntu' `
+            -LabStorageRoot '/srv/yuruna' -Confirm:$false -InformationVariable messages 6>$null)
+        $result[-1] | Should -BeTrue
+        $doc = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Yaml -Ordered
+        $doc.projectUrl | Should -BeExactly 'file:///Users/operator/independent-project'
+        $doc.networkStorage.labFolder | Should -BeExactly 'syzygy/ubuntu'
+        $doc.networkStorage.labStorageRoot | Should -BeExactly '/srv/yuruna'
+        $doc.networkStorage.moveLogsToPoolStorage | Should -BeTrue
+        $doc.networkStorage.poolStorageLocalPath | Should -BeExactly '/mnt/operator-pool'
+        ($messages -join "`n") | Should -Match 'networkStorage\.labFolder: syzygy/previous -> syzygy/ubuntu'
+        ($messages -join "`n") | Should -Match 'networkStorage\.labStorageRoot: /previous -> /srv/yuruna'
+        (Get-ChildItem -LiteralPath "$cfg.journal" -Filter '*-lab-storage.backup').Count | Should -BeGreaterThan 0
+    }
+}
+
+Describe 'Local lab redefinition selects which prior data reaches New-Lab' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot 'Test.PoolStorage.psm1') -DisableNameChecking
+        $path = Join-Path $PSScriptRoot '../lab/New-LocalLabStorage.ps1'
+        $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        # Exercise the entry point's provisioning step without changing host accounts or shares.
+        $definition = $ast.Find({
+            param($node)
+            $node -is [Management.Automation.Language.TryStatementAst] -and $node.Body.Extent.Text.Contains('& $newLab')
+        }, $true)
+        $script:LocalRedefinition = [scriptblock]::Create($definition.Extent.Text)
+
+        function Get-LocalRedefinitionPlan {
+            [CmdletBinding()]
+            param([string]$Source, [switch]$AcceptCopy, [switch]$Remote, [switch]$FailProvisioning)
+
+            $folder = 'labs/new'
+            $platform = Get-LocalLabStoragePlatform
+            $tier = New-LocalLabStorageTier -Kind 'pool' -Root $TestDrive -LabFolder $folder `
+                -Account 'yuruna-pool' -Server 'ypool-nas' -FolderName 'yuruna.pool' -ShareName 'yuruna.pool' `
+                -Platform $platform -DriveLetter 'y:'
+            $previous = [pscustomobject]@{ LocalPath = $Source; NetworkPath = '//previous/work/yuruna.pool' }
+            $fixture = @{
+                priorMounts = [Collections.Generic.List[object]]::new()
+                copyMounts = [Collections.Generic.List[object]]::new()
+                copyParameters = @{}
+                copyApproved = [bool]$AcceptCopy
+                expectedPreviousPath = $(if ($Remote) { $previous.NetworkPath } else { $Source })
+                tiers = @($tier)
+                samePath = [StringComparison]::Ordinal
+                previousStorage = @{ pool = @{ Config = $previous; ServedPath = $(if (-not $Remote) { $Source }) } }
+                LabName = 'fixture'
+                storageRoot = $tier.StorageRoot
+                PoolAccount = 'yuruna-pool'
+                StashAccount = 'yuruna-stash'
+                LASTEXITCODE = 0
+                provisioningFailed = [bool]$FailProvisioning
+                newLab = {
+                    [CmdletBinding()]
+                    param([string]$Name, [string]$Root, [string[]]$User, [string]$CopyPoolFrom, [string]$CopyStashFrom)
+
+                    if ($provisioningFailed) { throw 'Fixture could not prepare the selected folder.' }
+                    [pscustomobject]@{ CopyParameters = $PSBoundParameters; PriorMounts = $priorMounts }
+                }
+            }
+            foreach ($entry in $fixture.GetEnumerator()) { Set-Variable -Name $entry.Key -Value $entry.Value }
+            function Confirm-YurunaLabStorageCopy {
+                param([string]$Source, [string]$PreviousPath, [string]$Destination)
+                $PreviousPath | Should -BeExactly $expectedPreviousPath
+                $Destination | Should -BeExactly $tier.FolderPath
+                return ($copyApproved -and (Test-Path -LiteralPath $Source -PathType Container))
+            }
+
+            . $script:LocalRedefinition
+        }
+    }
+
+    BeforeEach {
+        $script:localRedefinitionSource = Join-Path $TestDrive "previous-$([guid]::NewGuid().ToString('N'))"
+        Mock Test-PoolStorageMountEntry { $false }
+        Mock Connect-YurunaPoolStorage { $false }
+        Mock Get-PoolStorageLastMountError { 'Previous share is unavailable.' }
+    }
+
+    It 'passes a <PriorData> previous directory to New-Lab only with consent' -ForEach @(
+        @{ PriorData = 'missing'; Exists = $false; AcceptCopy = $true; CopyExpected = $false }
+        @{ PriorData = 'declined'; Exists = $true; AcceptCopy = $false; CopyExpected = $false }
+        @{ PriorData = 'accepted'; Exists = $true; AcceptCopy = $true; CopyExpected = $true }
+    ) {
+        if ($Exists) { $null = New-Item -ItemType Directory -Path $script:localRedefinitionSource }
+        $plan = Get-LocalRedefinitionPlan -Source $script:localRedefinitionSource -AcceptCopy:$AcceptCopy
+        $plan.CopyParameters.ContainsKey('CopyPoolFrom') | Should -Be $CopyExpected
+        if ($CopyExpected) { $plan.CopyParameters.CopyPoolFrom | Should -BeExactly $script:localRedefinitionSource }
+        $plan.PriorMounts | Should -HaveCount 1
+    }
+
+    It 'continues toward local provisioning when the previous NAS share cannot be mounted' {
+        $plan = Get-LocalRedefinitionPlan -Source $script:localRedefinitionSource -Remote -WarningVariable messages 3>$null
+        $messages -join ' ' | Should -BeLike '*previous*//previous/work/yuruna.pool*Previous share is unavailable.*'
+        $plan.CopyParameters.ContainsKey('CopyPoolFrom') | Should -BeFalse
+        $plan.PriorMounts | Should -HaveCount 1
+    }
+
+    It 'releases a declined NAS source only when setup opened its mount (already mounted: <AlreadyMounted>)' -ForEach @(
+        @{ AlreadyMounted = $false; ReleaseCount = 1 }
+        @{ AlreadyMounted = $true; ReleaseCount = 0 }
+    ) {
+        $script:previousNasMountPresent = $AlreadyMounted
+        $null = New-Item -ItemType Directory -Path $script:localRedefinitionSource
+        Mock Test-PoolStorageMountEntry { $script:previousNasMountPresent }
+        Mock Connect-YurunaPoolStorage { $script:previousNasMountPresent = $true; $true }
+        Mock Dismount-PoolStorageShare { @{ Ok = $true } }
+        $plan = Get-LocalRedefinitionPlan -Source $script:localRedefinitionSource -Remote
+        $plan.CopyParameters.ContainsKey('CopyPoolFrom') | Should -BeFalse
+        $plan.PriorMounts | Should -HaveCount 1
+        Should -Invoke Connect-YurunaPoolStorage -Exactly -Times $ReleaseCount -ParameterFilter { $Temporary }
+        Should -Invoke Dismount-PoolStorageShare -Exactly -Times $ReleaseCount -ParameterFilter {
+            $MountPoint -eq $script:localRedefinitionSource
+        }
+    }
+
+    It 'releases the setup-owned source mount when an approved copy fails during provisioning' {
+        $script:previousNasMountPresent = $false
+        $null = New-Item -ItemType Directory -Path $script:localRedefinitionSource
+        Mock Test-PoolStorageMountEntry { $script:previousNasMountPresent }
+        Mock Connect-YurunaPoolStorage { $script:previousNasMountPresent = $true; $true }
+        Mock Dismount-PoolStorageShare { @{ Ok = $true } }
+        { Get-LocalRedefinitionPlan -Source $script:localRedefinitionSource -Remote -AcceptCopy -FailProvisioning } |
+            Should -Throw -ExpectedMessage 'Fixture could not prepare the selected folder.'
+        Should -Invoke Dismount-PoolStorageShare -Exactly -Times 1 -ParameterFilter { $MountPoint -eq $script:localRedefinitionSource }
+    }
+
+    It 'can copy an approved source when a read-only previous NAS mount remains after the write check' {
+        $script:previousNasMountPresent = $false
+        $null = New-Item -ItemType Directory -Path $script:localRedefinitionSource
+        Mock Test-PoolStorageMountEntry { $script:previousNasMountPresent }
+        Mock Connect-YurunaPoolStorage { $script:previousNasMountPresent = $true; $false }
+        Mock Dismount-PoolStorageShare { @{ Ok = $true } }
+        $plan = Get-LocalRedefinitionPlan -Source $script:localRedefinitionSource -Remote -AcceptCopy
+        $plan.CopyParameters.CopyPoolFrom | Should -BeExactly $script:localRedefinitionSource
+        Should -Invoke Dismount-PoolStorageShare -Exactly -Times 1 -ParameterFilter { $MountPoint -eq $script:localRedefinitionSource }
+    }
+}
+
+Describe 'New-LocalLabStorageShare preview' {
+    It 'previews the server without elevated discovery' {
+        # Linux checks packages with an unelevated dpkg-query first. Report
+        # them missing so the preview reaches the install decision.
+        Mock -ModuleName Test.LocalLabStorage Invoke-LocalLabStorageNative { [pscustomobject]@{ ExitCode = 1; Output = '' } }
+        Mock -ModuleName Test.LocalLabStorage Invoke-LocalLabStorageNative { throw 'A preview cannot require sudo.' } -ParameterFilter { $FilePath -eq 'sudo' }
+        Enable-LocalLabStorageServer -WhatIf | Should -BeIn @('present', 'whatif')
+        Should -Invoke -ModuleName Test.LocalLabStorage Invoke-LocalLabStorageNative -Times 0 -Exactly -ParameterFilter { $FilePath -eq 'sudo' }
+    }
+    It 'plans the local share without looking up the native macOS share table' {
+        Mock -ModuleName Test.LocalLabStorage Get-LocalLabStorageMacShareListing { throw 'A preview cannot require sudo.' }
+        $result = New-LocalLabStorageShare -Tier @((Get-TestTier)) -WhatIf
+        $result['yuruna.pool'] | Should -BeExactly 'whatif'
+        Should -Invoke -ModuleName Test.LocalLabStorage Get-LocalLabStorageMacShareListing -Times 0 -Exactly
     }
 }
 

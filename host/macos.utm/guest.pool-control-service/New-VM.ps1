@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d0ee91-af77-4d3c-9e22-94d5edbc7661
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,7 +77,7 @@ $downloadDir = "$HOME/yuruna/image/pool-control-service"
 
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
     exit 1
 }
 
@@ -93,7 +93,7 @@ $_repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScrip
 Import-Module (Join-Path $_repoRoot 'test/modules/Test.Ssh.psm1')       -Force -DisableNameChecking
 Import-Module (Join-Path $_repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $SshAuthorizedKey = Get-YurunaSshPublicKey -ReadOnly:$PlanOnly
-if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618'); exit 1 }
+if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618') -ErrorAction Continue; exit 1 }
 
 # --- REGION: Vault admin password
 # Each service family has its own admin account: a shared name would map several
@@ -108,7 +108,7 @@ if ($PlanOnly) {
     $passwordArguments.ReadOnly = $true
 }
 $AdminPassword = Get-Password @passwordArguments
-if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_4b6e32db84a17902'); exit 1 }
+if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_4b6e32db84a17902') -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -117,7 +117,7 @@ foreach ($f in @((Join-Path $_repoRoot 'host/vmconfig/pool-control-service.base.
         (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.utm.overlay.yml'),
         (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.meta-data'))) {
     if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -184,6 +184,14 @@ if (-not $aggregatorSeedUrl -and @(Get-PoolAggregatorServiceClaim).Count -gt 0) 
 # resolves the bare repo on the pool NAS, which the guest creates and seeds on
 # first bring-up so a fresh VM reaches a working UI with nothing pre-staged.
 $configurationGitUrl = Get-PoolConfigurationSeedUrl -Config $tc
+# The pool a joining host is added to when it has none: this Syzygy's own,
+# which Start-Syzygy.ps1 and setup's Lab mode create. Empty when this host's LAN
+# address cannot be resolved; pool-control then reports no default pool.
+Import-Module (Join-Path $_repoRoot 'test/modules/Test.Syzygy.psm1') -DisableNameChecking -Verbose:$false
+$defaultPoolId = try { Get-SyzygyName -RepoRoot $_repoRoot -HostType 'host.macos.utm' } catch {
+    Write-Verbose "Default pool name lookup failed: $($_.Exception.Message)"
+    ''
+}
 
 # --- REGION: Render user-data / meta-data
 # Render user-data from the shared base + UTM overlay (host/vmconfig/
@@ -199,6 +207,7 @@ $UserData = New-CloudInitUserData `
     -BasePath    (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.base.user-data') `
     -OverlayPath (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.utm.overlay.yml') `
     -RepoRoot    $_repoRoot `
+    -ServiceVMName $VMName `
     -Replacement @{
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
@@ -207,6 +216,7 @@ $UserData = New-CloudInitUserData `
         YURUNA_HOST_ID_PLACEHOLDER     = $poolNas.HostId
         YURUNA_AGGREGATOR_URL_PLACEHOLDER      = $aggregatorSeedUrl
         YURUNA_POOL_CONFIGURATION_GIT_URL_PLACEHOLDER = $configurationGitUrl
+        YURUNA_POOL_DEFAULT_ID_PLACEHOLDER = $defaultPoolId
         YURUNA_LANGUAGE_PLACEHOLDER       = $poolControlLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
         POOL_NAS_NETWORK_PATH_PLACEHOLDER  = $poolNas.NetworkPath
@@ -225,7 +235,7 @@ $UserData = New-CloudInitUserData `
 # so a refused input or a failed fetch never destroys a working VM.
 Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 
@@ -251,7 +261,7 @@ if ($LASTEXITCODE -ne 0) {
 # Apparent size only: qcow2 grows on write, so the host gives up nothing
 # until the pool-control daemon actually stores that much.
 if (-not (Expand-ExtensionVmDisk -Path $DiskImage -SizeBytes 256GB -Format 'qcow2')) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a636fde131a5a2f' -Arguments @{ diskImage = "$DiskImage" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a636fde131a5a2f' -Arguments @{ diskImage = "$DiskImage" }) -ErrorAction Continue
     exit 1
 }
 
@@ -267,9 +277,10 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $DataDir
     $SeedDir = $seedWorkspace.Source
 
-    # meta-data is shared under host/vmconfig/ (byte-identical across all 3 host platforms).
     $hostVmConfigDir = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) 'host/vmconfig'
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'pool-control-service.meta-data') -Destination "$SeedDir/meta-data"
+    $metaDataTemplate = Join-Path $hostVmConfigDir 'pool-control-service.meta-data'
+    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
 
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
@@ -280,7 +291,7 @@ try {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5f1478be62ab5e8d')
     & hdiutil makehybrid -o "$($seedWorkspace.Image)" -joliet -iso -default-volume-name cidata "$SeedDir" 2>&1 | ForEach-Object { Write-Verbose $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88') -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
@@ -319,9 +330,9 @@ Next steps:
   2. Start the VM and wait 1-3 minutes for cloud-init:
        utmctl start __VM_NAME__
 
-  3. Find the VM's IP. `utmctl ip-address` needs the qemu-guest-agent
-     inside the guest (not installed by this seed) -- use one of these
-     instead:
+  3. Find the VM's IP. The seed installs qemu-guest-agent, so
+     `utmctl ip-address __VM_NAME__` answers once the guest has booted;
+     until it does (or on an older bundle), use one of these instead:
      a) Look in the UTM window console; eth0 prints its IP at the
         login prompt after DHCP.
      b) Your LAN router's DHCP leases (the VM is bridged, so macOS's

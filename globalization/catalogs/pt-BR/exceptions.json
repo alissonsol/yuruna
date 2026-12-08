@@ -500,8 +500,9 @@
       "message": "O diretório da área de extensão não foi encontrado: {dir}"
     },
     "exceptions.runner_a4fb11bebe1b1114": {
-      "sourceHash": "06c10548af1f9c0ff807f13fcda3bd01003b06f50d79fc1828f9b14d1320d1b7",
-      "message": "O push de semeadura para '{path}' falhou (sair do {lASTEXITCODE})."
+      "sourceHash": "9648b6fe3f515c473e1f04cfce670beef9fb55eb5084111a408f943bac3ab786",
+      "origin": "machine",
+      "message": "o push inicial para '{path}' falhou (código de saída {lASTEXITCODE}). {detail}"
     },
     "exceptions.runner_a6e757fc71fd4874": {
       "sourceHash": "33ae066c2eae00aa07f504d7d8e94b896ea05a7fc5ea101af59fcd0b69d8c4de",
@@ -540,8 +541,9 @@
       "message": "O ssh-keygen falhou ao criar a chave no {sshKeyPath}"
     },
     "exceptions.runner_d3b174912efd30ac": {
-      "sourceHash": "bc43a01ccaef13027db2296e656f07a925669f6c837491f4cbdc62930ddbbd53",
-      "message": "git init --bare falhou para '{path}' (saída {lASTEXITCODE})."
+      "sourceHash": "c0041d76bbe0618849ebec7249c6c8e0b384c07386deb7ddb0165a35e432302c",
+      "origin": "machine",
+      "message": "git init --bare falhou para '{path}' (código de saída {lASTEXITCODE}). {detail}"
     },
     "exceptions.runner_d4288d81f5c5acb3": {
       "sourceHash": "f7bb33aa4ac75c76cf05c1eee0686c70b0bcb0f14c32200bd6422eff795648eb",

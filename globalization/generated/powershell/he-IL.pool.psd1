@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f65e66-8ecf-5728-a2d5-83dd16a2a464
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1445,7 +1445,7 @@
             'project' = 'מארח זה אינו יכול לקרוא את מאגר קוד הפרויקט שהוגדר עבורו. בדקו את פרטי ההזדהות שלו עבור git ואת הכתובת בקובץ ⁦test.config.yml⁩.'
         }
     }
-    'pool.repo_dir' = 'תיקיית מאגר הקוד'
+    'pool.repo_dir' = 'תיקיית עותק העבודה'
     'pool.repo_held_detail' = @{
         'kind' = 'select'
         'selector' = 'repo'

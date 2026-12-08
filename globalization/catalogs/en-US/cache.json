@@ -8,6 +8,18 @@
       "description": "Visible text in test/extension/caching-proxy-service/ui.go; preserve product names, protocol tokens and keyboard shortcuts.",
       "lifecycle": "active"
     },
+    "cache.caching_proxy_service_value1": {
+      "message": "Caching proxy service - {value1}",
+      "description": "Visible heading in test/extension/caching-proxy-service/ui.go, followed by the machine name, which is the service VM's name; preserve product names, protocol tokens and keyboard shortcuts.",
+      "lifecycle": "active",
+      "placeholders": {
+        "value1": {
+          "type": "detail",
+          "trust": "external",
+          "example": "yuruna-caching-proxy-159"
+        }
+      }
+    },
     "cache.pause_auto_refresh": {
       "message": "Pause auto-refresh",
       "description": "Visible text in test/extension/caching-proxy-service/ui.go; preserve product names, protocol tokens and keyboard shortcuts.",

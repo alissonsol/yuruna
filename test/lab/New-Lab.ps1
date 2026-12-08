@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 425d0d82-ebe2-4d28-90df-3b22ff1c2915
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,6 +34,10 @@
     the rest are generated.
 .PARAMETER PasswordLength
     Generated password length. Ignored for a reused credential.
+.PARAMETER CopyPoolFrom
+    Copy data from this pool directory before initializing the destination store.
+.PARAMETER CopyStashFrom
+    Copy data from this stash directory before using the destination.
 .PARAMETER Force
     Overwrite an existing lab vault for this name. Credentials are still reused,
     not rotated.
@@ -61,7 +65,9 @@ param(
     [ValidateRange(8, 128)]
     [int]$PasswordLength = 20,
 
-    [switch]$Force
+    [switch]$Force,
+    [string]$CopyPoolFrom,
+    [string]$CopyStashFrom
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -175,6 +181,11 @@ foreach ($p in @($Root, $poolPath, $stashPath)) {
     $existed = Test-Path -LiteralPath $p
     New-DirectoryWithSudoFallback -Path $p
     Write-Output "[1/3] $(if ($existed) { 'confirmed' } else { 'created' }) $p"
+}
+if ($CopyPoolFrom -or $CopyStashFrom) {
+    Import-Module (Join-Path $paths.ModulesDir 'Test.PoolStorage.psm1') -DisableNameChecking
+    if ($CopyPoolFrom) { Copy-YurunaLabStorageDirectory -Source $CopyPoolFrom -Destination $poolPath -Confirm:$false }
+    if ($CopyStashFrom) { Copy-YurunaLabStorageDirectory -Source $CopyStashFrom -Destination $stashPath -Confirm:$false }
 }
 
 # --- REGION: Pool-configuration repository

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 422408a8-20aa-41db-8fbb-13e90b2c0264
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -794,7 +794,7 @@ function New-YurunaExternalNetwork {
     $defined = Invoke-Virsh -VirshArgs @('net-list', '--all', '--name')
     $netDefined = $defined -contains $NetworkName
     if ($netDefined) {
-        Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_56aa4cd4e8221b7b' -Arguments @{ networkName = "$NetworkName" })
+        Write-Verbose (Format-YurunaOperatorMessage -Key 'host.operator_56aa4cd4e8221b7b' -Arguments @{ networkName = "$NetworkName" })
         # Under -WhatIf report the network as-is BEFORE any mutation:
         # even (re)starting it counts -- a previous failed run may have
         # deliberately stopped it so guests fall back to NAT 'default',

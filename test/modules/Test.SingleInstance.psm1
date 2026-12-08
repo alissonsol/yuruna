@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42228108-7cf2-409b-8ae4-1bb3028f378f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -797,12 +797,13 @@ function ConvertFrom-YurunaPsLine {
         under LC_ALL=C and TZ=UTC0.
     .DESCRIPTION
         lstart is `ddd MMM d HH:mm:ss yyyy` with the day space-padded, at one
-        second resolution -- inside the start-time tolerance.
+        second resolution -- inside the start-time tolerance. macOS ps can
+        print system account UIDs as signed values, including -2 for nobody.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Line)
-    $pattern = '^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}:\d{2}:\d{2})\s+(\d{4})(?:\s(.*))?$'
+    $pattern = '^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}:\d{2}:\d{2})\s+(\d{4})(?:\s(.*))?$'
     if ($Line -notmatch $pattern) { return $null }
     $start = [datetime]::MinValue
     $stamp = "$($Matches[5]) $($Matches[6]) $($Matches[7]) $($Matches[8])"

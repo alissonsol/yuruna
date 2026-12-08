@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42ada8e8-3ff4-49bc-88b3-4e1d20a217de
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,19 +51,19 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3127c22c5596f553' -Arguments @{ hostname = "$Hostname" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3127c22c5596f553' -Arguments @{ hostname = "$Hostname" }) -ErrorAction Continue
     exit 1
 }
 $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
 
 # --- REGION: Environment checks
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey)
+    Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey) -ErrorAction Continue
     exit 1
 }
 
@@ -87,7 +87,7 @@ $arch = (& uname -m).Trim()
 switch ($arch) {
     'x86_64'  { $virtArch = 'x86_64';  $primaryUri = 'http://archive.ubuntu.com/ubuntu' }
     'aarch64' { $virtArch = 'aarch64'; $primaryUri = 'http://ports.ubuntu.com/ubuntu-ports' }
-    default   { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }); exit 1 }
+    default   { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }) -ErrorAction Continue; exit 1 }
 }
 
 # --- REGION: Seek the base image
@@ -105,7 +105,7 @@ if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $Gue
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))
 # The hash below needs openssl; check it before any credential is read.
 if (-not (Get-Command openssl -ErrorAction SilentlyContinue)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_356561278d80158b')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_356561278d80158b') -ErrorAction Continue
     exit 1
 }
 $Password = $env:YURUNA_GUEST_PASSWORD
@@ -113,7 +113,7 @@ if (-not $Password) {
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
     $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
     $Password = Get-LocalOsPassword -Username $Username
-    if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }); exit 1 }
+    if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 } else {
@@ -127,7 +127,7 @@ Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -Disa
 try {
     $PasswordHash = ConvertTo-Sha512CryptHash -Plaintext $Password
 } catch {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a22129b198b9c117' -Arguments @{ message = "$($_.Exception.Message)" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a22129b198b9c117' -Arguments @{ message = "$($_.Exception.Message)" }) -ErrorAction Continue
     exit 1
 }
 
@@ -170,7 +170,7 @@ try {
     $TestSshModule = Join-Path $repoRoot 'test/modules/Test.Ssh.psm1'
     Import-Module $TestSshModule -Force -DisableNameChecking
     $sshPub = Get-YurunaSshPublicKey
-    if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+    if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
     # --- REGION: Detect the caching-proxy service
     # See https://yuruna.link/42e220c4-0004
@@ -179,8 +179,8 @@ try {
     if (-not $PSBoundParameters.ContainsKey('CachingProxyServiceUrl')) {
         $CachingProxyServiceUrl = Test-CachingProxyServiceAvailable
         if (-not $CachingProxyServiceUrl -and
-            (Get-VMState -VMName 'yuruna-caching-proxy-service') -eq 'running') {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.kvm_running_cache_unreachable')
+            (Get-VMState -VMName (Get-CachingProxyServiceVmName)) -eq 'running') {
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.kvm_running_cache_unreachable') -ErrorAction Continue
             exit 1
         }
     }
@@ -239,7 +239,7 @@ try {
     $overlayUserData  = Join-Path $hostVmConfigDir 'ubuntu.server.kvm.overlay.yml'
     foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
         if (-not (Test-Path -LiteralPath $f)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
             exit 1
         }
     }
@@ -275,7 +275,7 @@ try {
         (Join-Path $seedDir 'user-data') (Join-Path $seedDir 'meta-data') `
         (Join-Path $seedDir 'network-config') 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" }) -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $seedImg -Confirm:$false
@@ -288,7 +288,7 @@ try {
     # lets the root LV consume the whole PV.
     if (Test-Path -LiteralPath $diskImg) { Remove-Item -Force -LiteralPath $diskImg }
     & qemu-img create -f qcow2 $diskImg 64G | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298'); exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298') -ErrorAction Continue; exit 1 }
 
     # --- REGION: Create and configure the libvirt domain
     # See https://yuruna.link/42d69dfa-0008
@@ -302,7 +302,7 @@ try {
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& nproc --all)
     if ($hostCores -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_243943232cde57ac' -Arguments @{ hostCores = "$hostCores" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_243943232cde57ac' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
         exit 1
     }
     # See https://yuruna.link/42fa6f45-0015
@@ -313,7 +313,7 @@ try {
     if ($Cores) {
         $coresInt = 0
         if (-not [int]::TryParse($Cores, [ref]$coresInt) -or $coresInt -lt 1) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0e7d8993e0f54ff9' -Arguments @{ cores = "$Cores" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0e7d8993e0f54ff9' -Arguments @{ cores = "$Cores" }) -ErrorAction Continue
             exit 1
         }
         if ($coresInt -gt $hostCores) {
@@ -325,7 +325,7 @@ try {
 
     # --- REGION: https://yuruna.link/42fa6f45-0016
     # virt-install --memory is in MB, so convert from the canonical byte count.
-    try { $vmMemoryBytes = ConvertTo-MemoryStartupBytes $MemoryStartupBytes } catch { Write-Error $_.Exception.Message; exit 1 }
+    try { $vmMemoryBytes = ConvertTo-MemoryStartupBytes $MemoryStartupBytes } catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
     $vmMemoryMb = if ($vmMemoryBytes -gt 0) { [int]($vmMemoryBytes / 1MB) } else { 8192 }
 
     $installArgs = @(
@@ -361,7 +361,7 @@ try {
         $printedText = @(Get-BoundedNativeOutputLine -Result $printed -IncludeError) -join "`n"
         $message = Format-YurunaOperatorMessage -Key 'host.operator_bba21c5cbbc83755' -Arguments @{ lASTEXITCODE = "$printExit"; installXml = "$printedText" }
         Write-YurunaProvisionResult -Kind $(if ($printed.Started -and $printExit -eq -1) { 'unresponsive' } else { 'tool' }) -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
 
@@ -373,7 +373,7 @@ try {
     # `virsh screenshot failed` loop.
     $patchedXml = $installXml -replace '<on_reboot>[^<]*</on_reboot>', '<on_reboot>restart</on_reboot>'
     if ($patchedXml -eq $installXml -and $installXml -notmatch '<on_reboot>restart</on_reboot>') {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7dcd4815768ac5a4')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7dcd4815768ac5a4') -ErrorAction Continue
         exit 1
     }
 
@@ -388,7 +388,7 @@ try {
         $patchedXml = $patchedXml -replace '<boot dev="cdrom"/>(\s*)<boot dev="hd"/>', '<boot dev="hd"/>$1<boot dev="cdrom"/>'
     }
     if ($patchedXml -eq $preBootSwap) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_cdc9bbc4510f4f72' -Arguments @{ installXml = "$installXml" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_cdc9bbc4510f4f72' -Arguments @{ installXml = "$installXml" }) -ErrorAction Continue
         exit 1
     }
 
@@ -409,7 +409,7 @@ try {
             $exitText = if ($complete) { "$($virsh.ExitCode)" } else { 'no answer' }
             $message = Format-YurunaOperatorMessage -Key $FailureKey -Arguments @{ lASTEXITCODE = $exitText }
             Write-YurunaProvisionResult -Kind $(if ($virsh.Started -and -not $complete) { 'unresponsive' } else { 'tool' }) -Message $message
-            Write-Error $message
+            Write-Error $message -ErrorAction Continue
             exit 1
         }
         Invoke-BuildVirshStep -Arguments @('define', $xmlFile.FullName) -FailureKey 'host.operator_a419339df771d79e'

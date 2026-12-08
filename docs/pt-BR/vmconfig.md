@@ -2276,7 +2276,7 @@ folha do servidor.
 
 ### Chave de autenticação interna
 
-A chave de autenticação interna que protege o controle remoto, a superfície de envio POST /ingest do agregador e a obtenção de credenciais entre hospedeiros. Incorporada a `/etc/yuruna/internal-auth.key` (a substituição `INTERNAL_AUTH_KEY_PLACEHOLDER`) por New-VM a partir do cofre do hospedeiro que constrói a VM -- usuário lógico `internal-auth-key`, com as entradas antigas `lab-auth-token` e legadas `pool-auth-token` do cofre aceitas como alternativas, para que um hospedeiro inscrito sob qualquer um desses nomes lógicos continue funcionando; os daemons que leem o arquivo recorrem ao caminho antigo `/etc/yuruna/lab-auth.token` quando o novo está ausente, para que uma VM que ainda contém o caminho antigo continue funcionando até ser reconstruída. Quando o cofre não contém nenhum dos três, New-VM emite uma chave de autenticação interna aleatória e a armazena antes de incorporá-la, para que um proxy nunca seja construído com chave vazia; um proxy de chave vazia (não emite provas de controle, /ingest responde 503, o cartão Lab token do painel mostra "off") é um estado de falha diagnosticável, não um estado inicial normal. O agregador remove espaços em branco nas extremidades. Modo 0640 root:proxy: legível pelo agregador executado como proxy, não legível por todas as pessoas.
+A chave de autenticação interna que protege o controle remoto, a superfície de envio POST /ingest do agregador e a obtenção de credenciais entre hospedeiros. Incorporada a `/etc/yuruna/internal-auth.key` (a substituição `INTERNAL_AUTH_KEY_PLACEHOLDER`) por New-VM a partir do cofre do hospedeiro que constrói a VM -- usuário lógico `internal-auth-key`, com as entradas antigas `lab-auth-token` e legadas `pool-auth-token` do cofre aceitas como alternativas, para que um hospedeiro inscrito sob qualquer um desses nomes lógicos continue funcionando; os daemons que leem o arquivo recorrem ao caminho antigo `/etc/yuruna/lab-auth.token` quando o novo está ausente, para que uma VM que ainda contém o caminho antigo continue funcionando até ser reconstruída. Quando o cofre não contém nenhum dos três, New-VM emite uma chave de autenticação interna aleatória e a armazena antes de incorporá-la. Um proxy só é construído com chave vazia quando o cofre não pode ser lido, a chave dele contém espaço interno ou aspas, ou a chave emitida não pode ser armazenada e verificada; um proxy de chave vazia (não emite provas de controle, /ingest responde 503, o cartão Lab token do painel mostra "off") é um estado de falha diagnosticável, não um estado inicial normal. O agregador remove espaços em branco nas extremidades. Modo 0640 root:proxy: legível pelo agregador executado como proxy, não legível por todas as pessoas.
 
 **`host/macos.utm/guest.caching-proxy-service/New-VM.ps1`, `host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1`, `host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1`.**
 
@@ -2285,8 +2285,9 @@ o proxy nunca seja criado com um token vazio. Um token vazio impediria a emissã
 de provas de controle, manteria /ingest em 503, ocultaria o Lab token no painel
 e faria o controle remoto de cada novo hospedeiro receber 403. O hospedeiro que
 cria o proxy torna-se o primeiro membro inscrito no laboratório; os demais
-recebem o mesmo valor pelo Lab token do painel
-(pwsh test/lab/Set-LabToken.ps1).
+recebem o mesmo valor pelo Lab token do painel: em cada um deles, execute
+`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceStatusService`
+com o código que o cartão Lab token mostra.
 
 <a id="429f3d06-0060"></a>
 
@@ -3056,6 +3057,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../../README.md)

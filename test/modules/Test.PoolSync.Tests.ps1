@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d51fa5-ad15-451c-8e70-d870a6c34b99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -221,5 +221,117 @@ Describe 'Sync-YurunaPoolConfiguration reads legacy pool operations' {
         $state = Get-Content -Raw -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'pool.state.json') | ConvertFrom-Json -AsHashtable
         $state['configurationOk'] | Should -BeFalse
         $state['poolId'] | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-PoolConfigurationStoreGitArgument names only a path store as safe' {
+    BeforeAll {
+        # A drive letter this session does not have, whatever the platform: git reads a
+        # one-letter prefix as a drive, so this is a path to git as well.
+        function Get-UnusedDriveLetter {
+            $used = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
+            if ($IsWindows) { $used += @([IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() }) }
+            foreach ($letter in [char[]]'QRSTUVWJKLMNOP') { if ("$letter" -notin $used) { return "$letter" } }
+            throw 'every candidate drive letter is in use'
+        }
+    }
+    It 'adds nothing for a remote or blank store: [<Url>]' -ForEach @(
+        @{ Url = 'http://proxy/pool-configuration.git' }
+        @{ Url = 'https://git.example.com/team/configuration.git' }
+        @{ Url = 'ssh://git@example/pool-configuration.git' }
+        @{ Url = 'git://example/pool-configuration.git' }
+        @{ Url = 'git@github.com:owner/configuration.git' }
+        @{ Url = 'nas:pool-configuration.git' }
+        @{ Url = 'nas:/srv/pool-configuration.git' }
+        @{ Url = '' }
+        @{ Url = '   ' }
+    ) {
+        $arguments = Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $Url
+        Assert-Equal '' "$($arguments.StorePath)" 'a remote store has no local path'
+        Assert-Equal 0 @($arguments.Clone).Count 'clone keeps its argument vector'
+        Assert-Equal 0 @($arguments.Push).Count 'push keeps its argument vector'
+    }
+    It 'names an absolute path store exactly as written' {
+        # git matches safe.directory against the spelling the store is reached by, so the
+        # path is not normalized.
+        $store = Join-Path $TestDrive 'nas/pool-configuration.git'
+        $arguments = Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $store
+        Assert-Equal $store $arguments.StorePath 'the store path is kept as written'
+        Assert-Equal "-c|safe.directory=$store" ($arguments.Clone -join '|') 'the clone names the store as safe'
+        Assert-Equal "--receive-pack=git -c safe.directory='$store' receive-pack" ($arguments.Push -join '|') 'receive-pack names the store as safe'
+    }
+    It 'quotes a path holding a single quote for the shell that runs receive-pack' {
+        $store = Join-Path $TestDrive "lab's `$HOME & (x)/pool-configuration.git"
+        $arguments = Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $store
+        $quoted = $store.Replace("'", "'\''")
+        Assert-Equal "--receive-pack=git -c safe.directory='$quoted' receive-pack" ($arguments.Push -join '|') 'the quote is closed, escaped and reopened'
+        Assert-Equal "-c|safe.directory=$store" ($arguments.Clone -join '|') 'the clone argument needs no shell quoting'
+    }
+    It 'unwraps a file:// url to the path it names' {
+        $store = Join-Path $TestDrive 'pool-configuration.git'
+        # A plain cast reads a Unix path as a relative uri, which has no AbsoluteUri.
+        $url = [uri]::new($store, [UriKind]::Absolute).AbsoluteUri
+        Assert-True ($url -like 'file:///*') 'the fixture url is a file:// url'
+        Assert-Equal $store (Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $url).StorePath 'file:// names the same store as its path'
+    }
+    It 'resolves a relative path against the PowerShell location' {
+        Push-Location -LiteralPath $TestDrive
+        try { $arguments = Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl 'relative.git' } finally { Pop-Location }
+        Assert-Equal (Join-Path $TestDrive 'relative.git') $arguments.StorePath 'the relative store is named by its absolute path'
+    }
+    It 'throws, naming the drive, for a <Form> path on a drive this session does not have' -ForEach @(
+        @{ Form = 'drive-absolute'; Suffix = ':/pool-configuration.git' }
+        @{ Form = 'drive-relative'; Suffix = ':pool-configuration.git' }
+    ) {
+        # An absolute path is checked too, so a store on an unmapped drive fails at once
+        # instead of after a clone's retries.
+        $letter = Get-UnusedDriveLetter
+        $url = "$letter$Suffix"
+        Assert-Throw { Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $url } "'$letter'"
+    }
+}
+
+Describe 'Sync-YurunaPoolConfiguration pulls a path store git treats as owned by another account' {
+    # Windows mounts an SMB share as the share's account, so git refuses a clone of a store
+    # there unless the command names it as safe. GIT_TEST_ASSUME_DIFFERENT_OWNER treats
+    # every repository that way on any platform; the test-scoped global configuration
+    # trusts only the runner's own clone, as a host trusts its runtime folder.
+    BeforeAll {
+        $script:RunnerSaved = Save-YurunaTestEnvironment -Name 'GIT_TEST_ASSUME_DIFFERENT_OWNER', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', 'YURUNA_RUNTIME_DIR'
+        $script:RunnerRoot = New-YurunaTestTempDir -Prefix 'yps-sync'
+        $script:RunnerSource = New-YurunaTestGitRepository -Path (Join-Path $script:RunnerRoot 'source') -File @{
+            'pools.yml' = "schemaVersion: 4`npools:`n- poolId: lab`n  members:`n  - 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`n  configuredState: paused`n"
+        }
+        $script:RunnerStore = Join-Path $script:RunnerRoot 'nas/pool-configuration.git'
+        $null = Invoke-YurunaTestGit -Path $script:RunnerRoot -Argument @('clone', '--quiet', '--bare', $script:RunnerSource, $script:RunnerStore)
+        $script:RunnerClone = Join-Path $script:RunnerRoot 'runtime/pool-configuration'
+        $gitConfig = Join-Path $script:RunnerRoot 'gitconfig'
+        [IO.File]::WriteAllText($gitConfig, "[safe]`n`tdirectory = $($script:RunnerClone -replace '\\', '/')`n")
+        $env:YURUNA_RUNTIME_DIR = Join-Path $script:RunnerRoot 'runtime'
+        $env:GIT_CONFIG_GLOBAL = $gitConfig
+        $env:GIT_CONFIG_NOSYSTEM = '1'
+        $env:GIT_TEST_ASSUME_DIFFERENT_OWNER = '1'
+        $script:RunnerConfig = @{ pool = @{ enabled = $true; configurationGitUrl = $script:RunnerStore; localClonePath = $script:RunnerClone } }
+    }
+    AfterAll {
+        Restore-YurunaTestEnvironment -Saved $script:RunnerSaved
+        Remove-YurunaTestTempDir $script:RunnerRoot
+    }
+    It 'clones the store on the first pull and finds the host''s pool' {
+        $pool = Sync-YurunaPoolConfiguration -Config $script:RunnerConfig -HostId '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' -WarningVariable pullWarnings -WarningAction SilentlyContinue
+        Assert-Equal 0 @($pullWarnings).Count "the pull raises no warning: $($pullWarnings -join '; ')"
+        Assert-Equal 'lab' "$($pool['poolId'])" 'the pool comes from the store'
+        $state = Get-Content -Raw -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'pool.state.json') | ConvertFrom-Json -AsHashtable
+        Assert-True $state['configurationOk'] 'the pull is recorded as healthy'
+        Assert-Equal 'paused' "$($state['configuredState'])" 'the configured state comes from the store'
+    }
+    It 'fetches a newer configuration into the existing clone' {
+        [IO.File]::WriteAllText((Join-Path $script:RunnerSource 'pools.yml'), "schemaVersion: 4`npools:`n- poolId: lab`n  members:`n  - 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`n  configuredState: drain`n")
+        # Named with --git-dir, which git does not ownership-check, so the fixture can still change.
+        $null = Invoke-YurunaTestGit -Path $script:RunnerSource -Argument @("--git-dir=$(Join-Path $script:RunnerSource '.git')", "--work-tree=$($script:RunnerSource)", 'commit', '--quiet', '-am', 'drain')
+        $null = Invoke-YurunaTestGit -Path $script:RunnerRoot -Argument @("--git-dir=$($script:RunnerStore)", 'fetch', '--quiet', $script:RunnerSource, 'main:main')
+        $pool = Sync-YurunaPoolConfiguration -Config $script:RunnerConfig -HostId '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' -WarningVariable pullWarnings -WarningAction SilentlyContinue
+        Assert-Equal 0 @($pullWarnings).Count "the pull raises no warning: $($pullWarnings -join '; ')"
+        Assert-Equal 'drain' "$($pool['configuredState'])" 'the newer configuration reached the runner'
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421bcd14-05b3-497a-86ea-db4eb3a90148
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -816,6 +816,67 @@ Describe 'UTM dialog watchdog identity (host.macos.utm)' {
         Stop-UtmDialogWatchdog -Confirm:$false
         Assert-False (Test-Path -LiteralPath $identity) 'a record without a pid file is dropped'
         Assert-Equal 0 (Get-MacUtmFakeCall -FakeHost $script:Fake).Count -Because 'no process was read or signaled'
+    }
+}
+
+Describe 'Encoded caching proxy forwarder process identity' {
+    BeforeEach {
+        if ($script:CanShim) { Reset-MacUtmFakeHost -FakeHost $script:Fake; Enter-MacUtmFakeHost -FakeHost $script:Fake }
+    }
+    AfterEach {
+        if ($script:CanShim) { Exit-MacUtmFakeHost -FakeHost $script:Fake }
+    }
+
+    It 'reports the destination and stops only the recorded forwarder for <Case>' -TestCases @(
+        @{ Case = 'the exact launcher command'; Expected = $true }
+        @{ Case = 'a different script path'; Expected = $false }
+        @{ Case = 'extra code after the command'; Expected = $false }
+        @{ Case = 'a PID file for another port'; Expected = $false }
+    ) {
+        param($Case, $Expected)
+        if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
+        $dir = Join-Path $script:Fake.Home 'yuruna/image/caching-proxy-service'
+        $null = New-Item -ItemType Directory -Force -Path $dir
+        $pidFile = Join-Path $dir 'forwarder.8022.pid'
+        [IO.File]::WriteAllText($pidFile, "900`n")
+        $forwarderPath = Join-Path $script:RepoRoot 'host/macos.utm/Start-CachingProxyServiceForwarder.ps1'
+        $parameters = @{
+            CacheIp = '192.168.64.7'
+            Port = 8022
+            VMPort = 22
+            PidFile = $pidFile
+            LogFile = Join-Path $dir 'forwarder.8022.log'
+            PrependProxyV1 = $true
+        }
+        if ($Case -eq 'a different script path') { $forwarderPath = Join-Path $dir 'Start-CachingProxyServiceForwarder.ps1' }
+        if ($Case -eq 'a PID file for another port') { $parameters.PidFile = Join-Path $dir 'forwarder.3128.pid' }
+        $json = ConvertTo-Json -InputObject $parameters -Compress
+        $blob = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
+        $escapedPath = $forwarderPath -replace "['\u2018\u2019]", '$0$0'
+        $scriptText = '$p = ConvertFrom-Json -AsHashtable -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(''{0}''))); & ''{1}'' @p' -f $blob, $escapedPath
+        if ($Case -eq 'extra code after the command') { $scriptText += '; exit 1' }
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptText))
+        Add-MacUtmFakeProcess -FakeHost $script:Fake -ProcessId 900 -Name 'pwsh' -Command "/usr/local/bin/pwsh -NoProfile -NoLogo -EncodedCommand $encoded"
+        $target = @(Get-PortMapTarget)
+        Assert-Equal 1 $target.Count
+        Assert-Equal $Expected $target[0].OwnerVerified
+        if ($Expected) {
+            Assert-StringEqual '192.168.64.7' $target[0].TargetAddress
+            Assert-Equal 22 $target[0].TargetPort
+        } else {
+            Assert-StringEqual '' $target[0].TargetAddress
+            Assert-Equal 0 $target[0].TargetPort
+        }
+        Assert-Equal 0 (Get-Call 'kill').Count -Because 'target lookup is read-only'
+        Assert-True (Stop-CachingProxyServiceForwarder -Port 8022 -Quiet -Confirm:$false)
+        $killCalls = @(Get-Call 'kill')
+        if ($Expected) {
+            Assert-Equal 1 $killCalls.Count
+            Assert-StringEqual 'kill 900' $killCalls[0]
+        } else {
+            Assert-Equal 0 $killCalls.Count
+        }
+        Assert-False (Test-Path -LiteralPath $pidFile)
     }
 }
 

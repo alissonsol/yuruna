@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 426838e1-71d2-46b1-bc18-fcfc5a3e6391
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -175,7 +175,9 @@ Describe 'the phone, state and shared-runtime views in Chrome' {
 
 Describe 'the same probes in Firefox' {
     BeforeEach {
-        if ($script:Firefox.Code -eq 2) { Set-ItResult -Skipped -Because 'Firefox is not installed' }
+        if ($script:Firefox.Code -eq 2 -and $script:Firefox.Output -match '(?m)^\d+ page\(s\), 0 measured -- SKIPPED: no Firefox on PATH\r?$') {
+            Set-ItResult -Skipped -Because 'Firefox is not installed'
+        }
     }
 
     It 'measures a phone with a coarse pointer and opens the same states' {
@@ -189,6 +191,86 @@ Describe 'the same probes in Firefox' {
 
     It 'leaves the viewport-meta check to Chrome, because desktop Firefox ignores the meta' {
         Assert-Equal -Expected 0 -Actual (Get-ViewFinding $script:Firefox 'nometa.html [firefox phone 360x780 light]').Count
+    }
+}
+
+Describe 'browsers measured side by side' {
+    BeforeAll {
+        $ast = [Management.Automation.Language.Parser]::ParseFile($script:A11y, [ref]$null, [ref]$null)
+        foreach ($name in 'Get-A11yBrowserUnit', 'Merge-A11yUnitOutput') {
+            $definition = $ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name
+                }.GetNewClosure(), $true) | Select-Object -First 1
+            Assert-True ($null -ne $definition) "the fan-out helper $name is missing"
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        function Get-UnitOutputStandIn {
+            param([string]$Name, [string]$Browser, [int]$Code, [string[]]$Lines)
+            [pscustomobject]@{ Name = $Name; Browser = $Browser; Code = $Code; Lines = $Lines; ErrorText = ''; Directory = $TestDrive }
+        }
+        function Invoke-SideBySideRun {
+            param([int]$Limit)
+            $command = "& '$($script:A11y.Replace("'", "''"))' -Serve '$($script:Fixture.Replace("'", "''"))' " +
+                "-Width 1280 -Phone '360x780' -Scheme light,dark -Browser chrome,firefox -BrowserThrottleLimit $Limit -Verbose; " + 'exit $LASTEXITCODE'
+            $saved = Save-YurunaTestEnvironment -Name 'NO_COLOR'
+            [Environment]::SetEnvironmentVariable('NO_COLOR', '1')
+            try { $text = & (Get-Process -Id $PID).Path -NoProfile -Command $command 2>&1 | Out-String; $code = $LASTEXITCODE }
+            finally { Restore-YurunaTestEnvironment -Saved $saved }
+            $lines = @(($text -replace "`e\[[0-9;]*m", '') -split "`r?`n")
+            return @{
+                Code = $code; Output = $text
+                Lines = @($lines | Where-Object { $_ -and -not $_.StartsWith('VERBOSE: ') -and $_ -notmatch '^accessibility gate: ' })
+                Probe = @($lines | Where-Object { $_ -match '^VERBOSE: probe ' })
+            }
+        }
+    }
+
+    It 'measures Chrome, then each Firefox scheme and pointer, in the order a one-at-a-time run prints them' {
+        $units = @(Get-A11yBrowserUnit -Chrome $true -Firefox $true -Scheme @('light', 'dark') -Desktop $true -Phone $true)
+        @($units.Name) | Should -Be @('chrome', 'firefox light pointer', 'firefox light touch', 'firefox dark pointer', 'firefox dark touch')
+        @(Get-A11yBrowserUnit -Chrome $false -Firefox $true -Scheme @('dark') -Desktop $true -Phone $false).Name | Should -Be @('firefox dark pointer')
+        @(Get-A11yBrowserUnit -Chrome $true -Firefox $false -Scheme @('light') -Desktop $true -Phone $true) | Should -HaveCount 1
+    }
+
+    It 'replays units in order, adds their counts and drops Firefox from its first unit that could not start' {
+        $merged = Merge-A11yUnitOutput -Unit @(
+            Get-UnitOutputStandIn -Name 'chrome' -Browser 'chrome' -Code 1 -Lines @('FAIL a [1280px light]', '  contrast               low', 'VERBOSE: probe a [1280px light] elements=9', '2 page-view(s) measured across 1 page(s), 1 finding(s)')
+            Get-UnitOutputStandIn -Name 'firefox light pointer' -Browser 'firefox' -Code 0 -Lines @('ok   a [firefox 1280px light]', '1 page-view(s) measured across 1 page(s), 0 finding(s)')
+            Get-UnitOutputStandIn -Name 'firefox light touch' -Browser 'firefox' -Code 2 -Lines @('1 page(s), 0 measured in Firefox -- SKIPPED: browser launch/BiDi setup failed: no endpoint', "Firefox's own error output: x")
+            Get-UnitOutputStandIn -Name 'firefox dark pointer' -Browser 'firefox' -Code 0 -Lines @('ok   a [firefox 1280px dark]', '1 page-view(s) measured across 1 page(s), 0 finding(s)'))
+        @($merged.Lines) | Should -Be @('FAIL a [1280px light]', '  contrast               low', 'ok   a [firefox 1280px light]')
+        @($merged.Verbose) | Should -Be @('probe a [1280px light] elements=9')
+        $merged.Measured | Should -Be 3
+        $merged.Findings | Should -Be 1
+        $merged.FirefoxSkip | Should -BeExactly 'browser launch/BiDi setup failed: no endpoint'
+        $merged.FirefoxUnit.Name | Should -BeExactly 'firefox light touch'
+        $merged.Error | Should -BeNullOrEmpty
+    }
+
+    It 'ends the run with Chrome''s own lines when Chrome could not start' {
+        $merged = Merge-A11yUnitOutput -Unit @(
+            Get-UnitOutputStandIn -Name 'chrome' -Browser 'chrome' -Code 2 -Lines @('6 page(s), 0 measured -- SKIPPED: Chrome did not open a DevTools endpoint')
+            Get-UnitOutputStandIn -Name 'firefox light pointer' -Browser 'firefox' -Code 0 -Lines @('ok   a [firefox 1280px light]', '1 page-view(s) measured across 1 page(s), 0 finding(s)'))
+        @($merged.ChromeSetup) | Should -Be @('6 page(s), 0 measured -- SKIPPED: Chrome did not open a DevTools endpoint')
+        $merged.Lines | Should -HaveCount 0
+    }
+
+    It 'never reads a unit that ended without its summary as clean' {
+        $merged = Merge-A11yUnitOutput -Unit @(
+            Get-UnitOutputStandIn -Name 'chrome' -Browser 'chrome' -Code 0 -Lines @('ok   a [1280px light]', '1 page-view(s) measured across 1 page(s), 0 finding(s)')
+            Get-UnitOutputStandIn -Name 'firefox light pointer' -Browser 'firefox' -Code 139 -Lines @('ok   a [firefox 1280px light]'))
+        $merged.Error | Should -Match 'firefox light pointer browser ended with exit 139 and without its summary'
+    }
+
+    It 'prints the same lines, exit code and probe sizes with browsers side by side as one at a time' {
+        $alone = Invoke-SideBySideRun -Limit 1
+        if ($alone.Code -eq 2) { Set-ItResult -Skipped -Because "a browser is not available:`n$($alone.Output)"; return }
+        $together = Invoke-SideBySideRun -Limit 4
+        $together.Code | Should -Be $alone.Code -Because $together.Output
+        $together.Lines | Should -Be $alone.Lines
+        $alone.Probe.Count | Should -BeGreaterThan 0 -Because 'each measured view reports how many elements it probed'
+        $together.Probe | Should -Be $alone.Probe
     }
 }
 

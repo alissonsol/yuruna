@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 428bdced-5d24-48a9-b128-714be1d253d9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,6 +65,21 @@ Describe 'caching-proxy-service exposed-port set is single-sourced' {
         foreach ($rel in @('test/service/Start-StatusService.ps1', 'test/modules/Invoke-TestRunnerInnerLoop.ps1', 'test/modules/Test.RunnerInnerLoop.psm1', 'test/service/Start-CachingProxyServiceVM.ps1')) {
             $t = Get-Content -Raw -LiteralPath (Join-Path $script:repo $rel)
             Assert-True (-not ($t -match '@\(80,\s*3000,\s*9302,')) "the inline exposed-port set reappeared in $rel -- route it through Get-CachingProxyServiceExposedPort"
+        }
+    }
+
+    It 'every port-map gate checks the recorded cache VM name' {
+        # An unbound -VMName falls back to the standalone literal name, which
+        # names no VM on a host whose cache VM is named from its address; the
+        # gate would then decide that port forwarders are needed.
+        foreach ($rel in @('test/service/Start-StatusService.ps1', 'test/modules/Test.RunnerInnerLoop.psm1')) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $script:repo $rel), [ref]$null, [ref]$null)
+            $calls = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Test-CacheVMOnExternalNetwork' }, $true))
+            Assert-True ($calls.Count -gt 0) "no Test-CacheVMOnExternalNetwork call found in $rel"
+            foreach ($call in $calls) {
+                $bound = @($call.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'VMName' })
+                Assert-True ($bound.Count -eq 1) "Test-CacheVMOnExternalNetwork at ${rel}:$($call.Extent.StartLineNumber) must pass -VMName (Get-CachingProxyServiceVmName)"
+            }
         }
     }
 }

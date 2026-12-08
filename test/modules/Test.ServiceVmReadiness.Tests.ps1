@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a24e8a-bb70-4de1-b78f-9bbdd82d9ea7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -381,8 +381,9 @@ Describe 'A service that is merely powered on is not a service' {
     }
 
     It 'reports a running VM whose port is silent as NOT healthy' {
-        # Port 9 discard is closed on the loopback of every host this runs on, so
-        # the connect is refused rather than filtered -- a fast, definite no.
+        # The active lab can forward port 80 on loopback. Provide the probe
+        # result and check that the decision used the stash health endpoint.
+        Mock -ModuleName Test.ServiceVm Test-YurunaServiceVmPort { $false }
         Install-FakeVMDriver -State 'running' -Address '127.0.0.1'
         try {
             $r = @(Restore-YurunaServiceVM -Key 'stash' -ProbeRunning -Confirm:$false) | Select-Object -First 1
@@ -390,6 +391,9 @@ Describe 'A service that is merely powered on is not a service' {
             Assert-True (-not $r.Healthy) 'powered on with nothing answering is not a running service.'
             Assert-True ($r.Message -match '80') 'the message has to name the port that did not answer.'
             Assert-True ($FakeVm.IpCalls -ge 1) 'the port cannot be probed without resolving where to probe it.'
+            Should -Invoke -ModuleName Test.ServiceVm Test-YurunaServiceVmPort -Times 1 -Exactly -ParameterFilter {
+                $Address -eq '127.0.0.1' -and $Port -eq 80
+            }
         } finally { Uninstall-FakeVMDriver }
     }
 
@@ -457,8 +461,22 @@ Describe 'A service that is merely powered on is not a service' {
             'the one outcome record is derived from the verdict (a still-building guest is not advertised)'
         Assert-True ($assignments[0].Extent.EndOffset -lt $writes[0].Extent.StartOffset) 'readiness must precede the advertisement'
         Assert-True ($writes[0].Extent.Text -match '-Active \$startOutcome\.Advertise') 'the marker must carry the readiness decision'
-        Assert-True ($script:StashSource -match "if \(\`$runtimeDir -and \`$startOutcome.Advertise -and \`$verdict.Outcome -eq 'Ready'\)") `
+        $urlUpdates = @($ast.FindAll({ param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -eq 'Update-StashServiceMarkerAddress'
+                }, $true))
+        Assert-Equal -Expected 1 -Actual $urlUpdates.Count -Because 'the stash marker URL has one update path'
+        $guards = @(for ($child = $urlUpdates[0]; $child.Parent; $child = $child.Parent) {
+                if ($child.Parent -isnot [System.Management.Automation.Language.IfStatementAst]) { continue }
+                foreach ($clause in $child.Parent.Clauses) {
+                    if ([object]::ReferenceEquals($clause.Item2, $child)) { $clause.Item1.Extent.Text -replace '\s+', ' ' }
+                }
+            })
+        Assert-True ($guards -contains '$runtimeDir') 'the URL update requires an initialized runtime directory'
+        Assert-True ($guards -contains '$startOutcome.Advertise -and $verdict.Outcome -eq ''Ready''') `
             'only a daemon reachable from the host may publish a URL'
+        Assert-True ($urlUpdates[0].Extent.Text -match '-PreferredAddress\s+\$readyAddress\b') `
+            'the URL update must check the address from the readiness result'
     }
 }
 

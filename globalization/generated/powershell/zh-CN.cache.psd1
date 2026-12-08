@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 429e164d-036f-fa9b-34d3-582526361631
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,6 +22,14 @@
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = '将宿主机分配到池，并将池分配到测试序列'
     'cache.cache_size_kb' = '缓存大小（KB）'
     'cache.caching_proxy_service' = '缓存代理服务'
+    'cache.caching_proxy_service_value1' = @(
+        '缓存代理服务 - '
+        @{
+            'arg' = 'value1'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'cache.caching_proxy_statistics' = '缓存代理统计信息'
     'cache.canary' = '金丝雀探测'
     'cache.canary_latency_s' = '金丝雀探测延迟（s）'

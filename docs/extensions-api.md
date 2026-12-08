@@ -358,7 +358,7 @@ that owns the secret. A service that *does* hold the token verifies locally and
 makes no round trip.
 
 The Lab token is public on the LAN by construction -- the aggregator publishes
-it on its open `/metrics` as well as painting it on the dashboard tile. It is
+it to the dashboard's Prometheus, which paints it on the dashboard tile. It is
 a stop-a-stray-click gate, not a secret, and it is worth having precisely
 because it rotates: a code copied out of the lab stops working on its own.
 
@@ -1124,8 +1124,9 @@ address, not on the rebuild:
   the current one.
 
 Hosts themselves need neither: host-side consumers re-resolve the proxy on every
-run. Enrollment is separate -- a rebuilt proxy mints a new internal authentication key, so
-each host stays *onsite* until `Set-LabToken.ps1` re-enrolls it
+run. Enrollment is separate -- a rebuilt proxy keeps the internal authentication key
+its builder's vault holds; only a builder whose vault holds none mints a new one, and
+then each other host stays *onsite* until `Set-LabToken.ps1` re-enrolls it
 ([control-routes.md](control-routes.md#enabling-remote-control-on-a-host)).
 
 <a id="42fffc2c-001d"></a>
@@ -1216,6 +1217,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

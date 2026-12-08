@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42539052-a22b-452d-ad7f-0bbf053904ff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2120,7 +2120,8 @@ function Test-CacheVMOnExternalNetwork {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$VMName = 'yuruna-caching-proxy-service')
+    param([string]$VMName)
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
     # See https://yuruna.link/42e5cdfd-001d
     $state = Get-VirshDomState -VMName $VMName
     if (-not $state) { return $false }
@@ -2495,7 +2496,7 @@ function Get-CachingProxyServiceVmIp {
     # Prefer the recorded IP from Start-CachingProxyServiceVM.ps1 (matches macOS / Windows).
     $ip = (Read-CachingProxyServiceState).ipAddress
     if ($ip -and (Test-IpAddress $ip)) { return $ip }
-    return (Get-VMIp -VMName 'yuruna-caching-proxy-service')
+    return (Get-VMIp -VMName (Get-CachingProxyServiceVmName))
 }
 
 # --- REGION: Host configuration
@@ -2558,7 +2559,7 @@ function Remove-HostProxy {
     if (Test-Path -LiteralPath $backupPath) {
         Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
     }
-    Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_b1305c31540ab9a6')
+    Write-Verbose (Format-YurunaOperatorMessage -Key 'host.operator_b1305c31540ab9a6')
     return $true
 }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4233151b-e2c8-4ea3-ba1b-6cdcb3e630f4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -306,8 +306,17 @@ function New-YurunaConfigServerCertificate {
     if (-not $Force -and (Test-Path -LiteralPath $serverPfx)) {
         $existing = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
             [System.IO.File]::ReadAllBytes($serverPfx), '', $flags)
+        # Every CA carries the same subject, so only the signature shows which
+        # one issued a leaf: a server.pfx that outlived its ca.pfx would be
+        # served to guests that trust only the new CA.
+        $issuedHere = $false
         if ($existing.NotAfter.ToUniversalTime() -gt [DateTime]::UtcNow.AddDays(30) -and
-            $existing.NotBefore.ToUniversalTime() -le [DateTime]::UtcNow) { return $existing }
+            $existing.NotBefore.ToUniversalTime() -le [DateTime]::UtcNow) {
+            $caPublic = Get-YurunaConfigCaPublicCertificate
+            try { $issuedHere = Test-YurunaConfigClientCertificate -Certificate $existing -CaCertificate $caPublic }
+            finally { $caPublic.Dispose() }
+        }
+        if ($issuedHere) { return $existing }
         $existing.Dispose()
     }
     if (-not $PSCmdlet.ShouldProcess($serverPfx, (Format-YurunaOperatorMessage -Key 'runner.operator_9bdb15f7589987dd'))) {
@@ -442,6 +451,72 @@ function Test-YurunaConfigClientCertificate {
 
 <#
 .SYNOPSIS
+    $true when the config service on this machine's $Port is one a guest
+    seeded now accepts: it serves a leaf issued by this host's current Config
+    CA, accepts a client leaf from that CA, and answers GET /healthz.
+.DESCRIPTION
+    A guest trusts only the CA its seed carries, so a port that accepts a TCP
+    connection proves nothing: a config service left running from a removed
+    or replaced runtime tree keeps the port with a CA no new guest trusts.
+    This performs the guest's own handshake with a client leaf that is never
+    stored. Without ca.pfx no listener can prove anything, so the answer is
+    $false and no CA is minted. Never throws.
+#>
+function Test-YurunaConfigServiceIdentity {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][ValidateRange(1, 65535)][int]$Port,
+        [ValidateRange(100, 60000)][int]$TimeoutMilliseconds = 3000
+    )
+    $ca = $null; $caPublic = $null; $leaf = $null; $probe = $null; $tcp = $null; $ssl = $null
+    try {
+        if (-not (Test-Path -LiteralPath (Join-Path (Get-YurunaConfigCaDir) 'ca.pfx'))) { return $false }
+        $ca = Initialize-YurunaConfigCA -Confirm:$false
+        $caPublic = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($ca.RawData)
+        $san = [System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder]::new()
+        $san.AddDnsName('yuruna-config-probe')
+        $leaf = New-YurunaConfigLeaf -Subject 'CN=yuruna-config-probe' -EkuOid $script:OidClientAuth -San $san -Ca $ca
+        # Schannel cannot sign the handshake with the key CopyWithPrivateKey
+        # binds; a PKCS#12 round trip gives it one on every platform.
+        $probe = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
+            $leaf.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pkcs12), '',
+            [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable)
+        $tcp = [System.Net.Sockets.TcpClient]::new()
+        if (-not $tcp.ConnectAsync('127.0.0.1', $Port).Wait($TimeoutMilliseconds)) { return $false }
+        $tcp.ReceiveTimeout = $TimeoutMilliseconds
+        $tcp.SendTimeout = $TimeoutMilliseconds
+        $ssl = [System.Net.Security.SslStream]::new($tcp.GetStream(), $false)
+        $policy = [System.Security.Cryptography.X509Certificates.X509ChainPolicy]::new()
+        $policy.TrustMode = [System.Security.Cryptography.X509Certificates.X509ChainTrustMode]::CustomRootTrust
+        $policy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+        [void]$policy.CustomTrustStore.Add($caPublic)
+        $options = [System.Net.Security.SslClientAuthenticationOptions]::new()
+        $options.TargetHost = $script:ConfigServerSan
+        $options.EnabledSslProtocols = [System.Security.Authentication.SslProtocols]::Tls12 -bor [System.Security.Authentication.SslProtocols]::Tls13
+        $options.CertificateChainPolicy = $policy
+        $options.CertificateRevocationCheckMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+        $options.ClientCertificates = [System.Security.Cryptography.X509Certificates.X509CertificateCollection]::new()
+        [void]$options.ClientCertificates.Add($probe)
+        if (-not $ssl.AuthenticateAsClientAsync($options).Wait($TimeoutMilliseconds)) { return $false }
+        $request = [System.Text.Encoding]::ASCII.GetBytes("GET /healthz HTTP/1.1`r`nHost: $($script:ConfigServerSan)`r`nConnection: close`r`n`r`n")
+        $ssl.Write($request, 0, $request.Length)
+        $ssl.Flush()
+        $reader = [System.IO.StreamReader]::new($ssl, [System.Text.Encoding]::ASCII, $false, 1024, $true)
+        try { $status = $reader.ReadLine() } finally { $reader.Dispose() }
+        return ([string]$status).StartsWith('HTTP/1.1 200 ', [StringComparison]::Ordinal)
+    } catch {
+        Write-Verbose "Test-YurunaConfigServiceIdentity(:$Port): $($_.Exception.GetBaseException().Message)"
+        return $false
+    } finally {
+        foreach ($disposable in @($ssl, $tcp, $probe, $leaf, $caPublic, $ca)) {
+            if ($disposable) { $disposable.Dispose() }
+        }
+    }
+}
+
+<#
+.SYNOPSIS
     The config-service values a service seed carries: the port, and base64 of
     the PEM of this host's Config CA certificate and of a client leaf minted
     for the VM.
@@ -490,4 +565,5 @@ Export-ModuleMember -Function `
     New-YurunaConfigServerCertificate, `
     New-YurunaConfigClientCertificate, `
     Test-YurunaConfigClientCertificate, `
+    Test-YurunaConfigServiceIdentity, `
     ConvertTo-YurunaPem

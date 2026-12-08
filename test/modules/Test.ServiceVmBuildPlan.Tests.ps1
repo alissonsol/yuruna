@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42861ba7-21b4-45b8-96e4-6615fceded8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -605,15 +605,14 @@ Describe 'Invoke-YurunaServiceVmBuild bounds and relays the builder' {
         $builderPid = [int](Get-Content -LiteralPath $pidFile -Raw).Trim()
         Assert-True ($null -eq (Get-Process -Id $builderPid -ErrorAction SilentlyContinue)) 'the builder process is gone'
     }
-    It 'relays builder lines, keeps the degradation tokens out of them, and reports a built VM' {
+    It 'relays verbose builder lines, keeps the degradation tokens out of them, and reports a built VM' {
         $builder = New-StubBuilder "Write-Output 'first line'; Write-Output 'YURUNA_SEED_DEGRADED=aggregatorUrl'; Write-Output 'last line'; exit 0"
-        $all = @(Invoke-YurunaServiceVmBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -Confirm:$false 6>&1)
+        $all = @(Invoke-YurunaServiceVmBuild -BuilderPath $builder -HostType 'host.ubuntu.kvm' -VMName 'fixture-vm' -OperationContext @{} -Confirm:$false -Verbose 4>&1)
         $result = $all | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
-        $info = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] })
         Assert-True $result.Ok 'the build passed'
         Assert-StringEqual -Expected 'built' -Actual $result.Outcome
         Assert-StringEqual -Expected 'aggregatorUrl' -Actual ($result.Degraded -join ',')
-        $lines = @($info | ForEach-Object { [string]$_.MessageData })
+        $lines = @($all | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
         Assert-True ($lines -contains 'first line' -and $lines -contains 'last line') "the builder output is relayed: $($lines -join ' / ')"
         Assert-True (-not ($lines -match 'YURUNA_SEED_DEGRADED')) 'the token is not printed'
     }
@@ -626,6 +625,24 @@ Describe 'Invoke-YurunaServiceVmBuild bounds and relays the builder' {
 }
 
 Describe 'Invoke-YurunaServiceVmBuilderRun' {
+    It 'keeps routine output out of a default run and preserves child warnings without color' {
+        # A windowless Windows process can render warnings without escape
+        # sequences, so only its prefixed lines identify warnings.
+        $warning = if ($IsWindows) { 'download delayed' } else { "download delayed`nretrying with another mirror" }
+        $builder = New-StubBuilder ('Write-Output "routine builder detail"; Write-Warning "{0}"; exit 0' -f $warning)
+        $saved = Save-YurunaTestEnvironment -Name 'NO_COLOR', 'TERM'
+        try {
+            $env:NO_COLOR = '1'
+            $env:TERM = 'dumb'
+            $records = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 4>&1 6>&1)
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+        ($records | Where-Object { $_ -is [hashtable] }).Ok | Should -BeTrue
+        $warnings = @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+        $warnings.Count | Should -Be 1
+        ($warnings[0].Message -replace '\r\n', "`n") | Should -Be $warning
+        ($records -join "`n") | Should -Not -Match 'routine builder detail'
+    }
+
     It 'relays complete CRLF lines and split terminators without carriage returns or seed tokens' {
         $builder = New-StubBuilder 'exit 0'
         Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
@@ -635,22 +652,23 @@ Describe 'Invoke-YurunaServiceVmBuilderRun' {
             & $OutputHandler "diagnostic`r`n" 'stderr'
             [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
         }
-        $all = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 6>&1)
+        $all = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -Verbose 4>&1 6>&1)
         $result = $all | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
-        $lines = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        $lines = @($all | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
+        $errors = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
         Assert-True $result.Ok 'the builder succeeded'
         Assert-StringEqual -Expected 'aggregatorUrl' -Actual ($result.Degraded -join ',')
-        Assert-Equal -Expected 3 -Actual $lines.Count -Because 'each stream relays complete lines and consumes the seed token'
-        Assert-StringEqual -Expected "first line|last line|diagnostic" -Actual ($lines -join '|')
+        Assert-StringEqual -Expected 'first line|last line' -Actual ($lines -join '|')
+        Assert-StringEqual -Expected 'diagnostic' -Actual ($errors -join '|')
     }
 
     It 'passes each builder argument after -VMName to the child, a value holding a space included' {
         $builder = Join-Path $TestDrive ("builder-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
         [IO.File]::WriteAllText($builder, "param([string]`$VMName, [string]`$MacAddress, [int]`$MemoryMb, [string]`$SquidCacheMem, [switch]`$AllowPseudoLocale)`nWrite-Output ('BOUND:{0}|{1}|{2}|{3}|{4}' -f `$VMName, `$MacAddress, `$MemoryMb, `$SquidCacheMem, [bool]`$AllowPseudoLocale)`n")
-        $all = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -AllowPseudoLocale `
-                -BuilderArgument @('-MacAddress', '02:42:42:42:42:42', '-MemoryMb', '4096', '-SquidCacheMem', '2 GB') 6>&1)
+        $all = @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -AllowPseudoLocale -Verbose `
+                -BuilderArgument @('-MacAddress', '02:42:42:42:42:42', '-MemoryMb', '4096', '-SquidCacheMem', '2 GB') 4>&1)
         $result = $all | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
-        $lines = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        $lines = @($all | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
         Assert-True $result.Ok 'the run passed'
         Assert-StringEqual -Expected 'built' -Actual $result.Outcome
         Assert-True ($lines -contains 'BOUND:fixture-vm|02:42:42:42:42:42|4096|2 GB|True') "every argument bound by name: $($lines -join ' / ')"
@@ -661,6 +679,161 @@ Describe 'Invoke-YurunaServiceVmBuilderRun' {
         Assert-Equal -Expected $false -Actual $result.Ok
         Assert-StringEqual -Expected 'build-failed' -Actual $result.Outcome
         Assert-Equal -Expected 1 -Actual $result.ExitCode
+    }
+}
+
+Describe 'Invoke-YurunaServiceVmBuilderRun on a console' {
+    # A console that can rewrite a line in place, recorded instead of drawn.
+    BeforeAll {
+        $script:Console = [pscustomobject]@{ Supported = $true; Events = [Collections.Generic.List[string]]::new() }
+        $console = $script:Console
+        Set-Item -Path function:global:Test-YurunaProgressLineSupported -Value { $console.Supported }.GetNewClosure()
+        Set-Item -Path function:global:Write-YurunaWaitProgress -Value { param([string]$Message, [string]$Mode) $console.Events.Add("$Mode|$Message") }.GetNewClosure()
+        Set-Item -Path function:global:Close-YurunaWaitProgress -Value { $console.Events.Add('close') }.GetNewClosure()
+        # ESC is spelled out as \e: a failure message holding the raw byte
+        # breaks the suite's NUnit report.
+        function Split-BuilderRun {
+            param([object[]]$Record)
+            $escape = { process { ([string]$_).Replace([string][char]27, '\e') } }
+            [pscustomobject]@{
+                Result = $Record | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
+                Shown  = @($Record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { $_.MessageData } | & $escape)
+                Warned = @($Record | Where-Object { $_ -is [Management.Automation.WarningRecord] } | ForEach-Object { $_.Message } | & $escape)
+                Detail = @($Record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message } | & $escape)
+                Frames = @($script:Console.Events | Where-Object { $_ -like 'inplace|*' } | ForEach-Object { $_.Substring(8) } | & $escape)
+            }
+        }
+    }
+    BeforeEach {
+        $script:Console.Supported = $true
+        $script:Console.Events.Clear()
+    }
+    AfterAll {
+        Remove-Item -LiteralPath function:global:Test-YurunaProgressLineSupported, function:global:Write-YurunaWaitProgress, function:global:Close-YurunaWaitProgress -ErrorAction SilentlyContinue
+    }
+
+    It 'shows only the builder''s warnings and errors, under a transient line of the elapsed time and its latest step' {
+        $builder = New-StubBuilder 'exit 0'
+        # The warnings are the bytes a child pwsh writes: one color run from the
+        # prefix to a reset at the end of the warning's last line, and plain
+        # lines under NO_COLOR.
+        Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
+            param($OutputHandler)
+            & $OutputHandler "Downloading the base image`n" 'stdout'
+            & $OutputHandler "`e[33;1mWARNING: one line`e[0m`n" 'stdout'
+            & $OutputHandler "`e[33;1mWARNING: first of two`nsecond of two`e[0m`n" 'stdout'
+            & $OutputHandler "WARNING: without color`nYURUNA_SEED_DEGRADED=aggregatorUrl`n" 'stdout'
+            & $OutputHandler "Creating the VM`n" 'stdout'
+            & $OutputHandler "`e[31;1mWrite-Error: `e[31;1mdiagnostic`e[0m`n" 'stderr'
+            [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
+        }
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        Assert-True $run.Result.Ok 'the builder succeeded'
+        Assert-StringEqual -Expected 'aggregatorUrl' -Actual ($run.Result.Degraded -join ',')
+        Assert-StringEqual -Expected 'Write-Error: diagnostic' -Actual ($run.Shown -join '|') -Because 'the error stream is shown with the transport escapes removed'
+        Assert-StringEqual -Expected ('one line|first of two{0}second of two|without color' -f [Environment]::NewLine) -Actual ($run.Warned -join '|')
+        Assert-Equal -Expected 2 -Actual $run.Frames.Count
+        Assert-True ($run.Frames[0] -match "^\d\dm\d\ds  building 'fixture-vm' -- Downloading the base image$") "the first frame: $($run.Frames[0])"
+        Assert-True ($run.Frames[1] -match "^\d\dm\d\ds  building 'fixture-vm' -- Creating the VM$") "the second frame: $($run.Frames[1])"
+        Assert-StringEqual -Expected 'close' -Actual $script:Console.Events[-1] -Because 'the transient line is gone when the run ends'
+    }
+
+    It 'shows the newest 400 hidden lines, and how many came before them, when the build fails' {
+        $builder = New-StubBuilder 'exit 0'
+        Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
+            param($OutputHandler)
+            & $OutputHandler ((1..402 | ForEach-Object { "step $_" }) -join "`n") 'stdout'
+            [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 3 }
+        }
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        Assert-Equal -Expected 3 -Actual $run.Result.ExitCode
+        Assert-Equal -Expected 401 -Actual $run.Shown.Count
+        Assert-StringEqual -Expected "(2 earlier lines of $([IO.Path]::GetFileName($builder)) are not shown.)" -Actual $run.Shown[0]
+        Assert-StringEqual -Expected 'step 3|step 402' -Actual "$($run.Shown[1])|$($run.Shown[-1])"
+    }
+
+    It 'ends the replay of a failed build with the builder''s own error, where it happened' {
+        $builder = New-StubBuilder 'exit 0'
+        Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
+            param($OutputHandler)
+            & $OutputHandler "step 1`nstep 2`n" 'stdout'
+            & $OutputHandler "Write-Error: no address in 20 minutes`n" 'stderr'
+            [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 1 }
+        }
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        Assert-StringEqual -Expected 'Write-Error: no address in 20 minutes|step 1|step 2|Write-Error: no address in 20 minutes' -Actual ($run.Shown -join '|') `
+            -Because 'the error shows when it comes, and again after the narration that led to it'
+    }
+
+    It 'keeps the transient line''s clock moving while the builder is silent' {
+        $builder = New-StubBuilder 'exit 0'
+        Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
+            param($OutputHandler, $IdleHandler)
+            & $IdleHandler
+            & $OutputHandler "Waiting for an address`n" 'stdout'
+            & $IdleHandler
+            Start-Sleep -Milliseconds 1100
+            & $IdleHandler
+            [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
+        }
+        $run = Split-BuilderRun @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 3>&1 6>&1)
+        Assert-Equal -Expected 3 -Actual $run.Frames.Count -Because 'a silent slice redraws at most once a second'
+        Assert-True ($run.Frames[0] -match "^00m00s  building 'fixture-vm'$") "the first frame, before any line: $($run.Frames[0])"
+        Assert-True ($run.Frames[2] -match "^00m0[1-9]s  building 'fixture-vm' -- Waiting for an address$") "the redrawn frame: $($run.Frames[2])"
+    }
+
+    It 'retires the transient line when the build is stopped' {
+        $builder = New-StubBuilder 'exit 0'
+        Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
+            param($OutputHandler)
+            & $OutputHandler "Creating the VM`n" 'stdout'
+            throw 'stopped by the operator'
+        }
+        { Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' 6>$null } | Should -Throw '*stopped by the operator*'
+        Assert-StringEqual -Expected 'close' -Actual $script:Console.Events[-1]
+    }
+
+    It 'relays routine builder lines on Verbose <Case>' -ForEach @(
+        @{ Case = 'under -Verbose'; Via = 'parameter' }
+        @{ Case = 'when the calling script runs with -Verbose'; Via = 'caller' }
+        @{ Case = 'where the output cannot be rewritten in place'; Via = 'redirected' }
+    ) {
+        $builder = New-StubBuilder 'exit 0'
+        Mock -ModuleName Test.ServiceVm Invoke-BoundedNativeCommand {
+            param($OutputHandler)
+            & $OutputHandler "first line`nsecond line`n" 'stdout'
+            [pscustomobject]@{ Started = $true; TimedOut = $false; ExitCode = 0 }
+        }
+        $script:Console.Supported = $Via -ne 'redirected'
+        $record = switch ($Via) {
+            'caller' { @(& { $VerbosePreference = 'Continue'; Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' } 4>&1 6>&1) }
+            default { @(Invoke-YurunaServiceVmBuilderRun -BuilderPath $builder -VMName 'fixture-vm' -Verbose 4>&1 6>&1) }
+        }
+        $run = Split-BuilderRun $record
+        Assert-StringEqual -Expected 'first line|second line' -Actual ($run.Detail -join '|')
+        Assert-Equal -Expected 0 -Actual $run.Shown.Count
+        Assert-Equal -Expected 0 -Actual $run.Frames.Count
+    }
+}
+
+Describe 'Invoke-YurunaServiceVmFailureDiagnostic' {
+    BeforeAll {
+        Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.Ssh.psm1') -Global -DisableNameChecking
+    }
+    It 'shows where the console was captured and how to reach the guest when SSH cannot' {
+        # The builder's own console and login lines are hidden on a console, so
+        # a failed start names them itself.
+        Mock -ModuleName Test.ServiceVm Initialize-YurunaLogDir { $TestDrive }
+        Mock -ModuleName Test.ServiceVm Invoke-GuestSsh { throw 'ssh: connect to host: Connection refused' }
+        Mock -ModuleName Test.ServiceVm Format-GuestSshDiagnosticHint { "ssh $User@$VMName $Command" }
+        Set-Item -Path function:global:Get-VMScreenshot -Value { param($VMName, $OutFile) [IO.File]::WriteAllText($OutFile, "frame for $VMName"); $true }
+        try {
+            $shown = @(Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName 'fixture-vm' 6>&1 |
+                ForEach-Object { "$($_.MessageData)" })
+        } finally { Remove-Item -LiteralPath function:global:Get-VMScreenshot -ErrorAction SilentlyContinue }
+        $shown | Should -Contain "Guest console captured: $(Join-Path $TestDrive 'stash-service-console_fixture-vm.png')"
+        $shown | Should -Contain 'ssh stash-admin@fixture-vm sudo tail -n 120 /var/log/cloud-init-output.log'
     }
 }
 

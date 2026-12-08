@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b7c9e1-5a4d-4f83-9c26-7d1e08a35b44
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -128,7 +128,7 @@ Describe 'Set-MacUtmctlLink' {
         $body = Get-MacFunctionText -Name 'Set-MacUtmctlLink'
         Assert-Match 'Invoke-MacPrivilegedSetting' $body `
             'the link needs root; going through the shared helper is what keeps it a warn-with-the-command instead of a password prompt nobody can answer'
-        Assert-Match 'Test-MacSudoAvailable' $body `
+        Assert-Match 'Request-MacSudo' $body `
             'a host that cannot elevate has to be told the command, not left waiting on a prompt'
     }
 
@@ -139,7 +139,7 @@ Describe 'Set-MacUtmctlLink' {
         $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Set-MacUtmctlLink'
         Assert-True ($fn.Body.ParamBlock.Parameters.Name.VariablePath.UserPath -contains 'Deadline') 'the repair takes a deadline'
         Assert-Match 'Get-YurunaDeadlineBoundedSeconds' $fn.Extent.Text 'and derives each cap from it'
-        $calls = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -in @('Test-MacSudoAvailable', 'Invoke-MacPrivilegedSetting') }, $true))
+        $calls = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -in @('Request-MacSudo', 'Invoke-MacPrivilegedSetting') }, $true))
         Assert-True ($calls.Count -ge 3) 'the probe and both writes are found'
         foreach ($call in $calls) { Assert-Match '-TimeoutSeconds\s+\$\w+' $call.Extent.Text "capped: $($call.Extent.Text)" }
         Assert-Match 'runner\.mac_utmctl_link_deadline' $fn.Extent.Text 'an exhausted deadline names the manual command'
@@ -214,8 +214,7 @@ Describe 'the host-settings sweep' {
     }
 
     It 'declares the link write among the reasons it asks for sudo' {
-        $body = Get-MacFunctionText -Name 'Set-MacHostConditionSet'
-        Assert-Match 'utmctl' ([regex]::Match($body, '(?s)Initialize-SudoCache -Reasons @\((.*?)\)\)').Groups[1].Value) `
+        Assert-Match 'utmctl' ((& (Get-Module Test.HostCondition.Mac) { Get-MacHostSettingSudoReason }) -join "`n") `
             'the operator consents to a sudo prompt on the strength of the listed reasons; a write not listed there is one they did not agree to'
     }
 }
@@ -279,5 +278,95 @@ Describe 'the macOS bootstrap installer' {
             Where-Object { $_ -match '^\s*brew\s+(install|upgrade|reinstall)\b' -and $_ -match '\|\s*grep' })
         Assert-Equal 0 $offending.Count `
             "brew's exit status is being read through a grep filter: $($offending -join ' / ')"
+    }
+}
+
+Describe 'the settings pass asks for sudo only when a setting needs it' {
+    BeforeAll {
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Request-MacSudo'
+        if (-not $fn) { throw 'Test.HostCondition.Mac.psm1 no longer defines Request-MacSudo.' }
+        $script:RequestText = $fn.Extent.Text
+
+        # Runs Request-MacSudo twice against a probe that answers from a list,
+        # and returns each answer, how many times it asked and how many times
+        # it showed its reasons without asking.
+        function Invoke-Request {
+            param([bool[]]$Probe, [string[]]$Reason, [bool]$Asked = $false, [switch]$NoAsk)
+            $script:ProbeAnswers = [System.Collections.Generic.Queue[bool]]::new([bool[]]$Probe)
+            $script:AskCount = 0
+            $script:NoticeCount = 0
+            $script:MacSudoAskReason = $Reason
+            $script:MacSudoAsked = $Asked
+            $noAskText = if ($NoAsk) { ' -NoAsk' } else { '' }
+            $fixture = @(
+                'function Test-MacSudoAvailable { param($TimeoutSeconds) if ($script:ProbeAnswers.Count) { $script:ProbeAnswers.Dequeue() } else { $false } }'
+                'function Initialize-SudoCache { param([string[]]$Reasons) $script:AskCount++; $script:AskedWith = $Reasons.Count; $true }'
+                'function Write-MacSudoNotice { param([string[]]$Reasons, [switch]$Prompting) $script:NoticeCount++ }'
+                $script:RequestText
+                "[pscustomobject]@{ First = (Request-MacSudo$noAskText); Second = (Request-MacSudo$noAskText); Asks = `$script:AskCount; Notices = `$script:NoticeCount }"
+            ) -join "`n"
+            return & ([scriptblock]::Create($fixture))
+        }
+    }
+
+    It 'asks nothing when the credential is already there, and names its writes once' {
+        $r = Invoke-Request -Probe @($true, $true) -Reason @('pmset')
+        Assert-True $r.First
+        Assert-Equal 0 $r.Asks
+        Assert-Equal 1 $r.Notices 'a held credential is announced once, before the first write'
+    }
+
+    It 'does not announce again what this process already asked for' {
+        $r = Invoke-Request -Probe @($true, $true) -Reason @('pmset') -Asked $true
+        Assert-Equal 0 $r.Notices
+    }
+
+    It 'uses only a held credential for an advisory write' {
+        $r = Invoke-Request -Probe @($false, $false) -Reason @('pmset') -NoAsk
+        Assert-False $r.First
+        Assert-Equal 0 $r.Asks 'the clock sync never asks'
+    }
+
+    It 'asks once, with the pass''s reasons, when the first setting needs root' {
+        $r = Invoke-Request -Probe @($false, $true, $true) -Reason @('pmset', 'defaults')
+        Assert-True $r.First 'the credential obtained answers the block that asked'
+        Assert-True $r.Second
+        Assert-Equal 1 $r.Asks
+        Assert-Equal 2 $script:AskedWith
+        Assert-Equal 0 $r.Notices 'the prompt already showed the reasons'
+    }
+
+    It 'does not ask again after a refused prompt' {
+        $r = Invoke-Request -Probe @($false, $false, $false) -Reason @('pmset')
+        Assert-False $r.First
+        Assert-False $r.Second
+        Assert-Equal 1 $r.Asks 'the operator is asked once per pass'
+    }
+
+    It 'never asks when the pass set no reasons' {
+        $r = Invoke-Request -Probe @($false, $false) -Reason $null
+        Assert-False $r.First
+        Assert-Equal 0 $r.Asks 'a -NoGuiDisruption pass, or a caller outside the pass, reports instead'
+    }
+
+    It 'sets the reasons only outside -NoGuiDisruption, and clears them after the last block that may ask' {
+        $fn = Get-YurunaTestFunctionAst -Path $script:MacModulePath -Name 'Set-MacHostConditionSet'
+        $sets = @($fn.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$script:MacSudoAskReason' -and $n.Right.Extent.Text -ne '$null' }, $true))
+        Assert-Equal 1 $sets.Count 'the pass sets its reasons in one place'
+        $gate = $sets[0].Parent
+        while ($gate -and $gate -isnot [Management.Automation.Language.IfStatementAst]) { $gate = $gate.Parent }
+        Assert-True ($null -ne $gate -and $gate.Clauses.Count -eq 1 -and $gate.Clauses[0].Item1.Extent.Text -eq '-not $NoGuiDisruption') 'the reasons are set only without -NoGuiDisruption'
+        Assert-Match 'Get-MacHostSettingSudoReason' $sets[0].Extent.Text 'from the one list the sudoers entry prompt shows too'
+        $body = Get-MacFunctionText -Name 'Set-MacHostConditionSet'
+        $reset = $body.IndexOf('$script:MacSudoAskReason = $null', [StringComparison]::Ordinal)
+        $set = $body.IndexOf('$script:MacSudoAskReason = Get-MacHostSettingSudoReason', [StringComparison]::Ordinal)
+        $clock = $body.IndexOf('$clock = Sync-MacHostClock', [StringComparison]::Ordinal)
+        Assert-Match '(?s)if \(Request-MacSudo -NoAsk\) \{\s*\$clock = Sync-MacHostClock' $body 'the clock sync runs only on a held credential'
+        $reasons = @(& (Get-Module Test.HostCondition.Mac) { Get-MacHostSettingSudoReason })
+        Assert-True (@($reasons | Where-Object { $_ -match 'systemsetup' }).Count -eq 1) 'the clock sync is named among the reasons, since it runs on the credential the pass holds'
+        $cleared = $body.LastIndexOf('$script:MacSudoAskReason = $null', [StringComparison]::Ordinal)
+        Assert-True ($reset -ge 0 -and $reset -lt $set) 'each pass starts with no reasons'
+        Assert-True ($cleared -gt $clock) 'the reasons are cleared once the clock has synced'
+        Assert-True ($body.LastIndexOf('Request-MacSudo', [StringComparison]::Ordinal) -lt $cleared) 'every Request-MacSudo in the pass comes before the reasons are cleared'
     }
 }

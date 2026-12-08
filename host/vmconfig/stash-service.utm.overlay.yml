@@ -5,4 +5,7 @@
 # Anchor sections in base-file order. An empty section emits nothing at that anchor.
 # See https://yuruna.link/42e220c4-0006
 # === YURUNA_OVERLAY_HOST_AGENT_PKG ===
+  - qemu-guest-agent
 # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
+  - systemctl enable qemu-guest-agent.service || true
+  - systemctl start qemu-guest-agent.service || true

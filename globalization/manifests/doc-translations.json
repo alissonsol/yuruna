@@ -13,7 +13,7 @@
       "source": "docs/extensions-api.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/extensions-api.md",
-      "sourceHash": "512a216458ade413aee42ddf2da4d57dbfa77b9e27d1ec1bcf00f0fb4072bf89",
+      "sourceHash": "e8bd93b4635aeeed30ca5a8ae9e862949efd2182d735dc4187686f55b5eba2dc",
       "origin": "machine"
     },
     {
@@ -21,7 +21,7 @@
       "source": "docs/failure-schema.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/failure-schema.md",
-      "sourceHash": "a12f66e00d4179227dd0790ce06b40de87a8be96a82c28bc215a71bb022080c7",
+      "sourceHash": "9673f85a85b1ef0ebd163d4ac02389646d620d4dc371f0769273cf1b8d5d1322",
       "origin": "machine"
     },
     {
@@ -29,7 +29,7 @@
       "source": "docs/framework-implementation-notes.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/framework-implementation-notes.md",
-      "sourceHash": "dc6e3b6aa0709ef4817f38525394c0af56ffd539acc3c0cad1452b7120d8d7cc",
+      "sourceHash": "453fa95b7139fd70ee649b7907a4c5dffc1900d6b3db2cdb6e9e532be3fb8545",
       "origin": "machine"
     },
     {
@@ -37,14 +37,15 @@
       "source": "docs/host-implementation-notes.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/host-implementation-notes.md",
-      "sourceHash": "e9aacbf94b2530fafb07cb09877cfaea1e69d0fb0ada80d8ec3d9bb4a060c5e7"
+      "sourceHash": "65616ea90b5d16a018b122e90db2222128ddd44c3e97848935075519d450d92c",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/install.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/install.md",
-      "sourceHash": "cde297a7fda6854e0e8f0344ec2ccd3dfb768dba8bce11d3fa99ac09a86f5721",
+      "sourceHash": "31293e523bfbd93f4a516618ce517cc3a1abc5a5576cb05b7382d37e43e55241",
       "origin": "machine"
     },
     {
@@ -59,21 +60,23 @@
       "source": "docs/lab-operator.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/lab-operator.md",
-      "sourceHash": "8f129d7e2ab9724bece7a43d45e7b0a46a33bbe20d6c53b24b39834dbba4aebf"
+      "sourceHash": "5fa7537d31807f57143d3d966d82027553f7e1107c5994ecef4422efb11e998a",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/operator.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/operator.md",
-      "sourceHash": "dc57f475e1536f481dbfbe789acc683d8a38e81719957e859676ed8b8ce532f6"
+      "sourceHash": "d7844472653be8ec3460362ce6423da8d72b4f9dec67d12b2f91dcfeadd2918c",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",
       "source": "docs/pool-admin.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/pool-admin.md",
-      "sourceHash": "943c542722aab184c7572edf0a2e7746a5e9443c2c4a59e9a44af313d5402dbb",
+      "sourceHash": "790e24d1c6d709c536d90e3dd3cb948970654a3281b6fb60172428fc0e2aa1f3",
       "origin": "machine"
     },
     {
@@ -89,7 +92,7 @@
       "source": "docs/test-harness.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/test-harness.md",
-      "sourceHash": "1d4e35e8baadbdf0a8d431a87c02d6b9103f969af977f534b12c3404adb003de",
+      "sourceHash": "ea808bcad0fb2e0c238d69928c7e8ee193787cf937109d49b39a0e856ef7a70b",
       "origin": "machine"
     },
     {
@@ -97,7 +100,7 @@
       "source": "docs/vmconfig.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/vmconfig.md",
-      "sourceHash": "7c501e3bef0998d9cb9356519f66274cb818dc57c0af0c95da3b6460263c69f6",
+      "sourceHash": "6193912a536ed21322058022557a6caa8c7241d6f512a52e3e900ef8e31946f5",
       "origin": "machine"
     },
     {
@@ -113,7 +116,8 @@
       "source": "install/README.md",
       "locale": "pt-BR",
       "translated": "docs/pt-BR/install/README.md",
-      "sourceHash": "1be5c76321274233ff3c38530521ccb22ca14ea8f3d466f65ad2fde858ba612e"
+      "sourceHash": "acd73f18203dab73c711ce9be93b912222eb4c5022574cb7ae55ec31f7b9f262",
+      "origin": "machine"
     },
     {
       "repo": "yuruna",

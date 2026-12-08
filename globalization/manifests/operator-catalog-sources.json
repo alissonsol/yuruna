@@ -5848,6 +5848,15 @@
     },
     {
       "path": "host/macos.utm/guest.caching-proxy-service/New-VM.ps1",
+      "line": 296,
+      "sink": "Write-Warning",
+      "key": "host.proxy_builder_key_store_failed",
+      "arguments": [
+        "message"
+      ]
+    },
+    {
+      "path": "host/macos.utm/guest.caching-proxy-service/New-VM.ps1",
       "line": 300,
       "sink": "Write-Warning",
       "key": "host.operator_2098089a9d722ad9",
@@ -11270,6 +11279,15 @@
     },
     {
       "path": "host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1",
+      "line": 351,
+      "sink": "Write-Warning",
+      "key": "host.proxy_builder_key_store_failed",
+      "arguments": [
+        "message"
+      ]
+    },
+    {
+      "path": "host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1",
       "line": 358,
       "sink": "Write-Warning",
       "key": "host.operator_d4180c81874e5196",
@@ -14947,6 +14965,15 @@
       "arguments": [
         "keyChanged",
         "verified"
+      ]
+    },
+    {
+      "path": "host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1",
+      "line": 300,
+      "sink": "Write-Warning",
+      "key": "host.proxy_builder_key_store_failed",
+      "arguments": [
+        "message"
       ]
     },
     {
@@ -21657,6 +21684,13 @@
       "arguments": [
         "cacheHost"
       ]
+    },
+    {
+      "path": "test/modules/Test.CachingProxyService.psm1",
+      "line": 2470,
+      "sink": "Write-Warning",
+      "key": "runner.proxy_ca_enrollment_builder_key_refused",
+      "arguments": []
     },
     {
       "path": "test/modules/Test.CachingProxyServiceLock.psm1",
@@ -29988,7 +30022,8 @@
       "key": "exceptions.runner_d3b174912efd30ac",
       "arguments": [
         "path",
-        "lASTEXITCODE"
+        "lASTEXITCODE",
+        "detail"
       ]
     },
     {
@@ -29998,7 +30033,8 @@
       "key": "exceptions.runner_a4fb11bebe1b1114",
       "arguments": [
         "path",
-        "lASTEXITCODE"
+        "lASTEXITCODE",
+        "detail"
       ]
     },
     {
@@ -30046,6 +30082,27 @@
       "key": "runner.operator_9c27a25b6843707d",
       "arguments": [
         "error"
+      ]
+    },
+    {
+      "path": "test/modules/Test.PoolAdmin.psm1",
+      "line": 607,
+      "sink": "throw",
+      "key": "runner.pool_configuration_store_step_failed",
+      "arguments": [
+        "path",
+        "step",
+        "exitCode",
+        "detail"
+      ]
+    },
+    {
+      "path": "test/modules/Test.PoolAdmin.psm1",
+      "line": 665,
+      "sink": "throw",
+      "key": "runner.pool_configuration_store_git_timed_out",
+      "arguments": [
+        "seconds"
       ]
     },
     {
@@ -31343,6 +31400,16 @@
     },
     {
       "path": "test/modules/Test.PortOwner.psm1",
+      "line": 143,
+      "sink": "recovery guidance",
+      "key": "runner.port_netsh_queue_unrecognized",
+      "arguments": [
+        "command",
+        "port"
+      ]
+    },
+    {
+      "path": "test/modules/Test.PortOwner.psm1",
       "line": 458,
       "sink": "operator-warning",
       "key": "runner.operator_f3b7e0780dfb74b3",
@@ -31531,6 +31598,15 @@
       "sink": "recovery guidance",
       "key": "remediation.operator_88121b1e52c84006",
       "arguments": []
+    },
+    {
+      "path": "test/modules/Test.PortOwner.psm1",
+      "line": 802,
+      "sink": "recovery guidance",
+      "key": "runner.port_netsh_label_unreadable",
+      "arguments": [
+        "command"
+      ]
     },
     {
       "path": "test/modules/Test.PortOwner.psm1",
@@ -40184,6 +40260,16 @@
       "arguments": [
         "poolId",
         "configuredState"
+      ]
+    },
+    {
+      "path": "test/pool/New-Pool.ps1",
+      "line": 106,
+      "sink": "Write-Error",
+      "key": "runner.pool_configuration_store_unusable",
+      "arguments": [
+        "configurationGitUrl",
+        "reason"
       ]
     },
     {

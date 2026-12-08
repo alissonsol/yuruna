@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42801635-2de0-4574-8b48-dbac5d2347c2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,16 +18,21 @@
 
 <#
 .SYNOPSIS
-    Guided setup: take a machine with the repo on disk to a working Standalone
-    host or a working Lab.
+    Guided setup for a pool worker, standalone host, or lab beacon.
 .DESCRIPTION
     Runs AFTER the OS bootstrapper (install/ubuntu.kvm.sh, install/macos.utm.sh,
     install/windows.hyper-v.ps1) has installed packages and cloned the repo.
     This script installs nothing and clones nothing: it asks what it cannot
     infer, then orchestrates the scripts that already do each job.
 
-    Two modes:
+    Three modes:
 
+      Pool worker      joins an existing Syzygy lab from its caching proxy URL.
+                       Discovers the remote services, enrolls the host, and adds
+                       it to the lab's Syzygy pool if it has no membership, or
+                       to an older lab's 'default' pool. With neither, the host
+                       stays unassigned and setup warns. Existing local service
+                       VMs and shares require consent to retire.
       Standalone host  one machine that runs tests by itself. Storage defaults
                        to this machine. Brings up only the caching proxy (its
                        smaller profile) and the stash service; further service
@@ -36,9 +41,9 @@
                        the run with their config key.
       Lab              a beacon that other machines join: shared storage, the
                        caching proxy, the stash, download-agent and
-                       pool-control services, and a 'default' pool.
+                       pool-control services, and the Syzygy's own pool.
 
-    ORDERING. Storage comes BEFORE the service VMs, in both modes. The stash
+    ORDERING. Storage comes BEFORE the service VMs on standalone hosts and lab beacons. The stash
     service exits 1 without configured storage, and the caching proxy bakes
     storage into its guest seed at build time -- so a proxy built first is a
     proxy that has to be rebuilt.
@@ -75,7 +80,7 @@
     next machine can be set up with it. Schema:
 
         setup:
-          type: standalone          # or: lab
+          type: standalone          # standalone | lab | worker
           runTests: true            # configure this machine's host settings
           projectUrl: ''            # '' keeps whatever test.config.yml has;
                                     # omit the key to take the script's default
@@ -84,19 +89,26 @@
           localRoot: '/srv'         # kind: local -- REQUIRED unattended, see below
           networkPath: '//ypool-nas/work/yuruna.pool'
           networkUser: 'yuruna-pool'
-          stashNetworkPath: '//ystash-nas/work/yuruna.stash'
-          stashNetworkUser: 'yuruna-stash'
+          stashStorageNetworkPath: '//ystash-nas/work/yuruna.stash'
+          stashStorageNetworkUser: 'yuruna-stash'
           onFailure: stop           # stop | local -- see below
         lab:
           name: workshop
 
-    There is no lab.createDefaultPool key. A lab beacon always ends with a
-    'default' pool: the run inspects the pool storage it just configured and
-    creates the pool in that configuration store when it carries none, leaving an
-    existing pool of that name untouched. A lab without a pool is a lab nothing
-    can enroll into, so declining it only ever produced a beacon that looked
-    finished. The key is warned about and ignored if an older answer file
-    still carries it.
+    A worker answer file uses setup.type: worker with syzygy.address set to the
+    caching proxy landing URL. It can set syzygy.retireLocalServices: true to
+    authorize retiring this machine's local service VMs and SMB shares. The
+    worker discovers its storage settings from the lab and uses no storage answers.
+
+    There is no lab.createDefaultPool key. A lab beacon always ends with its
+    Syzygy's own pool, named syzygy-<host type>-<suffix> (as in
+    syzygy-macos-159, with the suffix the service VM names carry): the run
+    inspects the pool storage it just configured and creates the pool in that
+    configuration store when it carries none, leaving an existing pool of that
+    name untouched. A 'default' pool from an older lab stays as it is. A lab
+    without a pool is a lab nothing can enroll into, so declining it only ever
+    produced a beacon that looked finished. The key is warned about and
+    ignored if an older answer file still carries it.
 
     setup.projectUrl is never prompted for. A run with no answer file entry uses
     the $DefaultProjectUrl set at the top of the script, so an operator who does
@@ -934,52 +946,111 @@ function Invoke-SetupStep {
 function Get-FreeSpaceGb {
 <#
 .SYNOPSIS
-    Free space in GB on the volume holding $Path, rounded to one decimal.
-    $null when no mounted volume matches or the figure cannot be read.
-.DESCRIPTION
-    [System.IO.DriveInfo] rather than a drive-letter split. A POSIX path has no
-    qualifier to take off the front, so a Split-Path -Qualifier approach throws
-    on its first statement on macOS and Linux and the headroom warning silently
-    never runs there -- which is where it is needed most, because a short volume
-    otherwise surfaces much later as a failure deep inside a VM build.
-
-    GetDrives() enumerates mounted volumes on all three platforms. The volume
-    holding a path is the one whose mount point is the LONGEST matching prefix:
-    macOS mounts both '/' and '/System/Volumes/Data', and the shorter match would
-    report a different volume's free space than the one about to be written to.
-
-    Per-drive faults are skipped rather than fatal: an enumerated volume can
-    refuse AvailableFreeSpace (disconnected network mount, permission-gated
-    autofs entry) and the rest of the list is still worth reading.
+    Free space in GB on the selected mount, or null if it cannot be read.
 #>
-    param([Parameter(Mandatory)][string]$Path)
+    param([Parameter(Mandatory)][string]$MountPoint)
     try {
-        $sep        = [IO.Path]::DirectorySeparatorChar
-        $comparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
-        $full       = [System.IO.Path]::GetFullPath($Path)
-        $fullCmp    = if ($full.EndsWith($sep)) { $full } else { $full + $sep }
-        $bestRoot   = ''
-        $bestFree   = $null
-        foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
-            try {
-                if (-not $drive.IsReady) { continue }
-                $root    = $drive.RootDirectory.FullName
-                # Compared with the separator appended on both sides so '/Users'
-                # matches '/Users/someone' but not '/UsersOther', and a path that
-                # IS the mount point still matches.
-                $rootCmp = if ($root.EndsWith($sep)) { $root } else { $root + $sep }
-                if (-not $fullCmp.StartsWith($rootCmp, $comparison)) { continue }
-                if ($rootCmp.Length -ge $bestRoot.Length) {
-                    $bestRoot = $rootCmp
-                    $bestFree = $drive.AvailableFreeSpace
-                }
-            } catch { continue }
-        }
-        if ($null -eq $bestFree) { return $null }
-        return [Math]::Round($bestFree / 1GB, 1)
+        $drive = [System.IO.DriveInfo]::new($MountPoint)
+        if ($drive.IsReady) { return $drive.AvailableFreeSpace / 1GB }
     } catch {
         Write-SetupVerbose "disk headroom check: $($_.Exception.Message)"
-        return $null
+    }
+    return $null
+}
+
+function Get-SetupBaseImagePath {
+<#
+.SYNOPSIS
+    Resolve the final base image paths for the guests this host will use.
+#>
+    param([switch]$IncludeServices, [switch]$IncludeTestGuests)
+
+    if ($IncludeTestGuests) {
+        try {
+            Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
+            $configSource = if (Test-Path -LiteralPath $ConfigPath) { $ConfigPath } else { Join-Path $TestRoot 'test.config.yml.template' }
+            $config = Read-TestConfig -Path $configSource
+            if ($config.guestSequence) {
+                Import-SetupModule (Join-Path $TestRoot 'modules/Test.HostBootstrap.psm1')
+                [void](Initialize-YurunaHost -RepoRoot $RepoRoot -HostType $HostType)
+                foreach ($guest in (Get-GuestList -Config $config | Select-Object -Unique)) { Get-ImagePath -GuestKey $guest }
+            }
+        } catch { Write-SetupVerbose "test guest image paths: $($_.Exception.Message)" }
+    }
+    if ($IncludeServices) {
+        try {
+            Import-SetupModule (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1')
+            # All service VMs use one shared base image.
+            (Get-UbuntuExtensionImageInfo -HostType $HostFolderName).BaseImageFile
+        } catch { Write-SetupVerbose "service guest image path: $($_.Exception.Message)" }
+    }
+}
+
+function Get-SetupCachedImageSize {
+<#
+.SYNOPSIS
+    Count allocated bytes in reusable base images on the measured volume.
+#>
+    param([string[]]$ImagePath, [Parameter(Mandatory)][string]$MountPoint)
+
+    $comparer = if ($IsWindows) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }
+    $seen = [System.Collections.Generic.HashSet[string]]::new($comparer)
+    $total = 0L
+    foreach ($path in $ImagePath) {
+        if (-not $path) { continue }
+        try {
+            $canonical = Resolve-YurunaCanonicalPath -Path $path
+            if (-not $canonical.Resolved -or -not $seen.Add($canonical.Path)) { continue }
+            $file = Get-Item -LiteralPath $canonical.Path -Force -ErrorAction SilentlyContinue
+            if ($file -isnot [System.IO.FileInfo] -or $file.Length -le 0) { continue }
+            $volume = Get-YurunaPathDriveInfo -Path $canonical.Path
+            if (-not $volume.Resolved -or -not $comparer.Equals($volume.MountPoint, $MountPoint)) { continue }
+
+            # Base image files can themselves be sparse. Credit physical bytes
+            # and count Unix hard links only once.
+            if ($IsWindows) {
+                if ($file.Attributes -band ([IO.FileAttributes]::SparseFile -bor [IO.FileAttributes]::Compressed)) { continue }
+                $total += $file.Length
+            } else {
+                $stat = $file.UnixStat
+                if ($null -ne $stat -and $seen.Add("$($stat.DeviceId):$($stat.Inode)")) {
+                    $total += [Math]::Min($file.Length, [long]$stat.NumberOfBlocks * 512)
+                }
+            }
+        } catch { Write-SetupVerbose "cached base image '$path': $($_.Exception.Message)" }
+    }
+    return $total
+}
+
+function Write-SetupDiskHeadroom {
+<#
+.SYNOPSIS
+    Compare available space with the fresh-image estimate after crediting cached images.
+#>
+    param([Parameter(Mandatory)][string]$Path, [switch]$IncludeServices, [switch]$IncludeTestGuests)
+
+    $volume = Get-YurunaPathDriveInfo -Path $Path
+    $freeGb = if ($volume.Resolved) { Get-FreeSpaceGb -MountPoint $volume.MountPoint }
+    if ($null -eq $freeGb) {
+        Write-SetupVerbose "disk headroom check: free space for '$Path' could not be measured."
+        return
+    }
+    $freshImageEstimateGb = 40
+    if ($freeGb -ge $freshImageEstimateGb) { return }
+
+    $paths = @(Get-SetupBaseImagePath -IncludeServices:$IncludeServices -IncludeTestGuests:$IncludeTestGuests)
+    $cachedGb = (Get-SetupCachedImageSize -ImagePath $paths -MountPoint $volume.MountPoint) / 1GB
+    $remainingGb = [Math]::Max(0, $freshImageEstimateGb - $cachedGb)
+    if ($cachedGb -gt 0) {
+        Write-SetupDetail ('Disk headroom on {0}: {1:0.0} GB free, {2:0.0} GB estimated still needed after counting {3:0.0} GB of cached VM images.' -f `
+            $volume.MountPoint, $freeGb, $remainingGb, $cachedGb)
+    }
+    if ($freeGb -ge $remainingGb) { return }
+    if ($cachedGb -gt 0) {
+        Write-SetupWarning ('Only {0:0.0} GB free on the volume holding {1}. VM images need roughly {2:0.0} GB more after counting {3:0.0} GB cached. Continuing.' -f `
+            $freeGb, $Path, $remainingGb, $cachedGb)
+    } else {
+        Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.operator_d4ecc627a9a631cd' -Arguments @{ freeGb = "$([Math]::Round($freeGb, 1))"; home = $Path })
     }
 }
 
@@ -1325,11 +1396,15 @@ function Invoke-RepoScript {
     same distance -- the child and every pwsh IT starts transcribe into that one
     directory, which is what lets a failure here be reported with the child's own
     words instead of just its exit code.
+.PARAMETER CapturedOutput
+    Optional reference to the collected stdout and stderr lines. The child still
+    writes to its logs, and the function still returns the numeric exit code.
 #>
     param(
         [Parameter(Mandatory)][string]$Path,
         [string[]]$Arguments = @(),
-        [switch]$TolerateFailure
+        [switch]$TolerateFailure,
+        [ref]$CapturedOutput
     )
     if (-not (Test-Path -LiteralPath $Path)) { throw "script not found: $Path" }
     # A $null element must never reach ArgumentList below: it becomes an EMPTY argv
@@ -1401,6 +1476,7 @@ function Invoke-RepoScript {
         [void]$process.WaitForExit(86400000)
         $code = $process.ExitCode
         $captured = Read-ChildStreamEvent -SourceIdentifier $sources
+        if ($CapturedOutput) { $CapturedOutput.Value = $captured }
         if ($childLog -and $captured.Count -gt 0) {
             [System.IO.File]::WriteAllLines($childLog, $captured, [System.Text.UTF8Encoding]::new($false))
         }
@@ -1422,6 +1498,31 @@ function Invoke-RepoScript {
         throw "$leaf exited $code"
     }
     return $code
+}
+
+function Get-SetupHostAutomationCondition {
+<#
+.SYNOPSIS
+    Read the unmet conditions reported by the Windows host settings script.
+.DESCRIPTION
+    The child emits its condition list separately from its localized warnings,
+    so setup can keep detailed output in the logs and summarize the result.
+#>
+    param([string[]]$OutputLine)
+
+    $prefix = 'YURUNA_HOST_AUTOMATION_CONDITIONS '
+    foreach ($line in $OutputLine) {
+        if ($line -cnotlike "$prefix*") { continue }
+        try {
+            $conditions = ConvertFrom-Json -InputObject $line.Substring($prefix.Length) -NoEnumerate -ErrorAction Stop
+        } catch { continue }
+        if ($conditions -isnot [array] -or @($conditions | Where-Object { $_ -isnot [string] }).Count) { continue }
+        foreach ($condition in $conditions) {
+            $reason = ($condition -replace '\p{Cc}+', ' ').Trim().TrimEnd('.')
+            if ($reason) { $reason }
+        }
+        return
+    }
 }
 
 function Invoke-ServiceVMReset {
@@ -1892,20 +1993,28 @@ function New-SetupAnswerDocument {
         [Parameter(Mandatory)][string]$SetupType,
         [Parameter(Mandatory)][bool]$RunTests,
         [AllowEmptyString()][string]$ProjectUrl = '',
-        [Parameter(Mandatory)][string]$StorageKind,
+        [string]$StorageKind,
         [AllowEmptyString()][string]$LocalRoot = '',
         [AllowEmptyString()][string]$NetworkPath = '',
         [AllowEmptyString()][string]$NetworkUser = '',
         [AllowEmptyString()][string]$StashNetworkPath = '',
         [AllowEmptyString()][string]$StashNetworkUser = '',
-        [Parameter(Mandatory)][string]$OnFailure,
-        [AllowEmptyString()][string]$LabName = ''
+        [string]$OnFailure,
+        [AllowEmptyString()][string]$LabName = '',
+        [string]$SyzygyAddress
     )
+    if ($SetupType -eq 'worker') {
+        return [ordered]@{
+            setup = [ordered]@{ type = $SetupType; runTests = $RunTests; projectUrl = "$ProjectUrl" }
+            # A new machine must authorize its own retirement of local services.
+            syzygy = [ordered]@{ address = $SyzygyAddress; retireLocalServices = $false }
+        }
+    }
     $doc = [ordered]@{
         setup   = [ordered]@{ type = $SetupType; runTests = $RunTests; projectUrl = "$ProjectUrl" }
         storage = [ordered]@{
             kind = $StorageKind; localRoot = "$LocalRoot"; networkPath = "$NetworkPath"; networkUser = "$NetworkUser"
-            stashNetworkPath = "$StashNetworkPath"; stashNetworkUser = "$StashNetworkUser"; onFailure = $OnFailure
+            stashStorageNetworkPath = "$StashNetworkPath"; stashStorageNetworkUser = "$StashNetworkUser"; onFailure = $OnFailure
         }
     }
     # No createDefaultPool key: the pool is ensured on every run, so writing one
@@ -1941,11 +2050,20 @@ function Test-SetupAnswerSet {
         [AllowEmptyString()][AllowNull()][string]$StashNetworkPath = '',
         [AllowEmptyString()][AllowNull()][string]$StashNetworkUser = '',
         [AllowEmptyString()][AllowNull()][string]$OnFailure = '',
-        [AllowEmptyString()][AllowNull()][string]$LabName = ''
+        [AllowEmptyString()][AllowNull()][string]$LabName = '',
+        [string]$SyzygyAddress,
+        $RetireLocalServices
     )
     $problems = [System.Collections.Generic.List[string]]::new()
+    if ($SetupType -eq 'worker') {
+        if ([string]::IsNullOrWhiteSpace($SyzygyAddress)) { $problems.Add('syzygy.address is required for a pool worker.') }
+        if ($null -ne $RetireLocalServices -and $RetireLocalServices -isnot [bool]) {
+            $problems.Add('syzygy.retireLocalServices must be true or false.')
+        }
+        return $problems.ToArray()
+    }
     if ($SetupType -notin @('standalone', 'lab')) {
-        $problems.Add("setup.type must be 'standalone' or 'lab' (got '$SetupType').")
+        $problems.Add("setup.type must be 'standalone', 'lab' or 'worker' (got '$SetupType').")
     }
     $isLabSet = ($SetupType -eq 'lab')
     if ($StorageKind -notin @('local', 'nas', 'none')) {
@@ -1961,7 +2079,7 @@ function Test-SetupAnswerSet {
         $problems.Add("storage.kind 'nas' needs both storage.networkPath and storage.networkUser.")
     }
     if ($StorageKind -eq 'nas' -and (-not $StashNetworkPath -or -not $StashNetworkUser)) {
-        $problems.Add("storage.kind 'nas' needs both storage.stashNetworkPath and storage.stashNetworkUser, or existing stash coordinates in test.config.yml.")
+        $problems.Add("storage.kind 'nas' needs both storage.stashStorageNetworkPath and storage.stashStorageNetworkUser, or existing stash coordinates in test.config.yml.")
     }
     # Required for kind 'local' only, and deliberately not for the NAS fallback:
     # a NAS that mounts is the expected outcome and never needs the key, so
@@ -1978,234 +2096,6 @@ function Test-SetupAnswerSet {
     # with @(...) and report each message on its own line, and an empty result has
     # to collect as an empty list rather than as one empty array.
     return $problems.ToArray()
-}
-
-function Resolve-SetupNasStorageTier {
-<#
-.SYNOPSIS
-    Resolve the independent NAS tiers while preserving this machine's mount paths.
-#>
-    [CmdletBinding()]
-    [OutputType([pscustomobject[]])]
-    param(
-        [AllowNull()]$Config,
-        [Parameter(Mandatory)][string]$HostType,
-        [string]$NetworkPath = '', [string]$NetworkUser = '',
-        [string]$StashNetworkPath = '', [string]$StashNetworkUser = ''
-    )
-    $storage = if ($Config -is [Collections.IDictionary] -and $Config['networkStorage'] -is [Collections.IDictionary]) {
-        $Config['networkStorage']
-    } else { @{} }
-    $resolved = [Collections.Generic.List[object]]::new()
-    $defaultLocal = @{}
-    foreach ($tier in @(
-        @{ Kind = 'pool'; Prefix = 'poolStorage'; Path = $NetworkPath; User = $NetworkUser },
-        @{ Kind = 'stash'; Prefix = 'stashStorage'; Path = $StashNetworkPath; User = $StashNetworkUser }
-    )) {
-        $path = if ($tier.Path) { $tier.Path.Trim() } else { [string]$storage["$($tier.Prefix)NetworkPath"] }
-        $user = if ($tier.User) { $tier.User.Trim() } else { [string]$storage["$($tier.Prefix)NetworkUser"] }
-        $local = [string]$storage["$($tier.Prefix)LocalPath"]
-        $defaultLocal[$tier.Kind] = [string]::IsNullOrWhiteSpace($local)
-        if ($defaultLocal[$tier.Kind]) {
-            $server = if ($path) { Get-PoolStorageServerName -NetworkPath $path } else { '' }
-            $local = Get-ConfigSyncLocalPathDefault -HostType $HostType -Tier $tier.Kind `
-                -ServerName $server
-        }
-        $resolved.Add([pscustomobject]@{ Kind = $tier.Kind; ConfigPrefix = $tier.Prefix; NetworkPath = $path.Trim(); NetworkUser = $user.Trim(); LocalPath = $local })
-    }
-    $comparison = if ($HostType -like '*windows*') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
-    if ($resolved[0].LocalPath -and [string]::Equals($resolved[0].LocalPath.TrimEnd('/', '\'), $resolved[1].LocalPath.TrimEnd('/', '\'), $comparison)) {
-        # Two shares on one NAS need separate mount points. Use the established
-        # tier aliases only for defaults; an operator's nonempty path wins.
-        foreach ($item in $resolved) {
-            if ($defaultLocal[$item.Kind]) {
-                $server = if ($item.Kind -eq 'pool') { 'ypool-nas' } else { 'ystash-nas' }
-                $item.LocalPath = Get-ConfigSyncLocalPathDefault -HostType $HostType -Tier $item.Kind -ServerName $server
-            }
-        }
-        if ([string]::Equals($resolved[0].LocalPath.TrimEnd('/', '\'), $resolved[1].LocalPath.TrimEnd('/', '\'), $comparison)) {
-            throw 'networkStorage.poolStorageLocalPath and networkStorage.stashStorageLocalPath must name distinct mount points.'
-        }
-    }
-    return $resolved.ToArray()
-}
-
-function Set-SetupNasStorageConfig {
-<#
-.SYNOPSIS
-    Apply the selected NAS coordinates without rewriting unrelated YAML or comments.
-.DESCRIPTION
-    Only the six storage coordinates are edited. The read and the write hold
-    the config's write lock (Use-TestConfigLock), so a runner or the status
-    page's editor writing at the same time cannot have its change dropped by
-    this one, and the bytes being replaced go to the config's journal under
-    the writer name setup-storage, beside the complete .setup-storage.backup
-    copy. The previous -> new reports precede the atomic write, so an operator
-    can recover an explicit change and compare it with the configuration they
-    already had. The lock, journal and writer come from Test.ConfigSync, which
-    the config step imports before calling this.
-#>
-    [CmdletBinding(SupportsShouldProcess)]
-    [OutputType([bool])]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-TestConfigLock, which the rule does not follow.')]
-    param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][object[]]$Tier)
-    $cmdlet = $PSCmdlet
-    return Use-TestConfigLock -Path $ConfigPath -Action {
-        $text = [string](Get-Content -LiteralPath $ConfigPath -Raw)
-        $doc = $text | ConvertFrom-Yaml -Ordered
-        $storage = if ($doc -is [Collections.IDictionary] -and $doc['networkStorage'] -is [Collections.IDictionary]) {
-            $doc['networkStorage']
-        } else { @{} }
-        $changes = [ordered]@{}
-        foreach ($item in $Tier) {
-            foreach ($field in @('NetworkPath', 'NetworkUser', 'LocalPath')) {
-                $key = "$($item.ConfigPrefix)$field"
-                $value = [string]$item.$field
-                if ([string]::IsNullOrWhiteSpace($value)) { throw "networkStorage.$key is empty; complete the NAS answers before mounting." }
-                if ([string]$storage[$key] -cne $value) {
-                    $changes[$key] = @{ Previous = [string]$storage[$key]; Value = $value }
-                }
-            }
-        }
-        if ($changes.Count -eq 0) { return $true }
-        $newline = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
-        $lines = [Collections.Generic.List[string]]::new()
-        $lines.AddRange([string[]]($text -split '\r?\n'))
-        $section = -1
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match '^networkStorage\s*:\s*(?:#.*)?$') { $section = $i; break }
-        }
-        if ($section -lt 0) {
-            if ($doc -is [Collections.IDictionary] -and $doc.Contains('networkStorage')) {
-                throw 'networkStorage must use an indented YAML mapping so setup can preserve the surrounding comments.'
-            }
-            $section = $lines.Count
-            $lines.Add('networkStorage:')
-        }
-        foreach ($key in $changes.Keys) {
-            $index = -1
-            $end = $section + 1
-            while ($end -lt $lines.Count -and $lines[$end] -notmatch '^[^\s#]') {
-                if ($lines[$end] -match "^(\s+)$([regex]::Escape($key))\s*:") { $index = $end }
-                $end++
-            }
-            $rendered = Format-YamlScalarValue -Value $changes[$key].Value
-            if ($index -ge 0) {
-                # A # inside a quoted path is data, while an unquoted # after
-                # whitespace starts the inline comment that belongs to this key.
-                $line = $lines[$index]
-                $quote = [char]0
-                $comment = ''
-                for ($j = $line.IndexOf(':') + 1; $j -lt $line.Length; $j++) {
-                    $c = $line[$j]
-                    if ($quote -ne [char]0) {
-                        if ($c -eq $quote) {
-                            if ($quote -eq "'" -and $j + 1 -lt $line.Length -and $line[$j + 1] -eq "'") { $j++ }
-                            elseif ($quote -ne '"' -or $j -eq 0 -or $line[$j - 1] -ne '\') { $quote = [char]0 }
-                        }
-                    } elseif ($c -in @([char]39, [char]34)) { $quote = $c }
-                    elseif ($c -eq '#' -and $j -gt 0 -and [char]::IsWhiteSpace($line[$j - 1])) { $comment = ' ' + $line.Substring($j); break }
-                }
-                $indent = [regex]::Match($line, '^\s+').Value
-                $lines[$index] = "${indent}${key}: $rendered$comment"
-            } else { $lines.Insert($end, "  ${key}: $rendered") }
-        }
-        $updated = $lines -join $newline
-        $check = $updated | ConvertFrom-Yaml -Ordered
-        foreach ($key in $changes.Keys) {
-            if ([string]$check['networkStorage'][$key] -cne $changes[$key].Value) { throw "NAS configuration did not round-trip for networkStorage.$key; no file was written." }
-        }
-        if ($cmdlet.ShouldProcess($ConfigPath, 'Apply the selected NAS storage coordinates')) {
-            $backup = "$ConfigPath.setup-storage.backup"
-            Copy-Item -LiteralPath $ConfigPath -Destination $backup -Force
-            $null = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer 'setup-storage' -NewContent $updated
-            foreach ($key in $changes.Keys) {
-                $previous = if ($changes[$key].Previous) { $changes[$key].Previous } else { '(blank)' }
-                Write-SetupMessage "networkStorage.${key}: $previous -> $($changes[$key].Value)"
-            }
-            Write-SetupMessage "Previous storage configuration is recoverable at $backup"
-            if (-not (Write-YurunaStateFile -Path $ConfigPath -Content $updated -Confirm:$false)) { throw "Could not write NAS storage configuration to $ConfigPath; the previous file is at $backup." }
-            if (Get-Command Clear-TestConfigCache -ErrorAction SilentlyContinue) { Clear-TestConfigCache }
-        }
-        return $true
-    }
-}
-
-function Initialize-SetupNasCredential {
-<#
-.SYNOPSIS
-    Securely collect real NAS credentials before the run closes its prompt window.
-.DESCRIPTION
-    Enter reuses a stored credential. Missing credentials never call the vault's
-    auto-generation path: only a password the operator supplies can create an
-    entry for an existing NAS account. Passwords stay in-process and out of the
-    setup log, answer document and child command lines.
-#>
-    [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][object[]]$Tier, [bool]$Unattended = $false)
-    if ($WhatIfPreference) { return }
-    $canPrompt = -not $Unattended -and (Test-YurunaCanPrompt)
-    foreach ($user in @($Tier.NetworkUser | Sort-Object -Unique)) {
-        if ([string]::IsNullOrWhiteSpace($user)) { throw 'A NAS account is missing from the storage answers.' }
-        $existing = [string](Get-YurunaMachineCredential -LogicalUser $user)
-        if (-not $canPrompt) {
-            if (-not $existing) { throw "No NAS password is stored for '$user'. Run setup interactively to enter the real NAS password, or store it in the authentication vault before an unattended run." }
-            Write-SetupDetail "NAS credential for '$user' reused from the authentication vault."
-            continue
-        }
-        $prompt = "NAS password for '$user'"
-        if ($existing) { $prompt += ' (Enter keeps the stored password)' }
-        $secure = Read-Host -Prompt $prompt -AsSecureString
-        try { $password = [Net.NetworkCredential]::new('', $secure).Password }
-        finally { if ($secure) { $secure.Dispose() } }
-        if (-not $password) {
-            if ($existing) { Write-SetupDetail "NAS credential for '$user' reused from the authentication vault."; continue }
-            throw "No NAS password was supplied for '$user'; the real password is required before this share can be mounted."
-        }
-        if ($password -ceq $existing) { continue }
-        $mapped = ([string](Get-EffectiveUser -LogicalUser $user).vaultKey).Trim()
-        $key = if ($mapped) { $mapped.Trim() } elseif ($existing) { $user } else { "smb.$user" }
-        if ($PSCmdlet.ShouldProcess("NAS account '$user'", 'Store the operator-supplied password in the authentication vault')) {
-            $previous = if ($existing) { '(stored credential)' } else { '(no stored credential)' }
-            Write-SetupMessage "NAS credential '$user': $previous -> (operator-supplied credential); the vault retains the previous password."
-            try {
-                Set-Password -Username $key -NewPassword $password
-                if (-not $mapped -and -not $existing) { [void](Set-UserVaultKey -LogicalUser $user -VaultKey $key -Confirm:$false) }
-            } catch { throw "Could not store the NAS credential for '$user'; check the authentication vault permissions and configuration." }
-            Write-SetupMessage "NAS credential for '$user' stored in the authentication vault."
-        }
-        $password = $null
-        $existing = $null
-    }
-}
-
-function Invoke-SetupNasStorage {
-<#
-.SYNOPSIS
-    Establish Linux mount authorization, then verify both independent NAS tiers.
-#>
-    [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][object[]]$Tier)
-    if (-not $PSCmdlet.ShouldProcess('pool and stash NAS storage', 'Mount and verify both shares')) { return }
-    if ($IsLinux) {
-        $sudoers = Set-PoolStorageSudoers -Confirm:$false -NonInteractive
-        Write-SetupDetail "NAS mount authorization: $($sudoers.Action) -- $($sudoers.Message)"
-        if ($sudoers.Action -notin @('present', 'installed')) { throw "Linux NAS mount authorization is not ready: $($sudoers.Message)" }
-    }
-    $failures = [Collections.Generic.List[string]]::new()
-    foreach ($item in $Tier) {
-        # Both tiers use the same mount shape. The exported normalizer also
-        # expands '~' for the OS while the file retains the operator's spelling.
-        $mount = Get-YurunaPoolStorageConfig -Config @{ networkStorage = @{
-            poolStorageNetworkPath = $item.NetworkPath; poolStorageNetworkUser = $item.NetworkUser; poolStorageLocalPath = $item.LocalPath
-        } }
-        if (-not (Connect-YurunaPoolStorage -Config $mount -Confirm:$false)) {
-            $reason = Get-PoolStorageLastMountError
-            if (-not $reason) { $reason = 'the mount attempt recorded no reason; check NAS reachability and the share name' }
-            $failures.Add("$($item.Kind) share '$($item.NetworkPath)' at '$($item.LocalPath)': $reason")
-        }
-    }
-    if ($failures.Count -gt 0) { throw ($failures -join '; ') }
 }
 
 function Set-SetupProjectUrl {
@@ -2646,6 +2536,20 @@ function Write-SetupReport {
     if ($Script:LogFile) { Write-SetupMessage "Log: $Script:LogFile" }
 }
 
+function Write-SetupPreview {
+<#
+.SYNOPSIS
+    Show the ordered plan for a setup preview.
+#>
+    param([string]$SetupType, [string]$HostFolderName)
+    Write-SetupMessage ''
+    Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_a5d3784c19c2e8f7' -Arguments @{ setupType = "$SetupType"; hostFolderName = "$HostFolderName" })
+    foreach ($p in $Script:Plan) { Write-SetupMessage "  $p" }
+    Write-SetupMessage ''
+    Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_5e3e34e68522ecb2')
+    if ($Script:LogFile) { Write-SetupMessage "Log: $Script:LogFile" }
+}
+
 # --- REGION: Preflight
 Import-SetupModule (Join-Path $RepoRoot 'automation/Yuruna.HostRedirect.psm1')
 # Yuruna.Common in its own right: Yuruna.HostRedirect imports it into its OWN
@@ -2752,7 +2656,7 @@ if ($AnswerFile) {
     # then proceeds on defaults that look deliberate in the log. Warned rather
     # than refused: a file carrying an extra section for another tool is the
     # operator's business.
-    $knownSections = @('setup', 'storage', 'lab')
+    $knownSections = @('setup', 'storage', 'lab', 'syzygy')
     $strays = @($answers.Keys | Where-Object { $_ -notin $knownSections })
     if ($strays.Count -gt 0) {
         Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.operator_9ee6bb00d3a4a86f' -Arguments @{ answerFile = "$AnswerFile"; join = "$($strays -join ', ')"; join2 = "$($knownSections -join ', ')" })
@@ -2792,24 +2696,78 @@ function Get-DecisionSource {
 $setupType = Get-Answer 'setup.type'
 $setupTypeSource = Get-DecisionSource -FromAnswerFile ([bool]$setupType)
 if (-not $setupType) {
-    $setupType = Read-Choice -Question 'What are you setting up?' -Default 'standalone' -ConfigKey 'setup.type' -Option @(
-        @{ Label = 'Standalone host -- one machine that runs tests by itself'; Value = 'standalone' }
-        @{ Label = 'Lab -- a beacon other machines join (shared storage + services + a pool)'; Value = 'lab' }
-    )
+    $joinSyzygy = -not $Script:Unattended -and (Read-Choice -Question 'Join lab with Syzygy server?' -Default $false -ConfigKey 'setup.type' -Option @(
+        @{ Label = 'Yes'; Value = $true }
+        @{ Label = 'No'; Value = $false }
+    ))
+    if ($joinSyzygy) {
+        $setupType = 'worker'
+    } else {
+        $setupType = Read-Choice -Question 'What are you setting up?' -Default 'standalone' -ConfigKey 'setup.type' -Option @(
+            @{ Label = 'Standalone host -- one machine that runs tests by itself'; Value = 'standalone' }
+            @{ Label = 'Lab -- a beacon other machines join (shared storage + services + a pool)'; Value = 'lab' }
+        )
+    }
 }
-if ($setupType -notin @('standalone', 'lab')) {
+if ($setupType -notin @('standalone', 'lab', 'worker')) {
     Write-SetupError (Format-YurunaOperatorMessage -Key 'automation.operator_df08720fd08e0df4' -Arguments @{ setupType = "$setupType" })
     Exit-Setup 1
 }
 $isLab = ($setupType -eq 'lab')
+$isWorker = ($setupType -eq 'worker')
+$syzygyAddress = ''
+$syzygyLab = $null
+$retireLocalServices = $false
+if ($isWorker) {
+    Import-SetupModule (Join-Path $TestRoot 'modules/Test.SyzygyDiscovery.psm1')
+    $syzygyAddress = [string](Get-Answer 'syzygy.address')
+    if (-not $syzygyAddress -and -not $Script:Unattended) {
+        $syzygyAddress = Read-Text -Question "Syzygy $(Get-YurunaSyzygyDashboardLabel)" -Required -ConfigKey 'syzygy.address'
+    }
+    $syzygyAddress = Resolve-YurunaSyzygyDashboardAddress -Address $syzygyAddress
+    $retirementAnswer = Get-Answer 'syzygy.retireLocalServices'
+    $workerProblems = @(Test-SetupAnswerSet -SetupType 'worker' -SyzygyAddress $syzygyAddress -RetireLocalServices $retirementAnswer)
+    if ($workerProblems.Count) {
+        foreach ($problem in $workerProblems) { Write-SetupError $problem }
+        Exit-Setup 1
+    }
+    $retireLocalServices = $retirementAnswer -eq $true
+    if (-not $WhatIfPreference) {
+        try {
+            Import-SetupModule (Join-Path $TestRoot 'modules/Test.SyzygyWorker.psm1')
+            $syzygyLab = Get-YurunaSyzygyLab -Address $syzygyAddress
+            $conversion = Get-YurunaSyzygyConversionState -RepoRoot $RepoRoot -HostType $HostType
+        } catch {
+            Write-SetupError "Syzygy worker discovery failed. $($_.Exception.Message)"
+            Exit-Setup 1
+        }
+        if ($conversion.RequiresConsent) {
+            if ($conversion.ServiceVMs.Count) { Write-SetupMessage "Service VMs to retire: $($conversion.ServiceVMs -join ', ')" }
+            if ($conversion.Shares.Count) { Write-SetupMessage "SMB shares to withdraw: $($conversion.Shares -join ', ')" }
+            if (-not $Script:Unattended) {
+                $retireLocalServices = Read-Choice -Question 'Convert this host and retire its local service VMs and SMB shares?' `
+                    -Default $false -ConfigKey 'syzygy.retireLocalServices' -Option @(
+                        @{ Label = 'Yes -- convert this host to a pool worker'; Value = $true }
+                        @{ Label = 'No -- cancel the join'; Value = $false }
+                    )
+            }
+            if (-not $retireLocalServices) {
+                Write-SetupError 'The join requires retirement of local services. Confirm conversion interactively or authorize it with syzygy.retireLocalServices in the answer file.'
+                Exit-Setup 1
+            }
+        }
+    }
+}
 
 $runTestsAnswer = Get-Answer 'setup.runTests'
-$runTestsSource = Get-DecisionSource -FromAnswerFile ($null -ne $runTestsAnswer)
+$runTestsSource = if ($isWorker -and $null -eq $runTestsAnswer) { 'pool worker default' } else { Get-DecisionSource -FromAnswerFile ($null -ne $runTestsAnswer) }
 $runTests = if ($null -ne $runTestsAnswer) {
     if ($runTestsAnswer -is [bool]) { $runTestsAnswer }
     elseif ([string]$runTestsAnswer -match '^(?i:true|yes|on|1)$') { $true }
     elseif ([string]$runTestsAnswer -match '^(?i:false|no|off|0)$') { $false }
     else { throw "setup.runTests must be a boolean or yes/no value." }
+} elseif ($isWorker) {
+    $true
 } else {
     (Read-Choice -Question 'Should this machine run tests itself?' -Default $true -ConfigKey 'setup.runTests' -Option @(
         @{ Label = 'Yes -- configure host settings (display sleep, screen lock, firewall)'; Value = $true }
@@ -2819,11 +2777,13 @@ $runTests = if ($null -ne $runTestsAnswer) {
 
 $projectUrl = Get-Answer 'setup.projectUrl'
 $projectUrlFromAnswer = ($null -ne $projectUrl)
-$projectUrlSource = if ($projectUrlFromAnswer) { 'answer file' } else { 'script default -- never asked' }
-if (-not $projectUrlFromAnswer) { $projectUrl = $DefaultProjectUrl }
+$projectUrlSource = if ($projectUrlFromAnswer) { 'answer file' }
+                    elseif ($isWorker) { 'this host or its pool assignment' }
+                    else { 'script default -- never asked' }
+if (-not $projectUrlFromAnswer -and -not $isWorker) { $projectUrl = $DefaultProjectUrl }
 
-$storageKind = Get-Answer 'storage.kind'
-$storageKindSource = Get-DecisionSource -FromAnswerFile ([bool]$storageKind)
+$storageKind = if ($isWorker) { 'syzygy' } else { Get-Answer 'storage.kind' }
+$storageKindSource = if ($isWorker) { 'Syzygy lab' } else { Get-DecisionSource -FromAnswerFile ([bool]$storageKind) }
 if (-not $storageKind) {
     $storageOptions = @(
         @{ Label = 'This machine -- stand up local SMB shares here (New-LocalLabStorage)'; Value = 'local' }
@@ -2838,8 +2798,8 @@ if (-not $storageKind) {
 
 $storageNetworkPath = [string](Get-Answer 'storage.networkPath')
 $storageNetworkUser = [string](Get-Answer 'storage.networkUser')
-$storageStashNetworkPath = [string](Get-Answer 'storage.stashNetworkPath')
-$storageStashNetworkUser = [string](Get-Answer 'storage.stashNetworkUser')
+$storageStashNetworkPath = [string](Get-Answer 'storage.stashStorageNetworkPath')
+$storageStashNetworkUser = [string](Get-Answer 'storage.stashStorageNetworkUser')
 # Captured before the prompts below, which overwrite the values with what the
 # operator types -- after them there is no telling the two sources apart.
 $storageNetworkFromFile = [bool]$storageNetworkPath
@@ -2848,16 +2808,22 @@ $nasStorageTiers = @()
 if ($storageKind -eq 'nas') {
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.ConfigServiceSync.psm1')
     Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
+    Import-SetupModule (Join-Path $TestRoot 'modules/Test.LabStorageSetup.psm1')
     $existingSetupConfig = if (Test-Path -LiteralPath $ConfigPath) { Read-TestConfig -Path $ConfigPath -NoCache } else { $null }
-    $nasDefaults = @(Resolve-SetupNasStorageTier -Config $existingSetupConfig -HostType $HostType)
-    if (-not $storageNetworkPath) { $storageNetworkPath = Read-Text -Question 'NAS share for the pool (e.g. //ypool-nas/work/yuruna.pool)' -Default $nasDefaults[0].NetworkPath -Required -ConfigKey 'storage.networkPath' }
+    $nasDefaults = @(Resolve-LabNasStorageTier -Config $existingSetupConfig -HostType $HostType)
+    # Enter at a share question takes the share shown. An unattended run is
+    # shown nothing, so it still refuses a share nobody named rather than
+    # mounting the conventional one.
+    $poolShareDefault = if ($nasDefaults[0].NetworkPath) { $nasDefaults[0].NetworkPath } elseif (-not $Script:Unattended) { '//ypool-nas/work/yuruna.pool' } else { '' }
+    $stashShareDefault = if ($nasDefaults[1].NetworkPath) { $nasDefaults[1].NetworkPath } elseif (-not $Script:Unattended) { '//ystash-nas/work/yuruna.stash' } else { '' }
+    if (-not $storageNetworkPath) { $storageNetworkPath = Read-Text -Question 'NAS share for the pool' -Default $poolShareDefault -Required -ConfigKey 'storage.networkPath' }
     if (-not $storageNetworkUser) { $storageNetworkUser = Read-Text -Question 'Pool NAS account' -Default $(if ($nasDefaults[0].NetworkUser) { $nasDefaults[0].NetworkUser } else { 'yuruna-pool' }) -Required -ConfigKey 'storage.networkUser' }
     if (-not $storageStashNetworkPath) {
-        Write-SetupMessage 'The stash needs its own existing NAS share. It may be on the same NAS as the pool; enter its actual share path. Enter only keeps a displayed default.'
-        $storageStashNetworkPath = Read-Text -Question 'NAS share for the stash (e.g. //ystash-nas/work/yuruna.stash)' -Default $nasDefaults[1].NetworkPath -Required -ConfigKey 'storage.stashNetworkPath'
+        Write-SetupMessage 'The stash needs its own existing NAS share. It may be on the same NAS as the pool; enter its actual share path, or press Enter to keep the one shown.'
+        $storageStashNetworkPath = Read-Text -Question 'NAS share for the stash' -Default $stashShareDefault -Required -ConfigKey 'storage.stashStorageNetworkPath'
     }
-    if (-not $storageStashNetworkUser) { $storageStashNetworkUser = Read-Text -Question 'Stash NAS account' -Default $(if ($nasDefaults[1].NetworkUser) { $nasDefaults[1].NetworkUser } else { 'yuruna-stash' }) -Required -ConfigKey 'storage.stashNetworkUser' }
-    $nasStorageTiers = @(Resolve-SetupNasStorageTier -Config $existingSetupConfig -HostType $HostType `
+    if (-not $storageStashNetworkUser) { $storageStashNetworkUser = Read-Text -Question 'Stash NAS account' -Default $(if ($nasDefaults[1].NetworkUser) { $nasDefaults[1].NetworkUser } else { 'yuruna-stash' }) -Required -ConfigKey 'storage.stashStorageNetworkUser' }
+    $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $existingSetupConfig -HostType $HostType `
         -NetworkPath $storageNetworkPath -NetworkUser $storageNetworkUser `
         -StashNetworkPath $storageStashNetworkPath -StashNetworkUser $storageStashNetworkUser)
 }
@@ -2891,12 +2857,12 @@ if ($isLab) {
     $labNameSource = Get-DecisionSource -FromAnswerFile ([bool]$labName)
     if (-not $labName) { $labName = Read-Text -Question 'Lab beacon name' -Default ([Environment]::MachineName.ToLowerInvariant()) -ConfigKey 'lab.name' }
 }
-# The 'default' pool is NOT asked about and has no answer-file key: a lab with no pool
+# The Syzygy's pool is NOT asked about and has no answer-file key: a lab with no pool
 # is one no host can be enrolled into, so it is derived at the end of the run from the
 # storage this run configured. The obsolete lab.createDefaultPool key is ignored.
 # See https://yuruna.link/4213a0b3-01a6
 if ($isLab -and $null -ne (Get-Answer 'lab.createDefaultPool')) {
-    Write-SetupWarning ("lab.createDefaultPool in the answer file is obsolete and was ignored: the 'default' pool is now " +
+    Write-SetupWarning ("lab.createDefaultPool in the answer file is obsolete and was ignored: the lab's Syzygy pool is now " +
                         'always ensured from the configured pool storage. Remove the key to silence this.')
 }
 
@@ -2928,12 +2894,22 @@ Add-SetupDecision -Name 'storage.networkPath'     -Value $storageNetworkPath -So
 Add-SetupDecision -Name 'storage.networkUser'     -Value $storageNetworkUser -Source $networkSource
 $stashNetworkSource = if ($storageKind -ne 'nas') { "not asked -- storage.kind is '$storageKind'" }
                       else { Get-DecisionSource -FromAnswerFile $storageStashNetworkFromFile }
-Add-SetupDecision -Name 'storage.stashNetworkPath' -Value $storageStashNetworkPath -Source $stashNetworkSource
-Add-SetupDecision -Name 'storage.stashNetworkUser' -Value $storageStashNetworkUser -Source $stashNetworkSource
+Add-SetupDecision -Name 'storage.stashStorageNetworkPath' -Value $storageStashNetworkPath -Source $stashNetworkSource
+Add-SetupDecision -Name 'storage.stashStorageNetworkUser' -Value $storageStashNetworkUser -Source $stashNetworkSource
 Add-SetupDecision -Name 'storage.onFailure'       -Value $storageOnFailure   -Source $storageOnFailureSource
 if ($isLab) {
     Add-SetupDecision -Name 'lab.name'              -Value $labName -Source $labNameSource
-    Add-SetupDecision -Name "lab pool 'default'"    -Value 'ensure' -Source 'always -- derived from the configured pool storage'
+    Add-SetupDecision -Name 'lab pool'              -Value 'ensure syzygy-<host type>-<suffix>' -Source 'always -- derived from the configured pool storage'
+}
+if ($isWorker) {
+    Add-SetupDecision -Name 'syzygy.address' -Value $syzygyAddress -Source (Get-DecisionSource -FromAnswerFile $Script:Unattended)
+    Add-SetupDecision -Name 'syzygy.retireLocalServices' -Value $retireLocalServices -Source (Get-DecisionSource -FromAnswerFile ($null -ne $retirementAnswer))
+    if ($syzygyLab) {
+        if ($syzygyLab.DownloadAgentBaseUrl) {
+            Add-SetupDecision -Name 'Download agent' -Value $syzygyLab.DownloadAgentBaseUrl -Source 'Syzygy service registry'
+        } else { Write-SetupWarning 'Syzygy has no reachable download agent. This host can join and discover the agent when it is available.' }
+        Add-SetupDecision -Name 'Configuration reference' -Value $syzygyLab.ReferenceBaseUrl -Source 'Syzygy host registry'
+    }
 }
 
 # The whole answer set, checked once, before a single byte of this machine has
@@ -2943,7 +2919,7 @@ if ($isLab) {
 $answerProblems = @(Test-SetupAnswerSet -SetupType $setupType -StorageKind $storageKind `
     -LocalRoot $storageLocalRoot -NetworkPath $storageNetworkPath -NetworkUser $storageNetworkUser `
     -StashNetworkPath $storageStashNetworkPath -StashNetworkUser $storageStashNetworkUser `
-    -OnFailure $storageOnFailure -LabName $labName)
+    -OnFailure $storageOnFailure -LabName $labName -SyzygyAddress $syzygyAddress -RetireLocalServices $retireLocalServices)
 if ($answerProblems.Count -gt 0) {
     foreach ($problem in $answerProblems) { Write-SetupError $problem }
     if ($AnswerFile) { Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_86ef52add548f1a6' -Arguments @{ answerFile = "$AnswerFile" }) }
@@ -3024,7 +3000,7 @@ if ($storageKind -eq 'nas' -and -not $WhatIfPreference) {
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Extension.psm1')
         $null = @(Import-Extension -Area 'authentication' -RequireSingle)
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Lab.psm1')
-        Initialize-SetupNasCredential -Tier $nasStorageTiers -Unattended $Script:Unattended
+        Initialize-LabNasCredential -Tier $nasStorageTiers -Unattended $Script:Unattended -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail}
     } catch {
         # Credential preparation belongs to the NAS attempt. Deferring its
         # failure lets the operator's existing stop/local policy decide what
@@ -3033,11 +3009,25 @@ if ($storageKind -eq 'nas' -and -not $WhatIfPreference) {
         Write-SetupWarning $nasCredentialError
     }
 }
+# The service VMs mount the shares at the address this machine resolves for the
+# NAS name, so a name it does not resolve is asked for here, while the terminal
+# is still the operator's; the mount step writes it to the hosts file. Like the
+# credential, a failure is left for storage.onFailure to decide.
+$nasAddressError = ''
+$nasAddresses = [ordered]@{}
+if ($storageKind -eq 'nas' -and -not $WhatIfPreference) {
+    try { $nasAddresses = Read-LabNasAddress -Tier $nasStorageTiers -Unattended $Script:Unattended }
+    catch {
+        $nasAddressError = $_.Exception.Message
+        Write-SetupWarning $nasAddressError
+    }
+}
 if (-not $WhatIfPreference) {
     $Script:ElevationOk = Initialize-SetupElevation -Reason @(
         'host settings -- display sleep, screen lock, power management',
-        'local SMB shares and their mount points, when storage lives on this machine',
-        'the hosts-file aliases that point ypool-nas / ystash-nas at this machine',
+        $(if ($isWorker) { 'mounting the Syzygy SMB shares and retiring authorized local services' }
+          else { 'local SMB shares and their mount points, when storage lives on this machine' }),
+        'the hosts-file aliases that point ypool-nas / ystash-nas at this machine or at the NAS',
         'clearing state a previous sudo run left behind'
     )
     if ($Script:ElevationOk) { Start-SudoKeepAlive }
@@ -3052,11 +3042,13 @@ if (-not $WhatIfPreference) {
 }
 
 # --- REGION: 1. Preflight checks
-[void](Invoke-SetupStep -Name 'Preflight: network subnet connectivity check' -Critical -Action {
-    if (-not (Test-NetworkSubnetConnectivity)) {
-        throw "Machine network firewall rules restrict outbound /24 subnet traffic. Adjust firewall rules and re-run setup."
-    }
-})
+if (-not $isWorker) {
+    [void](Invoke-SetupStep -Name 'Preflight: network subnet connectivity check' -Critical -Action {
+        if (-not (Test-NetworkSubnetConnectivity)) {
+            throw "Machine network firewall rules restrict outbound /24 subnet traffic. Adjust firewall rules and re-run setup."
+        }
+    })
+}
 
 # This is the one place a missing hypervisor can stop the run cheaply and
 # legibly. Without the probe the run gets through host settings, storage, the
@@ -3100,15 +3092,10 @@ if (-not $WhatIfPreference) {
         throw "powershell-yaml is not installed. $bootstrap"
     }
     $home_ = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
-    $freeGb = Get-FreeSpaceGb -Path $home_
-    if ($null -eq $freeGb) {
-        Write-SetupVerbose "disk headroom check: no mounted volume matched '$home_'; headroom not checked."
-    } elseif ($freeGb -lt 40) {
-        Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.operator_d4ecc627a9a631cd' -Arguments @{ freeGb = "$freeGb"; home = "$home_" })
-    }
+    Write-SetupDiskHeadroom -Path $home_ -IncludeServices:(-not $isWorker) -IncludeTestGuests:$runTests
     # After the powershell-yaml check above, which is what reading test.config.yml
     # for the download-agent decision depends on.
-    Write-SetupMemoryHeadroom -StorageKind $storageKind -Lab:$isLab
+    if (-not $isWorker) { Write-SetupMemoryHeadroom -StorageKind $storageKind -Lab:$isLab }
     Write-SetupDetail "host type: $HostType"
 })
 
@@ -3168,7 +3155,9 @@ if (-not $IsWindows) {
     # test.config.yml yet, killed the whole run on this -Critical step.
     $template = Join-Path $TestRoot 'test.config.yml.template'
     if (Test-Path -LiteralPath $template) {
-        [void](Update-TestConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $template)
+        if (-not $isWorker -or -not (Test-Path -LiteralPath $ConfigPath)) {
+            [void](Update-TestConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $template)
+        }
     } elseif (-not (Test-Path -LiteralPath $ConfigPath)) {
         throw "neither $ConfigPath nor its template ($template) exists"
     }
@@ -3176,7 +3165,7 @@ if (-not $IsWindows) {
         [void](Set-SetupProjectUrl -ConfigPath $ConfigPath -ProjectUrl $projectUrl -FromAnswerFile:$projectUrlFromAnswer)
     }
     if ($storageKind -eq 'nas') {
-        [void](Set-SetupNasStorageConfig -ConfigPath $ConfigPath -Tier $nasStorageTiers -Confirm:$false)
+        [void](Set-LabNasStorageConfig -ConfigPath $ConfigPath -Tier $nasStorageTiers -Report ${function:Write-SetupMessage} -Confirm:$false)
     }
 })
 
@@ -3203,20 +3192,68 @@ if (-not $IsWindows) {
 if ($runTests) {
     [void](Invoke-SetupStep -Name 'Configure host settings (Enable-TestAutomation -SkipPoolStorage)' -Action {
         # -SkipPoolStorage: setup.ps1 owns storage, in its own order, at step 5.
-        # -TolerateFailure plus an explicit code map: exit 2 means "applied, and
-        # something is still unmet", which running it again cannot repair, so it is
-        # warned, not failed.
+        # Exit 2 means the host settings were applied with conditions still unmet.
+        # Windows reports the conditions that remain after its own retries.
         # See https://yuruna.link/4213a0b3-01a9
+        $hostSettingsArguments = @('-SkipPoolStorage')
+        if ($IsWindows) { $hostSettingsArguments += '-ReportConditions' }
+        $capturedOutput = @()
         $code = Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/Enable-TestAutomation.ps1') `
-            -Arguments @('-SkipPoolStorage') -TolerateFailure
+            -Arguments $hostSettingsArguments -TolerateFailure -CapturedOutput ([ref]$capturedOutput)
+        if ($code -eq 0) { return }
+
+        $conditions = @(Get-SetupHostAutomationCondition -OutputLine $capturedOutput)
+        $summary = if ($conditions.Count) { $conditions -join '. ' }
+            elseif ($code -eq 2) { 'Some host conditions still need attention' }
+            else { "Enable-TestAutomation.ps1 exited $code" }
+        $summary += '. See the setup log.'
         if ($code -eq 2) {
-            Add-UnmetCondition -Reason 'applied, and some host condition still needs the operator (the log names each one)'
-        } elseif ($code -ne 0) {
-            throw "Enable-TestAutomation.ps1 exited $code"
+            Add-UnmetCondition -Reason $summary
+        } else {
+            throw $summary
         }
     })
 } else {
     Add-SkippedStep -Description 'Host settings (this machine was declared services-only)'
+}
+
+# --- REGION: 4b. Join an existing Syzygy lab -- worker
+# A worker stops here: the lab serves its storage and services, so steps 5 onward do not apply.
+if ($isWorker) {
+    [void](Invoke-SetupStep -Name "Join the Syzygy lab at $syzygyAddress" -Critical -Action {
+        $membership = Join-YurunaSyzygy -RepoRoot $RepoRoot -Lab $syzygyLab -RetireLocalServices:$retireLocalServices -Confirm:$false
+        $Script:SyzygyPoolId = [string]$membership.PoolId
+        Write-SetupDetail ("Pool membership $($membership.PoolId) (added: $($membership.Added))")
+        if (-not $membership.PoolId -and -not $WhatIfPreference) {
+            Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.setup_worker_unassigned')
+        }
+    })
+    if ($WhatIfPreference) {
+        Write-SetupPreview -SetupType $setupType -HostFolderName $HostFolderName
+        Exit-Setup 0
+    }
+    if (-not $AnswerFile) {
+        # Written every run, as the main answer file is: the path is fixed, so
+        # keeping an earlier file would point the next machine at answers this
+        # run did not use.
+        $answerOut = Join-Path $RepoRoot 'install/setup.answers.worker.yml'
+        try {
+            $doc = New-SetupAnswerDocument -SetupType $setupType -RunTests $runTests -SyzygyAddress $syzygyAddress
+            Import-YamlModule
+            ConvertTo-Yaml $doc | Set-Content -LiteralPath $answerOut -Encoding utf8
+            Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_a0ec8f6ea6d810ce' -Arguments @{ answerOut = "$answerOut" })
+        } catch {
+            Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.operator_116716ac2e661aef' -Arguments @{ answerOut = "$answerOut"; message = "$($_.Exception.Message)" })
+        }
+    }
+    Write-SetupReport
+    if ($Script:Failed.Count -gt 0) {
+        Write-SetupWarning (Format-YurunaOperatorMessage -Key 'automation.setup_worker_unfinished')
+        Exit-Setup 1
+    }
+    Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.setup_worker_complete' -Arguments @{ poolId = "$Script:SyzygyPoolId" })
+    Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.setup_worker_next_runner')
+    Exit-Setup 0
 }
 
 # --- REGION: 5. Storage
@@ -3348,7 +3385,12 @@ if ($storageKind -eq 'none') {
     $nasFailureIndex = $Script:Failed.Count
     $ok = Invoke-SetupStep -Name "Mount the NAS share $storageNetworkPath" -Provides 'storage' -Action {
         if ($nasCredentialError) { throw $nasCredentialError }
-        Invoke-SetupNasStorage -Tier $nasStorageTiers -Confirm:$false
+        if ($nasAddressError) { throw $nasAddressError }
+        if ($nasAddresses.Count -gt 0) {
+            Import-SetupModule (Join-Path $TestRoot 'modules/Test.LocalLabStorage.psm1')
+            Set-LabNasHostAlias -Address $nasAddresses -RepoRoot $RepoRoot -Report ${function:Write-SetupMessage} -Confirm:$false
+        }
+        Invoke-LabNasStorage -Tier $nasStorageTiers -Detail ${function:Write-SetupDetail} -Confirm:$false
     }
     if (-not $ok) {
         # storage.onFailure decides, in BOTH modes, and it is the only thing that
@@ -3562,20 +3604,14 @@ if ($isLab) {
         if (-not $proxyIp) { throw 'no caching-proxy address is known, so there is nothing to enroll against' }
         # The 6-char code rotates about once a minute, so it is read here rather
         # than asked for -- an operator could not type one fast enough to still
-        # be valid. /metrics is open by design (the dashboard shows the same
-        # value) and this read is beacon-local.
-        $code = ''
-        foreach ($scheme in @('https', 'http')) {
-            try {
-                $metrics = Invoke-WebRequest -Uri "${scheme}://${proxyIp}:9400/metrics" -TimeoutSec 10 -SkipCertificateCheck -SkipHttpErrorCheck -ErrorAction Stop
-                if ([int]$metrics.StatusCode -ge 200 -and [int]$metrics.StatusCode -lt 300 -and
-                    "$($metrics.Content)" -match 'yuruna_pool_lab_token\{[^}]*token="([^"]+)"') {
-                    $code = $Matches[1]
-                    break
-                }
-            } catch { Write-SetupVerbose "metrics read over ${scheme}: $($_.Exception.Message)" }
-        }
-        if (-not $code) { throw "could not read the lab token from ${proxyIp}:9400/metrics; the dashboard's 'Lab token' tile shows it, and 'pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService $proxyIp -BounceStatusService' finishes this step" }
+        # be valid. The aggregator serves /metrics to its own VM only, so the
+        # code is read where the dashboard's 'Lab token' tile reads it: the
+        # Prometheus data source on the proxy's Grafana.
+        Import-SetupModule (Join-Path $TestRoot 'modules/Test.SyzygyDiscovery.psm1')
+        $proxyBase = [UriBuilder]::new('http', $proxyIp).Uri.GetLeftPart([UriPartial]::Authority)
+        $code = try { Get-YurunaSyzygyLabToken -Lab @{ ProxyBaseUrl = $proxyBase } }
+        catch { Write-SetupVerbose "lab code read: $($_.Exception.Message)"; '' }
+        if (-not $code) { throw "could not read the lab token from the dashboard at ${proxyIp}:3000; its 'Lab token' tile shows it, and 'pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService $proxyIp -BounceStatusService' finishes this step" }
         [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'lab/Set-LabToken.ps1') `
             -Arguments @($code, '-CachingProxyService', $proxyIp, '-BounceStatusService', '-NonInteractive'))
     })
@@ -3584,9 +3620,13 @@ if ($isLab) {
     # storage this run ended up with. -Requires 'storage' because it lives ON that
     # storage; without it the run reports a SECOND failure for one broken thing.
     # See https://yuruna.link/4213a0b3-01a6
-    [void](Invoke-SetupStep -Name "Ensure the lab's 'default' pool exists" -Requires 'storage' -Action {
+    [void](Invoke-SetupStep -Name "Ensure the lab's Syzygy pool exists" -Requires 'storage' -Action {
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.PoolStorage.psm1')
         Import-SetupModule (Join-Path $TestRoot 'modules/Test.Config.psm1')
+        Import-SetupModule (Join-Path $TestRoot 'modules/Test.Syzygy.psm1')
+        # The pool-control VM names this pool to a joining host, with the same
+        # address suffix. A 'default' pool from an older lab stays beside it.
+        $syzygyPoolId = Get-SyzygyName -RepoRoot $RepoRoot -HostType $HostType
         $cfg  = Read-TestConfig -Path $ConfigPath -NoCache
         $pool = Get-YurunaPoolStorageConfig -Config $cfg -WarningAction SilentlyContinue
         if (-not $pool -or -not $pool.LocalPath) { throw 'pool storage has no localPath, so the configuration store has nowhere to live' }
@@ -3599,7 +3639,7 @@ if ($isLab) {
         # each time. New-Pool seeds the bare store itself when the pool folder
         # carries none yet, so a NAS tier that never ran New-Lab works here too.
         [void](Invoke-RepoScript -Path (Join-Path $TestRoot 'pool/New-Pool.ps1') `
-            -Arguments @('-PoolId', 'default', '-IfMissing', '-ConfigurationGitUrl', $script:configurationGitUrl))
+            -Arguments @('-PoolId', $syzygyPoolId, '-IfMissing', '-ConfigurationGitUrl', $script:configurationGitUrl))
     })
 
     [void](Invoke-SetupStep -Name 'Validate the pool configuration store' -Requires 'storage' -Action {
@@ -3617,12 +3657,7 @@ if ($isLab) {
 
 # --- REGION: -WhatIf stops here
 if ($WhatIfPreference) {
-    Write-SetupMessage ''
-    Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_a5d3784c19c2e8f7' -Arguments @{ setupType = "$setupType"; hostFolderName = "$HostFolderName" })
-    foreach ($p in $Script:Plan) { Write-SetupMessage "  $p" }
-    Write-SetupMessage ''
-    Write-SetupMessage (Format-YurunaOperatorMessage -Key 'automation.operator_5e3e34e68522ecb2')
-    if ($Script:LogFile) { Write-SetupMessage "Log: $Script:LogFile" }
+    Write-SetupPreview -SetupType $setupType -HostFolderName $HostFolderName
     Exit-Setup 0
 }
 

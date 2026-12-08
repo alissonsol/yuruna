@@ -27,10 +27,9 @@ machine; every other machine points at them.
 > pwsh install/setup.ps1    # choose "Lab"
 > ```
 >
-> It runs exactly the scripts below, so the two paths stay
-> interchangeable. It configures **only the machine it runs on** --
-> joining machines still run `Set-LabToken.ps1` and the sync themselves
-> ([A.7](#a7-enroll-each-additional-machine)). Re-running adopts healthy
+> It runs the scripts below on the beacon. On each joining machine, run
+> setup and choose **Join lab with Syzygy server?**, or follow the manual
+> steps in [A.7](#a7-enroll-each-additional-machine). Re-running on the beacon adopts healthy
 > service VMs; `-Rebuild` replaces them (~15 minutes for the proxy).
 > Coverage, `-WhatIf`, and unattended runs:
 > [B.0](#b0-the-guided-setup-script-on-a-beacon).
@@ -190,9 +189,9 @@ pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
 enrolls this host in the lab.
 
 **Guided path** -- `install/setup.ps1` does both lines, reading the
-rotating token from the aggregator's metrics endpoint -- no tile to
-copy -- and printing a copy-pasteable command if it could not. It
-also ensures the `default` pool exists and validates the configuration store;
+rotating token where the tile reads it, from the dashboard's Prometheus
+data source -- no tile to copy -- and printing a copy-pasteable command if it could not. It
+also ensures the lab's Syzygy pool exists and validates the configuration store;
 [pool-admin.md](pool-admin.md) covers manual administration. It does not turn on
 auto-enrollment ([B.5](#b5-start-the-pool-control-service)).
 
@@ -266,10 +265,14 @@ then:
 pwsh test/Start-TestRunner.ps1
 ```
 
-**Guided path** -- none: `install/setup.ps1` never touches a second
-machine. Auto-enrollment stays off
-([B.5](#b5-start-the-pool-control-service)), so a machine enrolled
-here belongs to no pool until you put it in one.
+**Guided path** -- run `pwsh install/setup.ps1` on the machine joining the lab.
+Answer **Yes** to **Join lab with Syzygy server?** and enter the caching proxy's
+landing URL. Setup discovers the lab services, enrolls the host, configures its
+pool settings, and assigns it to the lab's Syzygy pool if it has no pool
+membership, or to `default` in a lab set up before Syzygy pools. With neither
+pool, the host stays unassigned and setup warns. It
+asks for confirmation before retiring local service VMs or shares. You can
+then run `pwsh test/Start-TestRunner.ps1` on the worker.
 
 ---
 
@@ -288,10 +291,10 @@ Reference for the shortcut at the top of this guide. In lab mode
 ([A.3](#a3-start-the-caching-proxy-service-one-per-lab)), stash
 ([A.4](#a4-start-the-stash-service)) and pool-control
 ([A.5](#a5-start-the-pool-control-service)) services, this host's own
-enrollment -- reading the rotating token from the pool-aggregator's open
-metrics endpoint on the proxy (`<proxy-ip>:9400/metrics`) -- and the
+enrollment -- reading the rotating token from the dashboard's Prometheus
+data source on the proxy (`<proxy-ip>:3000`) -- and the
 `test.config.yml` work and validation gate from
-[A.6](#a6-bring-up-the-first-machine), and ensures the `default` pool
+[A.6](#a6-bring-up-the-first-machine), and ensures the lab's Syzygy pool
 exists. Host settings are skipped if the machine only hosts
 services; the stash service is skipped unless storage is configured.
 
@@ -311,9 +314,12 @@ run; budget roughly 15 minutes for the proxy.
 An interactive run writes the answers it *resolved* to
 `install/setup.answers.lab.yml`; feed that back with `-AnswerFile` to
 build the next beacon the same way. The only lab key is `lab.name` on
-top of the standalone set. The `default` pool is not a choice: every
-run creates it in the configuration store when none is there, leaving an
-existing one untouched.
+top of the standalone set. The Syzygy's pool is not a choice. It is named
+`syzygy-<host type>-N`, as in `syzygy-macos-159`, where `N` is the suffix
+of the service VM names. Every run creates it in the configuration store
+when it is missing and leaves an existing one untouched. A `default` pool
+from an older lab stays beside it. `test/lab/Start-Syzygy.ps1` creates the
+same pool. Pool-control reports it to joining hosts as the pool to join.
 
 An unattended `storage.kind: local` run also needs
 `storage.localRoot`, and is refused in its first second without it --
@@ -371,6 +377,31 @@ on the machine hosting the shared services. `test/lab/New-Lab.ps1` creates
 the folders, the lab vault, and the seeded pool-configuration repository in
 one idempotent step, run where the storage lives; commands:
 [A.2](#a2-create-lab-storage).
+
+When `Start-Syzygy.ps1` defines storage, it asks for a relative `LabFolder`
+and a separate storage parent. The defaults are `syzygy/macos`,
+`syzygy/windows`, and `syzygy/ubuntu`. Given `//ypool-nas/work` as the NAS
+parent, the macOS default puts the pool at `//ypool-nas/work/syzygy/macos/yuruna.pool`.
+Stash uses `yuruna.stash` under the same `LabFolder` on its selected parent.
+For storage on this machine, the local parent contains that same folder
+layout and SMB still exports `yuruna.pool` and `yuruna.stash`.
+
+Choose a distinct `LabFolder` for another lab of the same host type, or
+accept sharing the existing storage. Answer **Yes** to **Continue with
+current settings?** to keep a configured lab's paths. Answer **No** to
+redefine storage. Storage without a `LabFolder` is not kept: Start-Syzygy
+asks for a `LabFolder` as it does for new storage and offers the previous
+folders as copy sources. `Update-Syzygy.ps1` asks for it in its settings
+review, before it waits for a commit. A start that cannot ask, such as an
+unattended `Update-Syzygy.ps1` start whose review recorded no `LabFolder`,
+stops instead. When a destination changes, Syzygy checks the previous pool
+and stash folders separately. If it
+finds a folder, it asks whether to copy its data. Choose **No** (the default)
+to skip the copy.
+If the previous folder is missing, setup continues with the selected folder,
+creating it if needed. Let writes to the previous storage finish before
+starting a copy so it captures a consistent set of files. A copy retains
+the source data. Syzygy rebuilds the service VMs to use the selected storage.
 
 It generates one credential per share account into the lab vault --
 plain YAML protected by filesystem permissions, so it stays **copyable
@@ -457,15 +488,17 @@ from [B.2](#b2-lab-storage-pool-and-stash-shares-ideally-on-a-nas), so
 set that up first. No login; trusted networks only. User guide:
 [stash-guide.md](stash-guide.md).
 
-On a macOS host with a **Wi-Fi** default route this VM is built on UTM
-Shared NAT rather than bridged -- vmnet cannot bridge a Wi-Fi uplink,
-so a bridged VM would never get a DHCP lease. It is then invisible to
-the LAN on its own address, and the script forwards a host port
-instead: peers reach it at `<host-lan-ip>:2222` (remapped, because the
-Mac's own sshd owns 22) rather than `<vm-ip>:22`. Plugging into
-Ethernet -- including a USB Ethernet adapter, which vmnet bridges
-fine -- switches it back to bridged on the next rebuild; the script
-warns when the VM's mode no longer matches the host's uplink.
+On macOS, `pwsh test/lab/Start-Syzygy.ps1` defaults all four service VMs to
+Bridged mode so each can obtain its own DHCP address on the LAN. Check those
+addresses from another LAN machine, including the stash web UI on port 80
+and SCP on port 22. Use `-UtmNetworkMode Shared` on a Wi-Fi network that
+cannot carry bridged guest traffic. An existing
+`YURUNA_UTM_SERVICE_NETWORK_MODE` value of `Bridged` or `Shared` applies
+when you omit `-UtmNetworkMode`.
+
+Standalone UTM service starts use Shared NAT on Wi-Fi and Bridged on
+Ethernet, including USB Ethernet, when no mode is set. In Shared NAT mode,
+peers use `<host-lan-ip>:2222` for stash SSH and SCP.
 
 <a id="42383647-0010"></a>
 
@@ -477,8 +510,8 @@ pwsh test/service/Start-PoolControlServiceVM.ps1
 
 Brings up the `yuruna-pool-control-service` VM -- operator UI + API for
 pool configuration: create pools, add hosts, set each pool's repositories. Elevated on
-Windows, unelevated on macOS. On a Wi-Fi macOS host it is built on UTM
-Shared NAT ([B.4](#b4-start-the-stash-service)) and forwarded -- peers
+Windows, unelevated on macOS. With UTM Shared NAT ([B.4](#b4-start-the-stash-service)),
+the host forwards the service and peers
 open `http://<host-lan-ip>:8081/` (the per-service forwards never
 move: caching-proxy `:80`, stash `:2222`, pool-control `:8081`,
 download-agent `:8082`). Cloud-init builds the daemon inside the guest
@@ -656,6 +689,16 @@ booted.** All three scripts assert the VM reached `running` before
 anything downstream and fail naming the state they observed, so this
 symptom means the scripts are out of date.
 
+**A service VM reports its pool or stash share as unavailable.** The
+building host resolves the NAS server name for the VM, and a name that
+exists only in another machine's hosts file resolves nowhere on a new
+one. `Start-Syzygy.ps1` and `install/setup.ps1` ask for the address of
+such a name; to add it by hand, run from an elevated shell
+`pwsh automation/Set-HostAlias.ps1 -ComputerName ypool-nas -IPAddress <NAS address>`.
+On a VM built from the current seeds, the 30-minute NAS credential
+refresh then mounts the share and runs the VM's bring-up again; an older
+VM needs a rebuild.
+
 **The pool-control VM never mounts the pool share --
 `cifs_mount failed w/return code = -111`.** The share's server name
 resolved to something host-local (`mount error(13)` is a rejected
@@ -796,6 +839,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4281f1e1-e778-7b48-fa00-4d70b9375eaf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,6 +22,14 @@
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = 'Assign hosts to pools and pools to test sequences'
     'cache.cache_size_kb' = 'cache size (KB)'
     'cache.caching_proxy_service' = 'Caching proxy service'
+    'cache.caching_proxy_service_value1' = @(
+        'Caching proxy service - '
+        @{
+            'arg' = 'value1'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'cache.caching_proxy_statistics' = 'Caching proxy statistics'
     'cache.canary' = 'canary'
     'cache.canary_latency_s' = 'canary latency (s)'

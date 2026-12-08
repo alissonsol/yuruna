@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42838e67-6737-f31a-bcd5-9af7d0d12cfc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1430,7 +1430,12 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ').'
+        '). '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_a6e757fc71fd4874' = @(
         'Tesseract failed with exit code '
@@ -1556,7 +1561,12 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ').'
+        '). '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_d4288d81f5c5acb3' = @(
         'Sequence action '''

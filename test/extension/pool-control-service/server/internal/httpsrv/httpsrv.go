@@ -63,6 +63,9 @@ type Options struct {
 	AggregatorURL       string
 	HostID              string
 	ConfigurationGitURL string
+	// DefaultPoolID is the pool the lab that started this service created for
+	// joining hosts. /api/hostinfo reports it; it grants nothing.
+	DefaultPoolID string
 	// AuthToken is the internal authentication key accepted as a bearer on
 	// the routes that change pool configuration. Empty leaves the dashboard's
 	// lab token as the only way in; it never leaves those routes open.

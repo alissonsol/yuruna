@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4219b525-eda6-4092-a1ab-0224926173fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -103,6 +103,7 @@ Describe 'Rename-VM does not leave the service VMs suspended' {
         # guests the cycle is in the middle of tearing down.
         $body = Get-FunctionBody -Path $script:SuspendHostModule -Name 'Rename-VM'
         Assert-True ($body -match 'Get-YurunaServiceVmName') 'the canonical service-VM list is the filter'
+        Assert-True ($body -match 'Test-YurunaSyzygyServiceVmName') 'address-named Syzygy service VMs are also resumed'
     }
 
     It 'resumes on every path that relaunches UTM, exactly once, after a confirmed relaunch' {

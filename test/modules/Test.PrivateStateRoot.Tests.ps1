@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e081b9-58a9-4e13-8b33-aad4c1f05feb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -501,6 +501,31 @@ Describe 'Owner and identity helpers' {
             $r.OwnerId          | Should -Be '1001'
             $r.PrimaryGroupName | Should -Be 'alice'
         } finally { & $common $clearCache }
+    }
+
+    It 'still resolves the owner when id takes five seconds to answer on a busy host' -Skip:$IsWindows {
+        # A loaded host can take seconds to launch the first native process
+        # of a pwsh session; an owner lookup that gives up then reports the
+        # private root unavailable to a caller that is merely slow.
+        $common = Get-Module Yuruna.Common
+        $clearCache = { $script:YurunaCurrentOwnerCache = $null }
+        $bin = Join-Path (New-TempHome) 'slow-bin'
+        $null = New-Item -ItemType Directory -Path $bin
+        $real = (Get-Command id -CommandType Application | Select-Object -First 1).Source
+        $stub = Join-Path $bin 'id'
+        [IO.File]::WriteAllText($stub, "#!/bin/sh`nsleep 5`nexec '$real' `"`$@`"`n")
+        [IO.File]::SetUnixFileMode($stub, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+        $saved = Save-YurunaTestEnvironment -Name 'PATH'
+        try {
+            $env:PATH = $bin + [IO.Path]::PathSeparator + $env:PATH
+            & $common $clearCache
+            $r = Get-YurunaCurrentOwnerId
+            $r.Resolved | Should -Be $true -Because $r.Reason
+            $r.OwnerId | Should -Be $script:Me.OwnerId
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
+            & $common $clearCache
+        }
     }
 
     It 'treats a timed-out stat fallback as unknown, never as an owner' -Skip:$IsWindows {

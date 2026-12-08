@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f71118-c871-4ce5-99f5-744301324e82
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -109,6 +109,28 @@ Describe 'Native SSH subprocess lifecycle' {
         $r.TimedOut | Should -BeTrue
         $r.KillFailed | Should -BeFalse -Because ($r | ConvertTo-Json -Compress)
         Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+    }
+
+    It 'calls the idle observer while a running child is silent, and not after it exits' {
+        $ticks = [Collections.Generic.List[long]]::new()
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $idle = { $ticks.Add($clock.ElapsedMilliseconds) }.GetNewClosure()
+        $r = Invoke-BoundedNativeCommand -FilePath /bin/bash -TimeoutSeconds 15 `
+            -ArgumentList @('-c', 'printf started; sleep 2; printf done') -IdleHandler $idle
+        $r.ExitCode | Should -Be 0
+        $r.StdOut | Should -Be 'starteddone'
+        $ticks.Count | Should -BeGreaterOrEqual 2 -Because 'a two-second silence spans several half-second slices'
+        $ticks[-1] | Should -BeLessThan $r.ElapsedMs
+        $r.OutputHandlerError | Should -BeNullOrEmpty
+    }
+
+    It 'records a failing idle observer and stops calling it' {
+        $seen = @{ Count = 0 }
+        $idle = { $seen.Count++; throw 'console unavailable' }.GetNewClosure()
+        $r = Invoke-BoundedNativeCommand -FilePath /bin/bash -TimeoutSeconds 15 -ArgumentList @('-c', 'sleep 2') -IdleHandler $idle
+        $r.ExitCode | Should -Be 0
+        $seen.Count | Should -Be 1
+        $r.OutputHandlerError | Should -Be 'console unavailable'
     }
 
     It 'drains large output on both streams while retaining finite buffers' {

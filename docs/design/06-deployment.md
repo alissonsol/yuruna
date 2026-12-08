@@ -194,7 +194,7 @@ always brings up the cache, and the stash when storage is configured. The
 download agent also needs storage; it defaults off in standalone mode and on in
 lab mode, unless `downloadAgentService.enabled` says otherwise; lab mode also
 adds pool-control
-and a default pool. [Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
+and the Syzygy's pool. [Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 defaults to a full rebuild and authenticated enrollment of the builder's public
 signing key on discovered pool hosts, preserving their CA pins. Pending host
 enrollment warns after a ready rebuild; explicitly requesting
@@ -206,6 +206,19 @@ stash and download agent through the aggregator's extension-host discovery.
 Each service seed fetches Yuruna source from its building host's
 status service on port 8080; [Git mirror source endpoints](#git-mirror-source-endpoints)
 shows the fallbacks.
+
+[Start-Syzygy.ps1](../../test/lab/Start-Syzygy.ps1) names the four service
+VMs `yuruna-<service>-N`, where `N` is the last octet of the host's LAN IPv4
+address, or on an IPv6-only host the last hextet in hexadecimal, so several
+Syzygy labs can share one network. A standalone service start keeps the
+`yuruna-<service>-service` default. A Syzygy name or the default is also the
+guest's hostname, while a custom standalone name keeps the template hostname,
+and each service reports its hostname as `hostName` on `/api/hostinfo`: the
+stash, pool-control, and download-agent page headers read `<service>: <hostname>`,
+and the caching-proxy page heading reads `Caching proxy service - <hostname>`. The
+pool-control seed carries `YURUNA_POOL_DEFAULT_ID`, the Syzygy pool
+`syzygy-<host type>-N` with the same suffix, which a joining worker reads to
+choose its pool.
 
 The KVM and Hyper-V cache builders wait for the Zot sync self-test verdict on
 `/cache-health` and exit 1 for an incompatible release or a Zot that does not
@@ -221,7 +234,7 @@ pinned release at build time.
 | --- | --- |
 | [Hyper-V](../../host/windows.hyper-v/modules/Yuruna.Host.psm1) | Uses an External vSwitch on a wired PCI uplink. A Wi-Fi or USB-Ethernet uplink, or no External switch, builds on the Default Switch (NAT and DHCP); the cache launcher then installs `netsh portproxy` forwarders, and other service VMs get none. |
 | [KVM](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1) | Prefers the external bridge and can fall back to libvirt NAT. It checks the VM's actual interface and named network forwarding mode; a host-only fallback does not by itself expose the guest to the LAN. On the NAT fallback the cache launcher installs `systemd-socket-proxyd` forwarders, which re-originate connections, so the aggregator sees one client and the pool view needs a bridged cache. |
-| [UTM](../../host/macos.utm/modules/Yuruna.Host.psm1) | Chooses Bridged networking on a bridgeable uplink, or Shared NAT on Wi-Fi. Shared NAT uses host TCP forwarders: the cache launcher maps 80, 3000, 9302, 9400, 3128, 3129, and 8022 to 22 without PROXY headers; the status service and runner then carry 3128 and 3129 to 3138 and 3139 with PROXY headers and leave the other forwarders running; stash maps 2222 to 22, download-agent 8082 to 80, and pool-control 8081 to 80. |
+| [UTM](../../host/macos.utm/modules/Yuruna.Host.psm1) | `Start-Syzygy.ps1` defaults all four service VMs to Bridged. A standalone service start uses Bridged on Ethernet or Shared NAT on Wi-Fi when no mode is set. Shared NAT uses host TCP forwarders: the cache launcher maps 80, 3000, 9302, 9400, 3128, 3129, and 8022 to 22 without PROXY headers; the status service and runner then carry 3128 and 3129 to 3138 and 3139 with PROXY headers and leave the other forwarders running; stash maps 2222 to 22, download-agent 8082 to 80, and pool-control 8081 to 80. |
 
 The [cache launcher](../../test/service/Start-CachingProxyServiceVM.ps1) checks
 the built VM's attachment before deciding whether port maps are needed. Hyper-V
@@ -629,9 +642,11 @@ CIFS credential and remounts on a credential version change. The service-VM fram
 aggregates the stash, download-agent, and pool-control VMs: the stash fetches
 /v1/nas/stash and the other two fetch /v1/nas/pool at first boot through
 `yuruna-nas-credential.sh`, which writes the 0600 CIFS credentials file their share
-mount reads. Their seeds carry no NAS password. A refresh timer reruns the helper
+mount reads. Their seeds carry no NAS password. A refresh timer re-runs the helper
 every 30 minutes and remounts a mounted share in place when the credential changed
-or the share stopped answering; a share that is not mounted stays unmounted. The
+or the share stopped answering. A share the bring-up configured but could not mount
+is mounted once it can be, with the host-resolved NAS address where its fstab entry
+has none, and the guest's bring-up runs again under the first-boot bring-up's lock. The
 listener rereads current host settings and resolves the current
 vault password for each request. Its configuration and vault edges are local
 reads.
@@ -817,6 +832,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 [Architecture](../architecture.md) | [Design overview](README.md)

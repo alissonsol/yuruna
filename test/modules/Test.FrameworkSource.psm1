@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42765a89-9026-4dfc-bda8-481ccd6555ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -443,11 +443,14 @@ function Assert-GuestFrameworkSource {
     $snapshot = $result.Snapshot
     $stamp    = if ($snapshot.Revision) { "$($snapshot.Version) ($($snapshot.Revision))" } else { [string]$snapshot.Version }
 
-    Write-Information "" -InformationAction Continue
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_773fe3cd9e3d3c34') -InformationAction Continue
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_119791056d611140' -Arguments @{ stamp = "$stamp" }) -InformationAction Continue
+    # The probes are detail when the guest will be served this enlistment, and
+    # the evidence for the warning or refusal below when it will not.
+    $show = if ($result.Ok) { { param([string]$Line) Write-Verbose $Line } } else { { param([string]$Line) Write-Information $Line -InformationAction Continue } }
+    & $show ''
+    & $show (Format-YurunaOperatorMessage -Key 'runner.operator_773fe3cd9e3d3c34')
+    & $show (Format-YurunaOperatorMessage -Key 'runner.operator_119791056d611140' -Arguments @{ stamp = "$stamp" })
     foreach ($probe in $result.Probes) {
-        Write-Information "  $($probe.BaseUrl): $($probe.Detail)" -InformationAction Continue
+        & $show "  $($probe.BaseUrl): $($probe.Detail)"
     }
 
     if ($snapshot.IsDirty) {
@@ -458,7 +461,7 @@ function Assert-GuestFrameworkSource {
     }
 
     if ($result.Ok) {
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_303857a13937ce8d') -InformationAction Continue
+        & $show (Format-YurunaOperatorMessage -Key 'runner.operator_303857a13937ce8d')
         return $true
     }
 
@@ -486,7 +489,12 @@ function Assert-GuestFrameworkSource {
     Write-Information "" -InformationAction Continue
     Write-Information "Fix: $fix" -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b2cd9d115f3e8faa') -InformationAction Continue
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_090a0a742ee6d009' -Arguments @{ serviceLabel = "$ServiceLabel" })
+    # -ErrorAction Continue: the refusal is answered with $false, never thrown.
+    # A module function follows the session's preference, which is Stop when
+    # Start-Syzygy is launched with pwsh -File (Update-Syzygy launches it that
+    # way); a bare Write-Error would then end the start before it could exit
+    # with its code.
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_090a0a742ee6d009' -Arguments @{ serviceLabel = "$ServiceLabel" }) -ErrorAction Continue
     return $false
 }
 
@@ -667,17 +675,20 @@ function Assert-ServiceVmFrameworkSource {
     $result = Test-ServiceVmFrameworkSource -Address $Address -Port $Port -GuestKey $GuestKey -User $User -Expected $Expected
     $stamp  = if ($Expected.Revision) { "$($Expected.Version) ($($Expected.Revision))" } else { [string]$Expected.Version }
 
-    Write-Information "" -InformationAction Continue
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b45d8c5faff5d3c4') -InformationAction Continue
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_119791056d611140' -Arguments @{ stamp = "$stamp" }) -InformationAction Continue
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_741bd48072b60960' -Arguments @{ answer = "$(if ($result.Version) { $result.Version } else { '<no answer>' })"; source = "$(if ($result.Source) { " (source: $($result.Source))" })" }) -InformationAction Continue
+    # Detail when the service runs this enlistment; the evidence for the
+    # warning or refusal below when it cannot be confirmed or does not.
+    $show = if ($result.Verified -and $result.Matches) { { param([string]$Line) Write-Verbose $Line } } else { { param([string]$Line) Write-Information $Line -InformationAction Continue } }
+    & $show ''
+    & $show (Format-YurunaOperatorMessage -Key 'runner.operator_b45d8c5faff5d3c4')
+    & $show (Format-YurunaOperatorMessage -Key 'runner.operator_119791056d611140' -Arguments @{ stamp = "$stamp" })
+    & $show (Format-YurunaOperatorMessage -Key 'runner.operator_741bd48072b60960' -Arguments @{ answer = "$(if ($result.Version) { $result.Version } else { '<no answer>' })"; source = "$(if ($result.Source) { " (source: $($result.Source))" })" })
 
     if (-not $result.Verified) {
         Write-Warning ((Format-YurunaOperatorMessage -Key 'runner.operator_ced4f05f3e081915' -Arguments @{ serviceLabel = "$ServiceLabel"; summary = "$($result.Summary)"; version = "$($Expected.Version)" }))
         return $true
     }
     if ($result.Matches) {
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_81ad4e00cee92026' -Arguments @{ summary = "$($result.Summary)"; evidence = "$($result.Evidence)" }) -InformationAction Continue
+        & $show (Format-YurunaOperatorMessage -Key 'runner.operator_81ad4e00cee92026' -Arguments @{ summary = "$($result.Summary)"; evidence = "$($result.Evidence)" })
         return $true
     }
 

@@ -26,5 +26,6 @@ func (s *Server) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 		"localHostId": s.opts.HostID,
 		"version":     s.opts.Version,
 		"serverIps":   hostinfo.IPLines(),
+		"hostName":    hostinfo.HostName(),
 	})
 }

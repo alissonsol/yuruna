@@ -49,7 +49,7 @@
     {
       "reason": "Exact Windows netsh http service-state queue header consumed by the external listener adapter; the returned PID and typed conflict status are independent of Yuruna display messages.",
       "operator": "Imatch",
-      "function": "Get-PortListenerPid",
+      "function": "ConvertFrom-HttpServiceState",
       "path": "test/modules/Test.PortOwner.psm1",
       "kind": "external-process-pattern",
       "input": "$line",

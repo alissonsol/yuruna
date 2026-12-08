@@ -641,8 +641,9 @@
       "message": "  גשר '{bridgeName}', כתובת שהוקצתה באמצעות DHCP: {value}"
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "724d4fcdc49d322ce9682890079694b88bfd9159f43d15050b02ddec5a228c30",
-      "message": "מפתח אימות פנימי: בכספת של מארח זה לא היה מפתח, ולכן נוצר ונשמר מפתח חדש לכל המעבדה (vaultKey '{vaultKey}'). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן: מארחים אלה מופיעים כ'באתר (אי-התאמה באסימון)' בלוח הבקרה של מארחי Yuruna, וקישורי המארח שלהם מחזירים 403 עד שכל אחד מהם נרשם מחדש (pwsh test⁦/lab/Set-LabToken.ps1⁩). כדי לשמור במקום זאת על המפתח שכבר משותף למאגר, בנו את השרת המתווך ממארח שמחזיק בו."
+      "sourceHash": "034553857ebc04268093316ae35f3933f5c4fb356d8073f8ef918220a4f4f3da",
+      "origin": "machine",
+      "message": "מפתח אימות פנימי: בכספת של מארח זה לא היה מפתח, ולכן נוצר ונשמר מפתח חדש לכל המעבדה (vaultKey '{vaultKey}'). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן, ולכן הוא מופיע בתור '⁦onsite (token mismatch)⁩' בלוח הבקרה של מארחי Yuruna, קישורי המארח שלו מחזירים 403, ורישום CA של המאגר אצלו נשאר בהמתנה. כדי לרשום מחדש מארח כזה, הריצו בו: ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService⁩, עם הכתובת של השרת המתווך הזה ועם הקוד בן 6 התווים מהאריח 'אסימון מעבדה' בלוח הבקרה של מארחי Yuruna שלו. לאחר שתרשמו אותם מחדש, הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה כדי להשלים את רישום CA של המאגר אצלם: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
     },
     "host.operator_20be2f035272a5ea": {
       "sourceHash": "24253cca0685c65478cfbc4bff7093a2fd6a35f4749e23b5177dc192fbec02a5",
@@ -1209,7 +1210,7 @@
       "message": "qemu-img convert נכשל (קוד יציאה {lASTEXITCODE}): {convertOut}"
     },
     "host.operator_2dfa662521f0753f": {
-      "sourceHash": "0ed71b48e31d4cc90fdf4b3850d126b0545f4e1935a77db33c82ff22a0e26d14",
+      "sourceHash": "e0f6ae77be727602f325ff28d9f2c13844e9bfaf5ba2f2f7c23836d311d23a93",
       "message": "תיקיית VHDX המוגדרת כברירת המחדל של Hyper-V: {downloadDir}"
     },
     "host.operator_2e323024e58e4960": {
@@ -2297,8 +2298,9 @@
       "message": "נדרש Apple Silicon M4 או חדש יותר עבור ⁦guest.macos.26⁩ (נמצא: {chipName})."
     },
     "host.operator_714943b9011e0bbd": {
-      "sourceHash": "206b5187816fde4146c297e231f63b4e867e1245c7403ff6ba3720432f23e5f9",
-      "message": "מפתח אימות פנימי בכספת של מארח זה מכיל תו רווח או מירכאות, שעלול לפגום בקובץ המפתח המוטמע; הבנייה מתבצעת עם מפתח ריק. רשמו מחדש את המארח (pwsh test⁦/lab/Set-LabToken.ps1⁩) או אחסנו ערך נקי, ואז בנו מחדש."
+      "sourceHash": "2ac6f1554a060e67a3278450692902fffcf3bd511bba2e707ae0b704a2141c86",
+      "origin": "machine",
+      "message": "מפתח האימות הפנימי בכספת של מארח זה מכיל רווח או תו מירכאות, מה שהיה משחית את קובץ המפתח המוטמע, ולכן השרת המתווך הזה נבנה עם מפתח ריק: הוא אינו מנפיק הוכחות שליטה, לוח הבקרה שלו אינו מציג אסימון מעבדה, ורישום CA של המאגר אצל המארחים האחרים נשאר בהמתנה. שמרו שוב את מפתח המעבדה בכספת של מארח זה בלי התווים האלה, ולאחר מכן הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
     },
     "host.operator_718c4e1c88e35084": {
       "sourceHash": "7769f55d83aa2ca0828788db3add5e0a94010b94fdf073039912411a5a18d14d",
@@ -4947,9 +4949,9 @@
       "message": "  בקר המארח: לא ניתן היה לרשום או להפעיל את המשימה המתוזמנת Yuruna Host Controller ({detail}). הריצו שוב את הסקריפט הזה."
     },
     "host.host_controller_task_not_running": {
-      "sourceHash": "afc73009c8fca35788ba730ad8d3ce382dedb435022dd56a271fe2c5c0aa61fc",
+      "sourceHash": "cdb39ac2cc9d93664bcad0ef585f0ecfc34955a89fd5db51485b949acd6c8502",
       "origin": "machine",
-      "message": "  בקר המארח: אף בקר לא תפס את הנעילה שלו בתוך 15 שניות. קראו את shim.log ואת controller.log תחת {path} כדי לברר את הסיבה."
+      "message": "  בקר המארח: אף בקר לא תפס את הנעילה שלו בזמן שההגדרה המתינה. קראו את shim.log ואת controller.log תחת {path} כדי לברר את הסיבה."
     },
     "host.host_controller_task_running": {
       "sourceHash": "444729338ea952ca010dae692017f4111c4bb3d10bb121dd94a8496db14d995e",
@@ -5399,6 +5401,11 @@
       "sourceHash": "62d0bd9da29b9e6564e96892aeeac69a90f45d037b35330fc5cc2fb26a1eb6f0",
       "origin": "machine",
       "message": "Get-VMScreenshot: לא ניתן היה לקרוא את גודל המסגרת מתוך '{path}'; לכידת החלון של '{vmName}' נמחקה."
+    },
+    "host.proxy_builder_key_store_failed": {
+      "sourceHash": "95cc594f890d88da3d4f407038bbda34587b3c207a18e191f7ec6053038fac23",
+      "origin": "machine",
+      "message": "לא ניתן היה לאחסן בכספת של מארח זה מפתח אימות פנימי שנוצר כעת ({message}); הבנייה מתבצעת עם מפתח ריק: השרת המתווך לא ינפיק הוכחות בקרה, push-ingest יישאר מושבת, ולוח הבקרה לא יציג אסימון מעבדה עד שיוקצה מפתח והשרת המתווך ייבנה מחדש."
     }
   }
 }

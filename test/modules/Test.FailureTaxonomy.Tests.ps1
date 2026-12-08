@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e7a0f2-fce5-47f4-aa02-059ecae18abf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -123,13 +123,13 @@ Describe 'The class routing table is the one place a class is routed' {
     }
     It 'routes only classes the enum defines' {
         $enum = @(Get-FailureClassEnum)
-        foreach ($route in 'UnattendedRetry', 'WarmResume', 'TransientNetwork') {
+        foreach ($route in 'UnattendedRetry', 'WarmResume', 'TransientNetwork', 'GuestRebuild') {
             foreach ($class in @(Get-FailureClassByRoute -Route $route)) {
                 Assert-True ($enum -ccontains $class) "$class ($route) is a canonical class"
             }
         }
         $none = Get-FailureClassRoute -FailureClass 'never_classified'
-        Assert-False ($none.UnattendedRetry -or $none.WarmResume -or $none.TransientNetwork) 'an unrouted class has no routing attribute'
+        Assert-False ($none.UnattendedRetry -or $none.WarmResume -or $none.TransientNetwork -or $none.GuestRebuild) 'an unrouted class has no routing attribute'
     }
     It 'gives every class a runner-minute budget for unattended retries' {
         foreach ($class in @(Get-FailureClassEnum) + 'never_classified') {
@@ -139,16 +139,26 @@ Describe 'The class routing table is the one place a class is routed' {
         Assert-Equal -Expected 180 -Actual (Get-FailureClassRoute -FailureClass 'wait_timeout').RetryMinutesPerDay -Because 'the default'
     }
     It 'routes a wedged guest kernel to the unattended retry on a budget of its own' {
-        # A wedged kernel recovers only on a new boot, which the next attempt
-        # gives; a resume in place would wait again on the same kernel.
+        # A wedged kernel recovers only on a new boot: the runner builds the
+        # guest again in the cycle, and the next attempt boots it again when
+        # that build fails too. A resume in place would wait again on the same
+        # kernel.
         $enum = @(Get-FailureClassEnum)
         Assert-Equal -Expected ($enum.Count - 4) -Actual ([array]::IndexOf($enum, 'guest_kernel_stalled')) -Because 'the kernel stall, display stall and page classes precede the catch-all unknown'
         $route = Get-FailureClassRoute -FailureClass 'guest_kernel_stalled'
-        Assert-True $route.UnattendedRetry 'its retry is the whole repair'
+        Assert-True $route.UnattendedRetry 'a cycle that still fails with it is retried without an operator'
+        Assert-True $route.GuestRebuild 'a guest built again boots anew, in the same cycle'
         Assert-False $route.WarmResume 'a resume in place replays a wait on the same wedged kernel'
         Assert-False $route.TransientNetwork 'a wedged kernel is no network refusal'
         Assert-Equal -Expected 180 -Actual $route.RetryMinutesPerDay -Because 'its runner-minute budget is its own, written in its route'
         (Get-FailureClassDocUrl -FailureClass 'guest_kernel_stalled') | Should -BeLike '*#failure-class-guest_kernel_stalled'
+    }
+    It 'builds a guest again in the cycle only for the class a new boot repairs' {
+        Assert-Equal -Expected 'guest_kernel_stalled' -Actual ((Get-FailureClassByRoute -Route GuestRebuild) -join ',') `
+            -Because 'every other class fails for a reason a second build would meet again'
+        foreach ($class in @(Get-FailureClassEnum) + '' + 'never_classified') {
+            Assert-Equal -Expected ($class -ceq 'guest_kernel_stalled') -Actual (Get-FailureClassRoute -FailureClass $class).GuestRebuild -Because "class '$class'"
+        }
     }
     It 'names a stalled guest display without enabling a new recovery route' {
         @(Get-FailureClassEnum) | Should -Contain 'guest_display_stalled'

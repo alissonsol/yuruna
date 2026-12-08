@@ -217,18 +217,21 @@ Aplica-se a:
 
 - [host/macos.utm/Enable-TestAutomation.ps1](../../host/macos.utm/Enable-TestAutomation.ps1)
 
-A inicialização compartilhada (importação de Test.HostContract + preparação
-de sudo + instalação de powershell-yaml e PSScriptAnalyzer) fica em
-automation/Yuruna.HostSetup.psm1. -SudoCacheReason mantém a solicitação de
-sudo NO INÍCIO (antes das duas instalações da PSGallery, que num Mac recém-
-instalado exigem uma longa espera silenciosa), com uma faixa de motivo
-visível para que o operador saiba O QUE precisará de elevação antes de
-consentir. Set-MacHostConditionSet prepara novamente abaixo e é idempotente;
-quando chamado por install/macos.utm.sh (YURUNA_SUDO_PRIMED=1), ambos são
-operações silenciosas sem efeito. Sem um operador, ninguém pode consentir
-e não há download a aguardar; portanto, esse modo não solicita nenhum dos
-dois: os módulos ausentes são informados, em vez de instalados, e nenhuma
-solicitação de sudo é preparada.
+A inicialização compartilhada (importação de Test.HostContract + instalação
+de powershell-yaml e PSScriptAnalyzer) fica em
+automation/Yuruna.HostSetup.psm1. No macOS ela não prepara nenhuma
+solicitação de sudo: o script não passa -SudoCacheReason, e nada nessa etapa
+exige root. O root é solicitado depois, e somente onde algo precisa mudar. A
+entrada de elevação da atualização do hospedeiro pergunta quando sua regra
+ainda não está em vigor, e Set-MacHostConditionSet pergunta na primeira
+configuração que precisa gravar. Qualquer das duas caixas lista todas as
+gravações como root que a etapa de configurações pode fazer, e um processo
+pergunta no máximo uma vez, de modo que uma solicitação recusada não se
+repete. Quando chamado por install/macos.utm.sh (YURUNA_SUDO_PRIMED=1), o
+instalador já perguntou e nenhuma das duas pergunta de novo. Sem um operador,
+ninguém pode consentir e não há download a aguardar; portanto, esse modo não
+solicita nenhum dos dois: os módulos ausentes são informados, em vez de
+instalados, e nenhuma solicitação de sudo é preparada.
 
 <a id="42e5cdfd-000c"></a>
 
@@ -1310,46 +1313,62 @@ Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-Identifique a VM de cache pelo MAC de seu pacote via ARP -- NÃO pelo nome de hospedeiro
-do DHCP. Um cache recriado reutiliza o nome 'yuruna-caching-proxy-service',
-portanto /var/db/dhcpd_leases acumula blocos desatualizados com o mesmo nome de
-predecessores excluídos; uma consulta por nome feita antes que ESTA VM
-conclua o DHCP se fixa no IP de um predecessor inativo, e os encaminhadores
-então criam túneis para um endereço em que nada está escutando (protege contra a classe de regressão
-de descoberta por concessão desatualizada). A VM está no UTM Shared NAT
-(192.168.64.0/24), com o hospedeiro como gateway, portanto envia ARP ao hospedeiro
-e aparece em `arp -an`; Resolve-UtmGuestIpByMac também espera pelo
-squid em :$httpPort, portanto o IP que retorna é um endereço servido pelo squid.
+No modo Bridged, a NIC da VM de cache se conecta à interface LAN do hospedeiro,
+portanto o cache obtém seu endereço do servidor DHCP da LAN. Antes de aguardar,
+a inicialização resolve a /24 da LAN do hospedeiro a partir do IPv4 da rota
+padrão (`Get-BestHostIp`); sem ele não há sub-rede para pesquisar, e a
+inicialização termina com um erro.
 
-A descoberta por MAC/ARP acima pode levar minutos -- mais que a validade de ~5-min
-do sudo preparada na Etapa 0. Add-PortMap inicia o encaminhador :80
-(abaixo de 1024) por `sudo -E pwsh`; com a validade expirada,
-esse sudo pede uma senha de forma ASSÍNCRONA no TTY,
-concorrendo com a saída deste script sem contexto (o operador vê um
-simples "Password:" no meio da ativação). Revalide o sudo agora, com um
-motivo claro, para que o encaminhador privilegiado faça a vinculação silenciosamente. Faz o possível:
-uma preparação recusada apenas ignora o encaminhador :80 (uma conveniência de certificado
-CA para a LAN remota); todo o restante continua sendo ativado.
+Resolve-UtmGuestIpByMac então consulta por até 15 minutos, a cada 5 segundos.
+Cada rodada tenta, nesta ordem:
 
-`utmctl ip-address` não funciona para VMs Apple Virtualization
-("Operation not supported by the backend"). O pacote da VM de cache usa o
-backend QEMU; no modo Bridged, sua NIC se conecta à interface LAN do hospedeiro.
-Identificamos NOSSA VM pelo MAC gravado em config.plist: uma substituição
-explícita por `-MacAddress` ou, por padrão, um endereço determinístico derivado
-da identidade do hospedeiro e do nome da VM. Consultamos seu IP na tabela ARP
-do hospedeiro -- nunca pelo "first :3128 we find on the
-LAN", o que se fixaria sem dificuldade no yuruna-caching-
-proxy de outro hospedeiro que obtivesse DHCP antes do nosso. Corresponde ao contrato
-restrito de Test-CachingProxyServiceAvailable: somente caches que nos pertencem.
+1. O endereço que o agente do convidado informa por `utmctl ip-address`, mantido
+   somente quando é um endereço IPv4 na /24 da LAN do hospedeiro diferente do
+   próprio endereço do hospedeiro. Ele vem primeiro porque uma ponte Wi-Fi pode
+   apresentar o convidado na LAN com o MAC do hospedeiro, de modo que o MAC do
+   próprio convidado pode nunca aparecer na tabela ARP do hospedeiro.
+2. A tabela ARP do hospedeiro, comparada com o MAC gravado em config.plist do
+   pacote: uma substituição explícita por `-MacAddress` ou, por padrão, um
+   endereço determinístico derivado da identidade do hospedeiro e do nome da VM.
+3. Uma varredura ICMP da /24 para preencher o cache ARP, seguida da mesma
+   comparação de MAC.
 
-Identifique NOSSA VM pelo MAC do pacote via ARP (Resolve-UtmGuestIpByMac):
-o pacote é novo (a Etapa 3 acabou de criá-lo), portanto seu MAC de config.plist
-é inequivocamente o usado pela VM de cache na inicialização. O auxiliar
-faz uma varredura ICMP da /24 para preencher o cache ARP, encontra nosso MAC e
-espera pelo squid em :$httpPort antes de retornar -- nunca pelo "first :3128
-we find", o que se fixaria no cache de outro hospedeiro que obtivesse DHCP primeiro.
-É o mesmo auxiliar usado pelo ramo Shared-NAT, portanto ambos os caminhos compartilham uma
-única implementação testada.
+Um candidato só é aceito quando o squid responde em :$httpPort, portanto o
+endereço retornado é um endereço servido pelo squid. O convidado nunca é
+encontrado pelo nome de hospedeiro do DHCP nem como "the first :3128 on the
+LAN": qualquer um deles se fixaria no registro desatualizado de um predecessor
+excluído ou no cache de outro hospedeiro que obtivesse a concessão primeiro.
+Isso corresponde ao contrato restrito de Test-CachingProxyServiceAvailable:
+somente caches que nos pertencem.
+
+Ao esgotar o tempo, a inicialização informa a origem e o resultado TCP do último
+candidato, ou que nenhum endereço foi encontrado, e pede ao operador que
+confirme primeiro que a VM ainda está em execução (`utmctl status`): uma VM
+parada ou suspensa durante a varredura parece igual a uma que nunca obteve uma
+concessão. O cache em ponte é acessível diretamente na LAN, portanto este ramo
+não inicia encaminhadores de porta no hospedeiro e não precisa de sudo; a
+Etapa 6 remove os encaminhadores legados do lado do hospedeiro.
+
+O ramo Shared-NAT, cujos ponteiros de descoberta e de sudo também levam até
+aqui, usa o mesmo auxiliar na sub-rede do Shared NAT (192.168.64.0/24, com o
+hospedeiro como gateway do convidado), sem a etapa do agente do convidado.
+Quando o ARP não encontra correspondência, ele aceita uma concessão não expirada
+de /var/db/dhcpd_leases somente quando a concessão nomeia a VM e registra o MAC
+Ethernet do pacote, e nenhuma entrada de vizinho conflitante reivindica o
+endereço. O macOS nunca remove blocos de concessão de convidados excluídos e um
+cache recriado reutiliza o nome de sua VM, portanto uma consulta apenas por nome
+poderia retornar o endereço de um predecessor inativo.
+
+Após a descoberta, o ramo Shared-NAT expõe o cache à LAN por meio de
+encaminhadores de porta no hospedeiro. Add-PortMap inicia o encaminhador :80
+(abaixo de 1024) por `sudo -E pwsh`. A descoberta pode durar mais que a validade
+de ~5 minutos do sudo preparada no início da execução e, com a validade
+expirada, esse sudo pediria uma senha de forma ASSÍNCRONA no TTY, mostrando um
+simples "Password:" no meio da ativação. Por isso, a inicialização revalida o
+sudo antes, com um motivo declarado; uma execução não interativa sem
+autorização ativa ignora o encaminhador :80 em vez de pedir a senha. Recusar
+custa apenas esse encaminhador (uma conveniência de certificado CA para a LAN
+remota); todo o restante continua sendo ativado.
 
 <a id="42e5cdfd-0039"></a>
 

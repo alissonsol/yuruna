@@ -1683,6 +1683,26 @@
       "sourceHash": "60386655fdaedd33959a12c064b745cd8178280a913dd32cff66c5fbbe76cda5",
       "message": "无法确认其虚拟机状态（{reason}）"
     },
+    "automation.setup_worker_unfinished": {
+      "sourceHash": "5b1672c83c22429daf5a620ea63edf4bb8e28dfe6a4776c19cd3b886bcef53b6",
+      "origin": "machine",
+      "message": "Syzygy 工作节点设置有未完成的步骤。"
+    },
+    "automation.setup_worker_unassigned": {
+      "sourceHash": "54c9c77f2f7966e85fa93baeca188492b946f0bb33e3055d484be92036ab58ac",
+      "origin": "machine",
+      "message": "此计算机已加入 Syzygy 实验室，但未加入任何池：该实验室既没有自己的 Syzygy 池，也没有 'default' 池。请在实验室主机上运行 Start-Syzygy.ps1 创建其池，然后重新运行设置。"
+    },
+    "automation.setup_worker_complete": {
+      "sourceHash": "0e3dd6b436caf9815c0bae032071f1a7e470fece0f13ee9ecc2dc11c82707b0a",
+      "origin": "machine",
+      "message": "Syzygy 工作节点设置已完成。池：{poolId}"
+    },
+    "automation.setup_worker_next_runner": {
+      "sourceHash": "1bea8753eee13a7c578f4b3546ea1b86410487bd6efb7997e2368b83e5fa9ab4",
+      "origin": "machine",
+      "message": "  下一步：pwsh test/Start-TestRunner.ps1"
+    },
     "automation.system_diagnostic_registry_zot_compat_repaired": {
       "sourceHash": "136d64e07420391672b287be8b9036b4317ad5f9e3619a0b15b934552e1c7205",
       "message": "REGISTRY：缓存的 zot {version} 之所以能同步实验室的镜像，只是因为其同步自检向 /etc/zot/config.json 添加了 http.compat {modes}，而此 Yuruna 版本附带的配置缺少该模式；每次重建都会重复这次修复。请报告此问题，以便后续版本附带该模式。详情：{healthUrl}"
@@ -2192,8 +2212,9 @@
       "message": "尚未采集到与宿主机录制时间重叠的客户机快照，宿主机录制就已结束。"
     },
     "automation.operator_df08720fd08e0df4": {
-      "sourceHash": "8c4e7f23d91d62119e526524b71421fbf6999fe90494af662af857ce5812e978",
-      "message": "setup.type必须为'standalone'或'lab'（实际为'{setupType}'）。"
+      "sourceHash": "fccb1467c5fd8241597028fe8cd6ca23820d11a8200fe99301b3d0c09eba66c1",
+      "origin": "machine",
+      "message": "setup.type 必须为 'standalone'、'lab' 或 'worker'（实际为 '{setupType}'）。"
     },
     "automation.operator_dfef811368420551": {
       "sourceHash": "f61c854243ddb85db3cb57faad02ed9f8d5deb7bd535645ef860d81ec0b01341",

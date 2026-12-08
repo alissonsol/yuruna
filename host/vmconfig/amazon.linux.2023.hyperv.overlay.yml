@@ -18,7 +18,6 @@
       fi
     fi
 # === YURUNA_OVERLAY_POWER_STATE ===
-
 # --- REGION: power_state
 # See https://yuruna.link/429f3d06-0030
 power_state:

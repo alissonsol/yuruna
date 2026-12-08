@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 428ee2d7-b078-4350-802e-6f235f2102bf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,6 +34,17 @@ $stashVmIp = if ($adoption.Decision -ne 'rebuild') { [string]$adoption.Address }
 
 # --- REGION: Configure Shared NAT forwarding
 # See https://yuruna.link/42e220c4-0008
+$stashForward = @{ Address = '' }
+$mapStashSsh = {
+    param([string]$Address)
+    # A successful map replaces the listener. Keep the current one when it
+    # already points to this address so active transfers can continue.
+    if ($stashForward.Address -eq $Address) { return $true }
+    $stashForward.Address = ''
+    $mapped = Add-PortMap -Owner 'stash-service' -VMIp $Address -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false
+    if ($mapped) { $stashForward.Address = $Address }
+    return $mapped
+}
 if ($HostType -eq 'host.macos.utm') {
     $bundleMode = Get-UtmNetworkModeFromBundle -VMName $VMName
     $uplinkMode = Resolve-UtmNetworkMode
@@ -43,8 +54,7 @@ if ($HostType -eq 'host.macos.utm') {
     if ($bundleMode -eq 'Shared') {
         $stashVmIp = Get-VMIp -VMName $VMName
         if ($stashVmIp) {
-            $mapped = Add-PortMap -Owner 'stash-service' -VMIp $stashVmIp -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false
-            if ($mapped) { Write-Output "  Shared NAT: peers reach this stash service at $(Get-BestHostIp):2222 (forwarded to ${stashVmIp}:22), not at the VM's address." }
+            if (& $mapStashSsh $stashVmIp) { Write-Output "  Shared NAT: peers reach this stash service at $(Get-BestHostIp):2222 (forwarded to ${stashVmIp}:22), not at the VM's address." }
             else { Write-Warning "Shared NAT: could not forward host port 2222 to ${stashVmIp}:22; this stash service is reachable from this host only." }
         } else {
             Write-Warning "Shared NAT: '$VMName' has no address yet, so no host port was forwarded; re-run once it has booted to publish it to the LAN."
@@ -80,7 +90,7 @@ $stashEndpoint = Wait-YurunaServiceVmDaemon -VMName $VMName -Port 80 `
     -OnAddressChanged {
         param($newAddress)
         if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
-            if (Add-PortMap -Owner 'stash-service' -VMIp $newAddress -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false) {
+            if (& $mapStashSsh $newAddress) {
                 Write-Verbose "  Re-pointed host :2222 -> ${newAddress}:22."
             }
         }
@@ -108,7 +118,7 @@ if ((Get-ServiceVmReadinessVerdict -Endpoint $stashEndpoint).IsFailure) {
         $stashEndpoint = New-ServiceVmRecoveredEndpoint -Endpoint $stashEndpoint -Address $stashRecovery.Address
         if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
             try {
-                if (Add-PortMap -Owner 'stash-service' -VMIp $stashVmIp -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false) {
+                if (& $mapStashSsh $stashVmIp) {
                     Write-Verbose "  Re-pointed host :2222 -> ${stashVmIp}:22."
                 }
             } catch { Write-Verbose "stash forwarder re-point after recovery: $($_.Exception.Message)" }
@@ -125,7 +135,7 @@ if ((Get-ServiceVmReadinessVerdict -Endpoint $stashEndpoint).IsFailure) {
 $verdict = Get-ServiceVmReadinessVerdict -Endpoint $stashEndpoint
 switch ($verdict.Outcome) {
     'Ready' {
-        Write-Output "  Stash daemon is serving on :80 -- the pool resolves it and the dashboard cell links to it."
+        Write-Verbose "  Stash daemon is serving on :80 -- the pool resolves it and the dashboard cell links to it."
     }
     'Unreachable' {
         Write-Warning ("The stash daemon IS serving on :80 inside the guest, and this host cannot open a connection to it. " +
@@ -166,25 +176,24 @@ if ($runtimeDir) {
             -Active $startOutcome.Advertise -VMName $VMName -HostType $HostType -HostingMode 'vm')
     } catch { Write-Verbose "stash-service marker write: $($_.Exception.Message)" }
 }
-if ($runtimeDir -and $startOutcome.Advertise -and $verdict.Outcome -eq 'Ready') {
-    try {
-        $stashUrl = Update-StashServiceMarkerAddress -RuntimeDir $runtimeDir -VMName $VMName -TimeoutSeconds 180
-        if ($stashUrl) { Write-Output "  Stash VM address: $stashUrl (Extension cell deep-links here)." }
-        else { Write-Output "  Stash VM address not resolved yet -- the Extension deep-link populates on a later refresh." }
-    } catch { Write-Verbose "stash address resolve: $($_.Exception.Message)" }
-
-    # --- REGION: Re-point the Shared NAT forwarder
-    # See https://yuruna.link/42e220c4-0008
-    if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
+if ($startOutcome.Advertise -and $verdict.Outcome -eq 'Ready') {
+    $readyAddress = [string]$stashEndpoint.Address
+    if ($runtimeDir) {
         try {
-            $settledIp = Get-VMIp -VMName $VMName
-            if ($settledIp -and $settledIp -ne $stashVmIp) {
-                Write-Verbose "  '$VMName' settled on $settledIp (was $stashVmIp) -- re-pointing host :2222."
-                if (Add-PortMap -Owner 'stash-service' -VMIp $settledIp -Port @() -PortRemap @{ 2222 = 22 } -Confirm:$false) {
-                    Write-Verbose "  Shared NAT: peers reach this stash service at $(Get-BestHostIp):2222 (forwarded to ${settledIp}:22)."
-                } else {
-                    Write-Warning "Could not re-point host port 2222 to ${settledIp}:22. Peers following the old address will hang until it is corrected; re-run this script to retry."
-                }
+            $stashUrl = Update-StashServiceMarkerAddress -RuntimeDir $runtimeDir -VMName $VMName -PreferredAddress $readyAddress
+            if ($stashUrl) { Write-Verbose "  Stash VM address: $stashUrl (Extension cell deep-links here)." }
+            else { Write-Verbose '  The stash service marker has no pool URL.' }
+        } catch { Write-Verbose "stash address resolve: $($_.Exception.Message)" }
+    }
+
+    # --- REGION: Reconcile the Shared NAT forwarder with the ready endpoint
+    # See https://yuruna.link/42e220c4-0008
+    if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared' -and $readyAddress -and $readyAddress -ne $stashForward.Address) {
+        try {
+            if (& $mapStashSsh $readyAddress) {
+                Write-Verbose "  Shared NAT: peers reach this stash service at $(Get-BestHostIp):2222 (forwarded to ${readyAddress}:22)."
+            } else {
+                Write-Warning "Could not forward host port 2222 to ${readyAddress}:22. Run Start-StashServiceVM.ps1 again to retry."
             }
         } catch { Write-Verbose "stash forwarder re-point: $($_.Exception.Message)" }
     }
@@ -217,7 +226,7 @@ if ($verdict.IsFailure) {
     $stashDiagIp = if ($stashEndpoint) { [string]$stashEndpoint.Address } else { '' }
     if (-not $stashDiagIp -and $stashRecovery) { $stashDiagIp = [string]$stashRecovery.Address }
 
-    Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName $VMName -Address $stashDiagIp -MountPath '/mnt/yuruna-stash'
+    Invoke-YurunaServiceVmFailureDiagnostic -ServiceName 'stash-service' -GuestKey 'guest.stash-service' -User 'stash-admin' -VMName $VMName -Address $stashDiagIp -MountPath '/mnt/ystash-nas'
     Write-Verbose ""
     Write-Output "Reading the capture above:"
     Write-Output "  * cloud-init status 'running'   -> the in-guest build is still going; re-run this script to"
@@ -306,5 +315,5 @@ Write-Verbose "Cloud-init mounted the stash share, fetched the framework, and ra
 Write-Verbose "bring-up script that built + launched the stash daemon under systemd."
 Write-Verbose "(See https://yuruna.link/42f5e921.)"
 Write-Verbose ""
-Write-Output "Stop with: test/service/Stop-StashServiceVM.ps1"
+Write-Verbose "Stop with: test/service/Stop-StashServiceVM.ps1"
 exit $ExitOk

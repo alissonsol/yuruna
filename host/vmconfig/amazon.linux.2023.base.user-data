@@ -24,7 +24,6 @@ chpasswd:
     USERNAME_PLACEHOLDER:PLAINTEXT_PASSWORD_PLACEHOLDER
 # --- REGION: ssh_pwauth
 ssh_pwauth: true
-
 # --- REGION: write_files
 write_files:
   # --- REGION: Persistent diagnostic journal
@@ -189,7 +188,6 @@ write_files:
       # --- REGION: [DHCPv4]
       [DHCPv4]
       ClientIdentifier=mac
-
 # --- REGION: runcmd
 runcmd:
   # --- REGION: Persistent diagnostic journal
@@ -275,6 +273,11 @@ runcmd:
     printf '%s\n' 'YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER' > /etc/yuruna/guest-channel.key
     chmod 0644 /etc/yuruna/guest-channel.key
   - bash -c 'grep -q yuruna-host /etc/hosts || echo "YURUNA_STATUS_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts'
+  # --- REGION: https://yuruna.link/429f3d06-002b
+  - |
+    cat >> /etc/wgetrc << 'EOF'
+    no_proxy = YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
+    EOF
   # --- REGION: https://yuruna.link/429f3d06-002a
   - systemctl enable --now yuruna-host-locate.service yuruna-host-locate.timer || true
   # --- REGION: https://yuruna.link/4220a755-000f
@@ -313,11 +316,6 @@ runcmd:
     EOF
     chown USERNAME_PLACEHOLDER:USERNAME_PLACEHOLDER /home/USERNAME_PLACEHOLDER/.bashrc
     fi
-  # --- REGION: https://yuruna.link/429f3d06-002b
-  - |
-    cat >> /etc/wgetrc << 'EOF'
-    no_proxy = YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-    EOF
   # --- REGION: https://yuruna.link/429f3d06-002d
   - timedatectl set-ntp true
   - |

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 425cc5e5-e328-424c-b2e0-20ce8ca052ee
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,7 +65,7 @@ Import-Module (Join-Path $PSScriptRoot 'modules/Yuruna.Host.DeepDiagnostics.psm1
 # --- REGION: Platform guard
 $refusal = Get-DeepDiagnosticsRefusal -NetconsoleTarget $NetconsoleTarget
 if ($refusal) {
-    Write-Error $refusal
+    Write-Error $refusal -ErrorAction Continue
     exit 1
 }
 
@@ -74,7 +74,7 @@ if ($refusal) {
 try {
     $plan = Get-DeepDiagnosticsPlan -NetconsoleTarget $NetconsoleTarget
 } catch {
-    Write-Error "$($_.Exception.Message)"
+    Write-Error "$($_.Exception.Message)" -ErrorAction Continue
     exit 1
 }
 Write-DeepDiagnosticsPlan -Plan $plan -InformationAction Continue

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e5dbd9-8c32-496e-ab48-855a0584ae9c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -213,6 +213,81 @@ Describe 'the pre-automation capture covers every setter write' {
                 $CaptureSrc | Should -Match ([regex]::Escape($unit))
             }
         }
+    }
+}
+
+Describe 'Windows resume lock is read from the hidden power settings' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $PSScriptRoot 'Test.HostAutomationState.psm1') -Force -DisableNameChecking
+        $script:ResumeLockQuery = @'
+Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)
+  Subgroup GUID: fea3413e-7e05-4911-9a71-700331f1c294 (Settings with no subgroup)
+    Power Setting GUID: 0e796bdb-100d-47d6-a2d5-f7d2daa51f51 (Require a password on wakeup)
+      GUID Alias: CONSOLELOCK
+      Possible Setting Index: 000
+      Possible Setting Friendly Name: No
+      Possible Setting Index: 001
+      Possible Setting Friendly Name: Yes
+    Current AC Power Setting Index: 0x00000001
+    Current DC Power Setting Index: 0x00000000
+    Power Setting GUID: 25dfa149-5dd1-4736-b5ab-e8a37b5b8187 (Other setting)
+    Current AC Power Setting Index: 0x00000000
+    Current DC Power Setting Index: 0x00000001
+'@
+    }
+
+    It 'reads the AC and DC values of CONSOLELOCK without borrowing indexes from other settings' {
+        Mock -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand {
+            @{ Started = $true; ExitCode = 0; StdOut = $script:ResumeLockQuery }
+        }
+        $setting = Read-WindowsResumeLockSetting
+        $setting.Ac | Should -Be 1
+        $setting.Dc | Should -Be 0
+        Should -Invoke -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand -Times 1 -Exactly -ParameterFilter {
+            $FilePath -eq 'powercfg' -and ($ArgumentList -join ' ') -eq '/qh' -and $TimeoutSeconds -gt 0
+        }
+    }
+
+    It 'retries a <Failure> read and uses the complete answer on the next attempt' -ForEach @(
+        @{ Failure = 'timed-out'; Reply = @{ Started = $true; TimedOut = $true; ExitCode = 124 } }
+        @{ Failure = 'generic system error'; Reply = @{ Started = $true; ExitCode = 1; StdErr = 'System error.' } }
+    ) {
+        $script:ResumeLockReads = 0
+        $script:ResumeLockFirstReply = $Reply
+        Mock -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand {
+            $script:ResumeLockReads++
+            if ($script:ResumeLockReads -eq 1) { return $script:ResumeLockFirstReply }
+            return @{ Started = $true; ExitCode = 0; StdOut = $script:ResumeLockQuery }
+        }
+        Mock -ModuleName Test.HostAutomationState Start-Sleep { }
+        (Read-WindowsResumeLockSetting).Ac | Should -Be 1
+        Should -Invoke -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand -Times 2 -Exactly
+    }
+
+    It 'keeps <Message> without retrying it' -ForEach @(
+        @{ Code = 5; Message = 'Access is denied.' }
+        @{ Code = 1; Message = 'Invalid Parameters.' }
+    ) {
+        $script:ResumeLockFirstReply = @{ Started = $true; ExitCode = $Code; StdErr = $Message }
+        Mock -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand {
+            $script:ResumeLockFirstReply
+        }
+        $setting = Read-WindowsResumeLockSetting
+        $setting.Ac | Should -BeNullOrEmpty
+        $setting.Detail | Should -Match ([regex]::Escape($Message))
+        Should -Invoke -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand -Times 1 -Exactly
+    }
+
+    It 'stops retrying when the power service never answers' {
+        Mock -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand {
+            @{ Started = $true; TimedOut = $true; ExitCode = 124 }
+        }
+        Mock -ModuleName Test.HostAutomationState Start-Sleep { }
+        $setting = Read-WindowsResumeLockSetting
+        $setting.Dc | Should -BeNullOrEmpty
+        $setting.Detail | Should -Match 'timed out'
+        Should -Invoke -ModuleName Test.HostAutomationState Invoke-BoundedNativeCommand -Times 3 -Exactly
     }
 }
 

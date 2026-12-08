@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 429e4813-bf0c-4e56-8d42-899a9859af6b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,12 +74,12 @@ Import-Module -Name $commonModulePath -Force
 
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
 if ($hostCores -lt 4) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
     exit 1
 }
 
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     exit 1
 }
@@ -101,7 +101,7 @@ Import-Module (Join-Path $_repoRoot 'test/modules/Test.Ssh.psm1')       -Force -
 Import-Module (Join-Path $_repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $SshAuthorizedKey = Get-YurunaSshPublicKey -ReadOnly:$PlanOnly
-if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618'); exit 1 }
+if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618') -ErrorAction Continue; exit 1 }
 
 # --- REGION: Vault admin password
 # Each service family has its own admin account: a shared name would map several
@@ -116,7 +116,7 @@ if ($PlanOnly) {
     $passwordArguments.ReadOnly = $true
 }
 $AdminPassword = Get-Password @passwordArguments
-if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_4b6e32db84a17902'); exit 1 }
+if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_4b6e32db84a17902') -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -125,7 +125,7 @@ foreach ($f in @((Join-Path $_repoRoot 'host/vmconfig/pool-control-service.base.
         (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.hyperv.overlay.yml'),
         (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.meta-data'))) {
     if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -187,6 +187,14 @@ if (-not $aggregatorSeedUrl -and @(Get-PoolAggregatorServiceClaim).Count -gt 0) 
 # resolves the bare repo on the pool NAS, which the guest creates and seeds on
 # first bring-up so a fresh VM reaches a working UI with nothing pre-staged.
 $configurationGitUrl = Get-PoolConfigurationSeedUrl -Config $tc
+# The pool a joining host is added to when it has none: this Syzygy's own,
+# which Start-Syzygy.ps1 and setup's Lab mode create. Empty when this host's LAN
+# address cannot be resolved; pool-control then reports no default pool.
+Import-Module (Join-Path $_repoRoot 'test/modules/Test.Syzygy.psm1') -DisableNameChecking -Verbose:$false
+$defaultPoolId = try { Get-SyzygyName -RepoRoot $_repoRoot -HostType 'host.windows.hyper-v' } catch {
+    Write-Verbose "Default pool name lookup failed: $($_.Exception.Message)"
+    ''
+}
 
 # --- REGION: Render user-data / meta-data
 # Render user-data from the shared base + Hyper-V overlay (host/vmconfig/
@@ -201,6 +209,7 @@ $UserData = New-CloudInitUserData `
     -BasePath    (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.base.user-data') `
     -OverlayPath (Join-Path $_repoRoot 'host/vmconfig/pool-control-service.hyperv.overlay.yml') `
     -RepoRoot    $_repoRoot `
+    -ServiceVMName $VMName `
     -Replacement @{
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
@@ -209,6 +218,7 @@ $UserData = New-CloudInitUserData `
         YURUNA_HOST_ID_PLACEHOLDER     = $poolNas.HostId
         YURUNA_AGGREGATOR_URL_PLACEHOLDER      = $aggregatorSeedUrl
         YURUNA_POOL_CONFIGURATION_GIT_URL_PLACEHOLDER = $configurationGitUrl
+        YURUNA_POOL_DEFAULT_ID_PLACEHOLDER = $defaultPoolId
         YURUNA_LANGUAGE_PLACEHOLDER       = $poolControlLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
         POOL_NAS_NETWORK_PATH_PLACEHOLDER  = $poolNas.NetworkPath
@@ -242,7 +252,7 @@ Copy-Item -Path $baseImageFile -Destination $vhdxFile -Force
 # Dynamic VHDX, so 256 GB is the nominal size only: the file grows as the
 # pool-control daemon writes.
 if (-not (Expand-ExtensionVmDisk -Path $vhdxFile -SizeBytes 256GB -Format 'vhdx')) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_dd7b45e336b3fcd0' -Arguments @{ vhdxFile = "$vhdxFile" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_dd7b45e336b3fcd0' -Arguments @{ vhdxFile = "$vhdxFile" }) -ErrorAction Continue
     exit 1
 }
 
@@ -261,8 +271,9 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    # meta-data is shared under host/vmconfig/ (byte-identical across all 3 host platforms).
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'pool-control-service.meta-data') -Destination "$SeedDir/meta-data"
+    $metaDataTemplate = Join-Path $hostVmConfigDir 'pool-control-service.meta-data'
+    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
 
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
@@ -306,7 +317,7 @@ $ProgressPreference = 'Continue'
 $dockCandidateIps = @(Wait-HyperVServiceGuestAddress -VMName $VMName -SwitchName $switchName -TimeoutSeconds 600)
 
 if (-not $dockCandidateIps) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5761fd52ff4ccf77' -Arguments @{ vMName = "$VMName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5761fd52ff4ccf77' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 

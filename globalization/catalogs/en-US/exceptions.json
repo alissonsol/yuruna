@@ -1815,7 +1815,7 @@
       }
     },
     "exceptions.runner_a4fb11bebe1b1114": {
-      "message": "seeding push to '{path}' failed (exit {lASTEXITCODE}).",
+      "message": "seeding push to '{path}' failed (exit {lASTEXITCODE}). {detail}",
       "description": "Whole operator-visible throw in test/modules/Test.PoolAdmin.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1828,6 +1828,11 @@
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "fatal: detected dubious ownership in repository at 'y:/pool-configuration.git'"
         }
       }
     },
@@ -1963,7 +1968,7 @@
       }
     },
     "exceptions.runner_d3b174912efd30ac": {
-      "message": "git init --bare failed for '{path}' (exit {lASTEXITCODE}).",
+      "message": "git init --bare failed for '{path}' (exit {lASTEXITCODE}). {detail}",
       "description": "Whole operator-visible throw in test/modules/Test.PoolAdmin.psm1. Preserve paths, diagnostic details and protected command arguments; classification is carried separately from this prose.",
       "lifecycle": "active",
       "placeholders": {
@@ -1976,6 +1981,11 @@
           "type": "detail",
           "trust": "external",
           "example": "$LASTEXITCODE"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "fatal: cannot mkdir y:\\pool-configuration.git: Permission denied"
         }
       }
     },

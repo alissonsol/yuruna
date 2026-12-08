@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4202d0ff-c419-4c17-bf82-ec1f841f72c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,7 +63,7 @@ $ErrorActionPreference = "Stop"
 
 # --- REGION: Platform guard
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_8829c3d9ffaef2dd')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_8829c3d9ffaef2dd') -ErrorAction Continue
     exit 1
 }
 
@@ -591,8 +591,13 @@ Invoke-Step -Description "Deploy the host controller and register $controllerUni
         $Script:Unmet.Add('host controller not registered')
         return
     }
+    # A PowerShell the installer put in this account's profile is found by the
+    # unit only through its own PATH line; every other host keeps the unit text
+    # unchanged.
+    $userPwshLink = Join-Path $HOME '.local/bin/pwsh'
+    $pathPrefix = if ([System.IO.File]::Exists($userPwshLink)) { Split-Path -Parent $userPwshLink } else { '' }
     $unitText = Get-HostUpdateControllerUnitText -TemplatePath (Join-Path $RepoRoot 'host/ubuntu.kvm/host-controller/yuruna-host-controller.service') `
-        -Account "$env:USER" -ShimPath $files.Shim
+        -Account "$env:USER" -ShimPath $files.Shim -PathPrefix $pathPrefix
     $installedText = $null
     if ([System.IO.File]::Exists($controllerUnitPath)) {
         try { $installedText = [System.IO.File]::ReadAllText($controllerUnitPath) } catch { Write-Verbose "$controllerUnitPath unreadable: $($_.Exception.Message)" }

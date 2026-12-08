@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42bd906d-30b3-44f2-9020-fea9dbf0805f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -358,7 +358,9 @@ function Rename-VM {
         return $false
     }
     $serviceVmName = @(Get-YurunaServiceVmName)
-    $serviceVmToResume = @($inventory.Name | Where-Object { $serviceVmName -contains $_ })
+    $serviceVmToResume = @($inventory.Name | Where-Object {
+        $serviceVmName -contains $_ -or (Test-YurunaSyzygyServiceVmName -VMName $_)
+    })
 
     # Quit UTM so cfprefsd flushes the Registry to disk before our edits;
     # the flush afterwards drops cfprefsd's cache so PlistBuddy reads and
@@ -1417,17 +1419,14 @@ function Get-VMIp {
         bridged guest needs.
 
           1. utmctl ip-address -- the guest's own report, via qemu-guest-agent.
-             Free when it answers and silent for every guest this repo seeds,
-             because the seeds do not install the agent.
+             Service guests install the agent; older bundles and other guests
+             may not have it.
           2. /var/db/dhcpd_leases -- the lease file of the macOS SHARED-NAT
              DHCP server. Authoritative for a Shared guest, and structurally
              blind to a bridged one, which leases from the LAN router and
              never appears in it.
-          3. The bundle's MAC in the host ARP table. The only rung that can see
-             a bridged guest, and the reason this chain has three rungs: with
-             just the first two, a healthy bridged guest serving traffic is
-             indistinguishable from a VM that does not exist, and every caller
-             waits out its whole budget against $null.
+          3. The bundle's MAC in the host ARP table. This can identify a
+             bridged guest without the agent if the LAN forwards its MAC.
 
         Each decline is narrated to the verbose stream naming the rung and why
         it could not answer. Three sources that all return $null otherwise
@@ -1465,13 +1464,25 @@ function Get-VMIp {
 .PARAMETER UtmctlLine
     Pre-captured `utmctl ip-address` output. The live command is run when
     this is not bound; supplying it keeps the parsing testable with no VM.
+.PARAMETER SubnetPrefix
+    If supplied, select only an IPv4 address on the requested LAN /24.
+.PARAMETER HostIp
+    The host's own IPv4, excluded when selecting a LAN address.
+.PARAMETER TimeoutSeconds
+    Upper bound for the guest agent probe.
+.PARAMETER Deadline
+    Shared deadline to cap the probe during service startup.
 #>
 function Get-UtmAgentReportedIp {
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$VMName,
-        [AllowEmptyCollection()][string[]]$UtmctlLine
+        [AllowEmptyCollection()][string[]]$UtmctlLine,
+        [string]$SubnetPrefix,
+        [string]$HostIp,
+        [ValidateRange(1, 600)][int]$TimeoutSeconds = 20,
+        $Deadline
     )
     $output = $UtmctlLine
     if (-not $PSBoundParameters.ContainsKey('UtmctlLine')) {
@@ -1481,7 +1492,8 @@ function Get-UtmAgentReportedIp {
             return $null
         }
         try {
-            $probe  = Invoke-UtmctlProbe -Arguments @('ip-address', $VMName) -UtmctlPath $resolver.Path
+            $probe = Invoke-UtmctlProbe -Arguments @('ip-address', $VMName) -UtmctlPath $resolver.Path `
+                -TimeoutSeconds $TimeoutSeconds -Deadline $Deadline -Quiet:([bool]$SubnetPrefix)
             $output = @(Get-BoundedNativeOutputLine -Result $probe -IncludeError)
             if ($probe.TimedOut) {
                 Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl ip-address did not answer within its time limit."
@@ -1508,9 +1520,10 @@ function Get-UtmAgentReportedIp {
         ForEach-Object { $_.Trim() } |
         Where-Object { Test-IpAddress $_ } |
         Where-Object { $_ -notmatch '^(127\.|169\.254\.)' -and $_ -inotmatch '^(::1$|fe80:)' } |
+        Where-Object { -not $SubnetPrefix -or ((Test-Ipv4Address $_) -and $_ -ne $HostIp -and $_.StartsWith($SubnetPrefix, [StringComparison]::Ordinal)) } |
         Select-Object -First 1
     if ($ipPick) { return [string]$ipPick }
-    Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl reported no usable address (the seeds do not install qemu-guest-agent, so this is the normal answer)."
+    Write-Verbose "Get-VMIp rung 'guest agent' declined for '$VMName': utmctl reported no usable address."
     return $null
 }
 
@@ -2237,26 +2250,21 @@ function Get-VMPassiveAddress {
 
 <#
 .SYNOPSIS
-    Resolve a freshly-built UTM bundle's current IPv4 by matching its
-    config.plist MAC against the host ARP table -- the reliable identity
-    signal for both Shared-NAT and bridged VMs.
+    Resolve a freshly built UTM guest's current IPv4 and verify its service.
 
 .DESCRIPTION
-    The bundle's MAC (random per build, written to config.plist) is the
-    ONLY stable identity for a just-created VM. Discovery by DHCP hostname
-    is unsafe: a rebuilt VM reuses the same hostname, so /var/db/dhcpd_leases
-    accumulates stale same-named blocks from deleted predecessors, and the
-    lease's hw_address is a DHCP DUID (not the link MAC), so it can't
-    disambiguate -- a name lookup that runs before THIS VM has DHCP'd locks
-    onto a dead predecessor's IP. Matching the MAC in `arp -an` instead
-    always returns the live VM, immune to the DHCP race and stale leases.
+    A rebuilt VM may reuse its hostname, and macOS retains DHCP records
+    from deleted guests. The bundle's MAC identifies the guest in ARP or
+    in a lease that records its Ethernet hardware address. A DHCP DUID
+    does not establish a MAC match.
 
-    Populates the ARP cache by ICMP-sweeping the subnet in parallel (the VM
-    answers ICMP from cloud-init early, before squid binds), then matches
-    OUR MAC. When -ProbePort > 0, the candidate must also answer that TCP
-    port before it is accepted, so the returned IP is one squid is already
-    serving on. Polls until found, until -TimeoutMinutes elapses, or until
-    -MaxAttempt sweeps have been made.
+    Bridged service starts can use the guest agent before checking the ARP
+    table or sweeping the subnet for the bundle MAC. Shared-NAT service
+    starts can look up an unexpired DHCP lease with the guest hostname and
+    Ethernet MAC when ARP has no match.
+    When -ProbePort > 0, the candidate must answer on that TCP port.
+    Polls until found, until -TimeoutMinutes elapses, or until -MaxAttempt
+    rounds have finished.
 
 .PARAMETER PlistPath
     Path to the bundle's config.plist (holds <key>MacAddress</key>).
@@ -2269,8 +2277,19 @@ function Get-VMPassiveAddress {
     Address to skip in the sweep (the host's own IP on that subnet).
 
 .PARAMETER ProbePort
-    If > 0, require this TCP port to answer on the MAC-matched IP before
-    accepting it (e.g. squid's 3128). 0 = accept on MAC match alone.
+    If > 0, require this TCP port to answer on the guest IP before accepting
+    it (e.g. Squid's 3128). 0 accepts an identified address without TCP.
+
+.PARAMETER ProbeEvidence
+    Optional reference receiving the last TCP probe's Address, Source,
+    and TcpOutcome. Cleared at entry and stays empty if no TCP probe runs.
+
+.PARAMETER SharedNatLeaseName
+    Expected DHCP hostname for a Shared-NAT guest. Enables a fallback to
+    the host lease file when -ProbePort is positive.
+
+.PARAMETER GuestAgentVmName
+    The UTM VM to query for a LAN IPv4 before matching ARP by MAC.
 
 .PARAMETER MaxAttempt
     Cap on sweep-and-match rounds. 0 (the default) means "as many as
@@ -2281,7 +2300,7 @@ function Get-VMPassiveAddress {
     minutes would cost far more than the answer is worth.
 
 .OUTPUTS
-    [string] the matched IPv4, or $null on timeout / missing-MAC.
+    [string] the guest IPv4, or $null if no ready address was found.
 #>
 function Resolve-UtmGuestIpByMac {
     [CmdletBinding()]
@@ -2293,8 +2312,12 @@ function Resolve-UtmGuestIpByMac {
         [int]$ProbePort = 0,
         [int]$TimeoutMinutes = 15,
         [int]$PollSeconds = 5,
-        [int]$MaxAttempt = 0
+        [int]$MaxAttempt = 0,
+        [ref]$ProbeEvidence,
+        [string]$SharedNatLeaseName,
+        [string]$GuestAgentVmName
     )
+    if ($ProbeEvidence) { $ProbeEvidence.Value = $null }
     if (-not (Test-Path -LiteralPath $PlistPath)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_1db4026c87e87900' -Arguments @{ plistPath = "$PlistPath" })
         return $null
@@ -2305,47 +2328,78 @@ function Resolve-UtmGuestIpByMac {
         return $null
     }
     $ourMacRaw = $matches[1]
-    $macNeedle = ConvertTo-ArpMacNeedle -MacAddress $ourMacRaw
-    if (-not $macNeedle) {
+    $ourMac = ConvertTo-UtmCanonicalMac -MacAddress $ourMacRaw
+    if (-not $ourMac) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_355f6d92ffafef75' -Arguments @{ ourMacRaw = "$ourMacRaw"; plistPath = "$PlistPath" })
         return $null
     }
+    $macNeedle = ConvertTo-ArpMacNeedle -MacAddress $ourMac
     Write-Verbose "Resolve-UtmGuestIpByMac: matching MAC $ourMacRaw (needle '$macNeedle') on ${SubnetPrefix}0/24."
 
+    $macMatch = @{ MacNeedle = $macNeedle; SubnetPrefix = $SubnetPrefix }
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    $agentDeadline = if ($GuestAgentVmName) {
+        New-YurunaDeadline -TotalMilliseconds ([Math]::Max(0L, [long]$TimeoutMinutes * 60000L))
+    }
     $found = $null
     $attempt = 0
     # A do-loop, so one round always happens: -MaxAttempt 1 has to mean
-    # "sweep once and answer", and a while-first shape would decide the
+    # "check once and answer", and a while-first shape would decide the
     # deadline had passed before ever looking.
     do {
         $attempt++
-        # ICMP-sweep the /24 in parallel to populate the host ARP cache.
-        # -t 1 keeps packets on-LAN (TTL 1); -W 200 caps per-host wait at
-        # 200 ms; ThrottleLimit 32 holds a 253-address sweep to seconds --
-        # measured at ~8 s, so this is never on a path that cannot spare it.
-        2..254 |
-            Where-Object { "$SubnetPrefix$_" -ne $HostIp } |
-            ForEach-Object -Parallel {
-                $c = "$using:SubnetPrefix$_"
-                try { & /sbin/ping -c 1 -W 200 -t 1 $c *>$null } catch { $null = $_ }
-            } -ThrottleLimit 32 | Out-Null
-
-        $candidateIp = Select-ArpIpByMac -ArpLine @(Get-BoundedNativeOutputLine -Result (Invoke-UtmHostTool -Tool 'arp' -ArgumentList @('-an') -TimeoutSeconds 5)) `
-            -MacNeedle $macNeedle -SubnetPrefix $SubnetPrefix
+        $source = 'guest-agent'
+        $candidateIp = if ($GuestAgentVmName) {
+            # A Wi-Fi bridge may map the guest to the host's MAC on the LAN.
+            Get-UtmAgentReportedIp -VMName $GuestAgentVmName -SubnetPrefix $SubnetPrefix -HostIp $HostIp `
+                -TimeoutSeconds 5 -Deadline $agentDeadline
+        }
+        if (-not $candidateIp) {
+            $arp = Get-UtmArpTable
+            $source = 'arp'
+            $candidateIp = Select-ArpIpByMac -ArpLine @($arp.Line) @macMatch
+        }
+        if (-not $candidateIp -and $SharedNatLeaseName -and $ProbePort -gt 0) {
+            # macOS can expose the DHCP lease file while arp returns an empty
+            # table to PowerShell. Require the live Ethernet lease, and let
+            # a conflicting neighbor entry rule out the address.
+            $lease = Get-UtmSharedLeaseText
+            if ($lease.Captured) {
+                $verdict = {
+                    param($ip)
+                    if ($ip.StartsWith($SubnetPrefix, [StringComparison]::Ordinal) -and $ip -ne $HostIp) { 'onlink' } else { 'offlink' }
+                }.GetNewClosure()
+                $leaseIp = Select-DhcpLeaseIpAddress -LeaseText $lease.Text -Name $SharedNatLeaseName `
+                    -CurrentEthernetMac $ourMac -OnLinkVerdict $verdict
+                if ($leaseIp) {
+                    $neighbors = ConvertFrom-UtmArpLine -Line $arp.Line
+                    $neighborMac = $neighbors.Map[$leaseIp]
+                    if ($leaseIp -notin $neighbors.Conflict -and
+                        (-not $neighborMac -or $neighborMac -eq $ourMac)) {
+                        $candidateIp = $leaseIp
+                        $source = 'dhcp-lease'
+                    }
+                }
+            }
+        }
+        if (-not $candidateIp) {
+            # Populate the ARP cache with short probes to the local subnet.
+            2..254 |
+                Where-Object { "$SubnetPrefix$_" -ne $HostIp } |
+                ForEach-Object -Parallel {
+                    $c = "$using:SubnetPrefix$_"
+                    try { & /sbin/ping -c 1 -W 200 -t 1 $c *>$null } catch { $null = $_ }
+                } -ThrottleLimit 32 | Out-Null
+            $arp = Get-UtmArpTable
+            $candidateIp = Select-ArpIpByMac -ArpLine @($arp.Line) @macMatch
+            if (-not $candidateIp) { Write-Verbose "Resolve-UtmGuestIpByMac: ARP read '$($arp.Reason)' ($(@($arp.Line).Count) rows), without a matching MAC." }
+        }
         if ($candidateIp) {
             if ($ProbePort -le 0) { $found = $candidateIp; break }
-            $tcp = New-Object System.Net.Sockets.TcpClient
-            try {
-                $async = $tcp.BeginConnect($candidateIp, $ProbePort, $null, $null)
-                if ($async.AsyncWaitHandle.WaitOne(500) -and $tcp.Connected) {
-                    $found = $candidateIp
-                    break
-                }
-            } catch {
-                Write-Verbose "Resolve-UtmGuestIpByMac: probe ${candidateIp}:${ProbePort} failed: $($_.Exception.Message)"
-            } finally { $tcp.Close() }
-            Write-Verbose "Resolve-UtmGuestIpByMac: MAC match at $candidateIp but :$ProbePort not listening yet -- waiting."
+            $tcpOutcome = Test-TcpConnectOutcome -IpAddress $candidateIp -Port $ProbePort -TimeoutMs 500
+            if ($ProbeEvidence) { $ProbeEvidence.Value = @{ Address = $candidateIp; Source = $source; TcpOutcome = $tcpOutcome } }
+            if ($tcpOutcome.Reachable) { $found = $candidateIp; break }
+            Write-Verbose (Get-TcpOutcomeExplanation -Outcome $tcpOutcome -Endpoint "${candidateIp}:${ProbePort}")
         }
         if ($MaxAttempt -gt 0 -and $attempt -ge $MaxAttempt) {
             Write-Verbose "Resolve-UtmGuestIpByMac: no match after $attempt attempt(s); the caller asked for at most $MaxAttempt."
@@ -2377,21 +2431,16 @@ function Get-ExternalNetwork {
 
 <#
 .SYNOPSIS
-    True when the host's default-route uplink cannot carry a bridged
-    guest MAC -- on macOS that is the Wi-Fi hardware port.
+    True when the host's default route uses a Wi-Fi hardware port.
 .DESCRIPTION
-    QEMU bridged networking is unreliable over Wi-Fi: the access point
-    commonly drops frames from the VM's locally-administered MAC, so a
-    bridged guest never gets a LAN DHCP lease. Callers use this to fall
-    back to UTM Shared NAT (192.168.64.x) + host port-forwarders on Wi-Fi-
-    only hosts. Returns $false when the default route is Ethernet/USB-
-    Ethernet, or when there is no default route at all (the caller surfaces
-    the missing-route error on its own bridged path).
+    Some Wi-Fi networks do not carry bridged guest traffic, so automatic
+    selection uses UTM Shared NAT (192.168.64.x) on Wi-Fi. This identifies
+    the port type. Returns $false on Ethernet and USB Ethernet and when
+    no default route exists.
 
     macOS counterpart of host.windows.hyper-v Test-WindowsUplinkNotBridgeable,
     but the criteria differ by hypervisor: vmnet bridges USB Ethernet fine
-    (it is plain wired Ethernet here), so only Wi-Fi is rejected -- whereas
-    Hyper-V's External vSwitch also rejects USB NICs.
+    as a wired uplink. Hyper-V's External vSwitch also rejects USB NICs.
 .OUTPUTS
     [bool]
 #>
@@ -2442,7 +2491,8 @@ function Test-CacheVMOnExternalNetwork {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$VMName = 'yuruna-caching-proxy-service')
+    param([string]$VMName)
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
     # See https://yuruna.link/42e220c4-0004
     $network = Get-UtmBundleNetwork -VMName $VMName
     return [bool]($network -and $network.Readable -and $network.Mode -eq 'Bridged')
@@ -2646,20 +2696,15 @@ function Restore-SudoUserOwnership {
 
 <#
 .SYNOPSIS
-    Returns the network mode a UTM service VM must be built with on this host:
-    'Bridged' on an Ethernet default route, 'Shared' on a Wi-Fi one.
+    Select the network mode for a UTM service VM.
 
 .DESCRIPTION
     The mode and the address a guest reaches the host at are a matched pair --
     the address only works from the network it was derived for -- so both are
-    resolved from this one verdict. Bridged is preferred: the VM takes a LAN
-    DHCP lease and peers reach its services at <vm-lan-ip> directly. vmnet
-    cannot bridge a Wi-Fi uplink (the AP drops frames from the VM's
-    locally-administered MAC), so a Wi-Fi default route falls back to UTM
-    Shared NAT and the caller forwards host ports for LAN reach.
-
-    USB Ethernet bridges fine here (it is plain wired Ethernet to vmnet),
-    unlike Hyper-V -- so a dongle turns a Wi-Fi laptop into the Bridged case.
+    resolved from this one verdict. Set YURUNA_UTM_SERVICE_NETWORK_MODE to
+    Bridged or Shared to select the mode explicitly. By default, use
+    Bridged on Ethernet (including USB adapters) and Shared on Wi-Fi
+    because not all Wi-Fi networks will carry bridged VM traffic.
 
 .OUTPUTS
     [string] 'Bridged' or 'Shared'.
@@ -2668,6 +2713,10 @@ function Resolve-UtmNetworkMode {
     [CmdletBinding()]
     [OutputType([string])]
     param()
+    switch ($env:YURUNA_UTM_SERVICE_NETWORK_MODE) {
+        'Bridged' { return 'Bridged' }
+        'Shared' { return 'Shared' }
+    }
     if (Test-MacUplinkNotBridgeable) { return 'Shared' }
     return 'Bridged'
 }

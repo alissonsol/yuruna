@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4234ea6a-ddae-4da7-be02-26d47d418045
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Yuruna.Common.psm1') -DisableNameChecking
 
 
 # Get-YurunaGitHubSource: which repository/commit this host serves, and the token
@@ -441,6 +442,29 @@ function Get-YurunaSourceDigestManifest {
     return (($sorted -join "`n") + "`n")
 }
 
+function ConvertTo-CloudInitServiceSeed {
+    <#
+    .SYNOPSIS
+        Set the cloud-init hostname for a service named by its Syzygy host.
+    .DESCRIPTION
+        The seed's hostname and local-hostname must agree on the guest name.
+        Only replace a hostname for the matching service so standalone names
+        retain their defaults. The NoCloud instance ID stays stable.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)][string]$TemplateContent,
+        [Parameter(Mandatory)][string]$VMName
+    )
+    if (-not (Test-YurunaSyzygyServiceVmName -VMName $VMName)) {
+        return $TemplateContent
+    }
+
+    $legacyName = $VMName.Substring(0, $VMName.LastIndexOf('-')) + '-service'
+    return [regex]::Replace($TemplateContent, "(?m)^(?<key>(?:local-)?hostname): $legacyName(?=\r?$)", ('${key}: ' + $VMName))
+}
+
 function New-CloudInitUserData {
     <#
     .SYNOPSIS
@@ -484,6 +508,9 @@ function New-CloudInitUserData {
         every placeholder it cares about; missing tokens (a placeholder
         in the template that the caller forgot) throw via the
         Resolve-CloudInitPlaceholder safety net.
+    .PARAMETER ServiceVMName
+        Optional. For a matching Syzygy service seed, use this guest VM name
+        as the hostname.
     .PARAMETER AllowedUnresolved
         Placeholder names the template intentionally leaves unresolved for
         a downstream consumer to fill in (e.g. AGGREGATOR_BASE_PLACEHOLDER,
@@ -506,7 +533,8 @@ function New-CloudInitUserData {
         [Parameter(Mandatory)][string]$RepoRoot,
         [Parameter(Mandatory)][hashtable]$Replacement,
         [string[]]$AllowedUnresolved = @(),
-        [string]$OutputPath
+        [string]$OutputPath,
+        [string]$ServiceVMName
     )
     $merged = Merge-CloudInitUserData -BasePath $BasePath -OverlayPath $OverlayPath
     $b64    = Get-YurunaGuestScriptBase64 -RepoRoot $RepoRoot
@@ -609,9 +637,6 @@ function New-CloudInitUserData {
     if ($merged.Contains('YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER') -and -not $fullReplacement.ContainsKey('YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER')) {
         $channelKey = ''
         try {
-            if (-not (Get-Command Get-YurunaGuestChannelKey -ErrorAction SilentlyContinue)) {
-                Import-Module (Join-Path $PSScriptRoot 'Yuruna.Common.psm1') -DisableNameChecking -Verbose:$false
-            }
             $channelKey = Get-YurunaGuestChannelKey -Create -Confirm:$false
         } catch { Write-Verbose "guest-channel key: $($_.Exception.Message)" }
         $fullReplacement['YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER'] = $channelKey
@@ -635,6 +660,9 @@ function New-CloudInitUserData {
         $fullReplacement['YURUNA_SOURCE_MANIFEST_BASE64_PLACEHOLDER'] = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($manifest))
     }
     $resolved = Resolve-CloudInitPlaceholder -TemplateContent $merged -Replacement $fullReplacement -AllowedUnresolved $AllowedUnresolved
+    if ($ServiceVMName) {
+        $resolved = ConvertTo-CloudInitServiceSeed -TemplateContent $resolved -VMName $ServiceVMName
+    }
     if ($resolved.Contains('data-yuruna-static-locale')) {
         $resolved = ConvertTo-ProvisionedCatalogHtml -Content $resolved -RepoRoot $RepoRoot `
             -Language ([string]$fullReplacement['YURUNA_LANGUAGE_PLACEHOLDER']) `
@@ -648,4 +676,4 @@ function New-CloudInitUserData {
     return $resolved
 }
 
-Export-ModuleMember -Function ConvertTo-ProvisionedCatalogHtml, Merge-CloudInitUserData, Read-OverlaySection, Get-YurunaGuestScriptBase64, Get-YurunaSourceDigestManifest, Resolve-CloudInitPlaceholder, New-CloudInitUserData
+Export-ModuleMember -Function ConvertTo-ProvisionedCatalogHtml, Merge-CloudInitUserData, Read-OverlaySection, Get-YurunaGuestScriptBase64, Get-YurunaSourceDigestManifest, Resolve-CloudInitPlaceholder, ConvertTo-CloudInitServiceSeed, New-CloudInitUserData

@@ -28,6 +28,7 @@ import (
 	"stash-service/internal/sshsrv"
 	"stash-service/internal/store"
 
+	"yuruna.com/test/extension/extension-sdk/hostinfo"
 	"yuruna.com/test/extension/extension-sdk/labgate"
 )
 
@@ -36,7 +37,7 @@ const testHostID = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" // 32 hex, hostId-shaped
 // testVersion stands in for the framework version the guest build stamps in
 // through -ldflags. A daemon that loses that wiring reports the zero value and
 // the UI footer shows nothing, which no other assertion here would notice.
-const testVersion = "2026.11.23"
+const testVersion = "2026.12.07"
 
 func newTestUI(t *testing.T) (*httptest.Server, *Server, string) {
 	return newTestUIHost(t, testHostID)
@@ -823,10 +824,14 @@ func TestHostInfo(t *testing.T) {
 		LocalHostID string `json:"localHostId"`
 		Version     string `json:"version"`
 		ServerIps   string `json:"serverIps"`
+		HostName    string `json:"hostName"`
 	}
 	getJSON(t, ts.URL+"/api/hostinfo", &info)
 	if !info.OK || info.LocalHostID != testHostID || info.Version != testVersion {
 		t.Fatalf("hostinfo should carry the host id and version; got %+v", info)
+	}
+	if info.HostName != hostinfo.HostName() {
+		t.Fatalf("hostinfo hostName = %q, want %q (the page header shows it)", info.HostName, hostinfo.HostName())
 	}
 	// Every reported line must be a comma-list of parseable IPs (no stray
 	// whitespace, no link-local/loopback leaking through).
@@ -1214,5 +1219,21 @@ func TestAControlCharacterInAStashPathIsRefused(t *testing.T) {
 	}
 	if bytes.Contains(body, []byte(stashRoot)) {
 		t.Fatalf("the reply names the share: %s", body)
+	}
+}
+
+// TestShare covers the share-state read a lab start makes once the service
+// answers. A stash folder on local disk -- what an unmounted share leaves
+// behind -- reads as not mounted, and the folder named is the daemon's own.
+func TestShare(t *testing.T) {
+	ts, srv, _ := newTestUI(t)
+	var share struct {
+		OK      bool   `json:"ok"`
+		Folder  string `json:"folder"`
+		Mounted *bool  `json:"mounted"`
+	}
+	getJSON(t, ts.URL+"/api/share", &share)
+	if !share.OK || share.Folder != srv.ssh.Store.Folder || share.Mounted == nil || *share.Mounted {
+		t.Fatalf("a stash folder on local disk must read as not mounted; got %+v", share)
 	}
 }

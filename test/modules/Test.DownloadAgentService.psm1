@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4282b189-cc04-4ccc-b651-075780a31acd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -260,10 +260,8 @@ function Resolve-DownloadAgentServiceBaseUrl {
         On a bridged network the VM holds a LAN lease and every peer reaches it
         directly, so the VM's own address is the published one.
 
-        UTM Shared NAT is the exception, and it is why this decision exists at
-        all. vmnet cannot bridge a Wi-Fi uplink, so on a Wi-Fi Mac the VM is
-        built on Shared NAT, where its address is inside a segment no peer can
-        route to. The daemon's beacon cannot fix that: the aggregator derives
+        Automatic UTM network selection uses Shared NAT on Wi-Fi. In Shared
+        mode the VM's address is private to the host. The aggregator derives
         the announcing address from the request's source IP, which NAT rewrites
         to the Mac's address without the port that reaches the guest. So the
         published endpoint has to come from HERE, where the forward that was

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42078042-0ea1-4de8-bb69-d88309b26736
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -139,6 +139,28 @@ Describe 'pool-extension-lookup' {
 }
 
 Describe 'extension-host address list' {
+
+    It 'prefers the active Syzygy guest locally and preserves an explicit VM name' {
+        Mock Get-PoolExtensionHost -ModuleName Test.Extension { '' }
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_EXTENSION_HOST_STASH_SERVICE'
+        function global:Get-VMIp {
+            param([string]$VMName)
+            if ($VMName -eq 'yuruna-stash-42') { return '192.0.2.42' }
+            if ($VMName -eq 'operator-stash') { return '192.0.2.77' }
+            return '192.0.2.100'
+        }
+        try {
+            $env:YURUNA_RUNTIME_DIR = $TestDrive
+            $env:YURUNA_EXTENSION_HOST_STASH_SERVICE = ''
+            Set-Content -LiteralPath (Join-Path $TestDrive 'stash-service.json') -Value '{"active":true,"vmName":"yuruna-stash-42"}'
+            @(Get-ExtensionHostAddress -HostType 'stash-service') | Should -Be @('192.0.2.42')
+            @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName 'operator-stash') | Should -Be @('192.0.2.77')
+            @(Get-ExtensionHostAddress -HostType 'stash-service' -VMName '') | Should -HaveCount 0
+        } finally {
+            Remove-Item -LiteralPath Function:\Get-VMIp
+            Restore-YurunaTestEnvironment -Saved $saved
+        }
+    }
 
     It 'does not attach a previous area response to a caught pool lookup exception' {
         Mock Invoke-WebRequest -ModuleName default {

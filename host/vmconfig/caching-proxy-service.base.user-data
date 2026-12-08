@@ -174,7 +174,7 @@ write_files:
       ClientAliveCountMax 4
       TCPKeepAlive yes
   # === YURUNA_OVERLAY_NIC_OFFLOAD ===
-  # See https://yuruna.link/429f3d06-003e
+  # --- REGION: https://yuruna.link/429f3d06-003e
   - path: /etc/apt/apt.conf.d/80-yuruna-retries
     permissions: '0644'
     owner: root:root
@@ -456,7 +456,7 @@ write_files:
     permissions: '0644'
     owner: root:root
     content: "^(https?)://www\\.powershellgallery\\.com/api/v2/package/([^/\\s]+)/([^/?#\\s]+)(?:\\s|$)\t$1://cdn.powershellgallery.com/packages/$2.$3.nupkg\n"
-  # See https://yuruna.link/42f6b05f-005d
+  # --- REGION: https://yuruna.link/42f6b05f-005d
   - path: /usr/local/bin/yuruna-release-asset-learn.py
     permissions: '0755'
     owner: root:root
@@ -1085,7 +1085,7 @@ write_files:
       # --- REGION: [Install]
       [Install]
       WantedBy=timers.target
-  # See https://yuruna.link/42f6b05f-005b
+  # --- REGION: https://yuruna.link/42f6b05f-005b
   - path: /etc/squid/yuruna-apt-index-probes.list
     permissions: '0644'
     owner: root:root
@@ -3280,6 +3280,11 @@ write_files:
       printf 'username=%s\npassword=%s\n' "$NAS_USER" "$NAS_PASS" > "$CRED"
       chmod 600 "$CRED" 2>/dev/null || true
       VERF="$CDIR/$NAME.version"
+      # The share this fetch last mounted, so a failed unmount can tell a share
+      # the configuration still names from one it no longer names.
+      SHAREF="$CDIR/$NAME.share"
+      # SMB paths are case-insensitive; one trailing slash is not significant.
+      same_share() { [ -n "$1" ] && [ "$(printf '%s' "${1%/}" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "${2%/}" | tr '[:upper:]' '[:lower:]')" ]; }
       PREV=''
       [ -r "$VERF" ] && PREV="$(cat "$VERF" 2>/dev/null)"
       mkdir -p "$MOUNT" 2>/dev/null || true
@@ -3291,7 +3296,25 @@ write_files:
         if mountpoint -q "$MOUNT" 2>/dev/null; then
           timeout 30 umount "$MOUNT" >/dev/null 2>&1 || mount_rc=$?
           if [ "$mount_rc" -ne 0 ]; then
-            note "unmount-failed (server=${NAS_IP:-dns} exit=$mount_rc; previous mount and credential version retained)"
+            # The recorded share; the mount table only when no record exists.
+            OLD_SHARE=''
+            [ -r "$SHAREF" ] && OLD_SHARE="$(head -n1 "$SHAREF" 2>/dev/null)"
+            [ -n "$OLD_SHARE" ] || OLD_SHARE="$(findmnt --nocanonicalize --mountpoint "$MOUNT" --noheadings --output SOURCE 2>/dev/null | head -n1)"
+            if same_share "$OLD_SHARE" "$NETPATH"; then
+              note "unmount-failed (server=${NAS_IP:-dns} exit=$mount_rc; previous mount and credential version retained)"
+              exit 1
+            fi
+            # A share the configuration no longer names, or one that cannot be
+            # identified, takes no new writes. A lazy detach removes it from the
+            # mount table at once, so replication and repository maintenance,
+            # which require a mounted share, stop using it; the next fetch mounts
+            # the configured share. A process that already holds files open on
+            # the old share finishes that work there.
+            if timeout 30 umount -l "$MOUNT" >/dev/null 2>&1; then
+              note "share-changed-unmount-failed (old=${OLD_SHARE:-unknown} new=$NETPATH exit=$mount_rc; old share detached, nothing new is written to it; the next refresh mounts the new share)"
+            else
+              note "share-changed-detach-failed (old=${OLD_SHARE:-unknown} new=$NETPATH exit=$mount_rc; old share still mounted; unmount $MOUNT by hand)"
+            fi
             exit 1
           fi
         fi
@@ -3302,6 +3325,7 @@ write_files:
       fi
       if [ "$mount_rc" -eq 0 ] && mountpoint -q "$MOUNT" 2>/dev/null; then
         printf '%s' "$VERSION" > "$VERF" 2>/dev/null || true
+        printf '%s\n' "$NETPATH" > "$SHAREF" 2>/dev/null || true
         note "mounted (server=${NAS_IP:-dns}; credential current)"
       else
         note "mount-failed (server=${NAS_IP:-dns} exit=$mount_rc; check NAS reachability, share, and credential)"
@@ -3410,9 +3434,11 @@ write_files:
     permissions: '0644'
     owner: root:root
     content: |
+      # --- REGION: [Unit]
       [Unit]
       Description=Prepare and verify read-only pool configuration Git access
       After=network-online.target apache2.service yuruna-config-fetch@pool.service
+      # --- REGION: [Service]
       [Service]
       Type=oneshot
       ExecStart=/usr/local/bin/yuruna-pool-configuration.sh
@@ -3423,11 +3449,14 @@ write_files:
     permissions: '0644'
     owner: root:root
     content: |
+      # --- REGION: [Unit]
       [Unit]
       Description=Retry pool configuration setup and verify HTTP access
+      # --- REGION: [Timer]
       [Timer]
       OnBootSec=60s
       OnUnitInactiveSec=60s
+      # --- REGION: [Install]
       [Install]
       WantedBy=timers.target
   # --- REGION: https://yuruna.link/429f3d06-0055
@@ -5790,8 +5819,8 @@ runcmd:
   # `|| true` is load-bearing: the bind-wait below is what reports a failed start.
   - systemctl start squid || true
   # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
-  # See https://yuruna.link/429f3d06-0037
   # --- REGION: https://yuruna.link/429f3d06-0067
+  # See https://yuruna.link/429f3d06-0037
   # No `a2enmod cgi` / `a2enconf yuruna-cachemgr`: squid-cgi (cachemgr.cgi) is gone in
   # Ubuntu 26.04. Apache still serves the CA cert + pool-configuration.
   - install -m 0644 /etc/squid/ssl_cert/ca.pem /var/www/html/yuruna-squid-ca.crt
@@ -5918,7 +5947,7 @@ runcmd:
     mkdir -p /opt/pool-aggregator-service/internal/catalog /opt/pool-aggregator-service/internal/loki /opt/pool-aggregator-service/internal/httpserve /opt/pool-aggregator-service/internal/hostpoll /opt/pool-aggregator-service/internal/incident /opt/pool-aggregator-service/internal/poolstate /opt/pool-aggregator-service/internal/metrics /opt/pool-aggregator-service/internal/localization /opt/pool-aggregator-service/internal/extensions /opt/pool-aggregator-service/internal/feed /opt/pool-aggregator-service/internal/poll /opt/pool-aggregator-service/internal/rehydrate /opt/pool-aggregator-service/internal/routes /opt/extension-sdk/beacon /opt/extension-sdk/controlproof /opt/extension-sdk/hostinfo /opt/extension-sdk/hostcheck /opt/extension-sdk/labgate /opt/extension-sdk/internal/catalog /opt/extension-sdk/pool /opt/extension-sdk/mcp /opt/extension-sdk/i18n /opt/extension-sdk/servicecfg /opt/extension-sdk/internal/gatethrottle /opt/extension-sdk/jsonbody
     cd /opt/pool-aggregator-service
     PA_OK=1
-    for f in go.mod beacon/beacon.go controlproof/controlproof.go hostinfo/addresses.go hostcheck/hostcheck.go labgate/labgate.go labgate/localization.go internal/catalog/registry.go pool/pool.go mcp/mcp.go i18n/catalog.go i18n/format.go i18n/http.go i18n/locale.go i18n/localedata.go i18n/message.go i18n/page.go servicecfg/config.go internal/gatethrottle/throttle.go jsonbody/decode.go; do
+    for f in go.mod beacon/beacon.go controlproof/controlproof.go hostinfo/addresses.go hostinfo/hostname.go hostcheck/hostcheck.go labgate/labgate.go labgate/localization.go internal/catalog/registry.go pool/pool.go mcp/mcp.go i18n/catalog.go i18n/format.go i18n/http.go i18n/locale.go i18n/localedata.go i18n/message.go i18n/page.go servicecfg/config.go internal/gatethrottle/throttle.go jsonbody/decode.go; do
       yr_fetch "test/extension/extension-sdk/$f" "/opt/extension-sdk/$f" || PA_OK=0
       if [ ! -s "/opt/extension-sdk/$f" ]; then PA_OK=0; echo "== YURUNA: extension-sdk source '$f' empty/missing from ${YR_BASE}test/extension/extension-sdk/$f (source=${YR_SRC}) =="; fi
     done
@@ -6006,7 +6035,7 @@ runcmd:
       if [ ! -s "$f" ]; then CPS_OK=0; echo "== YURUNA: caching-proxy-service source '$f' empty/missing from ${YR_BASE}test/extension/caching-proxy-service/$f (source=${YR_SRC}) =="; fi
     done
     # The SDK was staged by the aggregator block above, which runs first.
-    for f in go.mod beacon/beacon.go controlproof/controlproof.go hostinfo/addresses.go hostcheck/hostcheck.go labgate/labgate.go labgate/localization.go internal/catalog/registry.go pool/pool.go mcp/mcp.go i18n/catalog.go i18n/format.go i18n/http.go i18n/locale.go i18n/localedata.go i18n/message.go i18n/page.go servicecfg/config.go internal/gatethrottle/throttle.go jsonbody/decode.go; do
+    for f in go.mod beacon/beacon.go controlproof/controlproof.go hostinfo/addresses.go hostinfo/hostname.go hostcheck/hostcheck.go labgate/labgate.go labgate/localization.go internal/catalog/registry.go pool/pool.go mcp/mcp.go i18n/catalog.go i18n/format.go i18n/http.go i18n/locale.go i18n/localedata.go i18n/message.go i18n/page.go servicecfg/config.go internal/gatethrottle/throttle.go jsonbody/decode.go; do
       if [ ! -s "/opt/extension-sdk/$f" ]; then CPS_OK=0; echo "== YURUNA: extension-sdk source '$f' was not staged; the aggregator block above should have fetched it =="; fi
     done
     # VERSION_STR the way every other service derives it: first line, whitespace
@@ -6068,9 +6097,9 @@ runcmd:
   - systemctl enable --now squid-meta-exporter.timer
   # --- REGION: https://yuruna.link/429f3d06-0075
   - /usr/local/bin/squid-meta-exporter.sh || true
-  # See https://yuruna.link/42f6b05f-005b
+  # --- REGION: https://yuruna.link/42f6b05f-005b
   - systemctl enable --now yuruna-apt-index-selftest.timer || true
-  # See https://yuruna.link/42f6b05f-005d
+  # --- REGION: https://yuruna.link/42f6b05f-005d
   - systemctl enable --now yuruna-release-asset-learn.timer || true
   # --- REGION: https://yuruna.link/429f3d06-0076
   # Arm now and prime after zot activation, avoiding a false initial DOWN reading.

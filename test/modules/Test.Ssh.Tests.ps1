@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42539169-cf17-4eb5-b0d6-c972156d3841
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -628,8 +628,60 @@ Describe 'Per-guest SSH host key pins' {
         $script:PinRoot = New-YurunaTestTempDir -Prefix 'yuruna-pin'
         $script:PinDir = Join-Path $script:PinRoot 'pins'
         & (Get-Module Test.Ssh) { $script:SavedPinDir = $script:HostKeyPinDir; $script:HostKeyPinDir = $args[0] } $script:PinDir
+
+        $script:PinSsh = Get-Command ssh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $script:PinKeygen = Get-Command ssh-keygen -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $script:PinSshd = $null
+        $script:PinPort = 22
+        $script:PinSshReady = $false
+        if ($script:PinSsh -and $script:PinKeygen) {
+            $sshd = Get-Command sshd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($sshd -and $IsMacOS) {
+                # The exchange only needs a host key. A private loopback server
+                # keeps the test independent of Remote Login and user keys.
+                $hostKey = Join-Path $script:PinRoot 'hostkey'
+                & $script:PinKeygen.Source -q -t ed25519 -N '' -f $hostKey
+                if ($LASTEXITCODE -ne 0) { throw 'The SSH fixture could not generate a host key.' }
+                $script:PinPort = Get-YurunaTestFreePort
+
+                $config = Join-Path $script:PinRoot 'sshd_config'
+                $log = Join-Path $script:PinRoot 'sshd.log'
+                Set-Content -LiteralPath $config -Value @"
+ListenAddress 127.0.0.1
+Port $script:PinPort
+HostKey "$hostKey"
+PidFile none
+UsePAM no
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthorizedKeysFile none
+DisableForwarding yes
+"@
+                $script:PinSshd = Start-Process -FilePath $sshd.Source -ArgumentList @('-D', '-e', '-f', "`"$config`"") `
+                    -RedirectStandardError $log -PassThru
+                $deadline = (Get-Date).AddSeconds(5)
+                do {
+                    $script:PinSshReady = (Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 250).Reachable
+                    if ($script:PinSshReady -or $script:PinSshd.HasExited) { break }
+                    Start-Sleep -Milliseconds 50
+                } until ((Get-Date) -ge $deadline)
+                if (-not $script:PinSshReady) { throw "The loopback SSH fixture did not start. $(Get-Content -LiteralPath $log -Raw)" }
+            } else {
+                $script:PinSshReady = (Test-TcpConnectOutcome -IpAddress '127.0.0.1' -Port $script:PinPort -TimeoutMs 1000).Reachable
+            }
+        }
+        $script:PinSshArgs = @('-F', '/dev/null', '-p', $script:PinPort, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
+            '-o', 'LogLevel=ERROR', '-o', 'IdentityAgent=none', '-o', 'IdentityFile=none')
     }
     AfterAll {
+        if ($script:PinSshd) {
+            if (-not $script:PinSshd.HasExited) {
+                $script:PinSshd.Kill($true)
+                [void]$script:PinSshd.WaitForExit(2000)
+            }
+            $script:PinSshd.Dispose()
+        }
         & (Get-Module Test.Ssh) { $script:HostKeyPinDir = $script:SavedPinDir }
         Remove-YurunaTestTempDir $script:PinRoot
     }
@@ -658,23 +710,17 @@ Describe 'Per-guest SSH host key pins' {
     }
 
     It 'makes ssh record the key at first contact and refuse a different one (local sshd)' {
-        $ssh = Get-Command ssh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $keygen = Get-Command ssh-keygen -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $listening = $false
-        if ($ssh -and $keygen) {
-            $client = [Net.Sockets.TcpClient]::new()
-            try { $listening = $client.ConnectAsync('127.0.0.1', 22).Wait(1000) -and $client.Connected } catch { $listening = $false } finally { $client.Dispose() }
-        }
-        if (-not $listening) { Set-ItResult -Skipped -Because 'no ssh client or no sshd on 127.0.0.1:22'; return }
+        if (-not $script:PinSshReady) { Set-ItResult -Skipped -Because 'the SSH client or a loopback sshd is unavailable'; return }
+        $sshArgs = $script:PinSshArgs
         $options = @(Get-YurunaSshHostKeyOption -VMName 'yuruna-pin-live')
-        $first = (& $ssh.Source -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR @options 127.0.0.1 true 2>&1) -join "`n"
+        $first = (& $script:PinSsh.Source @sshArgs @options yuruna-fixture@127.0.0.1 true 2>&1) -join "`n"
         $first | Should -Not -Match 'Host key verification failed'
         $pin = Get-GuestHostKeyPinPath -VMName 'yuruna-pin-live'
         (Get-Content -LiteralPath $pin -Raw) | Should -Match 'ssh-|ecdsa-'
         $other = Join-Path $script:PinDir 'other'
-        & $keygen.Source -q -t ed25519 -N '' -f $other | Out-Null
+        & $script:PinKeygen.Source -q -t ed25519 -N '' -f $other | Out-Null
         Set-Content -LiteralPath $pin -Value ('yuruna-guest-yuruna-pin-live ' + (((Get-Content -LiteralPath "$other.pub") -split ' ')[0..1] -join ' '))
-        $second = (& $ssh.Source -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR @options 127.0.0.1 true 2>&1) -join "`n"
+        $second = (& $script:PinSsh.Source @sshArgs @options yuruna-fixture@127.0.0.1 true 2>&1) -join "`n"
         $LASTEXITCODE | Should -Be 255
         $second | Should -Match 'Host key verification failed'
     }
@@ -703,24 +749,18 @@ Describe 'Per-guest SSH host key pins' {
     }
 
     It 'lets ssh reach a renamed guest that an earlier guest of the name had pinned (local sshd)' {
-        $ssh = Get-Command ssh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $keygen = Get-Command ssh-keygen -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $listening = $false
-        if ($ssh -and $keygen) {
-            $client = [Net.Sockets.TcpClient]::new()
-            try { $listening = $client.ConnectAsync('127.0.0.1', 22).Wait(1000) -and $client.Connected } catch { $listening = $false } finally { $client.Dispose() }
-        }
-        if (-not $listening) { Set-ItResult -Skipped -Because 'no ssh client or no sshd on 127.0.0.1:22'; return }
+        if (-not $script:PinSshReady) { Set-ItResult -Skipped -Because 'the SSH client or a loopback sshd is unavailable'; return }
+        $sshArgs = $script:PinSshArgs
         $built = @(Get-YurunaSshHostKeyOption -VMName 'yuruna-pin-build')
-        $null = & $ssh.Source -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR @built 127.0.0.1 true 2>&1
+        $null = & $script:PinSsh.Source @sshArgs @built yuruna-fixture@127.0.0.1 true 2>&1
         $earlier = Join-Path $script:PinDir 'earlier'
-        & $keygen.Source -q -t ed25519 -N '' -f $earlier | Out-Null
+        & $script:PinKeygen.Source -q -t ed25519 -N '' -f $earlier | Out-Null
         Set-Content -LiteralPath (Get-GuestHostKeyPinPath -VMName 'yuruna-pin-snap') -Value ('yuruna-guest-yuruna-pin-snap ' + (((Get-Content -LiteralPath "$earlier.pub") -split ' ')[0..1] -join ' '))
         $renamed = @(Get-YurunaSshHostKeyOption -VMName 'yuruna-pin-snap')
-        $refused = (& $ssh.Source -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR @renamed 127.0.0.1 true 2>&1) -join "`n"
+        $refused = (& $script:PinSsh.Source @sshArgs @renamed yuruna-fixture@127.0.0.1 true 2>&1) -join "`n"
         $refused | Should -Match 'Host key verification failed' -Because 'the pin under the new name holds the earlier guest''s key'
         Move-GuestHostKeyPin -VMName 'yuruna-pin-build' -NewVMName 'yuruna-pin-snap' -Confirm:$false
-        $reached = (& $ssh.Source -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR @renamed 127.0.0.1 true 2>&1) -join "`n"
+        $reached = (& $script:PinSsh.Source @sshArgs @renamed yuruna-fixture@127.0.0.1 true 2>&1) -join "`n"
         $reached | Should -Not -Match 'Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED'
     }
 

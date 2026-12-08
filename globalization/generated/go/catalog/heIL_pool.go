@@ -1435,7 +1435,7 @@ const DataheILpool = `{
       "project": "מארח זה אינו יכול לקרוא את מאגר קוד הפרויקט שהוגדר עבורו. בדקו את פרטי ההזדהות שלו עבור git ואת הכתובת בקובץ ⁦test.config.yml⁩."
     }
   },
-  "pool.repo_dir": "תיקיית מאגר הקוד",
+  "pool.repo_dir": "תיקיית עותק העבודה",
   "pool.repo_held_detail": {
     "kind": "select",
     "selector": "repo",

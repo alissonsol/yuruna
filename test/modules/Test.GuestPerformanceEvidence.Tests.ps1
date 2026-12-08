@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f463f6-e84a-4c17-b6df-5f7f46b59e05
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -442,17 +442,22 @@ EXEC_RECORDER_MAX_SAMPLES=2
 E_RECORDER_PATH=diagnostics/cycle/vm/execution.system.diagnostic.recorder-live-test.txt
 export PATH='__BIN__':"$PATH"
 export GH_TOKEN=fixture-recorder-private-token
-script_content='printf "payload began\n"; sleep 4; date -u +%s%N > "__ENDED__"; exit 7'
+script_content='printf "payload began\n"; for wait in $(seq 600); do grep -qs "^recorderState=stopped$" "__UPLOAD__" && break; sleep 0.1; done; date -u +%s%N > "__ENDED__"; exit 7'
 fae_log='__LOG__'
 printf '# Yuruna fetch-and-execute log\n# script: guest/test.sh\n# stepInvocationId: %s\n# sequenceInvocationId: %s\n# ---\n' "$E_SI" "$E_QI" > "$fae_log"
 '@
         $scriptPath=Join-Path $fixture 'run.sh'
-        [IO.File]::WriteAllText($scriptPath,$preamble.Replace('__BIN__',$bin).Replace('__ENDED__',$ended).Replace('__LOG__',$log)+"`n"+$tail)
+        # The payload stays blocked until the recorder's final upload, the one
+        # that reports it stopped after its two samples, lands; at most 60 s.
+        # Both samples are then taken during the payload however long a loaded
+        # host takes to collect them, and a recorder that uploads only after
+        # the payload leaves its clock behind the payload's.
+        [IO.File]::WriteAllText($scriptPath,$preamble.Replace('__BIN__',$bin).Replace('__ENDED__',$ended).Replace('__UPLOAD__',$upload).Replace('__LOG__',$log)+"`n"+$tail)
         try {
-            $clock=[Diagnostics.Stopwatch]::StartNew()
             $output=& bash $scriptPath
+            $returned=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()*1000000
             $LASTEXITCODE | Should -Be 7
-            $clock.Elapsed.TotalSeconds | Should -BeLessThan 8
+            ($returned-[long](Get-Content $ended)) | Should -BeLessThan 4000000000 -Because 'the wrapper does not wait on its recorder once the payload ended'
             ($output -join "`n") | Should -Match 'NONZERO SCRIPT EXIT:'
             Test-Path $upload | Should -BeTrue
             [long](Get-Content $uploadClock) | Should -BeLessThan ([long](Get-Content $ended))

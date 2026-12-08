@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f70b5c-df30-487c-a638-ea7b52866f97
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -80,7 +80,7 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_74d716391a86a463')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_74d716391a86a463') -ErrorAction Continue
     exit 1
 }
 
@@ -90,7 +90,7 @@ if ($CpuCount -eq 0) {
     $CpuCount = [math]::Max(4, [math]::Floor($hostCores / 2))
 }
 if ($hostCores -lt 4 -or $CpuCount -lt 4) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_c487c562962fbd2a' -Arguments @{ hostCores = "$hostCores"; cpuCount = "$CpuCount" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_c487c562962fbd2a' -Arguments @{ hostCores = "$hostCores"; cpuCount = "$CpuCount" }) -ErrorAction Continue
     exit 1
 }
 
@@ -114,7 +114,7 @@ $downloadDir = "$HOME/yuruna/image/macos.env"
 $macosVersion = & sw_vers -productVersion 2>$null
 $macosMajor   = [int]($macosVersion -split '\.')[0]
 if ($macosMajor -lt 15) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_31291dddcb802d40' -Arguments @{ macosVersion = "$macosVersion" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_31291dddcb802d40' -Arguments @{ macosVersion = "$macosVersion" }) -ErrorAction Continue
     exit 1
 }
 Write-Verbose "Host macOS version: $macosVersion (OK)"
@@ -123,12 +123,12 @@ Write-Verbose "Host macOS version: $macosVersion (OK)"
 # chip floor is uniform with the nested-virt-requiring Linux guests.
 $chipName = (& system_profiler SPHardwareDataType 2>$null | Select-String "Chip" | ForEach-Object { $_ -replace '.*Chip:\s*', '' }).Trim()
 if (-not $chipName) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_018a8ff6db7d23da')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_018a8ff6db7d23da') -ErrorAction Continue
     exit 1
 }
 if ($chipName -notmatch 'Apple M([4-9]|[1-9]\d)') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7131673b801b6b6d' -Arguments @{ chipName = "$chipName" })
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_801f1557f661696a')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7131673b801b6b6d' -Arguments @{ chipName = "$chipName" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_801f1557f661696a') -ErrorAction Continue
     exit 1
 }
 Write-Verbose "Host chip: $chipName (OK)"
@@ -136,7 +136,7 @@ Write-Verbose "Host chip: $chipName (OK)"
 # UTM 4.6+ for ConfigurationVersion 4 + macOS Apple backend.
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
     exit 1
 }
 $utmVersion = (& /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" $utmPlist 2>$null)
@@ -145,8 +145,8 @@ if ($utmVersion) {
     $utmMajor = [int]$utmParts[0]
     $utmMinor = $utmParts.Count -gt 1 ? [int]$utmParts[1] : 0
     if ($utmMajor -lt 4 -or ($utmMajor -eq 4 -and $utmMinor -lt 6)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_14378c99ad998a7a' -Arguments @{ utmVersion = "$utmVersion" })
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9c80476fdd14c462')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_14378c99ad998a7a' -Arguments @{ utmVersion = "$utmVersion" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9c80476fdd14c462') -ErrorAction Continue
         exit 1
     }
     Write-Verbose "UTM version: $utmVersion (OK)"
@@ -158,7 +158,7 @@ if ($utmVersion) {
 # usual provider on a yuruna host (Set-MacHostConditionSet already
 # leans on it for EFI variable store creation).
 if (-not (Get-Command swift -ErrorAction SilentlyContinue)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fc6e553877a41837')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fc6e553877a41837') -ErrorAction Continue
     exit 1
 }
 
@@ -188,7 +188,7 @@ Import-Module (Join-Path (Split-Path -Parent $ScriptDir) "modules/Yuruna.Host.ps
 Import-Module (Join-Path $RepoRoot "automation/Yuruna.Common.psm1") -Force -DisableNameChecking
 
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 # --- REGION: Create copies and files for VM
@@ -364,7 +364,7 @@ $installerOut = Invoke-EntitledSwift -Source $swiftSrc -LineHandler $onRestoreLi
     $baseImageFile, $DiskImage, $AuxImage, "$CpuCount", "$MemoryMb", "$DiskSizeGb")
 Write-Progress -Activity $restoreActivity -Completed
 if ($LASTEXITCODE -ne 0) {
-    Write-Error ((Format-YurunaOperatorMessage -Key 'host.operator_e93635f4d6393805' -Arguments @{ n = [string](($installerOut -join "`n")) }))
+    Write-Error ((Format-YurunaOperatorMessage -Key 'host.operator_e93635f4d6393805' -Arguments @{ n = [string](($installerOut -join "`n")) })) -ErrorAction Continue
     exit 1
 }
 
@@ -375,12 +375,12 @@ $tupleLine = ($installerOut -split "`n" |
     Where-Object { $_ -match '^MAC_PLATFORM\b' } |
     Select-Object -Last 1)
 if (-not $tupleLine) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6785c036dec5eccd' -Arguments @{ n = "$($installerOut -join "`n")" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6785c036dec5eccd' -Arguments @{ n = "$($installerOut -join "`n")" }) -ErrorAction Continue
     exit 1
 }
 $tupleFields = $tupleLine -split "`t"
 if ($tupleFields.Count -lt 3) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_83567f970fd6c2db' -Arguments @{ tupleLine = "$tupleLine" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_83567f970fd6c2db' -Arguments @{ tupleLine = "$tupleLine" }) -ErrorAction Continue
     exit 1
 }
 $HardwareModelB64     = $tupleFields[1].Trim()
@@ -401,7 +401,7 @@ Set-Content -Path $IdsOut -Value @(
 # config.plist selects the Apple Virtualization backend.
 $TemplatePath = Join-Path $ScriptDir "config.plist.template"
 if (-not (Test-Path $TemplatePath)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" }) -ErrorAction Continue
     exit 1
 }
 
@@ -429,8 +429,8 @@ Set-Content -Path "$UtmDir/config.plist" -Value $PlistContent
 # unsubstituted __TOKEN__ before UTM does at open time.
 $lintOutput = & plutil -lint "$UtmDir/config.plist" 2>&1
 if ($LASTEXITCODE -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1f3a41b9c5302d96' -Arguments @{ lintOutput = "$lintOutput" })
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e25e0303ffb73b' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1f3a41b9c5302d96' -Arguments @{ lintOutput = "$lintOutput" }) -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e25e0303ffb73b' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 Write-Verbose "config.plist validated OK."

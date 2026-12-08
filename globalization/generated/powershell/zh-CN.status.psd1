@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42bcda77-08ce-3c8e-a78b-3476cd1c4efc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -743,6 +743,14 @@
     'status.git_source_mirror_stale' = 'mirror stale'
     'status.git_source_not_applicable' = 'not applicable'
     'status.git_source_origin_direct' = 'remote'
+    'status.guest_name_suffix_value1' = @(
+        '：'
+        @{
+            'arg' = 'value1'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'status.guest_not_found' = @(
         @{
             'arg' = 'guest'

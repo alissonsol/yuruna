@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4284f1a3-c3b1-43a6-8b63-36822be6e25d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -74,12 +74,12 @@ Import-Module -Name $commonModulePath -Force
 
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
 if ($hostCores -lt 4) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
     exit 1
 }
 
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     exit 1
 }
@@ -101,7 +101,7 @@ Import-Module (Join-Path $_repoRoot 'test/modules/Test.Ssh.psm1')       -Force -
 Import-Module (Join-Path $_repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $SshAuthorizedKey = Get-YurunaSshPublicKey -ReadOnly:$PlanOnly
-if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618'); exit 1 }
+if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618') -ErrorAction Continue; exit 1 }
 
 # --- REGION: Vault admin password
 # Each service family has its own admin account: a shared name would map several
@@ -116,7 +116,7 @@ if ($PlanOnly) {
     $passwordArguments.ReadOnly = $true
 }
 $AdminPassword = Get-Password @passwordArguments
-if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce7652d3e480135e'); exit 1 }
+if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce7652d3e480135e') -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -125,7 +125,7 @@ foreach ($f in @((Join-Path $_repoRoot 'host/vmconfig/download-agent-service.bas
         (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.hyperv.overlay.yml'),
         (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.meta-data'))) {
     if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -156,7 +156,7 @@ if (-not $PlanOnly) { $poolNas = Get-YurunaPoolSeedValue -Config $tc -GuestReach
 # because a malformed vmStart.serviceHostNames entry refuses the build.
 Import-Module (Join-Path $_repoRoot 'test/modules/Test.ExtensionService.psm1') -DisableNameChecking -Verbose:$false
 try { $serviceHostNames = Get-ExtensionServiceHostNameSeed -Config $tc }
-catch { Write-Error $_.Exception.Message; exit 1 }
+catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 
 # --- REGION: Report seed values baked empty
 # The build goes on without them, because the guest can still serve, but it
@@ -236,7 +236,9 @@ if ($cacheProxyIp) {
 if ($cacheProxyIp) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d4bb65397ec1cb33' -Arguments @{ cacheProxyIp = "$cacheProxyIp" })
 } else {
-    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_fdd52e517bbdfc60')
+    # Every pool image then bypasses the cache, so this is a warning, which a
+    # start that hides this builder's narration still shows.
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_fdd52e517bbdfc60')
 }
 
 # --- REGION: Render user-data / meta-data
@@ -252,6 +254,7 @@ $UserData = New-CloudInitUserData `
     -BasePath    (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.base.user-data') `
     -OverlayPath (Join-Path $_repoRoot 'host/vmconfig/download-agent-service.hyperv.overlay.yml') `
     -RepoRoot    $_repoRoot `
+    -ServiceVMName $VMName `
     -Replacement @{
         YURUNA_LANGUAGE_PLACEHOLDER = $serviceLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
@@ -298,7 +301,7 @@ Copy-Item -Path $baseImageFile -Destination $vhdxFile -Force
 # Dynamic VHDX, so 256 GB is the nominal size only: the file grows as the
 # download-agent daemon writes. The pool itself lives on the NAS, not here.
 if (-not (Expand-ExtensionVmDisk -Path $vhdxFile -SizeBytes 256GB -Format 'vhdx')) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_dd7b45e336b3fcd0' -Arguments @{ vhdxFile = "$vhdxFile" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_dd7b45e336b3fcd0' -Arguments @{ vhdxFile = "$vhdxFile" }) -ErrorAction Continue
     exit 1
 }
 
@@ -317,8 +320,9 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    # meta-data is shared under host/vmconfig/ (byte-identical across all 3 host platforms).
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'download-agent-service.meta-data') -Destination "$SeedDir/meta-data"
+    $metaDataTemplate = Join-Path $hostVmConfigDir 'download-agent-service.meta-data'
+    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
 
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
@@ -362,7 +366,7 @@ $ProgressPreference = 'Continue'
 $dockCandidateIps = @(Wait-HyperVServiceGuestAddress -VMName $VMName -SwitchName $switchName -TimeoutSeconds 600)
 
 if (-not $dockCandidateIps) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7e2712db7de40785' -Arguments @{ vMName = "$VMName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7e2712db7de40785' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 

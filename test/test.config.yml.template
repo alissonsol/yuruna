@@ -33,6 +33,11 @@ guestSequence:
 language: auto
 logLevel: Information
 networkStorage:
+  # Syzygy storage folder relative to the selected parent. Blank for a lab
+  # that keeps its existing storage paths.
+  labFolder: ""
+  # This host's backing parent when Syzygy provisions local SMB shares.
+  labStorageRoot: ""
   # Populating all three pool paths IS the opt-in to archiving finished cycle
   # results to the share; moveLogsToPoolStorage then selects the mode.
   poolStorageLocalPath: ""

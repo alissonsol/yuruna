@@ -1328,8 +1328,8 @@ inativo impede o desbloqueio do painel -- uma falha segura deliberada,
 respondida como `503 lab-token-unavailable`, em vez de "código incorreto". A automação
 não é afetada; as mesmas rotas recebem `Authorization: Bearer <internal-auth-key>`.
 
-O código é público na LAN por construção (o agregador o publica em
-seu `/metrics` aberto). Ele impede um clique acidental em Delete; não é um segredo, e
+O código é público na LAN por construção (o dashboard o exibe no bloco
+"Lab token"). Ele impede um clique acidental em Delete; não é um segredo, e
 é útil porque expira por conta própria.
 
 Sem um agregador para consultar e sem uma chave de autenticação interna configurada, as rotas que fazem alterações
@@ -1462,6 +1462,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Voltar para [Yuruna](../../README.md)

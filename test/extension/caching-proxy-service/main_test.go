@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"yuruna.com/test/extension/extension-sdk/hostinfo"
 	"yuruna.com/test/extension/extension-sdk/labgate"
 )
 
@@ -160,6 +161,9 @@ func TestHostInfoCarriesTheStampedVersion(t *testing.T) {
 	}
 	if info["mode"] != string(modeLocal) {
 		t.Errorf("hostinfo mode = %v", info["mode"])
+	}
+	if info["hostName"] != hostinfo.HostName() {
+		t.Errorf("hostinfo hostName = %v, want %q (the page title shows it)", info["hostName"], hostinfo.HostName())
 	}
 }
 

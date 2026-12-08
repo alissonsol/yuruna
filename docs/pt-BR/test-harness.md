@@ -88,6 +88,10 @@ Cada iteração de `Start-TestRunner.ps1`:
      captura de tela -> sequências YAML despachadas pelo planejador de ciclos.
 4. Em caso de falha: limpa a VM de teste, exceto quando `testCycle.stopOnFailure` está ativo,
    continua com os demais convidados quando permitido e informa a falha do ciclo.
+   Um convidado cuja etapa de início ou de carga de trabalho terminou com o kernel
+   travado (`guest_kernel_stalled`) é primeiro removido e construído de novo uma vez no
+   mesmo ciclo, exceto quando `testCycle.stopOnFailure` está ativo ou o ciclo já falhou;
+   só uma segunda falha é informada.
    O executor externo residente envia uma notificação após a sequência configurada
    de falhas em `failuresBeforeAlert` e entra na pausa por falha.
 
@@ -539,9 +543,9 @@ que mantém as suítes com fixtures no escopo do arquivo funcionando enquanto ai
 
 **Cada suíte é executada em uma pasta temporária própria.** O executor cria uma pasta
 `yrn-suite-<id>` dentro da pasta principal `yrn-run-<id>` da execução (que fica
-em `/tmp` no Linux e no macOS, na pasta temporária do usuário no Windows) e aponta
-`TMPDIR`, `TMP` e `TEMP` para ela, de modo que a suíte, o `TestDrive` do Pester e
-todos os processos que a suíte inicia gravam ali. A pasta é mantida até o fim da
+em `/tmp` no Linux, em `/private/tmp` no macOS ou na pasta temporária do usuário
+no Windows) e aponta `TMPDIR`, `TMP` e `TEMP` para ela, de modo que a suíte, o
+`TestDrive` do Pester e todos os processos que a suíte inicia gravam ali. A pasta é mantida até o fim da
 execução, inclusive depois de um encerramento por tempo limite ou por cancelamento,
 e a pasta principal da execução é removida nesse momento; uma pasta que resiste à
 remoção é indicada em um aviso. O executor também define
@@ -549,6 +553,23 @@ remoção é indicada em um aviso. O executor também define
 depurador nem soquete de diagnóstico do .NET. `tools/_InvokeOneSuite.ps1` faz o mesmo
 por conta própria quando é executado diretamente. Depois da última suíte, o executor aplica a
 mesma limpeza de arquivos temporários que um ciclo de teste.
+
+No macOS, os fixtures de convidados e instaladores Linux usam Bash, coreutils e
+sed da GNU. Os programas de teste em Python de `tools/tests/` e
+`host/vmconfig/tests/` também usam Python 3.11 ou mais recente. Instale `bash`,
+`coreutils`, `gnu-sed` e `python` pelo Homebrew. O executor então coloca
+`<prefix>/opt/bash/bin`, `<prefix>/opt/coreutils/libexec/gnubin`,
+`<prefix>/opt/gnu-sed/libexec/gnubin` e `<prefix>/bin` antes do `PATH` do
+operador apenas nos processos das suítes, de modo que os arquivos de
+inicialização do shell e o próprio `PATH` dele ficam inalterados. Ele encontra o
+prefixo por `HOMEBREW_PREFIX`, pelo comando `brew` ou por `/opt/homebrew` e
+`/usr/local`, e emite um aviso com o comando `brew install` quando falta
+`bash`, `coreutils` ou `gnu-sed`.
+
+```sh
+brew install bash coreutils gnu-sed python
+pwsh -NoProfile -File tools/Invoke-TestSuite.ps1
+```
 
 **Os perfis de inicialização do PowerShell são desativados nos processos das
 suítes paralelas.** Antes de iniciar um processo de suíte, o executor define
@@ -742,6 +763,33 @@ e suas falhas ou perdas de testes ainda fazem uma execução completa normal fal
 
 `tools/Invoke-GoTest.ps1` aplica a mesma ideia aos serviços de extensão: `go
 build`, `go vet` e `go test` por módulo, descobertos pela busca de `go.mod`.
+
+<a id="42d38664-0026"></a>
+
+### Por que as pastas temporárias das suítes têm esta forma
+
+As pastas temporárias por suíte descritas acima decorrem destas restrições:
+
+- **Isolamento.** Todos os processos que uma suíte inicia herdam sua pasta por
+  `TMPDIR` (Unix), `TMP` e `TEMP` (Windows) e `YURUNA_TEST_TEMP_ROOT`, de modo que
+  um teste que deixa um arquivo para trás, um processo filho encerrado no meio de
+  uma gravação e o próprio `TestDrive` do Pester gravam em uma pasta que a
+  execução remove.
+- **Mantidas até o fim da execução.** Uma montagem do cygwin mantém o `TMP` do
+  primeiro processo cygwin que é iniciado. Remover a pasta de uma suíte quando seu
+  worker termina, mesmo depois de um encerramento por tempo limite ou por
+  cancelamento, deixaria `/tmp` inexistente para todos os processos bash
+  iniciados depois na execução; por isso, somente a pasta principal é removida,
+  quando a execução termina.
+- **Um caminho curto.** O runtime do .NET coloca seus soquetes na pasta
+  temporária, e o caminho de um soquete Unix é limitado a cerca de 104 bytes no
+  macOS; por isso, a pasta principal fica diretamente na pasta temporária do
+  sistema (`/tmp` ou `/private/tmp`), e não na pasta temporária mais longa do
+  usuário.
+- **Sem pontos de diagnóstico.** `DOTNET_EnableDiagnostics=0` impede que todo
+  processo filho do .NET crie os FIFOs de depurador e o soquete de diagnóstico.
+  Ninguém anexa um depurador a um worker de suíte, e um processo encerrado à
+  força os deixaria para trás.
 
 <a id="42d38664-000c"></a>
 
@@ -1764,6 +1812,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Voltar para [Yuruna](../../README.md)

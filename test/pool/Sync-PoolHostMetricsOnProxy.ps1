@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42208271-79d6-4f13-84cb-51fe46e67ef4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,6 +33,12 @@ param([string]$ProxyAddress, [string]$User = 'caching-proxy-service-admin', [Val
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 $ErrorActionPreference = 'Stop'
+
+# --- REGION: Log level from environment
+# See https://yuruna.link/42162449-0004
+Import-Module (Join-Path $PSScriptRoot '../modules/Test.LogLevel.psm1') -Global -Force -DisableNameChecking
+Use-LogLevelFromEnv
+
 $modules = Join-Path $PSScriptRoot '../modules'
 $callerWhatIf = $WhatIfPreference
 try {

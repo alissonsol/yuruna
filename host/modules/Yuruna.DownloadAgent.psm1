@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4221a024-d615-4d3e-9f0b-4a285f85b611
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -294,13 +294,30 @@ function Get-DownloadAgentEndpointCandidate {
     #    Get-Image script has one loaded -- but a bare caller may not, which is
     #    a missing rung, not an error.
     if (Get-Command -Name Get-VMIp -ErrorAction SilentlyContinue) {
+        $vmName = $script:DownloadAgentVmName
+        # A full harness checkout can resolve the deployed VM from its marker.
+        # Host-only callers still have the conventional standalone name.
         try {
-            $vmIp = [string](Get-VMIp -VMName $script:DownloadAgentVmName)
+            $resolveVmName = Get-Command -Name Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue
+            if (-not $resolveVmName) {
+                $modulePath = Join-Path $PSScriptRoot '../../test/modules/Test.ExtensionService.psm1'
+                if (Test-Path -LiteralPath $modulePath -PathType Leaf) {
+                    $extensionModule = Import-Module -Name $modulePath -Scope Local -PassThru -DisableNameChecking -ErrorAction Stop
+                    $resolveVmName = $extensionModule.ExportedFunctions['Get-ExtensionServiceLocalVmName']
+                }
+            }
+            if ($resolveVmName) { $vmName = & $resolveVmName -Area $script:DownloadAgentArea }
+        } catch {
+            Write-Verbose "Get-DownloadAgentEndpointCandidate: local service marker lookup failed: $($_.Exception.Message)"
+        }
+
+        try {
+            $vmIp = [string](Get-VMIp -VMName $vmName)
             if (-not [string]::IsNullOrWhiteSpace($vmIp)) {
-                [void]$candidate.Add(@{ Address = $vmIp; Source = "VM '$($script:DownloadAgentVmName)' on this host" })
+                [void]$candidate.Add(@{ Address = $vmIp; Source = "VM '$vmName' on this host" })
             }
         } catch {
-            Write-Verbose "Get-DownloadAgentEndpointCandidate: Get-VMIp '$($script:DownloadAgentVmName)' failed: $($_.Exception.Message)"
+            Write-Verbose "Get-DownloadAgentEndpointCandidate: Get-VMIp '$vmName' failed: $($_.Exception.Message)"
         }
     } else {
         Write-Verbose "Get-DownloadAgentEndpointCandidate: no Get-VMIp in scope; skipping the local-VM rung."

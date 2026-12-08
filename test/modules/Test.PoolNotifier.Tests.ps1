@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4295c2e6-31ed-4bb7-902e-162727b73349
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,9 +19,10 @@
 <#
 .SYNOPSIS
     Pester coverage for the pure + filesystem parts of Test.PoolNotifier.psm1: the
-    Prometheus gauge parser, the spool message builder, the rising-edge detector +
-    cooldown, and the transport-readiness gate. The HTTP fetch + the live
-    Send-Notification delivery are integration-verified separately.
+    Prometheus gauge parser and its data source read (with the request mocked), the
+    spool message builder, the rising-edge detector + cooldown, and the
+    transport-readiness gate. The live Send-Notification delivery is
+    integration-verified separately.
 #>
 
 BeforeAll {
@@ -165,14 +166,44 @@ Describe 'Test-PoolNotifierReady (self-election gate)' {
     }
 }
 
-Describe 'Get-PoolMetricsCandidateUrl (TLS rollout tolerance)' {
-    It 'tries HTTPS first then HTTP for an http(s) URL' {
-        $u = Get-PoolMetricsCandidateUrl -MetricsUrl 'http://10.0.0.5:9400/metrics'
-        Assert-Equal -Expected 'https://10.0.0.5:9400/metrics' -Actual $u[0] -Because 'https first'
-        Assert-Equal -Expected 'http://10.0.0.5:9400/metrics'  -Actual $u[1] -Because 'http fallback'
-        $h = Get-PoolMetricsCandidateUrl -MetricsUrl 'https://10.0.0.5:9400/metrics'
-        Assert-Equal -Expected 'https://10.0.0.5:9400/metrics' -Actual $h[0] -Because 'https stays https first'
-        Assert-Equal -Expected 'http://10.0.0.5:9400/metrics'  -Actual $h[1] -Because 'plus http fallback'
+Describe 'Get-PoolAlertGaugeState (the dashboard data source read)' {
+    BeforeEach {
+        $script:Reply = @{ status = 'success'; data = @{ resultType = 'vector'; result = @(
+            @{ metric = @{ __name__ = 'yuruna_pool_alert_active'; pool = 'lab'; instance = 'localhost:9400' }; value = @(1700000000.0, '1') }
+            @{ metric = @{ __name__ = 'yuruna_pool_healthy_fraction'; pool = 'lab'; instance = 'localhost:9400' }; value = @(1700000000.0, '0.25') }
+            @{ metric = @{ __name__ = 'yuruna_pool_members_total'; pool = 'lab'; instance = 'localhost:9400' }; value = @(1700000000.0, '4') }
+        ) } }
+        Mock -ModuleName Test.PoolNotifier Invoke-RestMethod { $script:Reply }
+    }
+    It 'queries the Prometheus data source on the Grafana port, not the aggregator' {
+        $pools = Get-PoolAlertGaugeState -DashboardBaseUrl 'http://10.0.0.5:3000'
+        Assert-True $pools['lab'].alertActive 'the latched alert is read'
+        Assert-Equal -Expected 0.25 -Actual $pools['lab'].healthyFraction -Because 'the value string is parsed'
+        Assert-Equal -Expected 4 -Actual $pools['lab'].membersTotal -Because 'counts are integers'
+        Should -Invoke Invoke-RestMethod -ModuleName Test.PoolNotifier -Times 1 -Exactly -ParameterFilter {
+            ([uri]$Uri).Port -eq 3000 -and ([uri]$Uri).AbsolutePath -eq '/api/datasources/proxy/uid/yuruna-prometheus/api/v1/query' -and
+            [uri]::UnescapeDataString(([uri]$Uri).Query) -like '*yuruna_pool_(alert_active|*pool!=""}' -and $NoProxy -and $MaximumRedirection -eq 0
+        }
+    }
+    It 'reads a decimal point as a decimal point under a comma-decimal culture' {
+        $saved = [Globalization.CultureInfo]::CurrentCulture
+        try {
+            [Globalization.CultureInfo]::CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('pt-BR')
+            $pools = Get-PoolAlertGaugeState -DashboardBaseUrl 'http://10.0.0.5:3000'
+        } finally { [Globalization.CultureInfo]::CurrentCulture = $saved }
+        Assert-Equal -Expected 0.25 -Actual $pools['lab'].healthyFraction -Because '0.25 is not 25'
+    }
+    It 'is null, so the last state is kept, when <Case>' -ForEach @(
+        @{ Case = 'the data source answers with no series'; Reply = @{ status = 'success'; data = @{ resultType = 'vector'; result = @() } } }
+        @{ Case = 'the data source reports an error'; Reply = @{ status = 'error'; error = 'bad_data' } }
+        @{ Case = 'the answer is not an instant vector'; Reply = @{ status = 'success'; data = @{ resultType = 'matrix'; result = @() } } }
+    ) {
+        $script:Reply = $Reply
+        Assert-True ($null -eq (Get-PoolAlertGaugeState -DashboardBaseUrl 'http://10.0.0.5:3000')) $Case
+    }
+    It 'is null when the dashboard cannot be reached' {
+        Mock -ModuleName Test.PoolNotifier Invoke-RestMethod { throw 'connection refused' }
+        Assert-True ($null -eq (Get-PoolAlertGaugeState -DashboardBaseUrl 'http://10.0.0.5:3000')) 'unreachable is not a clear'
     }
 }
 

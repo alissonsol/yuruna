@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a337f9-dcb7-4dfa-9c51-9ddba462035e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1'
 
 # --- REGION: Platform guard
 if (-not $IsWindows) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5c41679836569594')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5c41679836569594') -ErrorAction Continue
     exit 1
 }
 
@@ -57,7 +57,7 @@ switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
     default {
         $message = Format-YurunaOperatorMessage -Key 'host.operator_1f5a3a41f93d6b9f' -Arguments @{ oSArchitecture = "$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }
         Write-YurunaProvisionResult -Kind unsupported -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
 }
@@ -105,8 +105,8 @@ $defaultBaseFile = Join-Path $defaultDownloadDir "$baseImageName.iso"
 # --- REGION: Elevation check
 # See https://yuruna.link/42e220c4-0003
 # Unelevated calls print the same manual-download guidance as the test runner.
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     $message = Format-YurunaOperatorMessage -Key 'host.operator_93759b73418bf09d' -Arguments @{ defaultDownloadDir = "$defaultDownloadDir" }
     Write-Warning $message
     Show-ManualDownloadInstruction -TargetPath $defaultBaseFile -TargetDir $defaultDownloadDir
@@ -165,7 +165,7 @@ if ($existingIso) {
     } catch {
         $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
         Write-YurunaProvisionResult -Kind tool -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
     if ($keptPrevious) {
@@ -223,7 +223,7 @@ if ((Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContin
             } catch {
                 $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
                 Write-YurunaProvisionResult -Kind tool -Message $message
-                Write-Error $message
+                Write-Error $message -ErrorAction Continue
                 exit 1
             }
             if ($keptPrevious) {

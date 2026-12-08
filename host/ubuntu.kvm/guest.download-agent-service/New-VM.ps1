@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e86329-1c8d-47ab-b9aa-49b5bb5ed6e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,11 +61,11 @@ if ($loadedLogLevel) {
 }
 
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5ca4228177cbc075')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5ca4228177cbc075') -ErrorAction Continue
     exit 1
 }
 
@@ -94,7 +94,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDi
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Ssh.psm1')       -Force -DisableNameChecking
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $SshAuthorizedKey = Get-YurunaSshPublicKey -ReadOnly:$PlanOnly
-if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618'); exit 1 }
+if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_24e40b06bcf4c618') -ErrorAction Continue; exit 1 }
 
 # --- REGION: Vault admin password
 # Each service family has its own admin account: a shared name would map several
@@ -109,7 +109,7 @@ if ($PlanOnly) {
     $passwordArguments.ReadOnly = $true
 }
 $AdminPassword = Get-Password @passwordArguments
-if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce7652d3e480135e'); exit 1 }
+if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce7652d3e480135e') -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -119,7 +119,7 @@ $overlayUserData  = Join-Path $repoRoot 'host/vmconfig/download-agent-service.kv
 $metaDataTemplate = Join-Path $repoRoot 'host/vmconfig/download-agent-service.meta-data'
 foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
     if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -132,7 +132,7 @@ Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1')
 $guestBinding = Resolve-GuestHostBinding
 $networkName  = $guestBinding.NetworkName
 if (-not $networkName) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a32e7c960a5619ec')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a32e7c960a5619ec') -ErrorAction Continue
     exit 1
 }
 if ($networkName -eq 'default') {
@@ -152,7 +152,7 @@ if ($networkName -eq 'default') {
                 Where-Object { $_.Name -notmatch '^(vnet|tap)\d+$' })
         } else { @() }
         if ($physPorts.Count -eq 0) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_da47370b58937f49' -Arguments @{ networkName = "$networkName"; extBridge = "$extBridge" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_da47370b58937f49' -Arguments @{ networkName = "$networkName"; extBridge = "$extBridge" }) -ErrorAction Continue
             exit 1
         }
     }
@@ -178,7 +178,7 @@ if (-not $PlanOnly) { $poolNas = Get-YurunaPoolSeedValue -Config $tc -GuestReach
 # because a malformed vmStart.serviceHostNames entry refuses the build.
 Import-Module (Join-Path $repoRoot 'test/modules/Test.ExtensionService.psm1') -DisableNameChecking -Verbose:$false
 try { $serviceHostNames = Get-ExtensionServiceHostNameSeed -Config $tc }
-catch { Write-Error $_.Exception.Message; exit 1 }
+catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 
 # --- REGION: Report seed values baked empty
 # The build goes on without them, because the guest can still serve, but it
@@ -258,7 +258,9 @@ if ($cacheProxyIp) {
 if ($cacheProxyIp) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d4bb65397ec1cb33' -Arguments @{ cacheProxyIp = "$cacheProxyIp" })
 } else {
-    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_fdd52e517bbdfc60')
+    # Every pool image then bypasses the cache, so this is a warning, which a
+    # start that hides this builder's narration still shows.
+    Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_fdd52e517bbdfc60')
 }
 
 # --- REGION: Render user-data / meta-data
@@ -274,6 +276,7 @@ $userData = New-CloudInitUserData `
     -BasePath    $baseUserData `
     -OverlayPath $overlayUserData `
     -RepoRoot    $repoRoot `
+    -ServiceVMName $VMName `
     -Replacement @{
         YURUNA_LANGUAGE_PLACEHOLDER = $serviceLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
@@ -298,7 +301,7 @@ $userData = New-CloudInitUserData `
         YURUNA_CACHE_CA_CERT_BASE64_PLACEHOLDER  = $cacheCaB64
         YURUNA_SERVICE_HOST_NAMES_PLACEHOLDER    = $serviceHostNames
     } -Confirm:$false
-$metaData = (Get-Content -Raw -LiteralPath $metaDataTemplate)
+$metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
 
 # --- REGION: Remove existing VM
 # See https://yuruna.link/42e220c4-0004
@@ -309,19 +312,19 @@ $virshUri = 'qemu:///system'
 Remove-KvmDomainDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
-# See https://yuruna.link/42e220c4-0004
-# Copy the base image: a persistent VM cannot depend on a backing file that rotates.
 $vmDir   = Join-Path $HOME "yuruna/vms/$VMName"
 $diskImg = Join-Path $vmDir "$VMName.qcow2"
 $seedImg = Join-Path $vmDir 'seed.iso'
 New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
 
 # --- REGION: Copy base image -> per-VM disk
+# See https://yuruna.link/42e220c4-0004
+# Copy the base image: a persistent VM cannot depend on a backing file that rotates.
 if (Test-Path -LiteralPath $diskImg) { Remove-Item -Force -LiteralPath $diskImg }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_8531557fc4c0c787')
 & /bin/cp --sparse=always -- $baseImageFile $diskImg
 if ($LASTEXITCODE -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a61a7d21cdb5e750' -Arguments @{ baseImageFile = "$baseImageFile"; diskImg = "$diskImg" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a61a7d21cdb5e750' -Arguments @{ baseImageFile = "$baseImageFile"; diskImg = "$diskImg" }) -ErrorAction Continue
     exit 1
 }
 
@@ -330,7 +333,7 @@ if ($LASTEXITCODE -ne 0) {
 # until the download-agent daemon actually stores that much. The pool itself
 # lives on the NAS, not here.
 if (-not (Expand-ExtensionVmDisk -Path $diskImg -SizeBytes 256GB -Format 'qcow2')) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6012ed9325995e9f' -Arguments @{ diskImg = "$diskImg" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6012ed9325995e9f' -Arguments @{ diskImg = "$diskImg" }) -ErrorAction Continue
     exit 1
 }
 
@@ -357,7 +360,7 @@ try {
         (Join-Path $seedDir 'user-data') (Join-Path $seedDir 'meta-data') `
         (Join-Path $seedDir 'network-config') 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" }) -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $seedImg -Confirm:$false
@@ -396,7 +399,7 @@ Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_b93b853caa0a1c89'
 
 $dockIp = Wait-KvmGuestIp -VMName $VMName -DiskPath $diskImg -TimeoutSeconds 1200
 if (-not $dockIp) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_2387f9a3bd0995a8' -Arguments @{ vMName = "$VMName"; virshUri = "$virshUri" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_2387f9a3bd0995a8' -Arguments @{ vMName = "$VMName"; virshUri = "$virshUri" }) -ErrorAction Continue
     exit 1
 }
 

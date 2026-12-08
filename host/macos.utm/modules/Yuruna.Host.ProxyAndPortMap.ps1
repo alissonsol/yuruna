@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42c9a53a-2f6e-4b3f-9f81-3316fd505899
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -274,6 +274,49 @@ function Remove-MacHostProxy {
 }
 
 # --- REGION: Port-map helpers
+$script:UtmForwarderLaunchCommand = '$p = ConvertFrom-Json -AsHashtable -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(''{0}''))); & ''{1}'' @p'
+
+function Get-UtmEncodedForwarderIdentity {
+    param([string]$Command, [int]$Port)
+
+    # Process argv belongs to the PID currently on the system. Match the exact
+    # launcher's code and state paths before using its data to identify it.
+    $base64 = '([A-Za-z0-9+/]+={0,2})'
+    $invocation = [regex]::Match($Command, '\A(?:/[^\r\n]*/|/)?pwsh -NoProfile -NoLogo -EncodedCommand ' + $base64 + '\z')
+    if (-not $invocation.Success) { return }
+    $forwarderScript = Join-Path $script:HostFolder 'Start-CachingProxyServiceForwarder.ps1'
+    $escapedScript = $forwarderScript -replace "['\u2018\u2019]", '$0$0'
+    $blobPlaceholder = 'YURUNA_FORWARDER_PARAMETERS'
+    $expectedCommand = $script:UtmForwarderLaunchCommand -f $blobPlaceholder, $escapedScript
+    $blobOffset = $expectedCommand.IndexOf($blobPlaceholder, [StringComparison]::Ordinal)
+    $commandPattern = '\A' + [regex]::Escape($expectedCommand.Substring(0, $blobOffset)) + $base64 +
+                      [regex]::Escape($expectedCommand.Substring($blobOffset + $blobPlaceholder.Length)) + '\z'
+    try {
+        $decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($invocation.Groups[1].Value))
+        $launch = [regex]::Match($decoded, $commandPattern)
+        if (-not $launch.Success) { return }
+        $json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($launch.Groups[1].Value))
+        $parameters = ConvertFrom-Json -InputObject $json -AsHashtable -NoEnumerate -ErrorAction Stop
+    } catch {
+        return
+    }
+    if ($parameters -isnot [Collections.IDictionary]) { return }
+    foreach ($key in 'CacheIp', 'Port', 'VMPort', 'PidFile', 'LogFile') {
+        if (-not $parameters.Contains($key)) { return }
+    }
+    if ($parameters.Contains('PrependProxyV1')) {
+        if ($parameters.Count -ne 6 -or $parameters.PrependProxyV1 -isnot [bool]) { return }
+    } elseif ($parameters.Count -ne 5) { return }
+
+    $stateDir = Join-Path $HOME 'yuruna/image/caching-proxy-service'
+    if ($parameters.CacheIp -isnot [string] -or -not (Test-Ipv4Address -Address $parameters.CacheIp) -or
+        ($parameters.Port -isnot [long] -and $parameters.Port -isnot [int]) -or $parameters.Port -ne $Port -or
+        ($parameters.VMPort -isnot [long] -and $parameters.VMPort -isnot [int]) -or $parameters.VMPort -lt 1 -or $parameters.VMPort -gt 65535 -or
+        $parameters.PidFile -isnot [string] -or $parameters.PidFile -cne (Join-Path $stateDir "forwarder.$Port.pid") -or
+        $parameters.LogFile -isnot [string] -or $parameters.LogFile -cne (Join-Path $stateDir "forwarder.$Port.log")) { return }
+    return $parameters
+}
+
 # --- REGION: Start-CachingProxyServiceForwarder
 function Start-CachingProxyServiceForwarder {
     <#
@@ -351,7 +394,7 @@ function Start-CachingProxyServiceForwarder {
     $parameterJson = ConvertTo-Json -InputObject $forwarderParams -Compress
     $parameterBlob = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($parameterJson))
     $escapedScript = $forwarderScript -replace "['\u2018\u2019]", '$0$0'
-    $command = '$p = ConvertFrom-Json -AsHashtable -InputObject ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(''{0}''))); & ''{1}'' @p' -f $parameterBlob, $escapedScript
+    $command = $script:UtmForwarderLaunchCommand -f $parameterBlob, $escapedScript
     $procArgs = @('-NoProfile', '-NoLogo', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command)))
     # See https://yuruna.link/42e220c4-0004
     $isRoot = ((Get-UtmCurrentUid) -eq '0')
@@ -470,12 +513,9 @@ function Stop-CachingProxyServiceForwarder {
         Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
         return $true
     }
-    # Verify the process looks like our forwarder before killing.
-    # -o command= prints full argv so we can match
-    # Start-CachingProxyServiceForwarder.ps1 and avoid killing an unrelated pid
-    # that matches a stale pidfile. Bounded: a read that did not finish proves
-    # nothing either way, so the pidfile is kept and nothing is signaled.
-    $identity = Invoke-UtmHostTool -Tool 'ps' -ArgumentList @('-p', "$forwarderPid", '-o', 'command=') -TimeoutSeconds 5
+    # Verify the full argv before signaling a recorded PID. An unfinished read
+    # leaves the PID file intact so the caller can retry.
+    $identity = Invoke-UtmHostTool -Tool 'ps' -ArgumentList @('-ww', '-p', "$forwarderPid", '-o', 'command=') -TimeoutSeconds 5
     if (-not (Test-UtmBoundedResultComplete -Result $identity)) {
         if (-not $Quiet) { Write-Warning (Format-YurunaOperatorMessage -Key 'host.forwarder_identity_unverified' -Arguments @{ forwarderPid = "$forwarderPid" }) }
         return $false
@@ -486,7 +526,9 @@ function Stop-CachingProxyServiceForwarder {
         Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
         return $true
     }
-    if ($cmd -notmatch 'Start-CachingProxyServiceForwarder\.ps1') {
+    $ownsProcess = if ($cmd -match '\s-EncodedCommand\s') { $null -ne (Get-UtmEncodedForwarderIdentity -Command $cmd -Port $Port) }
+                   else { $cmd -match 'Start-CachingProxyServiceForwarder\.ps1' }
+    if (-not $ownsProcess) {
         if (-not $Quiet) { Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_5c93ad943c43270c' -Arguments @{ forwarderPid = "$forwarderPid"; cmd = "$cmd" }) }
         Remove-Item -LiteralPath $pidFile -Force -ErrorAction SilentlyContinue
         return $true
@@ -644,9 +686,16 @@ function Get-PortMapTarget {
         $targetPort = 0
         $verified = $false
         if ($ownerPid -gt 0) {
-            $read = Invoke-UtmHostTool -Tool 'ps' -ArgumentList @('-p', "$ownerPid", '-o', 'command=') -TimeoutSeconds 5 -Deadline $Deadline
+            $read = Invoke-UtmHostTool -Tool 'ps' -ArgumentList @('-ww', '-p', "$ownerPid", '-o', 'command=') -TimeoutSeconds 5 -Deadline $Deadline
             $command = if ((Test-UtmBoundedResultComplete -Result $read) -and $read.ExitCode -eq 0) { "$($read.StdOut)".Trim() } else { '' }
-            if ($command -match 'Start-CachingProxyServiceForwarder\.ps1') {
+            if ($command -match '\s-EncodedCommand\s') {
+                $parameters = Get-UtmEncodedForwarderIdentity -Command $command -Port $hostPort
+                if ($null -ne $parameters) {
+                    $verified = $true
+                    $targetAddress = $parameters.CacheIp
+                    $targetPort = [int]$parameters.VMPort
+                }
+            } elseif ($command -match 'Start-CachingProxyServiceForwarder\.ps1') {
                 $verified = $true
                 if ($command -match '-CacheIp\s+(\S+)') { $targetAddress = $Matches[1] }
                 if ($command -match '-VMPort\s+(\d+)') { $targetPort = [int]$Matches[1] }

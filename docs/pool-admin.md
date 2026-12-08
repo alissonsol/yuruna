@@ -1245,8 +1245,8 @@ that is down means the board cannot be unlocked -- a deliberate fail-closed,
 answered as `503 lab-token-unavailable` rather than as "wrong code". Automation
 is unaffected; the same routes take `Authorization: Bearer <internal-auth-key>`.
 
-The code is public on the LAN by construction (the aggregator publishes it on
-its open `/metrics`). It stops a stray click on Delete; it is not a secret, and
+The code is public on the LAN by construction (the dashboard shows it on its
+"Lab token" tile). It stops a stray click on Delete; it is not a secret, and
 it is worth having because it expires on its own.
 
 With neither an aggregator to ask nor an internal authentication key configured the mutating
@@ -1366,6 +1366,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

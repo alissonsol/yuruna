@@ -75,6 +75,10 @@ class PrivateStateRepairTests(unittest.TestCase):
 
     def test_healthy_tree_needs_no_mutation(self):
         self.make_tree()
+        # macOS temp directories can inherit a group other than the caller's.
+        for directory in (self.parent, self.root):
+            if directory.stat().st_gid != self.gid:
+                os.chown(directory, -1, self.gid)
         with mock.patch.object(REPAIR.os, "fchown") as chown, \
                 mock.patch.object(REPAIR.os, "fchmod") as chmod:
             self.assertEqual({"repaired": False, "reason": "ok"}, self.invoke())

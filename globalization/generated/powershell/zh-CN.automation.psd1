@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4215a4b8-4fbf-82d7-effd-933fdbd2dd43
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -4426,7 +4426,7 @@
     'automation.operator_de05acb3122a8284' = '只是名称为default的池——保护机制绑定的是autoEnrollment.targetPoolId。'
     'automation.operator_de580b5b7b4a75be' = '尚未采集到与宿主机录制时间重叠的客户机快照，宿主机录制就已结束。'
     'automation.operator_df08720fd08e0df4' = @(
-        'setup.type必须为''standalone''或''lab''（实际为'''
+        'setup.type 必须为 ''standalone''、''lab'' 或 ''worker''（实际为 '''
         @{
             'arg' = 'setupType'
             'type' = 'detail'
@@ -5144,6 +5144,17 @@
         }
         '）'
     )
+    'automation.setup_worker_complete' = @(
+        'Syzygy 工作节点设置已完成。池：'
+        @{
+            'arg' = 'poolId'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'automation.setup_worker_next_runner' = '  下一步：pwsh test/Start-TestRunner.ps1'
+    'automation.setup_worker_unassigned' = '此计算机已加入 Syzygy 实验室，但未加入任何池：该实验室既没有自己的 Syzygy 池，也没有 ''default'' 池。请在实验室主机上运行 Start-Syzygy.ps1 创建其池，然后重新运行设置。'
+    'automation.setup_worker_unfinished' = 'Syzygy 工作节点设置有未完成的步骤。'
     'automation.stale_temp_remove_action' = '删除过期的 Yuruna 临时条目'
     'automation.system_diagnostic_deep_mode' = '深度诊断模式'
     'automation.system_diagnostic_deep_mode_malformed' = @(

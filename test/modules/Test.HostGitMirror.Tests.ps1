@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d67854-78e5-47cc-bb39-1453d818809f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -352,6 +352,11 @@ Describe 'Host operations use the production mirror coordinator and Git transpor
         if ($build.ExitCode -ne 0 -or -not (Test-BoundedNativeResultComplete -Result $build)) { throw "Cannot build production mirror fixture: $($build.StdErr)" }
     }
     BeforeEach {
+        # Each fixture listens on an ephemeral port, and a port an earlier case
+        # released can come back within the capability lifetime. Its cached
+        # entry would then answer this case's first lookup and shift every
+        # expiry the reuse case counts.
+        & (Get-Module Test.HostGit) { $script:GitMirrorCapabilityCache.Clear() }
         $script:Live = New-LiveMirrorFixture
         Mock -ModuleName Test.HostGit Invoke-GitNetworkCommand { throw 'A confirmed mirror must not contact origin.' }
         Mock -ModuleName Test.HostGit Invoke-GitMirrorHttpRequest { & $script:RealMirrorRequest @PesterBoundParameters }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4229b3e5-247e-423a-a9c5-8ffd8e93a5ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -658,6 +658,12 @@ function Get-HostUpdateControllerUnitText {
         The test account the unit runs as.
     .PARAMETER ShimPath
         The absolute path of the deployed shim.
+    .PARAMETER PathPrefix
+        A directory to put in front of systemd's default PATH, for an account
+        whose PowerShell lives in its own profile (~/.local/bin). The unit
+        starts with systemd's built-in PATH, where the shim would not find that
+        pwsh. Empty leaves the unit exactly as the template has it, so a host
+        whose PowerShell is machine-wide keeps the unit it has.
     .OUTPUTS
         [string] the unit text, LF line ends, one final newline.
     #>
@@ -666,10 +672,16 @@ function Get-HostUpdateControllerUnitText {
     param(
         [Parameter(Mandatory)][string]$TemplatePath,
         [Parameter(Mandatory)][ValidatePattern('\A[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\z', Options = 'None')][string]$Account,
-        [Parameter(Mandatory)][ValidatePattern('\A/[^\x00-\x1f\x7f]*\z', Options = 'None')][string]$ShimPath
+        [Parameter(Mandatory)][ValidatePattern('\A/[^\x00-\x1f\x7f]*\z', Options = 'None')][string]$ShimPath,
+        [ValidatePattern('\A(/[^\x00-\x1f\x7f:]*)?\z', Options = 'None')][string]$PathPrefix = ''
     )
     $quoted = '"' + $ShimPath.Replace('\', '\\').Replace('"', '\"').Replace('%', '%%').Replace('$', '$$') + '"'
     $text = [System.IO.File]::ReadAllText($TemplatePath).Replace("`r`n", "`n").Replace('@ACCOUNT@', $Account).Replace('@SHIM@', $quoted)
+    if ($PathPrefix) {
+        $value = "PATH=${PathPrefix}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+        $line = 'Environment="' + $value.Replace('\', '\\').Replace('"', '\"').Replace('%', '%%') + '"'
+        $text = $text.Replace("User=$Account`n", "User=$Account`n$line`n")
+    }
     if (-not $text.EndsWith("`n", [StringComparison]::Ordinal)) { $text += "`n" }
     return $text
 }
@@ -768,9 +780,10 @@ function Register-HostUpdateControllerTask {
         exists. A running task is restarted when its definition or the shim
         changed: the stop file makes the shim end its controller alone and
         exit, so ending the task ends nothing the controller started, and
-        the stop file is removed before the start. A task that is not
-        running is started. The lock, not the task state, says that a
-        controller started.
+        the stop file is removed before the start. A task that is neither
+        running nor queued is started. The lock confirms that a controller
+        started. On timeout, wait again and request another start only when
+        the scheduler reports Ready and the lock is unheld.
     .PARAMETER TaskName
         The task.
     .PARAMETER Definition
@@ -798,6 +811,7 @@ function Register-HostUpdateControllerTask {
         [hashtable]$Service = @{}
     )
     $calls = Get-HostUpdateControllerTaskService -Service $Service
+    $startupWaitWindows = 3
     $result = [ordered]@{ Outcome = 'failed'; Change = 'none'; Detail = '' }
     if (-not $PSCmdlet.ShouldProcess($TaskName, (Format-YurunaOperatorMessage -Key 'host.host_controller_task_action'))) {
         $result.Outcome = 'not-running'; $result.Detail = 'preview'
@@ -812,20 +826,38 @@ function Register-HostUpdateControllerTask {
             [System.IO.File]::WriteAllText($DefinitionPath, $Definition)
             $result.Change = if ($registered) { 'replaced' } else { 'registered' }
         }
-        $running = [string]((& $calls.Get $TaskName).State) -eq 'Running'
-        if ($running -and ($changed -or $ShimChanged)) {
+        $taskState = [string]((& $calls.Get $TaskName).State)
+        if ($taskState -eq 'Running' -and ($changed -or $ShimChanged)) {
             [System.IO.File]::WriteAllText($StopPath, '')
             $null = Wait-HostUpdateControllerLock -Service $calls -Until @('free', 'absent') -Attempts 60
             & $calls.Stop $TaskName
-            $running = $false
+            $taskState = 'Ready'
         }
         if ([System.IO.File]::Exists($StopPath)) { [System.IO.File]::Delete($StopPath) }
-        if (-not $running) { & $calls.Start $TaskName }
+        if ($taskState -notin @('Running', 'Queued')) { & $calls.Start $TaskName }
+
+        $lockState = Wait-HostUpdateControllerLock -Service $calls -Until 'held'
+        for ($window = 1; $lockState -ne 'held' -and $window -lt $startupWaitWindows; $window++) {
+            # A running shim owns the controller's startup backoff. A ready
+            # task can be started again, unless the lock changed meanwhile.
+            if ([string]((& $calls.Get $TaskName).State) -eq 'Ready') {
+                $lockState = [string](& $calls.LockState)
+                if ($lockState -eq 'held') { break }
+                if ($lockState -in @('free', 'absent')) { & $calls.Start $TaskName }
+            }
+            $lockState = Wait-HostUpdateControllerLock -Service $calls -Until 'held'
+        }
+        if ($lockState -eq 'held') {
+            $result.Outcome = 'running'
+        } else {
+            $result.Outcome = 'not-running'
+            $seconds = 15 * $startupWaitWindows
+            $root = Split-Path -Parent $StopPath
+            $result.Detail = "No controller lock was confirmed during the ${seconds}-second startup wait. Read shim.log and controller.log under $root for the cause."
+        }
     } catch {
         $result.Detail = [string]$_.Exception.Message
-        return [pscustomobject]$result
     }
-    $result.Outcome = if ((Wait-HostUpdateControllerLock -Service $calls -Until @('held')) -eq 'held') { 'running' } else { 'not-running' }
     return [pscustomobject]$result
 }
 
@@ -1527,6 +1559,36 @@ function Get-HostUpdateAccessEntryText {
     return "$Account ALL=(root) NOPASSWD: /usr/bin/tee $($script:HostUpdateSudoRulePath), /bin/rm -f $($script:HostUpdateSudoRulePath)`n"
 }
 
+function Test-HostUpdateAccessEntryInForce {
+    <#
+    .SYNOPSIS
+        Whether sudo already lets this account run the access entry's two
+        commands without a password, read without a credential.
+    .DESCRIPTION
+        `sudo -n -l` lists this account's rules with no password once one of
+        them is NOPASSWD, which the entry itself is, so an attended run that
+        holds no credential learns that there is nothing to install and does
+        not ask for one. The entry's exact text needs root to read; it is
+        compared, and replaced when it differs, only by a run that holds a
+        credential.
+    .PARAMETER Native
+        A replacement for the native call.
+    .OUTPUTS
+        [bool]
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][scriptblock]$Native)
+    $list = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '-l') -TimeoutSeconds 30
+    if (-not $list -or [int]$list.ExitCode -ne 0) { return $false }
+    $tee = "/usr/bin/tee $($script:HostUpdateSudoRulePath)"
+    $rm = "/bin/rm -f $($script:HostUpdateSudoRulePath)"
+    foreach ($line in ([string]$list.StdOut -split "`n")) {
+        if ($line -match '\(root\)\s+NOPASSWD:' -and $line.Contains($tee) -and $line.Contains($rm)) { return $true }
+    }
+    return $false
+}
+
 function Install-HostUpdateAccessEntry {
     <#
     .SYNOPSIS
@@ -1563,6 +1625,9 @@ function Install-HostUpdateAccessEntry {
     $read = Invoke-HostUpdateNative -Native $Native -FilePath 'sudo' -ArgumentList @('-n', '/bin/cat', $entry) -TimeoutSeconds 30
     $present = [bool]($read -and [int]$read.ExitCode -eq 0)
     if ($present -and [string]$read.StdOut -ceq $wanted) { return (& $answer 'unchanged' $null) }
+    # No credential to read the file with, and its rule already in force:
+    # nothing to install. A run that holds a credential compares the text.
+    if (-not $present -and (Test-HostUpdateAccessEntryInForce -Native $Native)) { return (& $answer 'unchanged' $null) }
     $directory = if ($WorkDirectory) { $WorkDirectory } else { [System.IO.Path]::GetTempPath() }
     $text = [System.IO.Path]::Combine($directory, "yuruna-host-update-access.$PID.$([Guid]::NewGuid().ToString('N').Substring(0, 8))")
     try {
@@ -4322,7 +4387,7 @@ Export-ModuleMember -Function New-HostUpdatePrivateDirectory, Get-HostUpdateSnap
     Invoke-HostUpdateNative, Get-HostUpdateSudoRuleText, Set-HostUpdateSudoRule, Remove-HostUpdateSudoRule, Stop-HostUpdateElevatedUnit, Get-HostUpdateElevatedUnit, `
     Test-HostUpdateFullScopeReady, Get-HostUpdateScopePhase, `
     Get-HostUpdateHostType, Get-HostUpdatePhaseBound, Get-HostUpdateSupportedScope, `
-    Test-HostUpdateMacElevationEntry, Get-HostUpdateAccessEntryText, Install-HostUpdateAccessEntry, Remove-HostUpdateAccessEntry, `
+    Test-HostUpdateMacElevationEntry, Get-HostUpdateAccessEntryText, Test-HostUpdateAccessEntryInForce, Install-HostUpdateAccessEntry, Remove-HostUpdateAccessEntry, `
     Get-HostUpdateMacElevatedWork, Stop-HostUpdateMacElevatedWork, Clear-HostUpdateElevation, `
     Find-HostUpdateMultiplexerTool, Get-HostUpdateControllerAttachCommand, Start-HostUpdateControllerSession, Stop-HostUpdateControllerSession, `
     Get-HostUpdateMacSessionReading, Invoke-HostUpdateMacSessionProbe, `

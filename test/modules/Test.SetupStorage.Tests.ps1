@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d688a7-5a4c-4a38-bf7b-1bde823ce93b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,14 +22,21 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/setup.ps1')
-    foreach ($wanted in @('Resolve-SetupNasStorageTier', 'Set-SetupNasStorageConfig', 'Initialize-SetupNasCredential',
-                          'Invoke-SetupNasStorage', 'Initialize-SetupElevation')) {
-        $name = $wanted
-        $definition = $setupAst.FindAll({ param($n)
-            $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name
-        }.GetNewClosure(), $true) | Select-Object -First 1
-        if (-not $definition) { throw "setup.ps1 does not define $wanted" }
-        . ([scriptblock]::Create($definition.Extent.Text))
+    # The NAS functions setup.ps1 calls live in Test.LabStorageSetup, which a lab
+    # start shares; they are defined here, beside the stand-ins below, rather than
+    # imported, so the stand-ins answer their calls.
+    $storageAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.LabStorageSetup.psm1')
+    foreach ($source in @(
+        @{ Ast = $storageAst; Names = @('Resolve-LabNasStorageTier', 'Set-LabNasStorageConfig', 'Initialize-LabNasCredential', 'Save-LabNasCredential', 'Invoke-LabNasStorage', 'Set-LabNasHostAlias') },
+        @{ Ast = $setupAst; Names = @('Initialize-SetupElevation') })) {
+        foreach ($wanted in $source.Names) {
+            $name = $wanted
+            $definition = $source.Ast.FindAll({ param($n)
+                $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name
+            }.GetNewClosure(), $true) | Select-Object -First 1
+            if (-not $definition) { throw "the production source does not define $wanted" }
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
     }
 
     # Only the setup functions are real here. OS mounts, sudo, vault writes, and
@@ -77,8 +84,9 @@ BeforeAll {
     function Set-PoolStorageSudoers {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Recording stand-in accepts production common parameters but changes no external state.')]
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Recording stand-in must match the sudoers installer API.')]
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Tier', Justification = 'Recording stand-in accepts the tiers the production installer is given.')]
         [CmdletBinding(SupportsShouldProcess)]
-        param([switch]$NonInteractive)
+        param([switch]$NonInteractive, [object[]]$Tier)
         $script:SudoersCalls.Add([bool]$NonInteractive)
         $script:SudoersResult
     }
@@ -90,6 +98,14 @@ BeforeAll {
         return $Config.NetworkUser -ne $script:FailUser
     }
     function Get-PoolStorageLastMountError { 'mount error(13): Permission denied' }
+    function Set-YurunaHostAlias {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'Recording stand-in accepts production common parameters but changes no external state.')]
+        [CmdletBinding(SupportsShouldProcess)]
+        [OutputType([int])]
+        param([string]$RepoRoot, [string[]]$Name, [string]$IPAddress)
+        $script:AliasCalls.Add([pscustomobject]@{ RepoRoot = $RepoRoot; Name = ($Name -join ','); IPAddress = $IPAddress; MountsBefore = $script:MountCalls.Count })
+        return 1
+    }
     function Initialize-StorageFixture {
         $script:Messages = [Collections.Generic.List[string]]::new()
         $script:ContentsAtReport = [Collections.Generic.List[string]]::new()
@@ -98,6 +114,7 @@ BeforeAll {
         $script:Mapped = @{}
         $script:Saved = [Collections.Generic.List[object]]::new()
         $script:Prompts = [Collections.Generic.List[object]]::new()
+        $script:AliasCalls = [Collections.Generic.List[object]]::new()
         $script:Replies = [Collections.Generic.Queue[string]]::new()
         $script:CanPrompt = $true
         $script:Unattended = $false
@@ -155,7 +172,7 @@ BeforeAll {
 Describe 'NAS storage coordinates' {
     BeforeEach { Initialize-StorageFixture }
     It 'keeps existing pool and stash coordinates when no replacement was supplied' {
-        $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
         foreach ($i in 0..1) {
             Assert-Equal $script:Tier[$i].NetworkPath $tier[$i].NetworkPath
             Assert-Equal $script:Tier[$i].NetworkUser $tier[$i].NetworkUser
@@ -163,7 +180,7 @@ Describe 'NAS storage coordinates' {
         }
     }
     It 'applies selected replacements while preserving custom local mount points' {
-        $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' `
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' `
             -NetworkPath '//replacement/pool' -NetworkUser 'replacement-pool' `
             -StashNetworkPath '//replacement/stash' -StashNetworkUser 'replacement-stash')
         Assert-Equal '//replacement/pool' $tier[0].NetworkPath
@@ -178,7 +195,7 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.poolStorageLocalPath = ''
         $script:Config.networkStorage.stashStorageLocalPath = ''
         foreach ($platform in @('host.ubuntu.kvm', 'host.macos.utm', 'host.windows.hyper-v')) {
-            $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType $platform)
+            $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType $platform)
             Assert-Equal (Get-ConfigSyncLocalPathDefault -HostType $platform -Tier pool -ServerName nas-pool) $tier[0].LocalPath
             Assert-Equal (Get-ConfigSyncLocalPathDefault -HostType $platform -Tier stash -ServerName nas-stash) $tier[1].LocalPath
         }
@@ -188,7 +205,7 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.stashStorageNetworkPath = '//nas/stash'
         $script:Config.networkStorage.poolStorageLocalPath = ''
         $script:Config.networkStorage.stashStorageLocalPath = ''
-        $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
         Assert-Equal '/mnt/ypool-nas' $tier[0].LocalPath
         Assert-Equal '/mnt/ystash-nas' $tier[1].LocalPath
     }
@@ -197,21 +214,21 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.stashStorageNetworkPath = '//nas/stash'
         $script:Config.networkStorage.poolStorageLocalPath = '/mnt/nas'
         $script:Config.networkStorage.stashStorageLocalPath = ''
-        $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
         Assert-Equal '/mnt/nas' $tier[0].LocalPath
         Assert-Equal '/mnt/ystash-nas' $tier[1].LocalPath
     }
     It 'refuses configured mount collisions without replacing either operator value' {
         $script:Config.networkStorage.stashStorageLocalPath = '/custom/pool'
-        Assert-Throw { Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' } 'poolStorageLocalPath.*stashStorageLocalPath'
+        Assert-Throw { Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' } 'poolStorageLocalPath.*stashStorageLocalPath'
         Assert-Equal '/custom/pool' $script:Config.networkStorage.stashStorageLocalPath
     }
     It 'preserves operator values on disk when applying the resolved existing settings' {
         $path = Join-Path $TestDrive 'preserve.yml'
         $original = ConvertTo-Yaml $script:Config
         [IO.File]::WriteAllText($path, $original)
-        $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
-        $null = Set-SetupNasStorageConfig -ConfigPath $path -Tier $tier
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
+        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $tier -Report ${function:Write-SetupMessage}
         Assert-Equal $original ([IO.File]::ReadAllText($path))
         Assert-False (Test-Path -LiteralPath "$path.setup-storage.backup") 'no backup or rewrite for an unchanged file'
     }
@@ -220,8 +237,8 @@ Describe 'NAS storage coordinates' {
         $original = "# Operator configuration`n" + (ConvertTo-Yaml $script:Config)
         [IO.File]::WriteAllText($path, $original)
         $script:ReportConfigPath = $path
-        $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool' -StashNetworkPath '//new/stash')
-        $null = Set-SetupNasStorageConfig -ConfigPath $path -Tier $tier
+        $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool' -StashNetworkPath '//new/stash')
+        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $tier -Report ${function:Write-SetupMessage}
         $actual = [IO.File]::ReadAllText($path)
         $doc = ConvertFrom-Yaml $actual
         Assert-Equal '//new/pool' $doc.networkStorage.poolStorageNetworkPath
@@ -235,12 +252,39 @@ Describe 'NAS storage coordinates' {
         foreach ($seen in $script:ContentsAtReport) { Assert-Equal $original $seen 'the report precedes the disk change' }
         Assert-Equal $original ([IO.File]::ReadAllText("$path.setup-storage.backup"))
     }
+    It 'reports a value it replaces and keeps the blanks it fills off the console, when the caller names no reporter' {
+        $path = Join-Path $TestDrive 'lab-fill.yml'
+        foreach ($key in 'poolStorageNetworkPath', 'poolStorageNetworkUser', 'poolStorageLocalPath') { $script:Config.networkStorage[$key] = '' }
+        $script:Config.networkStorage.stashStorageNetworkPath = '//old/stash'
+        [IO.File]::WriteAllText($path, (ConvertTo-Yaml $script:Config))
+        $record = @(Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Confirm:$false -Verbose 4>&1 6>&1)
+        $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        $detail = @($record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object Message | Where-Object { $_ -like 'networkStorage.*' })
+        Assert-StringEqual -Expected "networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable at $path.setup-storage.backup" -Actual ($shown -join '|')
+        Assert-StringEqual -Expected 'networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.poolStorageNetworkUser: (blank) -> pool-user|networkStorage.poolStorageLocalPath: (blank) -> /custom/pool' -Actual ($detail -join '|')
+        Assert-Equal '//nas-pool/work/pool' (ConvertFrom-Yaml ([IO.File]::ReadAllText($path))).networkStorage.poolStorageNetworkPath
+    }
+    It 'shows nothing for a configuration it only fills, when the caller names no reporter' {
+        $path = Join-Path $TestDrive 'lab-new.yml'
+        [IO.File]::WriteAllText($path, "repositories:`n  projectUrl: file:///operator/project`n")
+        $record = @(Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Confirm:$false 6>&1)
+        Assert-Equal 0 @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] }).Count
+        Assert-Equal '//nas-stash/work/stash' (ConvertFrom-Yaml ([IO.File]::ReadAllText($path))).networkStorage.stashStorageNetworkPath
+    }
+    It 'reports every value it fills or replaces, and the backup, to a caller that names only -Report' {
+        $path = Join-Path $TestDrive 'setup-fill.yml'
+        $script:Config.networkStorage.poolStorageNetworkPath = ''
+        $script:Config.networkStorage.stashStorageNetworkPath = '//old/stash'
+        [IO.File]::WriteAllText($path, (ConvertTo-Yaml $script:Config))
+        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Report ${function:Write-SetupMessage} -Confirm:$false
+        Assert-StringEqual -Expected "networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable at $path.setup-storage.backup" -Actual ($script:Messages -join '|')
+    }
     It 'does not write or create backups in a preview' {
         $path = Join-Path $TestDrive 'preview.yml'
         $original = ConvertTo-Yaml $script:Config
         [IO.File]::WriteAllText($path, $original)
         $script:Tier[0].NetworkPath = '//new/pool'
-        $null = Set-SetupNasStorageConfig -ConfigPath $path -Tier $script:Tier -WhatIf
+        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Report ${function:Write-SetupMessage} -WhatIf
         Assert-Equal $original ([IO.File]::ReadAllText($path))
         Assert-False (Test-Path -LiteralPath "$path.setup-storage.backup")
     }
@@ -251,9 +295,9 @@ Describe 'NAS storage coordinates' {
         $job = Start-ConfigLockHolderJob -ConfigPath $path -ReadyPath $ready -Find 'file:///operator/project' -Replace 'file:///operator/edited' -HoldSeconds 4
         try {
             Wait-ConfigLockHolderReady -Job $job -ReadyPath $ready
-            $tier = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool')
+            $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool')
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            $null = Set-SetupNasStorageConfig -ConfigPath $path -Tier $tier
+            $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $tier -Report ${function:Write-SetupMessage}
             $watch.Stop()
             $edited = [string]($job | Wait-Job -Timeout 60 | Receive-Job)
         } finally { $job | Remove-Job -Force -ErrorAction SilentlyContinue }
@@ -273,7 +317,7 @@ Describe 'NAS credentials before unattended work' {
         $script:Mapped = @{ 'pool-user' = 'corporate.pool'; 'stash-user' = 'smb.stash-user' }
         $script:Replies.Enqueue('fixture-pool-password')
         $script:Replies.Enqueue('fixture-stash-password')
-        Initialize-SetupNasCredential -Tier $script:Tier -Unattended $false
+        Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $false
         Assert-Equal 2 $script:Prompts.Count
         Assert-True (@($script:Prompts | Where-Object { -not $_.Secure }).Count -eq 0)
         Assert-Equal 'corporate.pool' $script:Saved[0].User
@@ -285,14 +329,14 @@ Describe 'NAS credentials before unattended work' {
     It 'accepts Enter to keep existing credentials without rewriting the vault' {
         $script:Stored = @{ 'pool-user' = 'fixture-old-pool'; 'stash-user' = 'fixture-old-stash' }
         $script:Replies.Enqueue(''); $script:Replies.Enqueue('')
-        Initialize-SetupNasCredential -Tier $script:Tier -Unattended $false
+        Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $false
         Assert-Equal 2 $script:Prompts.Count
         Assert-Equal 0 $script:Saved.Count
     }
     It 'allows an operator to replace a stale stored password without changing its direct key' {
         $script:Stored = @{ 'pool-user' = 'fixture-old-pool'; 'stash-user' = 'fixture-old-stash' }
         $script:Replies.Enqueue('fixture-new-pool'); $script:Replies.Enqueue('')
-        Initialize-SetupNasCredential -Tier $script:Tier -Unattended $false
+        Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $false
         Assert-Equal 1 $script:Saved.Count
         Assert-Equal 'pool-user' $script:Saved[0].User
         Assert-Equal 'fixture-new-pool' $script:Saved[0].Value
@@ -300,30 +344,46 @@ Describe 'NAS credentials before unattended work' {
     It 'requests a shared account only once' {
         $script:Tier[1].NetworkUser = 'pool-user'
         $script:Replies.Enqueue('fixture-shared-password')
-        Initialize-SetupNasCredential -Tier $script:Tier -Unattended $false
+        Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $false
         Assert-Equal 1 $script:Prompts.Count
         Assert-Equal 1 $script:Saved.Count
     }
     It 'uses stored credentials unattended without prompts or vault writes' {
         $script:Stored = @{ 'pool-user' = 'fixture-old-pool'; 'stash-user' = 'fixture-old-stash' }
         $script:CanPrompt = $false
-        Initialize-SetupNasCredential -Tier $script:Tier -Unattended $true
+        Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $true
         Assert-Equal 0 $script:Prompts.Count
         Assert-Equal 0 $script:Saved.Count
     }
     It 'refuses a missing unattended credential without generating or storing a random password' {
         $script:CanPrompt = $false
-        Assert-Throw { Initialize-SetupNasCredential -Tier $script:Tier -Unattended $true } 'pool-user'
+        Assert-Throw { Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $true } 'pool-user'
         Assert-Equal 0 $script:Prompts.Count
         Assert-Equal 0 $script:Saved.Count
     }
     It 'does not prompt in a captured run without an answer file' {
         $script:CanPrompt = $false
-        Assert-Throw { Initialize-SetupNasCredential -Tier $script:Tier -Unattended $false } 'pool-user'
+        Assert-Throw { Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -Unattended $false } 'pool-user'
         Assert-Equal 0 $script:Prompts.Count
     }
+    It 'reports a password it replaces and keeps one stored where none was off the console, when the caller names no reporter' {
+        $script:Stored = @{ 'stash-user' = 'fixture-old-stash' }
+        $secure = { param([string]$Text) $value = [Security.SecureString]::new(); foreach ($character in $Text.ToCharArray()) { $value.AppendChar($character) }; $value }
+        $record = @(
+            Save-LabNasCredential -User 'pool-user' -Password (& $secure 'fixture-new-pool') -Confirm:$false -Verbose 4>&1 6>&1
+            Save-LabNasCredential -User 'stash-user' -Password (& $secure 'fixture-new-stash') -Confirm:$false -Verbose 4>&1 6>&1
+        )
+        $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        $detail = @($record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object Message | Where-Object { $_ -like 'NAS credential*' })
+        Assert-StringEqual -Expected "NAS credential 'pool-user': (no stored credential) -> (operator-supplied credential); the vault retains the previous password." -Actual ($detail -join '|')
+        Assert-StringEqual -Expected ("NAS credential for 'pool-user' stored in the authentication vault.|" +
+            "NAS credential 'stash-user': (stored credential) -> (operator-supplied credential); the vault retains the previous password.|" +
+            "NAS credential for 'stash-user' stored in the authentication vault.") -Actual ($shown -join '|')
+        Assert-Equal 2 $script:Saved.Count
+        Assert-False ((($shown + $detail) -join "`n") -match 'fixture-new') 'passwords never reach reports'
+    }
     It 'does not prompt or write credentials in a preview' {
-        Initialize-SetupNasCredential -Tier $script:Tier -WhatIf
+        Initialize-LabNasCredential -Tier $script:Tier -Report ${function:Write-SetupMessage} -Detail ${function:Write-SetupDetail} -WhatIf
         Assert-Equal 0 $script:Prompts.Count
         Assert-Equal 0 $script:Saved.Count
     }
@@ -332,30 +392,32 @@ Describe 'NAS credentials before unattended work' {
 Describe 'both NAS mounts and their failures' {
     BeforeEach { Initialize-StorageFixture }
     It 'mounts the resolved pool and stash shares' {
-        Invoke-SetupNasStorage -Tier $script:Tier
+        Invoke-LabNasStorage -Tier $script:Tier -Detail ${function:Write-SetupDetail}
         Assert-Equal 2 $script:MountCalls.Count
         Assert-Equal '//nas-pool/work/pool' $script:MountCalls[0].NetworkPath
         Assert-Equal '//nas-stash/work/stash' $script:MountCalls[1].NetworkPath
     }
     It 'reports the stash path and actual mount error when the second tier fails' {
         $script:FailUser = 'stash-user'
-        Assert-Throw { Invoke-SetupNasStorage -Tier $script:Tier } 'stash.*//nas-stash/work/stash.*Permission denied'
+        Assert-Throw { Invoke-LabNasStorage -Tier $script:Tier -Detail ${function:Write-SetupDetail} } 'stash.*//nas-stash/work/stash.*Permission denied'
         Assert-Equal 2 $script:MountCalls.Count
     }
     It 'stops before mounting when Linux cannot install its noninteractive sudo rule' -Skip:(-not $IsLinux) {
         $script:SudoersResult = @{ Action = 'skipped'; Message = 'sudo is not authorized; run sudo -v' }
-        Assert-Throw { Invoke-SetupNasStorage -Tier $script:Tier } 'sudo is not authorized'
+        Assert-Throw { Invoke-LabNasStorage -Tier $script:Tier -Detail ${function:Write-SetupDetail} } 'sudo is not authorized'
         Assert-Equal 0 $script:MountCalls.Count
     }
-    It 'applies selected answers on disk before the actual NAS step mounts both shares' {
+    It 'applies selected answers on disk and maps an unresolved NAS name before the actual NAS step mounts both shares' {
         $ConfigPath = Join-Path $TestDrive 'wired.yml'
         [IO.File]::WriteAllText($ConfigPath, (ConvertTo-Yaml $script:Config))
         $TestRoot = Join-Path $TestDrive 'test'
-        $storageKind = 'nas'; $projectUrl = ''; $nasCredentialError = ''
-        $nasStorageTiers = @(Resolve-SetupNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' `
+        $RepoRoot = Join-Path $TestDrive 'repo'
+        $storageKind = 'nas'; $projectUrl = ''; $nasCredentialError = ''; $nasAddressError = ''
+        $nasAddresses = [ordered]@{ selected = '192.0.2.25' }
+        $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' `
             -NetworkPath '//selected/pool' -StashNetworkPath '//selected/stash')
         # The extracted production actions consume these through dynamic scope.
-        $null = $TestRoot, $storageKind, $projectUrl, $nasCredentialError, $nasStorageTiers
+        $null = $TestRoot, $RepoRoot, $storageKind, $projectUrl, $nasCredentialError, $nasAddressError, $nasAddresses, $nasStorageTiers
         foreach ($namePart in @('Create or refresh test/test.config.yml', 'Mount the NAS share')) {
             $part = $namePart
             $call = $setupAst.FindAll({ param($n)
@@ -375,6 +437,26 @@ Describe 'both NAS mounts and their failures' {
         Assert-Equal 2 $script:MountCalls.Count
         Assert-Equal $disk.networkStorage.poolStorageNetworkPath $script:MountCalls[0].NetworkPath
         Assert-Equal $disk.networkStorage.stashStorageNetworkPath $script:MountCalls[1].NetworkPath
+        Assert-Equal 1 $script:AliasCalls.Count
+        Assert-Equal 'selected' $script:AliasCalls[0].Name
+        Assert-Equal '192.0.2.25' $script:AliasCalls[0].IPAddress
+        Assert-Equal $RepoRoot $script:AliasCalls[0].RepoRoot
+        Assert-Equal 0 $script:AliasCalls[0].MountsBefore 'the alias is written before either share is mounted'
+        Assert-True ($script:Messages -contains 'hosts file selected: (does not resolve) -> 192.0.2.25') 'the entry is reported as previous -> new'
+    }
+    It 'reports an unresolved NAS name the run could not ask about instead of mounting' {
+        $TestRoot = Join-Path $TestDrive 'test'
+        $nasCredentialError = ''; $nasAddressError = "the pool share server 'selected' does not resolve on this machine"
+        $nasAddresses = [ordered]@{}
+        $nasStorageTiers = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//selected/pool')
+        $null = $TestRoot, $nasCredentialError, $nasAddressError, $nasAddresses, $nasStorageTiers
+        $call = $setupAst.FindAll({ param($n)
+            $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-SetupStep' -and $n.Extent.Text.Contains('Mount the NAS share')
+        }, $true) | Select-Object -First 1
+        $action = $call.CommandElements | Where-Object { $_ -is [Management.Automation.Language.ScriptBlockExpressionAst] } | Select-Object -Last 1
+        Assert-Throw { & ([scriptblock]::Create($action.ScriptBlock.Extent.Text.TrimStart('{').TrimEnd('}'))) } "'selected' does not resolve"
+        Assert-Equal 0 $script:MountCalls.Count
+        Assert-Equal 0 $script:AliasCalls.Count
     }
 }
 

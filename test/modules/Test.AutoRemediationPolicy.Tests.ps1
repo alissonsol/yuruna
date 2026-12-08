@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42c9b3e7-1d58-4a06-9e24-7f3b5c8d1a60
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,8 +46,9 @@ BeforeAll {
 Describe 'the auto-remediation allow-list' {
 
     It 'admits only classes whose retry is the whole repair' {
-        # guest_kernel_stalled: a wedged guest kernel recovers only on the new
-        # boot the next attempt gives, on a runner-minute budget of its own.
+        # guest_kernel_stalled: a wedged guest kernel recovers only on a new
+        # boot; a cycle that still fails with it is given one by the next
+        # attempt, on a runner-minute budget of its own.
         $expected = @(
             'wait_timeout', 'network_timeout', 'ip_not_discovered',
             'instrumentation_failure', 'host_io_blocked', 'input_lost',

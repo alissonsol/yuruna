@@ -1408,19 +1408,24 @@ const DataptBRexceptions = `{
     }
   ],
   "exceptions.runner_a4fb11bebe1b1114": [
-    "O push de semeadura para '",
+    "o push inicial para '",
     {
       "arg": "path",
       "type": "detail",
       "trust": "external"
     },
-    "' falhou (sair do ",
+    "' falhou (código de saída ",
     {
       "arg": "lASTEXITCODE",
       "type": "detail",
       "trust": "external"
     },
-    ")."
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "exceptions.runner_a6e757fc71fd4874": [
     "O Tesseract falhou com o código de saída ",
@@ -1540,13 +1545,18 @@ const DataptBRexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    "' (saída ",
+    "' (código de saída ",
     {
       "arg": "lASTEXITCODE",
       "type": "detail",
       "trust": "external"
     },
-    ")."
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "exceptions.runner_d4288d81f5c5acb3": [
     "A ação de sequência '",

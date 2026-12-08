@@ -27,11 +27,10 @@ máquina mais potente; todas as outras máquinas apontam para eles.
 > pwsh install/setup.ps1    # choose "Lab"
 > ```
 >
-> Ele executa exatamente os scripts abaixo, então os dois caminhos
-> continuam intercambiáveis. Ele configura **apenas a máquina em que
-> roda** -- as máquinas que entram ainda executam o `Set-LabToken.ps1`
-> e a sincronização por conta própria
-> ([A.7](#a7-inscrever-cada-máquina-adicional)). Reexecutar adota VMs
+> Ele executa os scripts abaixo no beacon. Em cada máquina que vai entrar,
+> execute a configuração e escolha **Join lab with Syzygy server?** ou siga
+> as etapas manuais em [A.7](#a7-inscrever-cada-máquina-adicional).
+> Reexecutar no beacon adota VMs
 > de serviço saudáveis; `-Rebuild` as substitui (~15 minutos para o
 > proxy). Cobertura, `-WhatIf` e execuções não assistidas:
 > [B.0](#b0-o-script-de-configuração-guiada-em-um-beacon).
@@ -195,9 +194,9 @@ pwsh test/lab/Set-LabToken.ps1 -LabToken <code>
 `Set-LabToken.ps1` inscreve este hospedeiro no laboratório.
 
 **Caminho guiado** -- `install/setup.ps1` faz as duas linhas, lendo o
-token rotativo do endpoint de métricas do agregador -- sem bloco para
-copiar -- e imprimindo um comando pronto para copiar e colar se não
-conseguir. Ele também garante a existência do grupo `default` e valida o
+token rotativo de onde o bloco o lê, da fonte de dados Prometheus do
+dashboard -- sem bloco para copiar -- e imprimindo um comando pronto para copiar e colar se não
+conseguir. Ele também garante a existência do grupo Syzygy do laboratório e valida o
 armazenamento de configuração; [pool-admin.md](../pool-admin.md) cobre a
 administração manual. Ele não liga a inscrição automática
 ([B.5](#b5-iniciar-o-serviço-pool-control)).
@@ -275,10 +274,16 @@ na página `/pools` e então:
 pwsh test/Start-TestRunner.ps1
 ```
 
-**Caminho guiado** -- nenhum: `install/setup.ps1` nunca toca uma segunda
-máquina. A inscrição automática continua desligada
-([B.5](#b5-iniciar-o-serviço-pool-control)), então uma máquina inscrita
-aqui não pertence a nenhum grupo até você colocá-la em um.
+**Caminho guiado** -- execute `pwsh install/setup.ps1` na máquina que vai
+entrar no laboratório. Responda **Yes** à pergunta **Join lab with Syzygy server?**
+e informe a URL da página inicial do proxy de cache. O script descobre os
+serviços do laboratório, inscreve o hospedeiro, configura os parâmetros do
+grupo e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a
+um grupo, ou a `default` em um laboratório configurado antes dos grupos Syzygy.
+Sem nenhum dos dois, o hospedeiro fica sem grupo e o script emite um aviso. O
+script pede confirmação antes de aposentar VMs de serviço ou desativar
+compartilhamentos locais. Em seguida, você pode executar
+`pwsh test/Start-TestRunner.ps1` no hospedeiro do grupo.
 
 ---
 
@@ -298,11 +303,11 @@ serviços caching-proxy
 ([A.3](#a3-iniciar-o-serviço-caching-proxy-um-por-laboratório)), stash
 ([A.4](#a4-iniciar-o-serviço-stash)) e pool-control
 ([A.5](#a5-iniciar-o-serviço-pool-control)), a inscrição do próprio
-hospedeiro -- lendo o token rotativo do endpoint aberto de métricas do
-agregador do grupo no proxy (`<proxy-ip>:9400/metrics`) -- e o trabalho
+hospedeiro -- lendo o token rotativo da fonte de dados Prometheus do
+dashboard no proxy (`<proxy-ip>:3000`) -- e o trabalho
 com `test.config.yml` e a etapa de validação de
 [A.6](#a6-subir-a-primeira-máquina), além de garantir a existência do
-grupo `default`. As configurações do hospedeiro são puladas se a máquina só hospeda
+grupo Syzygy do laboratório. As configurações do hospedeiro são puladas se a máquina só hospeda
 serviços; o serviço stash é pulado a menos que o armazenamento esteja
 configurado.
 
@@ -324,9 +329,14 @@ proxy.
 Uma execução interativa grava as respostas que ela *resolveu* em
 `install/setup.answers.lab.yml`; devolva esse arquivo com `-AnswerFile`
 para montar o próximo beacon do mesmo jeito. A única chave de
-laboratório é `lab.name`, acima do conjunto autônomo. O grupo `default`
-não é uma escolha: toda execução o cria no armazenamento de configuração
-quando não há nenhum, deixando um existente intacto.
+laboratório é `lab.name`, acima do conjunto autônomo. O grupo do Syzygy
+não é uma escolha. Ele se chama `syzygy-<tipo de hospedeiro>-N`, como em
+`syzygy-macos-159`, em que `N` é o sufixo dos nomes das VMs de serviço. Toda
+execução o cria no armazenamento de configuração quando ele não existe e
+deixa intacto um existente. Um grupo `default` de um laboratório mais antigo
+permanece ao lado dele. `test/lab/Start-Syzygy.ps1` cria o mesmo grupo. O
+pool-control o informa aos hospedeiros que entram como o grupo em que devem
+entrar.
 
 Uma execução não assistida com `storage.kind: local` também precisa de
 `storage.localRoot`, e é recusada no primeiro segundo sem ele -- o
@@ -393,6 +403,34 @@ compartilhados. O `test/lab/New-Lab.ps1` cria as pastas, o cofre do
 laboratório e o repositório semeado de configuração do grupo em uma única
 etapa idempotente, executada onde o armazenamento fica; comandos:
 [A.2](#a2-criar-o-armazenamento-do-laboratório).
+
+Ao definir o armazenamento, `Start-Syzygy.ps1` pede um `LabFolder` relativo
+e a pasta pai separadamente. Os padrões são `syzygy/macos`,
+`syzygy/windows` e `syzygy/ubuntu`. Com `//ypool-nas/work` como pasta pai
+no NAS, o padrão do macOS coloca o pool em `//ypool-nas/work/syzygy/macos/yuruna.pool`.
+O stash usa `yuruna.stash` no mesmo `LabFolder`, sob a pasta pai escolhida
+para ele. No armazenamento local, a pasta pai tem a mesma estrutura e o
+SMB continua a exportar `yuruna.pool` e `yuruna.stash`.
+
+Escolha outro `LabFolder` para um laboratório do mesmo tipo de hospedeiro
+ou aceite compartilhar o armazenamento existente. Responda **Sim** à
+pergunta sobre continuar com as configurações atuais para manter os
+caminhos de um laboratório configurado. Responda **Não** para redefinir o
+armazenamento. Um armazenamento sem `LabFolder` não é mantido: o
+Start-Syzygy pede um `LabFolder` como faz para um armazenamento novo e
+oferece as pastas anteriores como origem de cópia. O `Update-Syzygy.ps1`
+pede o `LabFolder` na revisão das configurações, antes de aguardar um commit.
+Um início que não pode perguntar, como um início autônomo do
+`Update-Syzygy.ps1` cuja revisão não registrou um `LabFolder`, é
+interrompido. Se um destino mudar, o Syzygy verifica
+separadamente as pastas anteriores do grupo e do stash. Se encontrar uma
+pasta, pergunta se você quer copiar os dados. Responda **Não** (a opção
+padrão) para pular a cópia. Se a pasta anterior não existir, a configuração
+prossegue com a pasta escolhida e a cria se necessário. Deixe as gravações
+no armazenamento anterior terminarem antes de iniciar uma cópia para que
+ela capture um conjunto consistente de arquivos. A cópia preserva os dados
+de origem. O Syzygy recompila as VMs de serviço para usar o armazenamento
+escolhido.
 
 Ele gera uma credencial por conta de compartilhamento no cofre do
 laboratório -- YAML puro protegido por permissões de sistema de
@@ -490,16 +528,18 @@ Windows, sem elevação no macOS. Ela monta o compartilhamento
 então configure isso primeiro. Sem login; apenas redes confiáveis. Guia
 do usuário: [stash-guide.md](../stash-guide.md).
 
-Em um hospedeiro macOS com rota padrão por **Wi-Fi**, esta VM é compilada em
-UTM Shared NAT em vez de bridge -- o vmnet não consegue fazer bridge de
-um uplink Wi-Fi, então uma VM em bridge nunca receberia uma concessão
-DHCP. Ela fica então invisível para a LAN no endereço próprio, e o
-script encaminha uma porta do hospedeiro: os pares a alcançam em
-`<host-lan-ip>:2222` (remapeada, porque o sshd do próprio Mac é dono da
-22) em vez de `<vm-ip>:22`. Conectar um cabo Ethernet -- inclusive um
-adaptador Ethernet USB, do qual o vmnet faz bridge sem problema -- a
-devolve para bridge na próxima recompilação; o script avisa quando o
-modo da VM deixa de corresponder ao uplink do hospedeiro.
+No macOS, `pwsh test/lab/Start-Syzygy.ps1` usa o modo Bridged por padrão nas
+quatro VMs de serviço para que cada uma obtenha seu próprio endereço na
+LAN via DHCP. Verifique esses endereços de outra máquina na LAN, inclusive
+a interface web do stash na porta 80 e o SCP na porta 22. Use
+`-UtmNetworkMode Shared` em uma rede Wi-Fi que não comporte tráfego de
+convidados em bridge. Se você omitir `-UtmNetworkMode`, o valor `Bridged`
+ou `Shared` já definido em `YURUNA_UTM_SERVICE_NETWORK_MODE` será usado.
+
+Quando nenhum modo é definido, os scripts que iniciam serviços do UTM
+individualmente usam Shared NAT no Wi-Fi e Bridged na Ethernet, inclusive
+em adaptadores Ethernet USB. No modo Shared NAT, os pares usam
+`<host-lan-ip>:2222` para SSH e SCP no stash.
 
 <a id="42383647-0010"></a>
 
@@ -511,9 +551,9 @@ pwsh test/service/Start-PoolControlServiceVM.ps1
 
 Sobe a VM `yuruna-pool-control-service` -- interface do operador + API
 para a configuração do grupo: criar grupos, adicionar hospedeiros, definir
-os repositórios de cada grupo. Elevado no Windows, sem elevação no macOS. Em um
-hospedeiro macOS com Wi-Fi ela é compilada em UTM Shared NAT
-([B.4](#b4-iniciar-o-serviço-stash)) e encaminhada -- os pares abrem
+os repositórios de cada grupo. Elevado no Windows, sem elevação no macOS. Com
+UTM Shared NAT ([B.4](#b4-iniciar-o-serviço-stash)), o hospedeiro encaminha o
+serviço e os pares abrem
 `http://<host-lan-ip>:8081/` (os encaminhamentos por serviço nunca
 mudam: caching-proxy `:80`, stash `:2222`, pool-control `:8081`,
 download-agent `:8082`). O cloud-init compila o daemon dentro do
@@ -709,6 +749,17 @@ nunca inicializou.** Os três scripts verificam que a VM atingiu
 que observaram, então esse sintoma significa que os scripts estão
 desatualizados.
 
+**Uma VM de serviço relata que o compartilhamento do grupo ou do stash
+não está disponível.** O hospedeiro que compila a VM resolve para ela o
+nome do servidor NAS, e um nome que existe apenas no arquivo hosts de
+outra máquina não é resolvido em lugar nenhum numa máquina nova.
+`Start-Syzygy.ps1` e `install/setup.ps1` pedem o endereço de um nome
+assim; para adicioná-lo à mão, execute a partir de um shell elevado
+`pwsh automation/Set-HostAlias.ps1 -ComputerName ypool-nas -IPAddress <NAS address>`.
+Em uma VM compilada a partir dos seeds atuais, a renovação da credencial
+do NAS, a cada 30 minutos, então monta o compartilhamento e executa de
+novo a subida da VM; uma VM mais antiga precisa ser recompilada.
+
 **A VM pool-control nunca monta o compartilhamento do grupo --
 `cifs_mount failed w/return code = -111`.** O nome de servidor do
 compartilhamento foi resolvido para algo local do hospedeiro (`mount error(13)`
@@ -858,6 +909,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.11.23
+Última revisão: 2026.12.07
 
 Voltar para [Yuruna](../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421b14e8-b8b1-46e2-825f-79867b90bd73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,12 +20,14 @@ BeforeAll {
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyDiscovery.psm1') -Function Get-YurunaSyzygyDashboardLabel, Resolve-YurunaSyzygyDashboardAddress
     $setupPath = Join-Path $repoRoot 'install/setup.ps1'
     $setupAst = Get-YurunaTestFileAst -Path $setupPath
     $commonAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'automation/Yuruna.Common.psm1')
     foreach ($source in @(
-        @{ Ast = $setupAst; Names = @('Read-Text', 'Read-Choice', 'Get-Answer', 'Get-DecisionSource',
-            'Resolve-SetupNasStorageTier', 'Test-SetupAnswerSet', 'Initialize-SetupNasCredential') },
+        @{ Ast = $setupAst; Names = @('Read-Text', 'Read-Choice', 'Get-Answer', 'Get-DecisionSource', 'Test-SetupAnswerSet') },
+        @{ Ast = (Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.LabStorageSetup.psm1'))
+            Names = @('Resolve-LabNasStorageTier', 'Initialize-LabNasCredential', 'Save-LabNasCredential', 'Get-LabNasUnresolvedServer', 'Read-LabNasAddress', 'Read-LabNasServerAddress') },
         @{ Ast = $commonAst; Names = @('Assert-YurunaPromptable') }
     )) {
         foreach ($wanted in $source.Names) {
@@ -52,10 +54,16 @@ BeforeAll {
     $script:Questionnaire = [scriptblock]::Create($setupText.Substring($start.Extent.StartOffset, $end.Extent.EndOffset - $start.Extent.StartOffset))
     $credentialStep = $setupAst.FindAll({ param($n)
         $n -is [Management.Automation.Language.IfStatementAst] -and
-        $n.Extent.Text.StartsWith("if (`$storageKind -eq 'nas'") -and $n.Extent.Text.Contains('Initialize-SetupNasCredential')
+        $n.Extent.Text.StartsWith("if (`$storageKind -eq 'nas'") -and $n.Extent.Text.Contains('Initialize-LabNasCredential')
     }, $true) | Select-Object -First 1
     if (-not $credentialStep) { throw 'The setup NAS credential preparation step could not be located.' }
     $script:CredentialStep = [scriptblock]::Create($credentialStep.Extent.Text)
+    $addressStep = $setupAst.FindAll({ param($n)
+        $n -is [Management.Automation.Language.IfStatementAst] -and
+        $n.Extent.Text.StartsWith("if (`$storageKind -eq 'nas'") -and $n.Extent.Text.Contains('Read-LabNasAddress')
+    }, $true) | Select-Object -First 1
+    if (-not $addressStep) { throw 'The setup NAS address step could not be located.' }
+    $script:AddressStep = [scriptblock]::Create($addressStep.Extent.Text)
 
     function Write-SetupMessage { param([AllowEmptyString()][string]$Message = '') $script:Messages.Add($Message) }
     function Write-SetupLogLine { param([string]$Level, [AllowEmptyString()][string]$Message = '') $script:Messages.Add("${Level}: $Message") }
@@ -66,9 +74,20 @@ BeforeAll {
     function Add-SetupDecision { param([string]$Name, $Value, [string]$Source) $null = $Name, $Value, $Source }
     function Exit-Setup { param([int]$Code) throw "setup-exit-$Code" }
     function Import-SetupModule { param([string]$Name) $null = $Name }
+    function Get-YurunaSyzygyLab {
+        param([string]$Address)
+        $script:DiscoveredSyzygy = $Address
+        [pscustomobject]@{ ProxyBaseUrl = $Address }
+    }
+    function Get-YurunaSyzygyConversionState {
+        param([string]$RepoRoot, [string]$HostType)
+        $null = $RepoRoot, $HostType
+        $script:SyzygyConversionState
+    }
     function Import-Extension { param([string]$Area, [switch]$RequireSingle) $null = $Area, $RequireSingle; $script:AuthenticationImports++; 'default' }
     function Read-TestConfig { param([string]$Path, [switch]$NoCache) $null = $Path, $NoCache; $script:Config }
     function Test-YurunaCanPrompt { $script:CanPrompt }
+    function Test-PoolStorageHostResolvable { param([string]$ServerName) $script:Resolvable -contains $ServerName }
     function Read-Host {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '', Justification = 'Recording input boundary prevents actual terminal reads and exercises the shipped questionnaire with queued replies.')]
         param([string]$Prompt, [switch]$AsSecureString)
@@ -106,7 +125,10 @@ BeforeAll {
         $script:AuthenticationImports = 0
         $script:CanPrompt = $true
         $script:Unattended = $false
+        $script:Resolvable = @('ypool-nas', 'ystash-nas')
         $script:Answers = $null
+        $script:DiscoveredSyzygy = ''
+        $script:SyzygyConversionState = [pscustomobject]@{ RequiresConsent = $false; ServiceVMs = @(); Shares = @() }
         $script:Config = [ordered]@{ networkStorage = [ordered]@{
             poolStorageNetworkPath = '//ypool-nas/work'; poolStorageNetworkUser = 'yuruna-pool'; poolStorageLocalPath = '/custom/pool'
             stashStorageNetworkPath = ''; stashStorageNetworkUser = ''; stashStorageLocalPath = ''
@@ -118,67 +140,159 @@ BeforeAll {
         param([switch]$PrepareCredentials)
         $ConfigPath = $script:FixtureConfigPath
         $TestRoot = Join-Path $TestDrive 'test'
+        $RepoRoot = $TestDrive
         $HostType = 'host.ubuntu.kvm'
         $DefaultProjectUrl = 'https://example.invalid/project'
         $AnswerFile = if ($script:Unattended) { 'fixture-answers.yml' } else { '' }
         $answers = $script:Answers
         $nasCredentialError = ''
         # The extracted production statements consume these through dynamic scope.
-        $null = $ConfigPath, $TestRoot, $HostType, $DefaultProjectUrl, $AnswerFile, $answers
+        $null = $ConfigPath, $RepoRoot, $TestRoot, $HostType, $DefaultProjectUrl, $AnswerFile, $answers
         . $script:Questionnaire
         if ($PrepareCredentials) { . $script:CredentialStep }
         [pscustomobject]@{ PoolPath = $storageNetworkPath; StashPath = $storageStashNetworkPath
             PoolUser = $storageNetworkUser; StashUser = $storageStashNetworkUser; Tiers = @($nasStorageTiers)
-            Problems = @($answerProblems); CredentialError = $nasCredentialError; LabName = $labName }
+            Problems = @($answerProblems); CredentialError = $nasCredentialError; LabName = $labName
+            SetupType = $setupType; SyzygyAddress = $syzygyAddress; RetireLocalServices = $retireLocalServices }
+    }
+    function Invoke-AddressStepFixture {
+        $storageKind = 'nas'
+        $nasStorageTiers = @(
+            [pscustomobject]@{ Kind = 'pool'; NetworkPath = '//ypool-nas/work/yuruna.pool' },
+            [pscustomobject]@{ Kind = 'stash'; NetworkPath = '//ystash-nas/work/yuruna.stash' })
+        $nasAddressError = ''
+        $nasAddresses = [ordered]@{}
+        # The extracted production statement consumes these through dynamic scope.
+        $null = $storageKind, $nasStorageTiers
+        . $script:AddressStep 3>$null 6>$null
+        [pscustomobject]@{ Error = $nasAddressError; Addresses = $nasAddresses }
+    }
+}
+
+Describe 'setup Syzygy join questionnaire' {
+    BeforeEach { Initialize-PromptFixture }
+    It 'asks about Syzygy first, takes its address, and omits local service questions for a fresh worker' {
+        $script:Replies.Enqueue('1'); $script:Replies.Enqueue('http://192.0.2.42/')
+        $result = Invoke-QuestionnaireFixture
+        Assert-Equal 'worker' $result.SetupType
+        Assert-Equal 'http://192.0.2.42/' $script:DiscoveredSyzygy
+        Assert-Equal 2 $script:Reads.Count
+        Assert-Equal 'Join lab with Syzygy server?' ($script:Messages | Where-Object { $_ } | Select-Object -First 1)
+        Assert-Equal 'Syzygy Lab dashboard (LAN-direct cache VM)' $script:Reads[1].Prompt
+        Assert-Equal 0 $result.Problems.Count
+    }
+    It 'uses the current label from the dashboard formatter' {
+        Mock Get-YurunaSyzygyDashboardLabel { 'Lab landing page (direct connection)' }
+        $script:Replies.Enqueue('1'); $script:Replies.Enqueue('http://192.0.2.42/')
+        $null = Invoke-QuestionnaireFixture
+        Assert-Equal 'Syzygy Lab landing page (direct connection)' $script:Reads[1].Prompt
+    }
+    It 'keeps the dashboard URL as the answer when the operator pastes the full startup line' {
+        $script:Replies.Enqueue('1'); $script:Replies.Enqueue('Lab dashboard (via the host port forwarder): http://192.0.2.42/')
+        $result = Invoke-QuestionnaireFixture
+        Assert-Equal 'http://192.0.2.42/' $result.SyzygyAddress
+        Assert-Equal 'http://192.0.2.42/' $script:DiscoveredSyzygy
+    }
+    It 'asks separately before retiring existing services and defaults to keeping them' {
+        $script:SyzygyConversionState = [pscustomobject]@{ RequiresConsent = $true; ServiceVMs = @('local-cache'); Shares = @('local-pool') }
+        foreach ($reply in @('1', 'http://192.0.2.42/', '')) { $script:Replies.Enqueue($reply) }
+        Assert-Throw { Invoke-QuestionnaireFixture } 'setup-exit-1'
+        Assert-Equal 3 $script:Reads.Count
+        Assert-Match 'local-cache' ($script:Messages -join "`n")
+        Assert-Match 'local-pool' ($script:Messages -join "`n")
+    }
+    It 'passes explicit consent to retire local services' {
+        $script:SyzygyConversionState.RequiresConsent = $true
+        foreach ($reply in @('1', 'http://192.0.2.42/', '1')) { $script:Replies.Enqueue($reply) }
+        Assert-True (Invoke-QuestionnaireFixture).RetireLocalServices
+    }
+    It 'requires explicit retirement consent in an unattended worker answer file' {
+        $script:Unattended = $true; $script:CanPrompt = $false
+        $script:SyzygyConversionState.RequiresConsent = $true
+        $script:Answers = @{ setup = @{ type = 'worker' }; syzygy = @{ address = 'http://192.0.2.42/' } }
+        Assert-Throw { Invoke-QuestionnaireFixture } 'setup-exit-1'
+        Assert-Equal 0 $script:Reads.Count
+        Assert-Match 'syzygy.retireLocalServices' ($script:Messages -join "`n")
+    }
+}
+
+Describe 'setup asks for the address of a NAS name this machine does not resolve' {
+    BeforeEach { Initialize-PromptFixture }
+    It 'asks once per unresolved name, before any step runs, until the answer is an IP address' {
+        $script:Resolvable = @('ystash-nas')
+        foreach ($reply in @('25', '192.0.2.25')) { $script:Replies.Enqueue($reply) }
+        $result = Invoke-AddressStepFixture
+        Assert-Equal '' $result.Error
+        Assert-Equal 'ypool-nas' (@($result.Addresses.Keys) -join ',')
+        Assert-Equal '192.0.2.25' $result.Addresses['ypool-nas']
+        Assert-Equal 2 $script:Reads.Count 'a shorthand number is asked again'
+        Assert-True (@($script:Reads | Where-Object { $_.Prompt -notlike "*'ypool-nas'*" }).Count -eq 0) 'only the unresolved name is asked about'
+    }
+    It 'asks nothing when every NAS name resolves' {
+        $result = Invoke-AddressStepFixture
+        Assert-Equal '' $result.Error
+        Assert-Equal 0 $result.Addresses.Count
+        Assert-Equal 0 $script:Reads.Count
+    }
+    It 'records the hosts-file fix for the storage policy, without asking, when the run is unattended' {
+        $script:Resolvable = @()
+        $script:Unattended = $true
+        $result = Invoke-AddressStepFixture
+        Assert-Match "'ypool-nas' does not resolve" $result.Error
+        Assert-Match "'ystash-nas' does not resolve" $result.Error
+        Assert-Match 'Set-HostAlias\.ps1 -ComputerName <name> -IPAddress <NAS address>' $result.Error
+        Assert-Equal 0 $script:Reads.Count
     }
 }
 
 Describe 'setup NAS questionnaire recovery' {
     BeforeEach { Initialize-PromptFixture }
-    It 'reasks an empty stash path immediately and reaches secure credential preparation' {
-        foreach ($reply in @('2', '2', '2', '//ypool-nas/work/yuruna.pool', '', '', '//ystash-nas/work/yuruna.stash', '', '', 'fixture-pool-password', 'fixture-stash-password')) {
+    It 'takes the shown stash share on Enter and reaches secure credential preparation' {
+        foreach ($reply in @('', '2', '2', '2', '//ypool-nas/work/yuruna.pool', '', '', '', '', 'fixture-pool-password', 'fixture-stash-password')) {
             $script:Replies.Enqueue($reply)
         }
         $result = Invoke-QuestionnaireFixture -PrepareCredentials
         Assert-Equal '//ypool-nas/work/yuruna.pool' $result.PoolPath
         Assert-Equal '//ystash-nas/work/yuruna.stash' $result.StashPath
+        Assert-Equal 'yuruna-stash' $result.StashUser
         Assert-Equal 0 $result.Problems.Count
         Assert-Equal '' $result.CredentialError
         Assert-Equal 1 $script:AuthenticationImports
         Assert-Equal 2 @($script:Reads | Where-Object Secure).Count
         Assert-Equal 2 $script:Saved.Count
-        Assert-True ($script:Reads[5].Prompt -like '*stash*')
-        Assert-Equal $script:Reads[5].Prompt $script:Reads[6].Prompt 'the same required field is retried before later questions'
-        Assert-True (($script:Messages -join "`n") -match 'stashNetworkPath.*required') 'the rejected answer explains what is required'
+        Assert-Equal 'NAS share for the stash [//ystash-nas/work/yuruna.stash]' $script:Reads[6].Prompt 'the stash share is shown as the default'
+        Assert-Equal 'Stash NAS account [yuruna-stash]' $script:Reads[7].Prompt 'Enter at the stash share moves on to the account'
         Assert-False (($script:Messages -join "`n") -match 'fixture-(pool|stash)-password') 'credentials never enter the questionnaire log'
     }
-    It 'rejects whitespace for a missing stash path without changing an existing pool default' {
-        foreach ($reply in @('2', '', '', '', '', '  ', '//archive/stash', '', '')) { $script:Replies.Enqueue($reply) }
+    It 'takes the shown stash share for a blank answer without changing an existing pool default' {
+        foreach ($reply in @('', '2', '', '', '', '', '  ', '', '')) { $script:Replies.Enqueue($reply) }
         $result = Invoke-QuestionnaireFixture
         Assert-Equal '//ypool-nas/work' $result.PoolPath 'Enter keeps an operator-configured pool path'
-        Assert-Equal '//archive/stash' $result.StashPath
+        Assert-Equal 'NAS share for the pool [//ypool-nas/work]' $script:Reads[4].Prompt 'a configured share is shown instead of the conventional one'
+        Assert-Equal '//ystash-nas/work/yuruna.stash' $result.StashPath
         Assert-Equal 0 $result.Problems.Count
         Assert-Equal 9 $script:Reads.Count
     }
-    It 'recovers an empty pool share at its question before asking for the pool account' {
+    It 'takes the shown pool share on Enter when none is configured' {
         $script:Config.networkStorage.poolStorageNetworkPath = ''
-        foreach ($reply in @('2', '2', '2', '', '//ypool-nas/work/yuruna.pool', '', '//ystash-nas/work/yuruna.stash', '', '')) { $script:Replies.Enqueue($reply) }
+        foreach ($reply in @('', '2', '2', '2', '', '', '', '', '')) { $script:Replies.Enqueue($reply) }
         $result = Invoke-QuestionnaireFixture
         Assert-Equal '//ypool-nas/work/yuruna.pool' $result.PoolPath
         Assert-Equal '//ystash-nas/work/yuruna.stash' $result.StashPath
-        Assert-Equal $script:Reads[3].Prompt $script:Reads[4].Prompt 'the pool path is retried before the account question'
+        Assert-Equal 'NAS share for the pool [//ypool-nas/work/yuruna.pool]' $script:Reads[4].Prompt
+        Assert-Equal 'Pool NAS account [yuruna-pool]' $script:Reads[5].Prompt 'Enter at the pool share moves on to the account'
         Assert-Equal 0 $result.Problems.Count
     }
     It 'keeps configured pool and stash coordinates when Enter accepts each nonempty default' {
         $script:Config.networkStorage.stashStorageNetworkPath = '//archive/operator-stash'
         $script:Config.networkStorage.stashStorageNetworkUser = 'operator-stash'
-        foreach ($reply in @('2', '', '', '', '', '', '', '')) { $script:Replies.Enqueue($reply) }
+        foreach ($reply in @('', '2', '', '', '', '', '', '', '')) { $script:Replies.Enqueue($reply) }
         $result = Invoke-QuestionnaireFixture
         Assert-Equal '//ypool-nas/work' $result.PoolPath
         Assert-Equal '//archive/operator-stash' $result.StashPath
         Assert-Equal 'operator-stash' $result.StashUser
         Assert-Equal '/custom/pool' $result.Tiers[0].LocalPath
-        Assert-Equal 8 $script:Reads.Count
+        Assert-Equal 9 $script:Reads.Count
         Assert-Equal 0 $result.Problems.Count
     }
     It 'uses an older answer file with stash coordinates already stored on this machine without prompting' {
@@ -199,9 +313,21 @@ Describe 'setup NAS questionnaire recovery' {
         $script:Answers = [ordered]@{ setup = [ordered]@{ type = 'lab'; runTests = $false }; storage = [ordered]@{
             kind = 'nas'; networkPath = '//pool/custom'; networkUser = 'custom-pool'; onFailure = 'stop'
         }; lab = [ordered]@{ name = 'fixture-lab' } }
-        Assert-Throw { Invoke-QuestionnaireFixture } 'storage.stashNetworkPath'
+        Assert-Throw { Invoke-QuestionnaireFixture } 'storage.stashStorageNetworkPath'
         Assert-Equal 0 $script:Reads.Count
         Assert-Equal 0 $script:AuthenticationImports
+    }
+    It 'reads the stash share and account from the answer file without prompting' {
+        $script:Unattended = $true; $script:CanPrompt = $false
+        $script:Answers = [ordered]@{ setup = [ordered]@{ type = 'lab'; runTests = $false }; storage = [ordered]@{
+            kind = 'nas'; networkPath = '//pool/custom'; networkUser = 'custom-pool'
+            stashStorageNetworkPath = '//archive/answered-stash'; stashStorageNetworkUser = 'answered-stash'; onFailure = 'stop'
+        }; lab = [ordered]@{ name = 'fixture-lab' } }
+        $result = Invoke-QuestionnaireFixture
+        Assert-Equal '//archive/answered-stash' $result.StashPath
+        Assert-Equal 'answered-stash' $result.StashUser
+        Assert-Equal 0 $script:Reads.Count
+        Assert-Equal 0 $result.Problems.Count
     }
 }
 

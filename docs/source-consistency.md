@@ -32,18 +32,20 @@ host phases use `Log level from environment`, `Import host modules`, `Seek the
 base image`, `Remove existing VM`, `Create copies and files for VM`, `Stage the
 cloud-init seed directory`, `Clean up temporary files`, `Installation summary`,
 and `Completion`; a script that must run elevated, on a host or in a Windows
-guest, uses `Elevation check`. Service guests keep
-`Initialize environment`, `Detect architecture`, `Load retry helpers`, `Service
+guest, uses `Elevation check`, and a block whose only role is to cache sudo
+credentials on macOS or Linux before changes start uses `Prime sudo`. Service
+guests keep `Initialize environment`, `Detect architecture`, `Load retry helpers`, `Service
 user`, `Load service helpers`, `Service locale`, `Service tunables`, `Storage paths`, `Package
 dependencies`, `Locate the daemon source`, `Build`, `Install the binary`, `Storage directories`,
-`Environment file`, `systemd unit`, and `Start the service and wait for
-readiness` in that order; service-specific regions may sit between those shared
-phases. Reuse labels exactly, including case, whenever a block has the same
-role; do not introduce synonyms such as `Install logging`, `Storage dirs`,
-`Cleanup temporary files`, `Elevation notice` (for `Elevation announcement`),
-`Newer versions report` (for `Newer versions available`), a bare `Initialize`
-(for `Initialize host setup`), a mechanism parenthetical after `Single-instance
-lock`, or `pointer transport` (for `mouse transport`).
+`Environment file`, `systemd unit`, `Start the service and wait for
+readiness`, and `Installation summary` in that order; service-specific regions
+may sit between those shared phases. Reuse labels exactly, including case,
+whenever a block has the same role; do not introduce synonyms such as `Install
+logging`, `Storage dirs`, `Cleanup temporary files`, `Elevation notice` (for
+`Elevation announcement`), `Newer versions report` (for `Newer versions
+available`), a bare `Initialize` (for `Initialize host setup`), a mechanism
+parenthetical after `Single-instance lock`, or `pointer transport` (for `mouse
+transport`).
 
 When a region introduces a standard marker, use that marker's exact name and
 case: the YAML key, plist key, XML/HTML element name, or bracketed systemd/INI
@@ -515,6 +517,18 @@ execution failed, and 2 means changes were applied but an operator-only
 condition remains. The caller maps 2 to a warning because re-running cannot
 clear it. KVM's missing-package warning is instead the first pass of its
 documented two-pass installation and is not an operator-only outcome.
+
+Only the Windows `Enable-TestAutomation.ps1` takes `-ReportConditions`. With
+the switch it collects the reason for each condition left unmet after its own
+retries, such as a power setting `powercfg` could not read or write, or a
+scheduled host controller that could not be verified, installed, started or
+acquire its lock, which the localized warnings do not name. It writes one
+`YURUNA_HOST_AUTOMATION_CONDITIONS <JSON array>` line when it ends, carrying
+the exception message instead when it ends on an exception. `install/setup.ps1`
+passes the switch only when `$IsWindows`, because the macOS and KVM scripts do
+not bind it, and turns the list into the step's warning or failure text. On
+macOS and KVM, setup reports exit 2 with a generic summary and the details stay
+in the setup log.
 
 **Disk independence and capacity.** Long-lived service disks are private copies,
 not qcow2 overlays against a base image that a later download can rotate. Copying
@@ -1491,7 +1505,7 @@ Every lifecycle script's `Initialize service runtime` region carries the same
 pointers, https://yuruna.link/42fffc2c-000b and https://yuruna.link/42162449-0004,
 and keeps its preference assignments ahead of `Use-LogLevelFromEnv`. The
 phase-order exceptions among the starters, such as runtime-directory placement,
-stash's missing address phase and failure-first branches, and the caching
+stash's inline address resolution and failure-first branches, and the caching
 proxy's builder resolution before the start intent, are explained at
 https://yuruna.link/42f52e37-0020.
 
@@ -2752,12 +2766,14 @@ is normally gone by the next attempt.
 
 ## Installer preflight
 
-Check the running session's elevation capability before requirements questions
-or password prompts. A group grant made after login is absent from that
-session's authorization token. Bare `id -Gn` reports the session groups;
-adding a username queries the account database instead. macOS requires
-`admin`, while Ubuntu accepts `sudo` or `wheel`. Read sudo's exit status
-rather than matching refusal wording that differs between implementations.
+Check the running session's elevation capability before any password prompt.
+macOS checks it before its requirements questions; Ubuntu checks it only when a
+step needs root, so a run on a prepared host asks for no `sudo`. A group grant
+made after login is absent from that session's authorization token. Bare
+`id -Gn` reports the session groups; adding a username queries the account
+database instead. macOS requires `admin`, while Ubuntu accepts `sudo` or
+`wheel`. Read sudo's exit status rather than matching refusal wording that
+differs between implementations.
 
 Keep the installers' `group_names` functions identical. Preserve the names
 `id` returns even if another group no longer resolves. Consumers drain the
@@ -2776,24 +2792,31 @@ also works in Windows PowerShell 5.1 and older emulated PowerShell processes.
 Both the JDK and update phases accept native identities 9 (AMD64) and 12 (ARM64)
 and reject unsupported or unavailable identities before package installation.
 
-The three host installers keep their shared regions in one order: `Deferred
-issues`, `Preflight: host architecture`, `Preflight: system requirements`,
-`Elevation announcement`, `Private installer recovery state`, `Preserve running
-service VMs`, `Install platform packages`, `PowerShell modules`, `Preserve
-test/status runtime state`, `Tolerate a v / no-v tag mismatch`, `Development repo
-pulls latest main, not a release tag`, `Clone / update the repo`, `Renormalize
-line endings under .gitattributes`, `Pin to the current release`, `Seed
-test.config.yml from template`, `Baseline reset: remove test-* VMs`, `Test
-modules`, `Host configuration`, `Done summary`, and `Installation summary`.
-Platform regions sit between them. macOS runs `Repair dispatch` before every
-region so a repair request never reaches a mutation. Windows elevates through a
-UAC relaunch, so it has no session-group preflight, and it checks its Hyper-V
-edition before system requirements. macOS verifies UTM before installing
-PowerShell modules and repairs version floors before `Host configuration`, so
-host settings run on the repaired PowerShell; Ubuntu and Windows report floors
-after `Done summary`. Each installer follows its floor phase with
-`Newer versions available`, the advisory list of tools whose source still
-offers a newer release. Windows prints the backup notice inside each `Done
+The three host installers keep their shared regions in one order: `Unattended
+mode`, `All-users mode`, `Deferred issues`, `Required machine-level steps`,
+`Machine-readable outcome`, `Preflight: host architecture`, `Process identity`,
+`Preflight: an unattended run needs a provisioned host`, `Preflight: system
+requirements`, `Elevation announcement`, `Private installer recovery state`,
+`Preserve running service VMs`, `Install platform packages`, `PowerShell
+modules`, `Preserve test/status runtime state`, `Tolerate a v / no-v tag
+mismatch`, `Development repo pulls latest main, not a release tag`, `Clone /
+update the repo`, `Renormalize line endings under .gitattributes`, `Pin to the
+current release`, `Seed test.config.yml from template`, `Baseline reset: remove
+test-* VMs`, `Test modules`, `Host configuration`, `Done summary`, and
+`Installation summary`. Platform regions sit between them. Windows binds
+`-AllUsers` as a parameter, so it has no `All-users mode` region. It places
+`Process identity`, the unattended preflight and `Required machine-level steps`
+after `Elevation announcement`: the last two read the `$isAdmin` that region
+sets, and `Process identity` defines the runner check the preflight calls.
+macOS runs `Repair dispatch` right after it parses its arguments and before
+every other region, so a repair request never reaches a mutation. Windows
+elevates through a UAC relaunch, so it has no session-group preflight, and it
+checks its Hyper-V edition before system requirements. macOS verifies UTM before
+installing PowerShell modules and repairs version floors before `Host
+configuration`, so host settings run on the repaired PowerShell; Ubuntu and
+Windows report floors after `Done summary`. Each installer follows its floor
+phase with `Newer versions available`, the advisory list of tools whose source
+still offers a newer release. Windows prints the backup notice inside each `Done
 summary` outcome because the elevated console closes when the run ends. Ubuntu
 checks CPU virtualization after `Elevation announcement`.
 
@@ -2803,6 +2826,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42994da6-e051-4570-a609-afe6e87fdcf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -166,6 +166,48 @@ function Set-StatusRunnerResident {
             startedAtUtc = $StartedAtUtc.ToUniversalTime().ToString('o', [Globalization.CultureInfo]::InvariantCulture)
         }
         return [bool](Write-YurunaStateFileJson -Path $StatusPath -InputObject $doc -Depth 20 -Compress:$false -Confirm:$false)
+    } finally { Exit-StatusLock -Lock $lock }
+}
+
+<#
+.SYNOPSIS
+    Publish the stable host ID the pool reads from status.json.
+.DESCRIPTION
+    A service-only Syzygy host may never have run a test cycle. Seed an idle
+    document for that host, or update only its identity in an existing one.
+#>
+function Initialize-StatusHostIdentity {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$StatusPath,
+        [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{32}$')][string]$HostId,
+        [Parameter(Mandatory)][string]$HostType
+    )
+    if (-not $PSCmdlet.ShouldProcess($StatusPath)) { return $false }
+    $lock = Enter-StatusLock -Path $StatusPath
+    try {
+        if (-not $lock.Held) { return $false }
+        if (Test-Path -LiteralPath $StatusPath) {
+            $jsonOption = @{}
+            if ((Get-Command -Name ConvertFrom-Json).Parameters.ContainsKey('DateKind')) { $jsonOption.DateKind = 'String' }
+            try { $doc = [IO.File]::ReadAllText($StatusPath) | ConvertFrom-Json -AsHashtable @jsonOption -ErrorAction Stop }
+            catch { return $false }
+            if ($doc -isnot [System.Collections.IDictionary]) { return $false }
+            if ($doc['hostId'] -ceq $HostId) { return $true }
+        } else {
+            $doc = [ordered]@{
+                schemaVersion = 1
+                host          = $HostType
+                hostname      = [Environment]::MachineName
+                guests        = @()
+                gitCommits    = @()
+                history       = @()
+                lastFailure   = $null
+            }
+        }
+        $doc['hostId'] = $HostId
+        return [bool](Write-YurunaStateFileJson -Path $StatusPath -InputObject $doc -Depth 100 -Compress:$false -Confirm:$false)
     } finally { Exit-StatusLock -Lock $lock }
 }
 
@@ -1426,4 +1468,4 @@ function Set-NestedRunStatus {
     } finally { Exit-StatusLock -Lock $lock }
 }
 
-Export-ModuleMember -Function Get-PauseFlagStamp, Read-StatusCycleCounter, Save-StatusCycleCounter, Get-StatusRunnerResident, Set-StatusRunnerResident, Reset-StatusDocumentForCycleStart, Initialize-StatusDocument, Set-GuestVMName, Set-GuestStatus, Set-GuestQuarantine, Set-StepStatus, Set-LastFailureSummary, Set-GuestProvenance, Get-GuestProvenance, Set-GuestTopLevel, Set-GuestFailureArtifact, Set-CycleFolderUrl, Get-CycleNumber, Complete-Run, New-CycleHistoryEntry, Write-StatusJson, Get-LastGetImageTime, Set-LastGetImageTime, Get-CycleContext, Publish-CycleContext, Clear-CycleContext, Enter-StatusLock, Exit-StatusLock, Read-StatusDocFromDisk, Update-StatusDocumentField, Register-NestedRunNode, Set-NestedRunStep, Set-NestedRunStatus
+Export-ModuleMember -Function Get-PauseFlagStamp, Read-StatusCycleCounter, Save-StatusCycleCounter, Get-StatusRunnerResident, Set-StatusRunnerResident, Initialize-StatusHostIdentity, Reset-StatusDocumentForCycleStart, Initialize-StatusDocument, Set-GuestVMName, Set-GuestStatus, Set-GuestQuarantine, Set-StepStatus, Set-LastFailureSummary, Set-GuestProvenance, Get-GuestProvenance, Set-GuestTopLevel, Set-GuestFailureArtifact, Set-CycleFolderUrl, Get-CycleNumber, Complete-Run, New-CycleHistoryEntry, Write-StatusJson, Get-LastGetImageTime, Set-LastGetImageTime, Get-CycleContext, Publish-CycleContext, Clear-CycleContext, Enter-StatusLock, Exit-StatusLock, Read-StatusDocFromDisk, Update-StatusDocumentField, Register-NestedRunNode, Set-NestedRunStep, Set-NestedRunStatus

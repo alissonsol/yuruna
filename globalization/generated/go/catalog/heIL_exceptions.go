@@ -1422,7 +1422,12 @@ const DataheILexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    ")."
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "exceptions.runner_a6e757fc71fd4874": [
     "Tesseract נכשל עם קוד יציאה ",
@@ -1536,7 +1541,7 @@ const DataheILexceptions = `{
     }
   ],
   "exceptions.runner_d3b174912efd30ac": [
-    "git init --bare נכשלה עבור '",
+    "הפקודה git init --bare נכשלה עבור '",
     {
       "arg": "path",
       "type": "detail",
@@ -1548,7 +1553,12 @@ const DataheILexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    ")."
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "exceptions.runner_d4288d81f5c5acb3": [
     "פעולת הרצף '",

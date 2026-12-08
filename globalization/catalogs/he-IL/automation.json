@@ -835,6 +835,26 @@
       "sourceHash": "60386655fdaedd33959a12c064b745cd8178280a913dd32cff66c5fbbe76cda5",
       "message": "לא ניתן לאמת את מצב המכונה הווירטואלית שלו ({reason})"
     },
+    "automation.setup_worker_unfinished": {
+      "sourceHash": "5b1672c83c22429daf5a620ea63edf4bb8e28dfe6a4776c19cd3b886bcef53b6",
+      "origin": "machine",
+      "message": "בהגדרת צומת העבודה של Syzygy נותרו שלבים שלא הושלמו."
+    },
+    "automation.setup_worker_unassigned": {
+      "sourceHash": "54c9c77f2f7966e85fa93baeca188492b946f0bb33e3055d484be92036ab58ac",
+      "origin": "machine",
+      "message": "המכונה הזו הצטרפה למעבדת Syzygy בלי מאגר: אין במעבדה מאגר Syzygy משלה וגם לא מאגר 'default'. הריצו את Start-Syzygy.ps1 במארח המעבדה כדי ליצור את המאגר שלה, ואז הריצו שוב את ההגדרה."
+    },
+    "automation.setup_worker_complete": {
+      "sourceHash": "0e3dd6b436caf9815c0bae032071f1a7e470fece0f13ee9ecc2dc11c82707b0a",
+      "origin": "machine",
+      "message": "הגדרת צומת העבודה של Syzygy הושלמה. מאגר: {poolId}"
+    },
+    "automation.setup_worker_next_runner": {
+      "sourceHash": "1bea8753eee13a7c578f4b3546ea1b86410487bd6efb7997e2368b83e5fa9ab4",
+      "origin": "machine",
+      "message": "  השלב הבא: pwsh test/Start-TestRunner.ps1"
+    },
     "automation.operator_4330a0cd21a835c5": {
       "sourceHash": "5b1fade46ef952e115d56ddee976fafcc0e9b10035792bdf30a47a4cc712a41f",
       "message": "(לא נטענו מודולים הקשורים לווירטואליזציה -- חומרה פיזית או מנהל מכונות וירטואליות לא מזוהה)"
@@ -2264,8 +2284,9 @@
       "message": "הקלטת המארח הסתיימה לפני שניתן היה ללכוד תמונת מצב של האורח בחפיפה בזמן."
     },
     "automation.operator_df08720fd08e0df4": {
-      "sourceHash": "8c4e7f23d91d62119e526524b71421fbf6999fe90494af662af857ce5812e978",
-      "message": "⁦setup.type⁩ חייב להיות 'standalone' או 'lab' (התקבל '{setupType}')."
+      "sourceHash": "fccb1467c5fd8241597028fe8cd6ca23820d11a8200fe99301b3d0c09eba66c1",
+      "origin": "machine",
+      "message": "⁦setup.type⁩ חייב להיות 'standalone', 'lab' או 'worker' (התקבל '{setupType}')."
     },
     "automation.operator_dfef811368420551": {
       "sourceHash": "f61c854243ddb85db3cb57faad02ed9f8d5deb7bd535645ef860d81ec0b01341",

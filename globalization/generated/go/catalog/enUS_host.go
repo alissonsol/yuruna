@@ -759,7 +759,7 @@ const DataenUShost = `{
     ")"
   ],
   "host.host_controller_task_not_running": [
-    "  host controller: no controller took its lock within 15 seconds. Read shim.log and controller.log under ",
+    "  host controller: no controller took its lock while setup waited. Read shim.log and controller.log under ",
     {
       "arg": "path",
       "type": "detail",
@@ -2428,7 +2428,7 @@ const DataenUShost = `{
       "type": "detail",
       "trust": "external"
     },
-    "'). Any host enrolled against an earlier proxy still holds the OLD key: those hosts show as 'onsite (token mismatch)' on the Yuruna hosts dashboard and their Host links answer 403 until each one re-enrolls (pwsh test/lab/Set-LabToken.ps1). To keep the key the pool already shares instead, build the proxy from a host that holds it."
+    "'). Any host enrolled against an earlier proxy still holds the OLD key, so it shows as 'onsite (token mismatch)' on the Yuruna hosts dashboard, its Host links answer 403, and its pool CA enrollment stays pending. To re-enroll such a host, run on it: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService, with this proxy's address and the 6-character code on the Lab token tile of its Yuruna hosts dashboard. After re-enrolling them, run on this host the start that built this proxy to complete their pool CA enrollment: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab)."
   ],
   "host.operator_20be2f035272a5ea": [
     "  Launching userspace forwarder: ",
@@ -5198,7 +5198,7 @@ const DataenUShost = `{
     ")."
   ],
   "host.operator_713c26d7b0425606": "host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1 only runs on Ubuntu KVM.",
-  "host.operator_714943b9011e0bbd": "The internal authentication key in this host's vault contains whitespace or a quote character, which would corrupt the baked key file; building with an EMPTY key. Re-enroll this host (pwsh test/lab/Set-LabToken.ps1) or store a clean value, then rebuild.",
+  "host.operator_714943b9011e0bbd": "The internal authentication key in this host's vault contains whitespace or a quote character, which would corrupt the baked key file, so this proxy is built with an EMPTY key: it mints no control proofs, its dashboard shows no Lab token, and pool CA enrollment on the other hosts stays pending. Store the lab's key in this host's vault again without those characters, then run on this host the start that built this proxy: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab).",
   "host.operator_718c4e1c88e35084": "on the VM and checking cache occupancy > 0.",
   "host.operator_718c5db3d22f4ff0": [
     "  Recorded source filename and URL to: ",
@@ -9656,6 +9656,15 @@ const DataenUShost = `{
       "trust": "internal"
     },
     "."
+  ],
+  "host.proxy_builder_key_store_failed": [
+    "Could not store a freshly minted internal authentication key in this host's vault (",
+    {
+      "arg": "message",
+      "type": "detail",
+      "trust": "external"
+    },
+    "); building with an EMPTY key: the proxy will mint no control proofs, push-ingest stays disabled, and the dashboard shows no Lab token until one is provisioned and the proxy rebuilt."
   ],
   "host.proxy_ca_refused_build": [
     "Did not build '",

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 422a68fe-a953-4858-a4d5-e3de9fbbbaf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -251,6 +251,325 @@ function Invoke-NewVmFailureIteration {
         Remove-Item function:New-VM, function:global:Remove-GuestVMQuietly, function:global:Get-CycleGuestDataFolder, function:global:Set-GuestVMName, function:global:Set-GuestStatus, function:global:Set-StepStatus, function:global:Get-GuestProvenance -ErrorAction SilentlyContinue
         Remove-Variable __gpiRm, __gpiIter, __gpiStop -Scope Global -ErrorAction SilentlyContinue
         Restore-YurunaTestEnvironment -Saved $oldLogDir
+        Remove-YurunaTestTempDir $tmp
+    }
+}
+
+# The guest foreach of Invoke-RunnerInnerCycle: the quarantine gate, the
+# iteration bag, the dispatch of the iteration with its carry-back, the
+# quarantine fold and the break/continue relay. Lifted so the scenarios below
+# run the production statement, whatever its shape, instead of a copy of it.
+function Get-GuestDispatchForeach {
+    $cycle = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-RunnerInnerCycle'
+    $loops = @($cycle.FindAll({ param($n) $n -is [System.Management.Automation.Language.ForEachStatementAst] }, $true) |
+            Where-Object { (Get-YurunaTestCommandCallCount -Ast $_ -Name 'Invoke-GuestProvisionIteration') -gt 0 })
+    if ($loops.Count -ne 1) { throw "expected exactly 1 guest-dispatch foreach, found $($loops.Count)" }
+    return $loops[0]
+}
+
+# Runs guests through the production guest foreach, the real
+# Invoke-GuestProvisionIteration and the real Complete-GuestStepFailure. The
+# host contract, the status sinks, the quarantine gate and fold and the two
+# stage runners are global stand-ins that log each call. A stage that fails
+# does what a failed sequence does: it writes the record at the log root and
+# mirrors it through the real Copy-CycleFailureRecord. The record readers are
+# the real ones (Test.WarmResume; Get-FailureEventData lifted from Test.Notify,
+# so its extension loader stays out of this process).
+#
+# A stage plan holds one entry per call, in call order: 'pass'; a step number
+# (the stage ends on a wedged guest kernel at that step); @{ Step; Class } (it
+# ends with that class); 'norecord' (it fails after its sequence started, with
+# no record); 'early' (it fails before its sequence started, so the log root is
+# not cleared). Calls past the end of the plan pass.
+function Invoke-GuestRebuildScenario {
+    param(
+        [object[]]$StartOs = @(), [object[]]$Workload = @(), [int]$NewVmFailsOn = 0,
+        [string]$RecordVmName = '', [string]$InnerFailureClass = '',
+        [bool]$StopOnFailure = $false, [switch]$PriorFailure, [switch]$UnreadableRecord,
+        [ValidateSet('', 'own-stale', 'root-stale', 'own-fresh')][string]$SeedRecord = '',
+        [switch]$ShutdownAtTeardown, [switch]$TeardownThrows, [switch]$RealTeardown,
+        [string[]]$GuestList = @('g1'), [hashtable]$DirectBag
+    )
+    $tmp = New-YurunaTestTempDir -Prefix 'yrn-rebuild'
+    $log = Join-Path $tmp 'log'; $cycle = Join-Path $log 'cycle'; $runtime = Join-Path $tmp 'runtime'
+    $null = New-Item -ItemType Directory -Path $cycle, $runtime -Force
+    $savedEnv = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR', 'YURUNA_RUNTIME_DIR', 'YURUNA_CYCLE_GENERATION'
+    $savedGlobal = Save-YurunaTestGlobal -Name '__YurunaCycleFolder', '__YurunaCycleStartUtc'
+    try {
+        $env:YURUNA_LOG_DIR = $log; $env:YURUNA_RUNTIME_DIR = $runtime; $env:YURUNA_CYCLE_GENERATION = [guid]::NewGuid().ToString('N')
+        Set-YurunaTestGlobal -Value @{ __YurunaCycleFolder = $cycle } -Remove '__YurunaCycleStartUtc'
+        Import-Module (Join-Path $PSScriptRoot 'Test.Log.psm1') -Force -Global -DisableNameChecking
+        Import-Module (Join-Path $PSScriptRoot 'Test.WarmResume.psm1') -Force -Global -DisableNameChecking
+        if ($RealTeardown) {
+            # Before the stand-ins: this module exports commands of the same names
+            # (Wait-VMRunning among them), and the later definition is the one a
+            # caller resolves.
+            Import-Module (Join-Path $PSScriptRoot 'Test.VMUtility.psm1') -Force -Global -DisableNameChecking
+            Reset-GuestAddressFootprintTally -Confirm:$false
+            # The ledger holds another address for this VM name: the reading a
+            # keyed teardown counts as unbounded.
+            $null = Register-GuestAddressObservation -RuntimeDir $runtime -Identity 'vm1' -Address '192.0.2.10' -Confirm:$false
+            # The lease release opens ssh: stood in for where the real teardown calls it.
+            Mock -ModuleName Test.VMUtility Invoke-GuestDhcpRelease { $false }
+        }
+        $global:__gr = @{
+            Calls = [System.Collections.Generic.List[string]]::new(); SeenAtNewVm = [System.Collections.Generic.List[hashtable]]::new()
+            Count = @{ 'New-VM' = 0; 'Start-GuestOS' = 0; 'Start-GuestWorkload' = 0 }
+            Plan = @{ 'Start-GuestOS' = $StartOs; 'Start-GuestWorkload' = $Workload }; NewVmFailsOn = $NewVmFailsOn
+            Sequence = @{ 'Start-GuestOS' = 'start.guest.fixture'; 'Start-GuestWorkload' = 'workload.guest.fixture' }
+            RecordVmName = $RecordVmName; InnerFailureClass = $InnerFailureClass; UnreadableRecord = [bool]$UnreadableRecord
+            StopOnFailure = $StopOnFailure; PriorFailure = [bool]$PriorFailure; TeardownThrows = [bool]$TeardownThrows
+            ShutdownAtTeardown = [bool]$ShutdownAtTeardown; Shutdown = @{ Requested = $false }
+            GuestList = $GuestList; DirectBag = $DirectBag; Log = $log; Cycle = $cycle
+            Dispatch = (Get-GuestDispatchForeach).Extent.Text
+            Degradations = [System.Collections.Generic.List[hashtable]]::new(); Summaries = [System.Collections.Generic.List[hashtable]]::new()
+            RecordAtCapture = [System.Collections.Generic.List[bool]]::new(); Lines = @(); Thrown = ''; Out = $null
+        }
+        # Console frames of the first build, where the next build's waits would find them.
+        $ring = Get-CycleScreenDir -VMName 'vm1' -WhatIf:$false
+        Set-Content -LiteralPath (Join-Path $ring 'raw_first-build.png') -Value 'frame'
+        if ($SeedRecord) {
+            # A wedge record no stage of this scenario writes: in the guest's own
+            # folder or at the log root, an hour old (an earlier build's or an
+            # earlier cycle's) or newer than the build's start. An hour either
+            # way, so no run is slow enough to move it across that start.
+            $seeded = if ($SeedRecord -eq 'root-stale') { Join-Path $log 'last_failure.json' } else { Join-Path (Get-CycleGuestDataFolder -VMName 'vm1') 'last_failure.json' }
+            Set-Content -LiteralPath $seeded -Value (@{ schemaVersion = 2; failureClass = 'guest_kernel_stalled'; severity = 'hard'; sequenceName = 'start.guest.earlier'
+                    stepNumber = 3; vmName = 'vm1'; guestKey = 'g1'; repro = @{ resumeFromStep = 3 } } | ConvertTo-Json)
+            [IO.File]::SetLastWriteTimeUtc($seeded, [datetime]::UtcNow.AddHours($(if ($SeedRecord -eq 'own-fresh') { 1 } else { -1 })))
+        }
+
+        $reader = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.Notify.psm1') -Name 'Get-FailureEventData'
+        . ([scriptblock]::Create('function global:Get-FailureEventData ' + $reader.Body.Extent.Text))
+
+        function global:Invoke-GuestRebuildStage {
+            param([string]$Stage, [string]$VMName, [string]$GuestKey)
+            $global:__gr.Count[$Stage]++
+            $call = [int]$global:__gr.Count[$Stage]
+            $global:__gr.Calls.Add("$Stage#$call")
+            $plan = @($global:__gr.Plan[$Stage])
+            $entry = if ($call -le $plan.Count) { $plan[$call - 1] } else { 'pass' }
+            $wedgeStep = if ($entry -is [int]) { $entry } elseif ($entry -is [System.Collections.IDictionary]) { [int]$entry.Step } else { 0 }
+            if ($wedgeStep -eq 0 -and [string]$entry -eq 'pass') { return @{ success = $true; skipped = $false } }
+            $root = Join-Path $env:YURUNA_LOG_DIR 'last_failure.json'
+            # A sequence start clears the log root's record; a stage that fails
+            # before its sequence starts never reaches that line.
+            if ($wedgeStep -gt 0 -or [string]$entry -ne 'early') { Remove-Item -LiteralPath $root -Force -ErrorAction SilentlyContinue }
+            if ($wedgeStep -gt 0) {
+                $class = if ($entry -is [System.Collections.IDictionary]) { [string]$entry.Class } else { 'guest_kernel_stalled' }
+                $recordVm = if ($global:__gr.RecordVmName) { $global:__gr.RecordVmName } else { $VMName }
+                $record = [ordered]@{ schemaVersion = 2; failureClass = $class; innerFailureClass = $global:__gr.InnerFailureClass; severity = 'hard'; reason = 'step'
+                    sequenceName = $global:__gr.Sequence[$Stage]; stepNumber = $wedgeStep; vmName = $recordVm; guestKey = $GuestKey
+                    repro = @{ resumeFromStep = $wedgeStep } }
+                [IO.File]::WriteAllText($root, ($record | ConvertTo-Json -Depth 5))
+                $null = Copy-CycleFailureRecord -LogDir $env:YURUNA_LOG_DIR
+                if ($global:__gr.UnreadableRecord) {
+                    [IO.File]::WriteAllText((Join-Path (Join-Path $global:__gr.Cycle $recordVm) 'last_failure.json'), '{ "failureClass": "guest_kernel_st')
+                }
+            }
+            return @{ success = $false; skipped = $false; errorMessage = "$Stage failed on call $call" }
+        }
+        function global:New-VM {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+                Justification = 'Stub mirrors the host-contract New-VM signature the iteration binds by name.')]
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the host-contract signature being mirrored.')]
+            param($GuestKey, $RepoRoot, $VMName, $Username, $CachingProxyServiceUrl, [switch]$Confirm)
+            $global:__gr.Count['New-VM']++
+            $call = [int]$global:__gr.Count['New-VM']
+            $global:__gr.Calls.Add("New-VM#$call")
+            # What a build starts from, on disk.
+            $global:__gr.SeenAtNewVm.Add(@{
+                    OwnRecord   = Test-Path -LiteralPath (Join-Path (Join-Path $global:__gr.Cycle $VMName) 'last_failure.json')
+                    CycleRecord = Test-Path -LiteralPath (Join-Path $global:__gr.Cycle 'last_failure.json')
+                    RootRecord  = Test-Path -LiteralPath (Join-Path $global:__gr.Log 'last_failure.json')
+                    Index       = Test-Path -LiteralPath (Join-Path $global:__gr.Log 'cycle_failures.json')
+                    Ring        = Test-Path -LiteralPath (Join-Path $global:__gr.Cycle "screens_$VMName")
+                })
+            if ($global:__gr.NewVmFailsOn -eq $call) { return @{ success = $false; errorMessage = 'no disk' } }
+            @{ success = $true }
+        }
+        function global:Start-VM {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+                Justification = 'Stub mirrors the host-contract Start-VM signature the iteration binds by name.')]
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the host-contract signature being mirrored.')]
+            param($VMName, [switch]$Confirm)
+            @{ success = $true }
+        }
+        function global:Start-GuestOS {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+                Justification = 'Stub mirrors the stage signature the iteration binds by name.')]
+            param($HostType, $GuestKey, $VMName, $RepoRoot, $SequencesDir, $SequenceNames, $EffectiveVariables)
+            Invoke-GuestRebuildStage -Stage 'Start-GuestOS' -VMName $VMName -GuestKey $GuestKey
+        }
+        function global:Start-GuestWorkload {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+                Justification = 'Stub mirrors the stage signature the iteration binds by name.')]
+            param($HostType, $GuestKey, $VMName, $RepoRoot, $SequencesDir, $SequenceNames, $EffectiveVariables, $ResumeFromSequence, $ResumeFromStep)
+            Invoke-GuestRebuildStage -Stage 'Start-GuestWorkload' -VMName $VMName -GuestKey $GuestKey
+        }
+        function global:Set-StepStatus { param($GuestKey, $StepName, $Status, $ErrorMessage, [bool]$Skipped) $null = $Skipped; $global:__gr.Calls.Add("status:${GuestKey}:${StepName}=$Status|$ErrorMessage") }
+        function global:Set-GuestStatus { param($GuestKey, $Status) $global:__gr.Calls.Add("status:${GuestKey}=$Status") }
+        function global:Set-GuestVMName { param($GuestKey, $VMName) $null = $GuestKey, $VMName }
+        function global:Set-GuestFailureArtifact { param($GuestKey, $RelativeUrl) $null = $GuestKey, $RelativeUrl }
+        function global:Set-GuestQuarantine { param($GuestKey, $Quarantined, $UntilCommit) $null = $GuestKey, $Quarantined, $UntilCommit }
+        function global:Set-LastFailureSummary {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+                Justification = 'Stub mirrors the status signature the failure tail binds by name; the test reads the class, sequence and step.')]
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the signature being mirrored.')]
+            param($FailureClass, $Severity, $StepNumber, $SequenceName, $ReproCommand, $RelPath, $GuestKey, $StepName, $ErrorMessage, $VmName,
+                $InnerFailureClass, $ClassificationSource, $Reason, [switch]$Confirm)
+            $global:__gr.Summaries.Add(@{ FailureClass = $FailureClass; SequenceName = $SequenceName; StepNumber = $StepNumber; StepName = $StepName })
+            $global:__gr.Calls.Add("summary:$FailureClass")
+        }
+        function global:Get-GuestProvenance { param($GuestKey) $null = $GuestKey; @{ Filename = '' } }
+        function global:Reset-GuestHostKeyPin {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the signature being mirrored.')]
+            param($VMName, [switch]$Confirm) $null = $Confirm; $global:__gr.Calls.Add("pin-reset:$VMName") }
+        function global:Update-GuestNeighborCache { param($VMName) $null = $VMName }
+        function global:Wait-VMIp { param($VMName, $TimeoutSeconds, $PollSeconds, $StableForSeconds) $null = $VMName, $TimeoutSeconds, $PollSeconds, $StableForSeconds; '' }
+        function global:Wait-VMRunning { param($VMName, $TimeoutSeconds) $null = $VMName, $TimeoutSeconds; $true }
+        function global:Clear-HyperVKeyboard { $global:__gr.Calls.Add('keyboard-forgotten') }
+        function global:Clear-ProvenGuestAddress {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the signature being mirrored.')]
+            param($VMName, [switch]$Confirm) $null = $Confirm; $global:__gr.Calls.Add("address-forgotten:$VMName") }
+        function global:Send-YurunaDegradation {
+            # The real emitter's parameters, so a call it would refuse at
+            # binding is refused here too.
+            [CmdletBinding()]
+            param([Parameter(Mandatory)][string]$Dependency, [Parameter(Mandatory)][string]$Primary, [Parameter(Mandatory)][string]$Fallback,
+                [string]$Reason = '', [ValidateSet('soft', 'hard')][string]$Severity = 'soft', [string]$VMName = '')
+            # The event the real emitter would send, built by the real builder.
+            $global:__gr.Degradations.Add(@{ Dependency = $Dependency; Primary = $Primary; Fallback = $Fallback; Reason = $Reason; Severity = $Severity
+                    VMName = $VMName; Shown = [string]$InformationPreference
+                    Record = (New-YurunaDegradationRecord -Dependency $Dependency -Primary $Primary -Fallback $Fallback -Reason $Reason -Severity $Severity -VMName $VMName) })
+            $global:__gr.Calls.Add("degradation:$Fallback")
+        }
+        function global:Invoke-GuestQuarantineGate {
+            param($RuntimeDir, $GuestKey, $GitCommit, $ProjectGitCommit) $null = $RuntimeDir, $GitCommit, $ProjectGitCommit
+            $global:__gr.Calls.Add("gate:$GuestKey"); @{ Skip = $false; Reason = '' } }
+        function global:Register-GuestQuarantineOutcome {
+            param($RuntimeDir, $GuestKey, $Outcome, $FailureClass, $VmName, $GitCommit, $ProjectGitCommit, $HostType, $FailuresToQuarantine, $SkipCycles)
+            $null = $RuntimeDir, $VmName, $GitCommit, $ProjectGitCommit, $HostType, $FailuresToQuarantine, $SkipCycles
+            $global:__gr.Calls.Add("outcome:${GuestKey}=$Outcome$(if ($FailureClass) { ":$FailureClass" })"); @{ NewlyQuarantined = $false } }
+        function global:New-InfraFailureRecord {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+                Justification = 'Stub mirrors the -Global builder signature Write-CycleInfraFailure binds by name.')]
+            param($Stage, $FailureClass, $Severity, $GuestKey, $VMName, $HostType, $ErrorMessage, $HostMemory, $HostStorage, $DependencyFailures)
+            @{ File = [ordered]@{ schemaVersion = 2; failureClass = $FailureClass; severity = $Severity; vmName = $VMName; guestKey = $GuestKey; context = @{ stage = $Stage } }
+                Event = [ordered]@{ stage = $Stage } }
+        }
+        function global:Write-YurunaStateFile {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the writer signature being mirrored.')]
+            param($Path, $Content, [switch]$WarnOnFailure, [switch]$Confirm) $null = $WarnOnFailure, $Confirm
+            [System.IO.File]::WriteAllText($Path, $Content); $Path
+        }
+        function global:Send-CycleEventSafely { param($EventRecord) $null = $EventRecord }
+        function global:Stop-VM {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the host-contract signature being mirrored.')]
+            param($VMName, [switch]$Force, [switch]$Confirm) $null = $VMName, $Force, $Confirm }
+        function global:Remove-VM {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                Justification = '-Confirm is a plain pass-through switch in the host-contract signature being mirrored.')]
+            param($VMName, [switch]$Confirm) $null = $VMName, $Confirm }
+        function global:Get-VMState { param($VMName) $null = $VMName; 'absent' }
+        function global:Get-VMIp { param($VMName) $null = $VMName; '192.0.2.20' }
+        function global:Invoke-GuestDhcpRelease { param($VMName, $GuestKey) $null = $VMName, $GuestKey; $false }
+        if (-not $RealTeardown) {
+            function global:Remove-GuestVMQuietly {
+                param($VMName, [switch]$SkipStop, [switch]$BestEffort, [string]$GuestKey = '') $null = $BestEffort
+                $global:__gr.Calls.Add("teardown:${VMName}:key=${GuestKey}:skipStop=$SkipStop")
+                if (-not $SkipStop -and $global:__gr.ShutdownAtTeardown) { $global:__gr.Shutdown.Requested = $true }
+                if (-not $SkipStop -and $global:__gr.TeardownThrows) { throw 'the driver could not answer' }
+            }
+        }
+        InModuleScope Test.RunnerInnerLoop {
+            # The real capture prints its operator lines to the success stream;
+            # a stand-in that prints nothing would hide a caller that reads the
+            # failure tail's output as a value. It also reads the failure
+            # record for its attribution, so whether the record is still there
+            # is noted at each capture.
+            Mock Copy-FailureArtifactsToStatusLog {
+                $global:__gr.Calls.Add('evidence')
+                $global:__gr.RecordAtCapture.Add((Test-Path -LiteralPath (Join-Path (Join-Path $global:__gr.Cycle $VMName) 'last_failure.json')))
+                "  [evidence] saved for $VMName"
+            }
+            Mock Sync-RunnerStepConfig {}
+            Mock Write-CycleHostNetworkReclassification {}
+            # The runner imports this helper itself, so only a mock reaches it.
+            Mock Set-DiagnosticVmPreservation { $global:__gr.Calls.Add("preserve:$VMName"); $true }
+            $script:PoolCycle = $false; $script:CyclePlan = $null
+            # The names the lifted statement reads and writes in Invoke-RunnerInnerCycle.
+            $GuestList = $global:__gr.GuestList; $VMNames = @{ g1 = 'vm1'; g2 = 'vm2' }
+            $RepoRoot = 'r'; $HostType = 'h'; $ModulesDir = 'm'; $LogFile = 'l'; $SequencesDir = 's'; $ScreenshotsDir = 'sc'
+            $hasScreenshots = $false; $hasExtensions = $true; $cachingProxyUrl = ''; $ConfigPath = 'c'; $GitCommit = 'c1'; $ProjectGitCommit = 'p1'
+            $FailedGuests = [System.Collections.Generic.HashSet[string]]::new(); $ShutdownState = $global:__gr.Shutdown
+            $skippedGuests = [System.Collections.Generic.List[string]]::new()
+            $cfg = @{ Config = @{}; StopOnFailure = $global:__gr.StopOnFailure; VmStartTimeoutSeconds = 1; VmBootDelaySeconds = 0
+                GetImageRefreshSeconds = 1; CycleDelaySeconds = 0; WarmResumeEnabled = $false
+                GuestQuarantineEnabled = $true; GuestQuarantineFailures = 3; GuestQuarantineSkipCycles = 2 }
+            $OverallPassed = -not $global:__gr.PriorFailure; $FailedGuest = $(if ($global:__gr.PriorFailure) { 'g0' } else { $null }); $FailedStep = $null; $FailureMessage = $null
+            $guestIterState = $null
+            # Named here because only the lifted text reads them.
+            $null = $GuestList, $VMNames, $RepoRoot, $HostType, $ModulesDir, $LogFile, $SequencesDir, $ScreenshotsDir, $hasScreenshots, $hasExtensions,
+                $cachingProxyUrl, $ConfigPath, $GitCommit, $ProjectGitCommit, $FailedGuests, $ShutdownState, $skippedGuests
+            try {
+                if ($global:__gr.DirectBag) {
+                    # One call of the iteration with the caller's own bag, as a
+                    # caller that does not repeat it makes.
+                    $guestIterState = $global:__gr.DirectBag
+                    $global:__gr.Lines = @(Invoke-GuestProvisionIteration -GuestKey 'g1' -IterState $guestIterState -VMNames $VMNames `
+                            -RepoRoot $RepoRoot -HostType $HostType -ModulesDir $ModulesDir -LogFile $LogFile -SequencesDir $SequencesDir -ScreenshotsDir $ScreenshotsDir `
+                            -hasScreenshots $hasScreenshots -hasExtensions $hasExtensions -cachingProxyUrl $cachingProxyUrl -cfg $cfg -ConfigPath $ConfigPath `
+                            -FailedGuests $FailedGuests -ShutdownState $ShutdownState 3>$null 6>$null)
+                    $OverallPassed = $guestIterState.OverallPassed; $FailedGuest = $guestIterState.FailedGuest
+                    $FailedStep = $guestIterState.FailedStep; $FailureMessage = $guestIterState.FailureMessage
+                } else {
+                    $global:__gr.Lines = @(. ([scriptblock]::Create($global:__gr.Dispatch)) 3>$null 6>$null)
+                }
+            } catch { $global:__gr.Thrown = [string]$_.Exception.Message }
+            $global:__gr.Out = @{ OverallPassed = $OverallPassed; FailedGuest = $FailedGuest; FailedStep = $FailedStep; FailureMessage = $FailureMessage
+                Control = $(if ($guestIterState) { [string]$guestIterState.Control } else { '' })
+                RebuildsLeft = $(if ($guestIterState) { $guestIterState['RebuildsLeft'] } else { $null }) }
+            # Module state the iteration leaves behind on a failure path.
+            $script:ActiveVMName = $null; $script:DiagnosticPreservedVMName = ''
+        }
+        $index = Join-Path $log 'cycle_failures.json'
+        $own = Join-Path (Join-Path $cycle 'vm1') 'last_failure.json'
+        return @{
+            State = $global:__gr.Out; Calls = @($global:__gr.Calls); Thrown = $global:__gr.Thrown; Lines = @($global:__gr.Lines | ForEach-Object { "$_" })
+            NewVm = $global:__gr.Count['New-VM']; Start = $global:__gr.Count['Start-GuestOS']; Workload = $global:__gr.Count['Start-GuestWorkload']
+            SeenAtNewVm = @($global:__gr.SeenAtNewVm); Degradations = @($global:__gr.Degradations); Summaries = @($global:__gr.Summaries)
+            RingExists = (Test-Path -LiteralPath $ring); RecordAtCapture = @($global:__gr.RecordAtCapture)
+            RootRecord = $(if (Test-Path -LiteralPath (Join-Path $log 'last_failure.json')) { Get-Content -Raw -LiteralPath (Join-Path $log 'last_failure.json') | ConvertFrom-Json } else { $null })
+            OwnRecord = $(if (Test-Path -LiteralPath $own) { try { Get-Content -Raw -LiteralPath $own | ConvertFrom-Json } catch { 'unreadable' } } else { $null })
+            IndexRows = @(if (Test-Path -LiteralPath $index) { (Get-Content -Raw -LiteralPath $index | ConvertFrom-Json).rows | ForEach-Object { "$($_.key)=$($_.record.failureClass)" } })
+            Tally = $(if ($RealTeardown) { Get-GuestAddressFootprintTally } else { $null })
+            Ledger = $(if ($RealTeardown) { Get-Content -Raw -LiteralPath (Get-GuestAddressLedgerPath -RuntimeDir $runtime) } else { '' })
+        }
+    } finally {
+        Remove-Item -Path Function:\Get-FailureEventData, Function:\Invoke-GuestRebuildStage, Function:\New-VM, Function:\Start-VM, Function:\Start-GuestOS,
+            Function:\Start-GuestWorkload, Function:\Set-StepStatus, Function:\Set-GuestStatus, Function:\Set-GuestVMName, Function:\Set-GuestFailureArtifact,
+            Function:\Set-GuestQuarantine, Function:\Set-LastFailureSummary, Function:\Get-GuestProvenance, Function:\Reset-GuestHostKeyPin,
+            Function:\Update-GuestNeighborCache, Function:\Wait-VMIp, Function:\Wait-VMRunning,
+            Function:\Clear-HyperVKeyboard, Function:\Clear-ProvenGuestAddress, Function:\Send-YurunaDegradation, Function:\Invoke-GuestQuarantineGate,
+            Function:\Register-GuestQuarantineOutcome, Function:\New-InfraFailureRecord, Function:\Write-YurunaStateFile, Function:\Send-CycleEventSafely,
+            Function:\Stop-VM, Function:\Remove-VM, Function:\Get-VMState, Function:\Get-VMIp, Function:\Invoke-GuestDhcpRelease,
+            Function:\Remove-GuestVMQuietly -ErrorAction SilentlyContinue
+        Remove-Module Test.WarmResume, Test.Log -Force -ErrorAction SilentlyContinue
+        # The suite itself loads this module (through Test.HostDetection), and
+        # the stand-ins replaced three of its exports: loading it again puts
+        # them back and zeroes its tallies.
+        Import-Module (Join-Path $PSScriptRoot 'Test.VMUtility.psm1') -Force -Global -DisableNameChecking
+        Remove-Variable __gr -Scope Global -ErrorAction SilentlyContinue
+        Restore-YurunaTestGlobal -Saved $savedGlobal
+        Restore-YurunaTestEnvironment -Saved $savedEnv
         Remove-YurunaTestTempDir $tmp
     }
 }
@@ -1524,6 +1843,237 @@ Describe 'Invoke-GuestProvisionIteration failure dispatch (runtime -- the paths 
         Assert-True ($o.Iter.OverallPassed -eq $false) 'OverallPassed must carry back false'
         Assert-True ($o.Iter.FailedStep -eq 'New-VM') "FailedStep must be New-VM, got $($o.Iter.FailedStep)"
         Assert-True ($o.Rm -eq 2) "stopOnFailure=false must tear down (pre-cleanup + post-fail); Remove-GuestVMQuietly calls=$($o.Rm)"
+    }
+}
+
+Describe 'A guest whose kernel wedged is built again once in the same cycle' {
+    # A wedged guest kernel never recovers on the boot that wedged, and a guest
+    # built again boots anew. These scenarios run the production guest foreach,
+    # the real iteration and the real failure tail over stand-in stages.
+
+    It 'recovers a wedge in <Stage>: the guest is built again, runs every stage again, and passes' -ForEach @(
+        @{ Stage = 'Start-GuestOS'; Arguments = @{ StartOs = @(7) }; Start = 2; Workload = 1; Reason = 'guest_kernel_stalled in Start-GuestOS at start.guest.fixture step 7' }
+        @{ Stage = 'Start-GuestWorkload'; Arguments = @{ Workload = @(10) }; Start = 2; Workload = 2; Reason = 'guest_kernel_stalled in Start-GuestWorkload at workload.guest.fixture step 10' }
+    ) {
+        $o = Invoke-GuestRebuildScenario @Arguments
+        Assert-Equal -Expected '' -Actual $o.Thrown
+        Assert-Equal -Expected 2 -Actual $o.NewVm -Because 'the wedged build is replaced by exactly one more'
+        Assert-Equal -Expected $Start -Actual $o.Start -Because 'the rebuilt guest runs its start sequences: its installer-seeded password is expired until they rotate it'
+        Assert-Equal -Expected $Workload -Actual $o.Workload
+        Assert-True $o.State.OverallPassed 'a guest that passed on its second build leaves the cycle passing'
+        Assert-Null $o.State.FailedGuest 'the recovered wedge names no failed guest'
+        Assert-Null $o.State.FailedStep
+        Assert-Null $o.State.FailureMessage
+        Assert-Equal -Expected 'proceed' -Actual $o.State.Control -Because 'the dispatch ends on the second build''s own result'
+        Assert-Equal -Expected 0 -Actual @($o.Calls -match '=fail').Count -Because 'a step error message and a failed status cannot be withdrawn from the status document, so none is written for the build that is replaced'
+        Assert-Equal -Expected 0 -Actual $o.Summaries.Count -Because 'the last-failure summary cannot be withdrawn either'
+        Assert-Equal -Expected 1 -Actual @($o.Calls -eq 'evidence').Count -Because 'the wedged build''s evidence is captured before its VM is removed'
+        Assert-Equal -Expected 1 -Actual @($o.Lines -eq '  [evidence] saved for vm1').Count -Because 'the capture''s operator lines still reach the transcript'
+        Assert-Equal -Expected 'status:g1=pass' -Actual @($o.Calls -like 'status:g1=*')[-1] -Because 'the guest ends as passed'
+        Assert-Equal -Expected 1 -Actual $o.Degradations.Count
+        Assert-Equal -Expected $Reason -Actual $o.Degradations[0].Reason
+        Assert-Equal -Expected 1 -Actual @($o.Calls -eq 'gate:g1').Count -Because 'the quarantine gate spends its skip budget once per guest per cycle'
+        Assert-Equal -Expected 'outcome:g1=pass' -Actual (@($o.Calls -like 'outcome:*') -join ',') -Because 'the quarantine fold sees the guest once, with its final outcome'
+    }
+
+    It 'starts the second build from what a first build starts from, and says so once' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7
+        $at = { param($entry) [array]::IndexOf($o.Calls, $entry) }
+        $teardown = & $at 'teardown:vm1:key=g1:skipStop=False'
+        Assert-True ($teardown -gt (& $at 'evidence')) 'evidence first, then the teardown, with the guest key every keyed teardown passes'
+        Assert-True $o.RecordAtCapture[0] 'the capture reads the wedge''s record for its attribution, so the record is removed only after it'
+        Assert-Equal -Expected 2 -Actual @($o.Calls -eq 'pin-reset:vm1').Count -Because 'the rebuilt guest has new host keys: its pin is reset before each build'
+        # The stage that wedged is no longer running: it reads skipped until the
+        # second build reaches it, and stays so if that build ends earlier.
+        foreach ($entry in 'status:g1:Start-GuestOS=skipped|', 'keyboard-forgotten', 'address-forgotten:vm1', 'degradation:guest-rebuild') {
+            Assert-Equal -Expected 1 -Actual @($o.Calls -eq $entry).Count -Because "$entry happens once"
+            Assert-True ((& $at $entry) -gt $teardown -and (& $at $entry) -lt (& $at 'New-VM#2')) "$entry falls between the teardown and the second build"
+        }
+        Assert-True $o.SeenAtNewVm[0].Ring 'the fixture seeds console frames for the first build'
+        $second = $o.SeenAtNewVm[1]
+        Assert-False $second.Ring 'the first build''s console frames are gone, so the second build''s waits keep their own earliest frames'
+        Assert-False $second.OwnRecord 'the wedge''s record is gone from the guest folder, where a later failure with no record of its own would be read from'
+        Assert-False $second.CycleRecord 'and from the cycle folder'
+        Assert-False $second.RootRecord 'and from the log root'
+        Assert-False $second.Index 'no failure of the cycle stands, so the failure index holds nothing'
+        $d = $o.Degradations[0]
+        Assert-Equal -Expected 'guest-kernel' -Actual $d.Dependency
+        Assert-Equal -Expected 'first-build' -Actual $d.Primary
+        Assert-Equal -Expected 'guest-rebuild' -Actual $d.Fallback
+        Assert-Equal -Expected 'vm1' -Actual $d.VMName
+        Assert-Equal -Expected 'Continue' -Actual $d.Shown -Because 'the operator line is printed at any log level, like the failure lines around it'
+        Assert-Equal -Expected 'degradation' -Actual $d.Record.event
+        Assert-Equal -Expected 0 -Actual @(Test-CycleEventSchema -Record $d.Record).Count -Because 'the event the emitter builds from these arguments is schema-valid'
+    }
+
+    It 'does not let the removed guest''s address reading end the recovered cycle' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7 -RealTeardown
+        Assert-Equal -Expected '' -Actual $o.Thrown
+        Assert-True $o.State.OverallPassed 'the scenario recovered'
+        Assert-Match '192\.0\.2\.20' $o.Ledger 'the teardown did read the wedged guest, at an address the ledger did not hold'
+        Assert-Equal -Expected 0 -Actual $o.Tally.unbounded -Because 'Complete-CycleRun turns a passing cycle into dhcp_identity_unbounded on this count'
+        Assert-Equal -Expected 0 -Actual $o.Tally.checked
+        Assert-Equal -Expected 0 -Actual @($o.Tally.moves).Count
+    }
+
+    It 'builds a guest again only once: a second wedge is the guest''s failure' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7, 9
+        Assert-Equal -Expected 2 -Actual $o.NewVm -Because 'one rebuild per guest per cycle'
+        Assert-False $o.State.OverallPassed 'the second wedge fails the cycle'
+        Assert-Equal -Expected 'g1' -Actual $o.State.FailedGuest
+        Assert-Equal -Expected 'Start-GuestOS' -Actual $o.State.FailedStep
+        Assert-Equal -Expected 'Start-GuestOS failed on call 2' -Actual $o.State.FailureMessage -Because 'the cycle carries the second build''s failure, not the first''s'
+        Assert-Equal -Expected 'continue' -Actual $o.State.Control
+        Assert-Equal -Expected 0 -Actual $o.State.RebuildsLeft -Because 'the rebuild was spent'
+        Assert-Equal -Expected 1 -Actual $o.Summaries.Count
+        Assert-Equal -Expected 'guest_kernel_stalled' -Actual $o.Summaries[0].FailureClass -Because 'the cycle is filed under the class, so the unattended retry and its budget still apply'
+        Assert-Equal -Expected 9 -Actual $o.Summaries[0].StepNumber -Because 'with the second build''s step'
+        Assert-Equal -Expected 1 -Actual $o.Degradations.Count
+        Assert-Equal -Expected 2 -Actual @($o.Calls -eq 'evidence').Count -Because 'each failed build has its evidence captured'
+        Assert-Equal -Expected 2 -Actual @($o.Calls -eq 'teardown:vm1:key=g1:skipStop=False').Count
+        Assert-Equal -Expected 'vm:vm1=guest_kernel_stalled' -Actual ($o.IndexRows -join ',')
+        Assert-Equal -Expected 'outcome:g1=fail:guest_kernel_stalled' -Actual (@($o.Calls -like 'outcome:*') -join ',') -Because 'one quarantine outcome for a guest built twice'
+    }
+
+    It 'files a rebuilt guest that cannot be built as its own failure, on disk and in the index' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7 -NewVmFailsOn 2
+        Assert-Equal -Expected 2 -Actual $o.NewVm
+        Assert-False $o.State.OverallPassed
+        Assert-Equal -Expected 'New-VM' -Actual $o.State.FailedStep
+        Assert-Equal -Expected 'no disk' -Actual $o.State.FailureMessage
+        Assert-Equal -Expected 'continue' -Actual $o.State.Control
+        Assert-Equal -Expected 'provisioning_failure' -Actual $o.RootRecord.failureClass -Because 'the record at the log root is the build failure''s'
+        Assert-Equal -Expected 'provisioning_failure' -Actual $o.OwnRecord.failureClass -Because 'and so is the guest''s own copy'
+        Assert-Equal -Expected 'vm:vm1=provisioning_failure' -Actual ($o.IndexRows -join ',') -Because 'the index row the outer loop routes on is the build failure''s'
+    }
+
+    It 'does not file a rebuilt guest that fails with no record of its own as the wedge' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7, 'norecord'
+        Assert-False $o.State.OverallPassed
+        Assert-Equal -Expected 'Start-GuestOS failed on call 2' -Actual $o.State.FailureMessage
+        Assert-Equal -Expected 1 -Actual $o.Summaries.Count
+        Assert-Equal -Expected 'unknown' -Actual $o.Summaries[0].FailureClass -Because 'the first build''s record was removed with it'
+        Assert-Null $o.OwnRecord
+        Assert-Equal -Expected 0 -Actual $o.IndexRows.Count
+        Assert-Equal -Expected 'outcome:g1=fail:unknown' -Actual (@($o.Calls -like 'outcome:*') -join ',')
+    }
+
+    It 'does not let a recovered guest route a later guest''s failure' {
+        $o = Invoke-GuestRebuildScenario -GuestList 'g1', 'g2' -StartOs 7, 'pass', @{ Step = 4; Class = 'wait_timeout' }
+        Assert-Equal -Expected 3 -Actual $o.NewVm -Because 'g1 twice, g2 once'
+        Assert-Equal -Expected 'g2' -Actual $o.State.FailedGuest
+        Assert-Equal -Expected 'vm:vm2=wait_timeout' -Actual ($o.IndexRows -join ',') -Because 'the outer loop routes the cycle on the first row of the index'
+        Assert-Equal -Expected 'wait_timeout' -Actual $o.RootRecord.failureClass
+        Assert-Equal -Expected 'outcome:g1=pass,outcome:g2=fail:wait_timeout' -Actual (@($o.Calls -like 'outcome:*') -join ',')
+    }
+
+    It 'leaves the failure standing when <Case>' -ForEach @(
+        @{ Case = 'stopOnFailure keeps the VM'; Arguments = @{ StartOs = @(7); StopOnFailure = $true }; Control = 'break'; Teardowns = 0 }
+        @{ Case = 'the class is a step timeout'; Arguments = @{ Workload = @(@{ Step = 10; Class = 'wait_timeout' }) }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'exhausted retries wrap the wedge'; Arguments = @{ StartOs = @(@{ Step = 7; Class = 'retry_exhausted' }); InnerFailureClass = 'guest_kernel_stalled' }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'the sequence renamed its VM, so the record is not this build''s'; Arguments = @{ Workload = @(10); RecordVmName = 'vm1-baseline' }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'the guest''s own record cannot be read'; Arguments = @{ StartOs = @(7); UnreadableRecord = $true }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'the guest''s own record predates this build'; Arguments = @{ StartOs = @('norecord'); SeedRecord = 'own-stale' }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'the only record is an earlier cycle''s at the log root'; Arguments = @{ StartOs = @('early'); SeedRecord = 'root-stale' }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'the stage that failed runs no sequence'; Arguments = @{ NewVmFailsOn = 1; SeedRecord = 'own-fresh' }; Control = 'continue'; Teardowns = 1 }
+        @{ Case = 'another failure of the cycle stands'; Arguments = @{ StartOs = @(7); PriorFailure = $true }; Control = 'continue'; Teardowns = 1 }
+    ) {
+        $o = Invoke-GuestRebuildScenario @Arguments
+        Assert-Equal -Expected '' -Actual $o.Thrown
+        Assert-Equal -Expected 1 -Actual $o.NewVm -Because 'no second build'
+        Assert-False $o.State.OverallPassed 'the failure stands'
+        Assert-Equal -Expected 'g1' -Actual $o.State.FailedGuest
+        Assert-Equal -Expected $Control -Actual $o.State.Control
+        Assert-Equal -Expected 1 -Actual @($o.Calls -eq 'status:g1=fail').Count -Because 'the guest is marked failed once'
+        Assert-Equal -Expected $Teardowns -Actual @($o.Calls -eq 'teardown:vm1:key=g1:skipStop=False').Count
+        Assert-Equal -Expected 0 -Actual $o.Degradations.Count -Because 'nothing claims a rebuild'
+        Assert-True $o.RingExists 'the failed guest keeps its console frames'
+        Assert-Equal -Expected 0 -Actual @($o.Calls -match 'forgotten').Count
+        Assert-Equal -Expected 0 -Actual @($o.Calls -like '*=skipped|*').Count -Because 'the failed stage keeps its failed status'
+        Assert-Equal -Expected 1 -Actual @($o.Calls -like 'outcome:g1=fail*').Count
+    }
+
+    It 'leaves the failure standing for a caller whose bag grants no rebuild: <Case>' -ForEach @(
+        @{ Case = 'no budget key'; Bag = @{ OverallPassed = $true; FailedGuest = $null; FailedStep = $null; FailureMessage = $null; Control = 'proceed' } }
+        @{ Case = 'the budget is spent'; Bag = @{ OverallPassed = $true; FailedGuest = $null; FailedStep = $null; FailureMessage = $null; Control = 'proceed'; RebuildsLeft = 0 } }
+    ) {
+        $o = Invoke-GuestRebuildScenario -StartOs 7 -DirectBag $Bag
+        Assert-Equal -Expected '' -Actual $o.Thrown
+        Assert-Equal -Expected 'continue' -Actual $o.State.Control -Because 'a caller that does not repeat the iteration is never asked to'
+        Assert-False $o.State.OverallPassed
+        Assert-Equal -Expected 'Start-GuestOS' -Actual $o.State.FailedStep
+        Assert-Equal -Expected 'guest_kernel_stalled' -Actual $o.Summaries[0].FailureClass
+        Assert-Equal -Expected 0 -Actual $o.Degradations.Count
+    }
+
+    It 'ends the cycle at the second build when shutdown was requested while the first was removed' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7 -ShutdownAtTeardown
+        Assert-Equal -Expected 1 -Actual $o.NewVm -Because 'the second run of the iteration stops at its entry'
+        Assert-False $o.State.OverallPassed
+        Assert-Equal -Expected 'shutdown' -Actual $o.State.FailedStep
+        Assert-Null $o.State.FailedGuest
+        Assert-Equal -Expected 'break' -Actual $o.State.Control
+        Assert-Equal -Expected 0 -Actual @($o.Calls -match '=fail').Count
+        Assert-Equal -Expected 1 -Actual $o.Degradations.Count -Because 'the event is sent when the first build is removed, before the second is attempted'
+        Assert-Equal -Expected 0 -Actual @($o.Calls -like 'outcome:*').Count -Because 'a guest that neither passed nor failed registers no quarantine outcome'
+    }
+
+    It 'asks for no rebuild when the teardown faults' {
+        $o = Invoke-GuestRebuildScenario -StartOs 7 -TeardownThrows
+        Assert-Equal -Expected 'the driver could not answer' -Actual $o.Thrown -Because 'the fault leaves the dispatch'
+        Assert-Equal -Expected 1 -Actual $o.NewVm -Because 'no build over a VM whose removal faulted'
+        Assert-Equal -Expected 0 -Actual $o.Degradations.Count
+        Assert-Equal -Expected 0 -Actual @($o.Calls -match 'forgotten').Count
+        Assert-Equal -Expected 0 -Actual @($o.Calls -like '*=skipped|*').Count
+        # Nothing about the wedged build is forgotten until its VM is gone.
+        Assert-Equal -Expected 'guest_kernel_stalled' -Actual $o.RootRecord.failureClass -Because 'the wedge''s record stays at the log root'
+        Assert-Equal -Expected 'vm:vm1=guest_kernel_stalled' -Actual ($o.IndexRows -join ',') -Because 'and its row stays in the failure index'
+        Assert-True $o.RingExists 'and its console frames stay'
+    }
+}
+
+Describe 'Guest rebuild dispatch shape (the loop repeats the iteration and nothing else)' {
+    BeforeAll {
+        $script:GuestForeach = Get-GuestDispatchForeach
+        $script:RebuildLoops = @($script:GuestForeach.FindAll({ param($n) $n -is [System.Management.Automation.Language.DoWhileStatementAst] }, $true))
+    }
+
+    It 'repeats the iteration while it asks for a rebuild' {
+        Assert-Equal -Expected 1 -Actual $script:RebuildLoops.Count -Because 'one loop inside the guest foreach'
+        $loop = $script:RebuildLoops[0]
+        Assert-Equal -Expected "`$guestIterState.Control -eq 'rebuild'" -Actual $loop.Condition.Extent.Text
+        Assert-Equal -Expected 1 -Actual $loop.Body.Statements.Count -Because 'the loop holds the iteration''s try/finally and nothing else'
+        Assert-True ($loop.Body.Statements[0] -is [System.Management.Automation.Language.TryStatementAst]) 'the carry-back runs after every run of the iteration'
+        Assert-Equal -Expected 1 -Actual (Get-YurunaTestCommandCallCount -Ast $loop -Name 'Invoke-GuestProvisionIteration')
+        $escapes = @($loop.FindAll({ param($n) $n -is [System.Management.Automation.Language.BreakStatementAst] -or $n -is [System.Management.Automation.Language.ContinueStatementAst] }, $true))
+        Assert-Equal -Expected 0 -Actual $escapes.Count -Because 'the loop ends on the control value alone'
+    }
+
+    It 'keeps the quarantine gate, the quarantine fold and the iteration bag outside the loop' {
+        # One gate decision and one folded outcome per guest per cycle: a gate
+        # inside the loop would spend the skip budget twice, a fold inside it
+        # would count the replaced build, and a bag created inside it would
+        # grant a rebuild at every run.
+        Assert-Equal -Expected 1 -Actual $script:RebuildLoops.Count
+        $loop = $script:RebuildLoops[0]
+        foreach ($name in 'Invoke-GuestQuarantineGate', 'Register-GuestQuarantineOutcome') {
+            Assert-Equal -Expected 0 -Actual (Get-YurunaTestCommandCallCount -Ast $loop -Name $name) -Because "$name runs once per guest"
+            Assert-True ((Get-YurunaTestCommandCallCount -Ast $script:GuestForeach -Name $name) -ge 1) "$name is still in the guest foreach"
+        }
+        $bags = @($script:GuestForeach.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$guestIterState' }, $true))
+        Assert-Equal -Expected 1 -Actual $bags.Count
+        Assert-True ($bags[0].Extent.EndOffset -lt $loop.Extent.StartOffset) 'the bag is created before the loop'
+        Assert-Match 'RebuildsLeft\s*=\s*1\b' $bags[0].Right.Extent.Text 'the dispatcher grants one rebuild per guest'
+    }
+
+    It 'defers the failure before any status write and asks for the rebuild only after the teardown returned' {
+        $failure = (Get-YurunaTestFunctionAst -Path (Join-Path $here 'Test.RunnerInnerLoop.psm1') -Name 'Complete-GuestStepFailure').Extent.Text
+        $decided = $failure.IndexOf('$rebuild =')
+        Assert-True ($decided -ge 0 -and $decided -lt $failure.IndexOf('Set-StepStatus')) 'the decision precedes the first status write'
+        $asked = $failure.IndexOf("`$IterState.Control = 'rebuild'")
+        Assert-True ($asked -gt $failure.IndexOf('Remove-GuestVMQuietly')) 'a teardown that throws asks for no rebuild'
+        $spent = $failure.IndexOf('$IterState.RebuildsLeft = 0')
+        Assert-True ($spent -ge 0 -and $spent -lt $asked) 'the rebuild is spent before it is asked for'
     }
 }
 

@@ -1254,7 +1254,8 @@ network it was derived for -- so each driver resolves the two together:
 - **macos.utm**: the host address mirrors the NetworkMode decision made
   in the same script: a wired (Ethernet) default route makes the cache
   VM bridged (LAN IP), reaching the host at its LAN address
-  (`Get-BestHostIp`); a Wi-Fi default route makes it UTM Shared NAT,
+  (`Get-BestHostIp`); on a standalone start with no mode set, a Wi-Fi
+  default route makes it UTM Shared NAT,
   reaching the host at the VZ gateway
   (`Get-GuestReachableHostIp` = `192.168.64.1`).
 - **windows.hyper-v**: `Get-GuestReachableHostIp -SwitchName` derives
@@ -1301,16 +1302,13 @@ guest for the address the config service hands it at runtime.
 
 On **macos.utm** the mode is resolved once per build by
 `Resolve-UtmNetworkMode` and rendered into the bundle's
-`config.plist` (`__NETWORK_MODE__`), so the plist and the baked
-addresses cannot disagree. A plist hardcoding `Bridged` while its
-`New-VM.ps1` branches on `Test-MacUplinkNotBridgeable` yields, on a
-Wi-Fi host, a VM bridged onto an uplink that vmnet cannot bridge (no
-DHCP lease, ever) with the VZ gateway baked in as the host address. Stash
-and pool-control are therefore Shared on Wi-Fi, with `Add-PortMap`
-publishing them to the LAN through the host -- as is the download-agent
-service. No choice of port is arbitrary: stash takes `:2222` because the
-Mac's own sshd owns `:22`; pool-control takes `:8081` because the
-caching-proxy-service already forwards `:80` for its CA-cert endpoint --
+`config.plist` (`__NETWORK_MODE__`). That same mode selects the host address
+baked into the guest. `Start-Syzygy.ps1` defaults to Bridged mode so each
+service VM can obtain a LAN DHCP address. Standalone service starts select
+Shared NAT automatically on Wi-Fi when no mode is set. In Shared mode,
+`Add-PortMap` publishes service endpoints through the host. Stash takes
+`:2222` because the Mac's own sshd owns `:22`; pool-control takes `:8081`
+because the caching-proxy-service already forwards `:80` for its CA-cert endpoint --
 reusing it would publish the cache at the URL the
 pool-control bring-up prints; and the download-agent service takes
 `:8082`, the next free port clear of all three. The allocation is
@@ -2992,6 +2990,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

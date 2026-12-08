@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4238bc78-c11a-402a-968a-b632c68efcf0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,21 +31,30 @@ Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScript
 function Get-PortListenerPid {
     <#
     .SYNOPSIS
-        PID(s) holding $Port. Returns @() when no holder is detected
-        OR the OS does not expose ownership (netsh / lsof missing or
-        access-restricted).
+        PID(s) holding $Port. Returns @() when no holder is detected,
+        when the OS does not expose ownership (netsh / lsof missing or
+        access-restricted), or when a netsh listing names the port without
+        the request-queue line that scopes its process IDs.
     .PARAMETER Diagnostic
         Caller passes [ref]$diag to collect a human-readable description
         of what was attempted when no PID is resolved, so the "unavailable
         or empty" warning at the call site can point the operator at the
         real cause (missing lsof, an access-restricted owner, a non-LISTEN
         holder, etc.).
+    .PARAMETER QueueLabelUnreadable
+        Caller passes [ref]$flag, set to $true when the netsh listing names
+        the port but prints its request queue under a label this module
+        cannot read (Windows in another display language), so no PID is tied
+        to the port at any privilege. Left as passed otherwise, and always on
+        macOS and Linux, where lsof prints no such label. Callers branch on
+        this flag, never on the rendered Diagnostic.
     #>
     [CmdletBinding()]
     [OutputType([int[]], [object[]])]
     param(
         [Parameter(Mandatory)][int]$Port,
-        [ref]$Diagnostic
+        [ref]$Diagnostic,
+        [ref]$QueueLabelUnreadable
     )
 
     if ($PSVersionTable.Platform -eq 'Unix') {
@@ -97,24 +106,75 @@ function Get-PortListenerPid {
         return @()
     }
 
+    $parsed = ConvertFrom-HttpServiceState -Listing $raw -Port $Port
+    if ($Diagnostic -and $parsed.Diagnostic) { $Diagnostic.Value = $parsed.Diagnostic }
+    if ($QueueLabelUnreadable -and $parsed.QueueLabelUnreadable) { $QueueLabelUnreadable.Value = $true }
+    return @($parsed.Pids)
+}
+
+function ConvertFrom-HttpServiceState {
+    <#
+    .SYNOPSIS
+        The PIDs of the HTTP.sys request queues that register $Port, read from
+        the lines 'netsh http show servicestate' prints:
+        @{ Pids; Diagnostic; QueueLabelUnreadable }.
+    .DESCRIPTION
+        Each 'Request queue name:' line opens a queue, and a queue's process
+        IDs count only when one of its URLs is on the port. netsh prints that
+        label in the display language of Windows. Without it every queue's
+        IDs would be read as holders of this port, and the elevated takeover
+        stops every holder it is given, so a listing that names the port but
+        has no such line yields no PID, a Diagnostic that says so, and
+        QueueLabelUnreadable set to $true. The Diagnostic is rendered in the
+        operator language, so callers tell this case apart by the flag.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Listing,
+        [Parameter(Mandatory)][int]$Port
+    )
     $pids           = [System.Collections.Generic.HashSet[int]]::new()
     $blockPids      = [System.Collections.Generic.List[int]]::new()
     $blockPortMatch = $false
-    foreach ($line in $raw) {
+    $queueSeen      = $false
+    $portSeen       = $false
+    foreach ($line in $Listing) {
         if ($line -match '^\s*Request queue name:') {
+            $queueSeen = $true
             if ($blockPortMatch) { foreach ($p in $blockPids) { [void]$pids.Add($p) } }
             $blockPids.Clear(); $blockPortMatch = $false
         } elseif ($line -match '^\s*ID:\s*(\d+)\b') {
             [void]$blockPids.Add([int]$Matches[1])
         } elseif ($line -match "^\s*HTTPS?://[^\s]*:${Port}(?:[:/]|$)") {
             $blockPortMatch = $true
+            $portSeen = $true
         }
     }
-    if ($blockPortMatch) { foreach ($p in $blockPids) { [void]$pids.Add($p) } }
-    if ($pids.Count -eq 0 -and $Diagnostic) {
-        $Diagnostic.Value = "netsh http show servicestate: no url-group block registered :$Port"
+    if ($portSeen -and -not $queueSeen) {
+        return @{ Pids = @(); Diagnostic = (Format-YurunaOperatorMessage -Key 'runner.port_netsh_queue_unrecognized' -Arguments @{ command = 'netsh http show servicestate'; port = "$Port" }); QueueLabelUnreadable = $true }
     }
-    return @($pids)
+    if ($blockPortMatch) { foreach ($p in $blockPids) { [void]$pids.Add($p) } }
+    $diagnostic = if ($pids.Count -eq 0) { "netsh http show servicestate: no url-group block registered :$Port" } else { '' }
+    return @{ Pids = @($pids); Diagnostic = $diagnostic; QueueLabelUnreadable = $false }
+}
+
+# Internal: the owning PIDs of the listening sockets on $Port, from the TCP
+# table, the System process included. The cmdlet exists only on Windows, where
+# netsh lists HTTP.sys request queues alone; macOS and Linux answer through
+# lsof. A table that cannot be read yields nothing.
+function Get-PortSocketOwnerPid {
+    [CmdletBinding()]
+    [OutputType([int[]], [object[]])]
+    param([Parameter(Mandatory)][int]$Port)
+    if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) { return @() }
+    try {
+        return @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+            ForEach-Object { [int]$_.OwningProcess } | Select-Object -Unique)
+    } catch {
+        Write-Verbose "Get-PortSocketOwnerPid($Port): $($_.Exception.Message)"
+        return @()
+    }
 }
 
 function Test-PortListenerFree {
@@ -488,12 +548,15 @@ function Invoke-PortTakeover {
     .DESCRIPTION
         The reclaim inside Resolve-PortOrphan handles exactly one shape: a
         detached pwsh THIS user owns. Everything else it can only describe --
-        the stale non-pwsh listener left by some other tool, and the server an
-        earlier `sudo` run of this same harness left as ROOT, invisible to this
-        user's lsof and immune to this user's Stop-Process. Describing those
-        hands the operator a chore the harness has everything it needs to
-        finish: it knows the port, it can find the holder as root, and the
-        bring-up that calls it is already asking for sudo. So it finishes it.
+        the stale non-pwsh listener left by some other tool (one that netsh or
+        lsof names; a Windows program named only by the TCP table is not
+        handed here, and Resolve-PortOrphan reports it instead), and the
+        server an earlier `sudo` run of this same harness left as ROOT,
+        invisible to this user's lsof and immune to this user's Stop-Process.
+        Describing those hands the operator a chore the harness has
+        everything it needs to finish: it knows the port, it can find the
+        holder as root, and the bring-up that calls it is already asking for
+        sudo. So it finishes it.
 
         TWO PHASES, cheapest first.
           1. Ordinary privileges: Stop-Process every visible holder. This alone
@@ -648,9 +711,13 @@ function Resolve-PortOrphan {
         'Free'      : the port is bindable now (nothing held it, or a transient
                       HTTP.sys reservation cleared within budget).
         'Recovered' : an orphan pwsh THIS user owns was stopped; port now free.
-        'Conflict'  : the port is held by something this user could not take
-                      over -- including, when -Elevate was passed, after the
-                      elevated attempt. The cycle must refuse to start.
+        'Conflict'  : the port is held by something this user could not, or
+                      will not, take over -- including, when -Elevate was
+                      passed, after the elevated attempt. Two holders are
+                      reported without that attempt: a program the Windows
+                      TCP table names, and a port whose netsh listing prints
+                      its request queue under a label this module cannot
+                      read. The cycle must refuse to start.
         'PrivilegeRequired' : WINDOWS ONLY -- the port is EMPTY, but this process may not reserve
                       the wildcard prefix (elevation, or a standing urlacl). The
                       cycle must still refuse -- the status service binds the same
@@ -665,6 +732,13 @@ function Resolve-PortOrphan {
         run of this same harness -- an obstacle the harness put there itself,
         and one the operator gains nothing by clearing by hand. Off by default,
         so a caller that only wants a classification never signals anything.
+        Even under -Elevate, two holders are refused without that attempt: a
+        program the Windows TCP table names as listening with a socket of its
+        own (netsh lists only HTTP.sys request queues), which the Conflict
+        banner names and leaves to the operator; and a port whose netsh
+        listing prints its request queue under a label this module cannot
+        read (Windows in another display language), which ties no PID to the
+        port for a takeover to stop.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
@@ -683,9 +757,10 @@ function Resolve-PortOrphan {
         return @{ Status = 'Free'; Port = $Port; Pids = @(); Owner = ''; Service = $null; Message = '' }
     }
 
-    $diag       = ''
-    $holderPids = @(Get-PortListenerPid -Port $Port -Diagnostic ([ref]$diag))
-    $service    = Get-PortHolderServiceInfo -Port $Port
+    $diag            = ''
+    $labelUnreadable = $false
+    $holderPids      = @(Get-PortListenerPid -Port $Port -Diagnostic ([ref]$diag) -QueueLabelUnreadable ([ref]$labelUnreadable))
+    $service         = Get-PortHolderServiceInfo -Port $Port
 
     # "Who owns it" clause, reused by every conflict message.
     $svcClause = ''
@@ -712,13 +787,43 @@ function Resolve-PortOrphan {
             return @{ Status = 'PrivilegeRequired'; Port = $Port; Pids = @(); Owner = ''; Service = $service; Message = ($lines -join [Environment]::NewLine) }
         }
 
+        # netsh lists only HTTP.sys request queues, so a program that listens
+        # with a socket of its own (a development server, a container port
+        # forward) holds the port without a PID there at any privilege. The
+        # TCP table names it; PID 4, the System process, owns the socket of
+        # every HTTP.sys listener and names no program. The program is named
+        # only in the banner: the takeover below stops every holder it is
+        # given, and a program this harness did not start is the operator's
+        # to stop.
+        $socketLines = @(foreach ($socketPid in @(Get-PortSocketOwnerPid -Port $Port | Where-Object { $_ -ne 4 })) {
+                $socketProc = Get-Process -Id $socketPid -ErrorAction SilentlyContinue
+                if (-not $socketProc) { continue }   # exited since the TCP table was read
+                $socketOwner = Get-ProcessOwnerName -Id $socketPid
+                if ($socketOwner) { Format-YurunaOperatorMessage -Key 'remediation.port_holder_owned' -Arguments @{ port = $Port; pid = $socketPid; process = $socketProc.ProcessName; owner = $socketOwner } }
+                else { Format-YurunaOperatorMessage -Key 'remediation.port_holder' -Arguments @{ port = $Port; pid = $socketPid; process = $socketProc.ProcessName } }
+            })
+        if ($socketLines.Count) {
+            $lines = @(
+                $socketLines
+                $(if ($svcClause) { "  $svcClause" } else { (Format-YurunaOperatorMessage -Key 'remediation.operator_88121b1e52c84006') })
+                (Format-YurunaOperatorMessage -Key 'remediation.operator_efc4491d25c27bc3').Replace("`n", [Environment]::NewLine)
+            )
+            return @{ Status = 'Conflict'; Port = $Port; Pids = @(); Owner = ''; Service = $service; Message = ($lines -join [Environment]::NewLine) }
+        }
+
         # The port is provably held (bind failed) but no PID is visible. On
         # macOS and Linux lsof without elevation cannot see sockets owned by
         # OTHER users, and on Windows HTTP.sys hides a foreign url-group -- so
         # this is the signature of a listener owned by a DIFFERENT USER, and in
         # practice most often by root, from an earlier sudo run of this harness.
         # That one is ours to clear, so take it over rather than describing it.
-        $takeover = Invoke-PortTakeover -Port $Port -Enabled:$Elevate -Confirm:$false
+        # The exception is a netsh listing that names the port under a request
+        # queue label this module cannot read: no PID is visible there at any
+        # privilege, a takeover would read the same listing and stop nothing,
+        # and Windows has no elevated phase. So none is tried, and the banner
+        # names that cause instead of another user or a missing elevation.
+        $takeover = if ($labelUnreadable) { @{ Attempted = $false; Freed = $false; Stopped = @(); Detail = '' } }
+                    else { Invoke-PortTakeover -Port $Port -Enabled:$Elevate -Confirm:$false }
         if ($takeover.Freed) {
             if ($PidFile) { Remove-Item $PidFile -Force -ErrorAction SilentlyContinue }
             return @{ Status = 'Recovered'; Port = $Port; Pids = $takeover.Stopped; Owner = ''; Service = $null; Message = '' }
@@ -727,10 +832,11 @@ function Resolve-PortOrphan {
         # cannot host a status service here, and proceeding would run the cycle
         # blind (no dashboard, no breakpoint controls).
         $ownerLine = if ($svcClause) { "  $svcClause" }
-                     else { (Format-YurunaOperatorMessage -Key 'remediation.operator_17b1fce158581db3') }
+                     elseif (-not $labelUnreadable) { (Format-YurunaOperatorMessage -Key 'remediation.operator_17b1fce158581db3') }
         $lines = @(
             (Format-YurunaOperatorMessage -Key 'remediation.operator_e12111b50564c2b8' -Arguments @{ port = "$Port" })
             $ownerLine
+            $(if ($labelUnreadable) { '  ' + (Format-YurunaOperatorMessage -Key 'runner.port_netsh_label_unreadable' -Arguments @{ command = 'netsh http show servicestate' }) })
             (Format-YurunaOperatorMessage -Key 'remediation.operator_7fb881306771c597').Replace("`n", [Environment]::NewLine)
             $(if ($takeover.Attempted) { (Format-YurunaOperatorMessage -Key 'remediation.operator_d2a8de7e95317e4a' -Arguments @{ detail = "$($takeover.Detail)" }) })
             $(if (-not $IsWindows) {
@@ -738,7 +844,7 @@ function Resolve-PortOrphan {
                 [Environment]::NewLine +
                 (Format-YurunaOperatorMessage -Key 'remediation.port_inspect_command' -Arguments @{ command = "sudo lsof -nP -iTCP:$Port -sTCP:LISTEN" }) +
                 [Environment]::NewLine +
-                (Format-YurunaOperatorMessage -Key 'remediation.port_stop_command' -Arguments @{ command = 'sudo pwsh test/service/Stop-StatusService.ps1' })
+                (Format-YurunaOperatorMessage -Key 'remediation.port_stop_command' -Arguments @{ command = "sudo $([Environment]::ProcessPath) test/service/Stop-StatusService.ps1" })
             })
             (Format-YurunaOperatorMessage -Key 'remediation.operator_424dd8ef292c44da').Replace("`n", [Environment]::NewLine)
             (Format-YurunaOperatorMessage -Key 'remediation.port_diagnostic' -Arguments @{ detail = $diag })
@@ -787,10 +893,10 @@ function Resolve-PortOrphan {
     # Every visible holder is a reclaimable orphan pwsh THIS user owns -> stop them.
     foreach ($r in $reclaimable) {
         if (-not $PSCmdlet.ShouldProcess("PID $($r.HolderPid)", (Format-YurunaOperatorMessage -Key 'remediation.operator_331d83be3f8e49ab'))) { continue }
-        # Write-Information, not Write-Output: this function has a singular
-        # hashtable return contract, so a status line on the output stream would
-        # be captured alongside the result (Write-Output pipeline pollution).
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_dc6eed0a67b49afe' -Arguments @{ port = "$Port"; holderPid = "$($r.HolderPid)"; startTime = "$($r.Proc.StartTime)" }) -InformationAction Continue
+        # Verbose: stopping an orphan of this user's own is housekeeping, not an
+        # outcome. Never Write-Output, which this function's single hashtable
+        # result would collect alongside it.
+        Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_dc6eed0a67b49afe' -Arguments @{ port = "$Port"; holderPid = "$($r.HolderPid)"; startTime = "$($r.Proc.StartTime)" })
         Stop-Process -Id $r.HolderPid -Force -ErrorAction SilentlyContinue
     }
 
@@ -804,7 +910,8 @@ function Resolve-PortOrphan {
     # Stopped what we could but the port is still held -- the holder was not ours
     # to reclaim (e.g. another user's pwsh that Stop-Process could not touch), or
     # a second holder was hidden behind the one that just exited. One elevated
-    # attempt before refusing, same as the branches above.
+    # attempt before refusing, same as the foreign-holder and hidden-owner
+    # branches above.
     $takeover = Invoke-PortTakeover -Port $Port -KnownPid $holderPids -Enabled:$Elevate -Confirm:$false
     if ($takeover.Freed) {
         if ($PidFile) { Remove-Item $PidFile -Force -ErrorAction SilentlyContinue }
@@ -820,4 +927,189 @@ function Resolve-PortOrphan {
     return @{ Status = 'Conflict'; Port = $Port; Pids = $holderPids; Owner = ''; Service = $service; Message = ($stillLines -join [Environment]::NewLine) }
 }
 
-Export-ModuleMember -Function Get-PortListenerPid, Test-PortListenerFree, Test-PortPrivilegeBlocked, Get-ProcessOwnerName, Get-PortHolderServiceInfo, Invoke-PortTakeover, Resolve-PortOrphan
+# The launcher's -File and -Serve must be separate arguments. A flattened
+# process title cannot tell a path with spaces from several arguments.
+function Get-YurunaConfigServeScriptPath {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][int]$ProcessId)
+
+    try {
+        if ($IsLinux) {
+            $arguments = [IO.File]::ReadAllText("/proc/$ProcessId/cmdline").Split([char]0)
+        } else {
+            if (-not ('Yuruna.ConfigServiceProcessArguments' -as [type])) {
+                Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Yuruna {
+    public static class ConfigServiceProcessArguments {
+        [DllImport("libSystem.B.dylib")]
+        private static extern int sysctl(int[] name, uint nameLength, [Out] byte[] buffer,
+            ref UIntPtr bufferLength, IntPtr newValue, UIntPtr newLength);
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern IntPtr CommandLineToArgvW(string commandLine, out int count);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr LocalFree(IntPtr memory);
+
+        public static string[] FromMacProcess(int processId) {
+            int[] name = { 1, 49, processId }; // CTL_KERN, KERN_PROCARGS2, PID
+            UIntPtr length = UIntPtr.Zero;
+            if (sysctl(name, 3, null, ref length, IntPtr.Zero, UIntPtr.Zero) != 0 || length.ToUInt64() <= sizeof(int)) {
+                return Array.Empty<string>();
+            }
+            byte[] buffer = new byte[checked((int)length.ToUInt64())];
+            if (sysctl(name, 3, buffer, ref length, IntPtr.Zero, UIntPtr.Zero) != 0) {
+                return Array.Empty<string>();
+            }
+
+            // argc precedes the executable's path, NUL padding, then argv.
+            // Reading exactly argc strings keeps environment values out of argv.
+            int size = checked((int)length.ToUInt64());
+            if (size <= sizeof(int)) return Array.Empty<string>();
+            int count = BitConverter.ToInt32(buffer, 0);
+            int offset = Array.IndexOf(buffer, (byte)0, sizeof(int), size - sizeof(int));
+            if (offset < 0 || count <= 0 || count > size - offset) return Array.Empty<string>();
+            while (offset < size && buffer[offset] == 0) offset++;
+            string[] arguments = new string[count];
+            for (int index = 0; index < count; index++) {
+                int end = Array.IndexOf(buffer, (byte)0, offset, size - offset);
+                if (end < 0) return Array.Empty<string>();
+                arguments[index] = Encoding.UTF8.GetString(buffer, offset, end - offset);
+                offset = end + 1;
+            }
+            return arguments;
+        }
+
+        public static string[] FromWindowsCommandLine(string commandLine) {
+            if (String.IsNullOrEmpty(commandLine)) return Array.Empty<string>();
+            IntPtr argv = CommandLineToArgvW(commandLine, out int count);
+            if (argv == IntPtr.Zero) return Array.Empty<string>();
+            try {
+                string[] arguments = new string[count];
+                for (int index = 0; index < count; index++) {
+                    arguments[index] = Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, index * IntPtr.Size));
+                }
+                return arguments;
+            } finally {
+                LocalFree(argv);
+            }
+        }
+    }
+}
+'@ -ErrorAction Stop
+            }
+            $arguments = if ($IsMacOS) {
+                [Yuruna.ConfigServiceProcessArguments]::FromMacProcess($ProcessId)
+            } elseif ($IsWindows) {
+                $line = [string](Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId" -ErrorAction Stop).CommandLine
+                [Yuruna.ConfigServiceProcessArguments]::FromWindowsCommandLine($line)
+            }
+        }
+        $index = 1
+        while ($index -lt $arguments.Count) {
+            if ($arguments[$index] -in '-NoProfile', '-NonInteractive') { $index++; continue }
+            if ($IsWindows -and $arguments[$index] -eq '-WindowStyle' -and $index + 1 -lt $arguments.Count -and $arguments[$index + 1] -eq 'Hidden') {
+                $index += 2
+                continue
+            }
+            break
+        }
+        if ($index + 2 -lt $arguments.Count -and $arguments[$index] -eq '-File' -and $arguments[$index + 2] -eq '-Serve') {
+            $path = $arguments[$index + 1]
+            if ([IO.Path]::IsPathFullyQualified($path) -and [IO.Path]::GetFileName($path) -eq 'Start-ConfigService.ps1') { return $path }
+        }
+    } catch {
+        Write-Verbose "Could not verify the config service invocation of PID $ProcessId."
+    }
+    return ''
+}
+
+function Resolve-YurunaConfigPortHolder {
+    <#
+    .SYNOPSIS
+        Free $Port of a config service this user left running, and name any
+        other holder: @{ Status = Free | Recovered | Conflict; Pids; Detail }.
+    .DESCRIPTION
+        A config service keeps serving after its PID file is gone, for example
+        when the runtime tree it started from was removed or replaced. It then
+        holds the port with a certificate authority no newly seeded guest
+        trusts, and a new listener cannot bind it. A holder is stopped only
+        when it is provably such a service: a pwsh process this user owns,
+        whose command line runs Start-ConfigService.ps1 -Serve from ScriptPath,
+        and that is neither this process nor one of its ancestors. A config
+        service of another checkout or worktree serves that tree's guests, so
+        it is a Conflict too, as is any other holder or a held port whose
+        holder cannot be identified, and then nothing is stopped. A Recovered
+        result names what was stopped in Detail. It never elevates.
+    .PARAMETER ScriptPath
+        The Start-ConfigService.ps1 whose orphans may be stopped: the caller's
+        own.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][ValidateRange(1, 65535)][int]$Port,
+        [Parameter(Mandatory)][string]$ScriptPath
+    )
+    $accepting = {
+        $client = [System.Net.Sockets.TcpClient]::new()
+        try { return [bool]($client.ConnectAsync('127.0.0.1', $Port).Wait(1000) -and $client.Connected) }
+        catch { return $false }
+        finally { $client.Dispose() }
+    }
+    if (-not (& $accepting)) { return @{ Status = 'Free'; Pids = @(); Detail = '' } }
+    $holderPids = @()
+    if ($PSVersionTable.Platform -eq 'Unix') {
+        $diag = ''
+        $holderPids = @(Get-PortListenerPid -Port $Port -Diagnostic ([ref]$diag))
+    } elseif (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+        # netsh lists only HTTP.sys queues, and this listener is a raw socket.
+        $holderPids = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+            ForEach-Object { [int]$_.OwningProcess } | Select-Object -Unique)
+    }
+    $protected = @(1, $PID) + @(Get-ProcessAncestorId -ProcessId $PID)
+    $pathComparison = if ($IsWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    $reclaimable = [System.Collections.Generic.List[object]]::new()
+    foreach ($holderPid in $holderPids) {
+        $proc = Get-Process -Id $holderPid -ErrorAction SilentlyContinue
+        if (-not $proc) { continue }
+        $owner = Get-ProcessOwnerName -Id $holderPid
+        $holderScript = if ($proc.ProcessName -match '^(pwsh|powershell)$' -and $protected -notcontains $holderPid -and
+            (Test-OwnedByCurrentUser -Owner $owner)) { Get-YurunaConfigServeScriptPath -ProcessId $holderPid }
+        if ($holderScript -and [string]::Equals($holderScript, $ScriptPath, $pathComparison)) { $reclaimable.Add($proc); continue }
+        # A process's other arguments may hold secrets. Report the verified
+        # script path for another config service and the program name otherwise.
+        $detail = if ($holderScript) { "PID $holderPid, the config service of another checkout or worktree: $holderScript" }
+                  else { "$(Get-PortHolderDescription -ProcessId $holderPid)" }
+        return @{ Status = 'Conflict'; Pids = $holderPids; Detail = $detail }
+    }
+    if ($reclaimable.Count -eq 0) {
+        if (-not (& $accepting)) { return @{ Status = 'Free'; Pids = @(); Detail = '' } }
+        $hidden = "no process holding port $Port is visible to this user"
+        if ($PSVersionTable.Platform -eq 'Unix' -and $diag) { $hidden += " ($($diag.Trim()))" }
+        return @{ Status = 'Conflict'; Pids = @(); Detail = $hidden }
+    }
+    foreach ($proc in $reclaimable) {
+        if (-not $PSCmdlet.ShouldProcess("PID $($proc.Id)", (Format-YurunaOperatorMessage -Key 'remediation.operator_331d83be3f8e49ab'))) {
+            return @{ Status = 'Conflict'; Pids = $holderPids; Detail = "PID $($proc.Id) was not stopped" }
+        }
+        Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_dc6eed0a67b49afe' -Arguments @{ port = "$Port"; holderPid = "$($proc.Id)"; startTime = "$($proc.StartTime)" })
+        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+    }
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if (-not @($reclaimable | Where-Object { Get-Process -Id $_.Id -ErrorAction SilentlyContinue }).Count -and -not (& $accepting)) {
+            return @{ Status = 'Recovered'; Pids = $holderPids; Detail = "PID $($holderPids -join ', ')" }
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    return @{ Status = 'Conflict'; Pids = $holderPids; Detail = "port $Port is still held after PID $($holderPids -join ', ') was stopped" }
+}
+
+Export-ModuleMember -Function Get-PortListenerPid, Test-PortListenerFree, Test-PortPrivilegeBlocked, Get-ProcessOwnerName, Get-PortHolderServiceInfo, Invoke-PortTakeover, Resolve-PortOrphan, `
+    Resolve-YurunaConfigPortHolder

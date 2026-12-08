@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d9d074-28e8-46bf-a0d7-68b45ee5ec8c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -222,12 +222,18 @@ Start-Sleep -Seconds 20
 '@
         [IO.File]::WriteAllText($runner, $child.Replace('__MODULE__', $modulePath).Replace('__PRIVATE__', $privatePath))
         $null = Invoke-YurunaInstallerState -Action Capture -RepoRoot $f.Repo -RuntimeDir $f.Runtime -PrivateRoot $f.Private -SnapshotPath $f.Snapshot
-        # This fixture starts a harmless console worker, so no GUI capability
-        # is required even on a macOS test worker reached over SSH.
-        # Windows must keep its own identity rules so the parent reads the
-        # same case-normalized runtime key that the child writes.
-        if ($IsMacOS) { Mock Get-YurunaIdentityPlatform { 'Linux' } -ModuleName Test.SingleInstance }
+        # Stub only the GUI session probe. The verifier and stand-in runner
+        # need the same platform rules for the runtime record key.
+        $sessionEnvironment = Save-YurunaTestEnvironment -Name 'SSH_CONNECTION', 'SSH_TTY'
         try {
+            if ($IsMacOS) {
+                $env:SSH_CONNECTION = $null
+                $env:SSH_TTY = $null
+                Import-Module (Join-Path $PSScriptRoot 'Test.HostCondition.Mac.psm1') -DisableNameChecking
+                Mock Invoke-MacBoundedTool -ModuleName Test.HostCondition.Mac -ParameterFilter {
+                    $Tool -eq 'launchctl' -and $Arguments -contains 'managername'
+                } { @{ Started = $true; TimedOut = $false; ExitCode = 0; Text = 'Aqua' } }
+            }
             $started = Start-YurunaCapturedRunner -RepoRoot $f.Repo -SnapshotPath $f.Snapshot -TimeoutSeconds 15 -Confirm:$false
             $started.Started | Should -BeTrue
             $started.Pid | Should -Not -Be $f.Record.runner.pid
@@ -243,6 +249,7 @@ Start-Sleep -Seconds 20
             $saved = Invoke-YurunaInstallerState -Action Read -RepoRoot $f.Repo -SnapshotPath $f.Snapshot
             $saved.launchRecord.cleanExit | Should -Be $Clean
         } finally {
+            Restore-YurunaTestEnvironment -Saved $sessionEnvironment
             $pidFile = Join-Path $f.Runtime 'runner.pid'
             if (Test-Path $pidFile) {
                 $fixturePid = [int][IO.File]::ReadAllText($pidFile)

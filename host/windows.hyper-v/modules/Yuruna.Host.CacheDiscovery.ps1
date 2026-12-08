@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4220bbab-79ca-404d-a1ce-4cb14b7a89c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1269,8 +1269,9 @@ function Test-CacheVmOnYurunaExternalSwitch {
     #>
     [CmdletBinding()]
     [OutputType([bool])]
-    param([string]$VMName = 'yuruna-caching-proxy-service')
+    param([string]$VMName)
 
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
     if (-not $IsWindows) { return $false }
     $vm = Get-VM -Name $VMName -ErrorAction SilentlyContinue
     if (-not $vm) { return $false }
@@ -1305,10 +1306,11 @@ function Get-WorkingCachingProxyServiceUrl {
     [CmdletBinding()]
     [OutputType([System.String])]
     param(
-        [string]$VMName = "yuruna-caching-proxy-service",
+        [string]$VMName,
         [int]$ProbeTimeoutMs = 500
     )
 
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
     $cacheVM = Get-VM -Name $VMName -ErrorAction SilentlyContinue
     if (-not $cacheVM -or $cacheVM.State -ne 'Running') { return $null }
 
@@ -1336,7 +1338,7 @@ function Resolve-CacheHostIp {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([string]$VMName = 'yuruna-caching-proxy-service')
+    param([string]$VMName)
     $httpPort = Get-CachingProxyServicePort -Scheme http
     if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) {
         $externIp = $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim()
@@ -1345,6 +1347,7 @@ function Resolve-CacheHostIp {
         }
         return $null
     }
+    if (-not $PSBoundParameters.ContainsKey('VMName')) { $VMName = Get-CachingProxyServiceVmName }
     $vm = Get-VM -Name $VMName -ErrorAction SilentlyContinue
     if (-not $vm -or $vm.State -ne 'Running') { return $null }
     foreach ($ip in (Get-CacheVmCandidateIp -VM $vm)) {

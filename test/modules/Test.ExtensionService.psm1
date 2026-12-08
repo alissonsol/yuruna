@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42eeeb9d-fb5a-4c19-9424-9b112f3e3721
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 
 
 # See https://yuruna.link/4213a0b3-0056
@@ -329,6 +330,29 @@ function Read-ExtensionServiceMarker {
         Write-Verbose "extension marker read '$path': $($_.Exception.Message)"
         return $null
     }
+}
+
+function Get-ExtensionServiceLocalVmName {
+    <#
+    .SYNOPSIS
+        Resolve the local VM name for an extension's address lookup.
+    .DESCRIPTION
+        Prefer an active Syzygy deployment recorded for the requested role.
+        The conventional extension name remains the fallback.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$Area)
+    $runtimeDir = $env:YURUNA_RUNTIME_DIR
+    if (-not $runtimeDir) { $runtimeDir = Join-Path $PSScriptRoot '../status/runtime' }
+    if ($Area -in @('caching-proxy-service', 'stash-service', 'pool-control-service', 'download-agent-service')) {
+        $marker = Read-ExtensionServiceMarker -Area $Area -RuntimeDir $runtimeDir
+        $name = [string]$marker.vmName
+        $stem = $Area -replace '-service$', ''
+        if ($marker.active -ne $false -and $marker.hostingMode -ne 'host-process' -and $name -clike "yuruna-$stem-*" -and
+            (Test-YurunaSyzygyServiceVmName -VMName $name)) { return $name }
+    }
+    return "yuruna-$Area"
 }
 
 <#
@@ -797,6 +821,6 @@ function Get-ExtensionServiceHostNameSeed {
 
 Export-ModuleMember -Function Get-ExtensionServiceManifest, Get-ExtensionServiceManifestAll, `
     Get-ExtensionServiceVmRoster, Get-ExtensionServiceMarkerPath, Write-ExtensionServiceMarker, `
-    Read-ExtensionServiceMarker, Get-ExtensionServiceMarkerBaseUrl, Remove-ExtensionServiceMarker, Stop-ExtensionServiceHostProcess, `
+    Read-ExtensionServiceMarker, Get-ExtensionServiceLocalVmName, Get-ExtensionServiceMarkerBaseUrl, Remove-ExtensionServiceMarker, Stop-ExtensionServiceHostProcess, `
     Get-ActiveExtensionService, Get-ExtensionServiceReadyTimeoutSeconds, `
     Get-ExtensionServiceDeploymentIdentity, Get-ExtensionServiceHostProcessState, Get-ExtensionServiceHostNameSeed

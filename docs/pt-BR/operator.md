@@ -69,24 +69,27 @@ um hospedeiro.
 ### A.1 Instalar o framework
 
 Cole o comando de uma linha do sistema operacional do hospedeiro
-([B.3](#b3-instalar-o-framework)).
+([B.3](#b3-instalar-o-framework)), a partir da sua própria conta de
+administrador. Esta execução prepara o hospedeiro para todas as contas,
+por isso leva a opção para todos os usuários
+([install/README.md](install/README.md#instalar-para-todos-os-usuários)).
 
 Windows (PowerShell, autoeleva-se):
 
 ```
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)" | iex
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
 ```
 
 macOS (Terminal):
 
 ```
-/bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh?nocache=$(date +%Y%m%d%H%M%S)")"
+/bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh?nocache=$(date +%Y%m%d%H%M%S)")" _ --all-users
 ```
 
 Ubuntu (Terminal):
 
 ```
-bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/ubuntu.kvm.sh?nocache=$(date +%Y%m%d%H%M%S)")
+bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/ubuntu.kvm.sh?nocache=$(date +%Y%m%d%H%M%S)") --all-users
 ```
 
 **Reinicie se o instalador disser RESTART REQUIRED.** O framework fica
@@ -109,9 +112,13 @@ instalador para antes de começar. Veja
 criada sem ele.
 
 **Conecte-se com a nova conta (padrão `yurunatest`) para tudo o que vem
-a seguir**, e repita o comando de uma linha de
-[A.1](#a1-instalar-o-framework) nessa sessão -- o clone é por usuário,
-e a segunda execução é rápida.
+a seguir**, e execute o comando de uma linha de
+[A.1](#a1-instalar-o-framework) nessa sessão **sem** a opção para todos
+os usuários: o clone é por usuário, e esta execução instala o que a conta
+precisa para si. Em um hospedeiro que a primeira execução preparou, ela é
+rápida e pede direitos de administrador apenas para o que pertence à conta
+(no Ubuntu, a participação nos grupos e a concessão da identidade DHCP da
+bridge; no macOS, as configurações do hospedeiro).
 
 > **Laboratório?** Mude agora para o
 > [Guia do operador de laboratório](../lab-operator.md) -- ele continua a
@@ -600,9 +607,11 @@ de `test/New-LocalTestUser.ps1`.
 
 Conecte-se como este usuário para tudo o que vem a seguir, para que a
 configuração, o cofre e o estado de runtime pertençam à conta de teste.
-O clone é por usuário -- por isso A.2 repete o comando de uma linha de
-instalação na sessão do usuário de teste; o trabalho pesado já foi
-feito, então essa execução apenas clona e semeia a configuração.
+O clone é por usuário -- por isso A.2 executa de novo o comando de uma
+linha de instalação, sem a opção para todos os usuários, na sessão do
+usuário de teste; a primeira execução do administrador já fez o trabalho
+pesado para todas as contas, então esta clona, semeia a configuração e
+pede direitos de administrador apenas para o que pertence a esta conta.
 
 <a id="42ad660e-001a"></a>
 
@@ -895,8 +904,9 @@ O relatório final dele distingue três coisas:
   prova que o `Enable-TestAutomation` os adicionou. O macOS não remove nada. No
   Windows, a regra do serviço de configuração não está nesta lista:
   `test/service/Start-ConfigService.ps1` abre a porta ao iniciar, então
-  remova a regra `Yuruna config service` por conta própria se não
-  quiser mais mantê-la.
+  remova as regras `Yuruna config service` por conta própria se não
+  quiser mais mantê-las; uma inicialização adiciona uma regra para a sua
+  porta ao lado de qualquer regra de mesmo nome que não admita essa porta.
 - **Apenas reportado.** A lista final `NOT reversed (deliberately)`
   nomeia o que ele não vai tocar, a maior parte com o comando para você
   mesmo executar: pacotes e módulos do PSGallery, o cofre de
@@ -935,7 +945,10 @@ senha vive sob sua própria chave de cofre:
 | `yuruna-download-agent-service` | `download-agent-service-admin` |
 
 (`yuruna-pool-control-service` aparece quando um laboratório compila
-essa VM -- [lab-operator.md](../lab-operator.md).) Uma única conta
+essa VM -- [lab-operator.md](../lab-operator.md).) O `Start-Syzygy.ps1`
+nomeia as mesmas VMs `yuruna-<role>-N`
+([test/lab/README.md](../../test/lab/README.md)) com os mesmos
+administradores. Uma única conta
 compartilhada significaria uma única entrada no cofre: compilar
 qualquer VM sobrescreveria a senha com que as outras foram
 provisionadas, e os logins de console delas parariam de funcionar
@@ -970,6 +983,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.11.23
+Última revisão: 2026.12.07
 
 Voltar para [Yuruna](../../README.md)

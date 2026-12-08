@@ -502,7 +502,12 @@ Campos:
 `keystroke-mechanism`), `primary` (mecanismo preferencial), `fallback`
 (alternativa adotada), `reason` e `severity` (`soft` por natureza). `vmName`
 aparece apenas quando a degradação diz respeito a um único convidado: uma degradação
-`dhcp-capture` identifica o convidado cuja evidência de DHCP está ausente. A emissão é
+`dhcp-capture` identifica o convidado cuja evidência de DHCP está ausente. Uma degradação
+`guest-kernel` cujo `fallback` é `guest-rebuild` identifica um convidado que foi removido
+depois que uma etapa do ciclo terminou em uma classe roteada para a reconstrução do
+convidado e que o ciclo então constrói de novo: o evento é enviado antes de essa
+construção começar. `reason` traz a classe, a etapa do ciclo, a sequência e o número da
+etapa da sequência, e o evento `step_failure` da construção removida a precede. A emissão é
 de melhor esforço (`Send-CycleEventSafely`) e nunca faz o ciclo falhar. Um consumidor do
 fluxo que conta apenas falhas deve ignorar esse tipo de evento.
 
@@ -1039,9 +1044,11 @@ onde é mais fácil definir esse limite incorretamente -- à distância, todas p
 falhou" --, portanto a razão de cada uma está registrada aqui.
 
 O roteamento que essas razões decidem -- se o executor pode repetir uma classe sem
-supervisão, se uma etapa que falhou com ela pode ser retomada no lugar e se ela é uma
-recusa de rede apenas de transporte -- é uma única tabela em `Test.FailureTaxonomy`, que a
-lista de permissões da remediação automática, a retomada a quente e as verificações de rede
+supervisão, se uma etapa que falhou com ela pode ser retomada no lugar, se ela é uma
+recusa de rede apenas de transporte e se um convidado cuja etapa de início ou de
+carga de trabalho falhou com ela é construído de novo uma vez no mesmo ciclo -- é uma
+única tabela em `Test.FailureTaxonomy`, que a lista de permissões da remediação
+automática, a retomada a quente, as verificações de rede e o laço de convidados
 leem. Uma classe que a tabela não nomeia não é roteada para lugar nenhum.
 
 - **`elevation_required`** -- o hospedeiro pediu uma senha de sudo sem operador
@@ -1168,12 +1175,33 @@ leem. Uma classe que a tabela não nomeia não é roteada para lugar nenhum.
   Separada de `wait_timeout`, como era registrada uma busca travada, e das
   classes de espera de tela, que nunca a repetiam sem operador: o kernel não
   consegue terminar a etapa e a mesma inicialização não se recupera, então o
-  reparo é a nova inicialização que a próxima tentativa inicia. Ela é repetida
-  sem operador com um orçamento de minutos do executor próprio
-  (`RetryMinutesPerDay` 180), para que um host cujos convidados travam
-  repetidamente não gaste o orçamento com que os tempos limite reais das etapas
-  são repetidos; esgotado o orçamento, a pausa de falha usual cumpre toda a sua
-  duração. Sem retomada a quente: retomar no lugar esperaria de novo pelo mesmo
+  reparo é uma nova inicialização. O executor a dá ao convidado dentro do ciclo:
+  quando `Start-GuestOS` ou `Start-GuestWorkload` termina com esta classe, a
+  evidência da construção é salva e sua VM é removida como em qualquer falha,
+  nenhuma falha é registrada, e o convidado é construído de novo e executa
+  todas as etapas a partir de `New-VM`. Isso acontece uma vez por convidado
+  por ciclo, somente enquanto nenhuma outra falha do ciclo estiver registrada,
+  nunca sob `stopOnFailure`, que mantém a VM como ela falhou, e somente com
+  base no registro que a própria construção gravou: um registro que envolve a
+  classe em `retry_exhausted`, ou um registrado sob uma VM que a sequência
+  renomeou, fica como está. Um ciclo cujo convidado reconstruído é aprovado é
+  uma aprovação: seu fluxo contém o `step_failure` da primeira construção e um
+  evento `degradation` (`dependency` `guest-kernel`, `primary` `first-build`,
+  `fallback` `guest-rebuild`), a pasta do convidado contém a evidência da
+  primeira construção, não resta nenhum `last_failure.json`, e a leitura de
+  endereço da construção removida não conta para `dhcp_identity_unbounded` nem
+  é relatada. Quando o convidado reconstruído também falha, o ciclo é
+  registrado sob essa falha, qualquer que seja a classe
+  (`provisioning_failure` quando a VM não pôde ser construída de novo); a
+  captura dessa falha substitui os arquivos de nome fixo da primeira construção
+  na pasta do convidado apenas onde os produz, e o documento de status mantém
+  os resultados da primeira construção para as etapas que o convidado
+  reconstruído não alcançou, com a etapa que travou mostrada como `skipped`. Um
+  ciclo que falha com esta classe é repetido sem operador com um orçamento de minutos
+  do executor próprio (`RetryMinutesPerDay` 180), para que um host cujos
+  convidados travam repetidamente não gaste o orçamento com que os tempos
+  limite reais das etapas são repetidos; esgotado o orçamento, a pausa de falha
+  usual cumpre toda a sua duração. Sem retomada a quente: retomar no lugar esperaria de novo pelo mesmo
   kernel travado. Um veredito apenas de tela, que não tem leituras de
   processador, e um relógio do convidado que saltou, sozinho, não são
   registrados aqui. Ela tem precedência sobre `console_flooded`, porque os
@@ -1575,6 +1603,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Voltar para [Yuruna](../../README.md)

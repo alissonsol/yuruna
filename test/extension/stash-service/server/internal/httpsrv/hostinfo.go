@@ -7,6 +7,8 @@ package httpsrv
 import (
 	"net/http"
 
+	"stash-service/internal/store"
+
 	"yuruna.com/test/extension/extension-sdk/hostinfo"
 )
 
@@ -28,5 +30,20 @@ func (s *Server) handleHostInfo(w http.ResponseWriter, _ *http.Request) {
 		"localHostId": s.localHostID,
 		"version":     s.version,
 		"serverIps":   hostinfo.IPLines(),
+		"hostName":    hostinfo.HostName(),
+	})
+}
+
+// handleShare reports whether this daemon's stash folder sits on the network
+// share. The daemon answers either way -- an unmounted share leaves a local
+// mountpoint directory, and uploads buffer -- and its SSH port takes only
+// uploads, so a lab start reads the share's state here once the service
+// answers. It reads the mount table only and writes nothing to the share.
+func (s *Server) handleShare(w http.ResponseWriter, _ *http.Request) {
+	folder := s.ssh.Store.Folder
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"folder":  folder,
+		"mounted": store.IsNetworkMount(folder),
 	})
 }

@@ -631,7 +631,7 @@ The learner keeps the newest redirect of each release URL in `/var/lib/yuruna/re
 
 ## Pool storage layout
 
-[Test.PoolStorage.psm1](../../test/modules/Test.PoolStorage.psm1) derives archive paths from `networkStorage.poolStorageLocalPath`. The seeded download-agent and pool-control guests mount the configurable pool share at `/mnt/yuruna-pool`; the conventional share is `yuruna.pool`, accessed by the `yuruna-pool` account. The root and its six areas fit in seven boxes; the dashed area appears only when a host subscribes to pool alerts or queues a disabled-recovery notice.
+[Test.PoolStorage.psm1](../../test/modules/Test.PoolStorage.psm1) derives archive paths from `networkStorage.poolStorageLocalPath`. The seeded download-agent and pool-control guests mount the configurable pool share at `/mnt/yuruna-pool`; the conventional share is `yuruna.pool`, accessed by the `yuruna-pool` account. A lab whose storage Start-Syzygy defined places its shares in a `LabFolder` under the storage parent, `syzygy/<host type>` unless the operator names another, as in `//nas/work/syzygy/macos/yuruna.pool`, so labs that share a NAS keep separate trees. The root and its six areas fit in seven boxes; the dashed area appears only when a host subscribes to pool alerts or queues a disabled-recovery notice.
 
 ```mermaid
 flowchart TB
@@ -781,7 +781,7 @@ For the Windows 11 family, the only family with a documented hand-download path,
 
 ## Pool control and configuration synchronization
 
-HTTP handlers in [handlers.go](../../test/extension/pool-control-service/server/internal/httpsrv/handlers.go) invoke public [pool administration scripts](../../test/pool/) through [configuration.go](../../test/extension/pool-control-service/server/internal/configuration/configuration.go). [Test.PoolSync.psm1](../../test/modules/Test.PoolSync.psm1) fetches `pool.configurationGitUrl` into a private runtime checkout and derives membership from `pools.yml`. [Set-LabToken.ps1](../../test/lab/Set-LabToken.ps1) seeds that URL as the cache VM's read-only `http://<proxy>/pool-configuration.git`; the seed never gives a runner a writable remote, an operator-set URL is kept as configured, and runner sync only fetches. The seeded [guest installer](../../guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh) uses the share's `pool-configuration.git` and `pool-control-service/`; another configuration URL can be configured.
+HTTP handlers in [handlers.go](../../test/extension/pool-control-service/server/internal/httpsrv/handlers.go) invoke public [pool administration scripts](../../test/pool/) through [configuration.go](../../test/extension/pool-control-service/server/internal/configuration/configuration.go). [Test.PoolSync.psm1](../../test/modules/Test.PoolSync.psm1) fetches `pool.configurationGitUrl` into a private runtime checkout and derives membership from `pools.yml`. [Set-LabToken.ps1](../../test/lab/Set-LabToken.ps1) seeds that URL as the cache VM's read-only `http://<proxy>/pool-configuration.git`; the seed never gives a runner a writable remote, an operator-set URL is kept as configured, and runner sync only fetches. The seeded [guest installer](../../guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh) uses the share's `pool-configuration.git` and `pool-control-service/`; another configuration URL can be configured. The seed also names the Syzygy's own pool, `syzygy-<host type>-N`, which pool-control reports as `defaultPoolId` on `/api/hostinfo`; [Start-Syzygy](../../test/lab/Start-Syzygy.ps1) and setup's lab mode create that pool with [New-Pool](../../test/pool/New-Pool.ps1) `-IfMissing` before pool-control starts.
 
 ```mermaid
 sequenceDiagram
@@ -810,6 +810,44 @@ sequenceDiagram
 ```
 
 [Control state](../../test/extension/pool-control-service/server/internal/state/state.go) persists audit and health data. Runner sync retains the last good checkout during transient fetch failure and upgrades schema version 2 and 3 documents to version 4 in memory; [Update-PoolConfigurationSchema.ps1](../../test/pool/Update-PoolConfigurationSchema.ps1) persists that upgrade. When the current key is absent, the pool-control guest still reads the legacy `YURUNA_POOL_INTENT_GIT_URL` line in `/etc/yuruna/pool.env` and `POOL_CONTROL_INTENT_GIT_URL` in its service environment file. Guest compatibility is read by administration validation and by the runner's planner from the project checkout, not by the sync. Effective configured state `run` admits ordinary dispatch, `paused` causes periodic configuration rechecks, and `drain` ends the runner at a dispatch boundary. Pool-control also exposes host-control, host-repair, and [host-update](#host-update) routes; [Lifecycle state](04-lifecycle-state.md) describes the independent runner gate.
+
+## Pool worker join
+
+A setup run in worker mode joins a host to an existing Syzygy lab from the lab's dashboard address. [Test.SyzygyDiscovery](../../test/modules/Test.SyzygyDiscovery.psm1) reads the lab and its service URLs from the [pool aggregator](../../test/extension/pool-aggregator-service/), identifies the host that built the caching proxy from the proxy's `/api/hostinfo`, or from a single live caching-proxy entry in the aggregator's registry when port 9310 is not reachable, and reads the rotating lab code from Grafana's Prometheus data source, because the aggregator's raw metrics endpoint is loopback-only. [Test.SyzygyWorker](../../test/modules/Test.SyzygyWorker.psm1) exchanges that code for the lab's internal authentication key, stores it in the host vault, and runs [Convert-ToPoolWorker](../../test/pool/Convert-ToPoolWorker.ps1) against the builder's status service. The converter syncs the lab configuration, retires the local service VMs and shares the operator consented to retire, hands the host's storage over to the lab, and verifies the result. The join then restarts the host status service unless `statusService.enabled` is false, reads a fresh lab code, and [Test.SyzygyMembership](../../test/modules/Test.SyzygyMembership.psm1) assigns the host through pool-control.
+
+```mermaid
+sequenceDiagram
+    participant setup-ps1 as setup.ps1
+    participant pool-aggregator-service as Pool aggregator
+    participant caching-proxy-service as Caching proxy
+    participant grafana as Grafana
+    participant convert-to-pool-worker-ps1 as Convert-ToPoolWorker
+    participant status-service as Builder status service
+    participant pool-control-service as Pool control
+    setup-ps1->>pool-aggregator-service: Read pool status and services
+    pool-aggregator-service-->>setup-ps1: Lab, hosts, service URLs
+    setup-ps1->>caching-proxy-service: Read builder host ID
+    caching-proxy-service-->>setup-ps1: localHostId
+    setup-ps1->>grafana: Query rotating lab code
+    grafana-->>setup-ps1: Six-character code
+    setup-ps1->>pool-aggregator-service: Exchange code for key
+    pool-aggregator-service-->>setup-ps1: Internal authentication key
+    setup-ps1->>convert-to-pool-worker-ps1: Convert this host
+    convert-to-pool-worker-ps1->>status-service: Sync lab configuration
+    status-service-->>convert-to-pool-worker-ps1: Lab configuration
+    convert-to-pool-worker-ps1-->>setup-ps1: Worker verified
+    setup-ps1->>pool-control-service: Read pools and default pool
+    alt Host already has a pool
+        pool-control-service-->>setup-ps1: Existing membership
+    else Syzygy pool or default exists
+        setup-ps1->>pool-control-service: Log in and add host
+        pool-control-service-->>setup-ps1: Pool assignment
+    else No pool to join
+        setup-ps1->>setup-ps1: Warn host stays unassigned
+    end
+```
+
+Setup reads membership from pool-control's `/api/state` and the pool to join from its `/api/hostinfo`: the Syzygy's pool when the configuration store holds it, otherwise `default`, the pool of a lab set up before Syzygy pools. The login uses a session from the lab code, so the internal authentication key never reaches pool-control, and a lost add response is checked against a fresh `/api/state` read before setup reports failure.
 
 ## Stash upload and retrieval
 
@@ -954,6 +992,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 [Architecture](../architecture.md) | [Design overview](README.md)

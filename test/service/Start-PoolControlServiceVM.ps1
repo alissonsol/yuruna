@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421a21ac-638b-4121-a908-7c26df6a9e86
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,8 +61,10 @@
     daemon. Disabled by default.
 .PARAMETER ForceRebuild
     Rebuild the VM even when the running one serves the current build or is
-    still building it. Without it a re-run keeps such a VM (adopts it). VM path
-    only.
+    still building it. Without it a re-run keeps such a VM (adopts it).
+    On macOS, a requested UTM network mode that differs from the VM's own
+    mode also rebuilds it.
+    VM path only.
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
@@ -112,11 +114,14 @@ Import-Module (Join-Path $ModulesDir 'Test.ServiceVm.psm1') -Global -DisableName
 # See https://yuruna.link/42e220c4-0008
 # See https://yuruna.link/42f52e37-0020
 # The host-side proof records its daemon's marker there.
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
 Import-Module (Join-Path $ModulesDir 'Test.YurunaDir.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.Locale.psm1') -Global -Force
 $runtimeDir = Initialize-YurunaRuntimeDir
-if ([string]::IsNullOrWhiteSpace($runtimeDir)) { Write-Error 'No runtime dir (YURUNA_RUNTIME_DIR).'; exit $ExitFailure }
+if ([string]::IsNullOrWhiteSpace($runtimeDir)) { Write-Error 'No runtime dir (YURUNA_RUNTIME_DIR).' -ErrorAction Continue; exit $ExitFailure }
 
 # --- REGION: Record the host-side start intent
 # The host-side proof records its start and holds the service lock too: a Stop
@@ -126,7 +131,7 @@ Import-Module (Join-Path $repoRoot 'automation/Yuruna.Globalization.psm1') -Glob
 Import-Module (Join-Path $ModulesDir 'Test.ServiceCensus.psm1') -Global -Force -DisableNameChecking
 $serviceOp = Enter-YurunaServiceOperation -Key 'pool-control' -VMName $VMName -Operation Start -HostingMode 'host-process' -Script 'Start-PoolControlServiceVM.ps1' -Confirm:$false
 if (-not $serviceOp.Proceed) {
-    Write-Error $serviceOp.Message
+    Write-Error $serviceOp.Message -ErrorAction Continue
     exit $ExitFailure
 }
 $serviceOpResult = 'failed'
@@ -137,7 +142,7 @@ try {
 # the default.
 $serverDir = Join-Path $repoRoot 'test/extension/pool-control-service/server'
 $go = (Get-Command go -ErrorAction SilentlyContinue | Select-Object -First 1)?.Source
-if (-not $go) { Write-Error 'go toolchain not found on PATH; cannot build the pool-control service. Omit -HostSideProof to bring the service up on its own VM, which builds the daemon inside the guest (no host Go toolchain needed).'; exit $ExitFailure }
+if (-not $go) { Write-Error 'go toolchain not found on PATH; cannot build the pool-control service. Omit -HostSideProof to bring the service up on its own VM, which builds the daemon inside the guest (no host Go toolchain needed).' -ErrorAction Continue; exit $ExitFailure }
 $pwshExe = (Get-Command pwsh -ErrorAction SilentlyContinue | Select-Object -First 1)?.Source
 if (-not $pwshExe) { $pwshExe = 'pwsh' }
 
@@ -147,7 +152,7 @@ if ($PSCmdlet.ShouldProcess($binPath, 'go build pool-control-service')) {
     Push-Location $serverDir
     try {
         & $go build -o $binName . 2>&1 | ForEach-Object { Write-Verbose $_ }
-        if ($LASTEXITCODE -ne 0) { Write-Error "go build failed (exit $LASTEXITCODE)."; exit $ExitFailure }
+        if ($LASTEXITCODE -ne 0) { Write-Error "go build failed (exit $LASTEXITCODE)." -ErrorAction Continue; exit $ExitFailure }
     } finally { Pop-Location }
 }
 
@@ -170,11 +175,19 @@ Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
 # config lock and are refused by the daemon's compiled locale authority.
 $hostStatusSeed = Get-YurunaStatusServiceSeed -RepoRoot $repoRoot
 try { $poolControlLanguage = Resolve-SeedLanguageTag -Config $hostStatusSeed.Config }
-catch { Write-Error $_; exit $ExitFailure }
+catch { Write-Error $_ -ErrorAction Continue; exit $ExitFailure }
+
+# The pool a joining host is added to when it has none, as the VM seed names it.
+Import-Module (Join-Path $ModulesDir 'Test.Syzygy.psm1') -DisableNameChecking -Verbose:$false
+$defaultPoolId = try { Get-SyzygyName -RepoRoot $repoRoot -HostType (Get-HostType) } catch {
+    Write-Verbose "Default pool name lookup failed: $($_.Exception.Message)"
+    ''
+}
 
 $goArgs = @('--http-addr', "0.0.0.0:$Port", '--repo-dir', $repoRoot, '--pwsh', $pwshExe,
     '--language', $poolControlLanguage)
 if ($configurationGitUrl)  { $goArgs += @('--configuration-git-url', $configurationGitUrl) }
+if ($defaultPoolId) { $goArgs += @('--default-pool-id', $defaultPoolId) }
 if ($AggregatorUrl) { $goArgs += @('--aggregator-url', $AggregatorUrl) }
 if ($hostId)        { $goArgs += @('--host-id', $hostId) }
 if ($AllowPseudoLocale) { $goArgs += '--allow-pseudo-locale' }
@@ -190,7 +203,7 @@ Import-Module (Join-Path $ModulesDir 'Test.ExtensionService.psm1') -Global -Forc
 $previousDaemon = Stop-ExtensionServiceHostProcess -Area 'pool-control-service' -Confirm:$false `
     -Deployment (Get-ExtensionServiceDeploymentIdentity -Area 'pool-control-service' -RuntimeDir $runtimeDir)
 if ($previousDaemon.LeftRunning) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_hostproof_previous_running' -Arguments @{ pid = [string]$previousDaemon.ProcessId; reason = [string]$previousDaemon.Reason })
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_hostproof_previous_running' -Arguments @{ pid = [string]$previousDaemon.ProcessId; reason = [string]$previousDaemon.Reason }) -ErrorAction Continue
     exit $ExitFailure
 }
 if ($PSCmdlet.ShouldProcess($binPath, "launch pool-control-service on :$Port")) {
@@ -204,7 +217,7 @@ if ($PSCmdlet.ShouldProcess($binPath, "launch pool-control-service on :$Port")) 
     # would advertise a service that is not there.
     if ($proc.HasExited) {
         [void](Remove-ExtensionServiceMarker -Area 'pool-control-service' -RuntimeDir $runtimeDir -Confirm:$false)
-        Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_hostproof_exited' -Arguments @{ code = [string]$proc.ExitCode; port = [string]$Port })
+        Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_hostproof_exited' -Arguments @{ code = [string]$proc.ExitCode; port = [string]$Port }) -ErrorAction Continue
         exit $ExitFailure
     }
     $localIp = try { [string](Get-BestHostIp) } catch { $null }

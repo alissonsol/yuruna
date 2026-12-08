@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 423c6a1c-f359-436b-9533-31e9a82bfb68
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -279,7 +279,7 @@ function Read-GitObjectHead {
     return $heads
 }
 
-# --- REGION: exemptions
+# --- REGION: Exemptions
 function Read-Exemption {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -361,7 +361,7 @@ function Resolve-Exemption {
     return $null
 }
 
-# --- REGION: rules
+# --- REGION: Rules
 # Whether the name could belong to a covered format, so that a file of any other
 # kind is never opened. An extensionless file might start with a #! line.
 function Test-CoveredName {

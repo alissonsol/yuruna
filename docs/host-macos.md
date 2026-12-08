@@ -215,11 +215,15 @@ after its cycle, and start the runner again from the terminal application that h
 grants.
 
 The `full` scope of a host update needs root for the installer and the
-settings. `Enable-TestAutomation.ps1` installs, with the password it already
-asks for, `/etc/sudoers.d/yuruna-host-update-access`, which lets the test
+settings. `Enable-TestAutomation.ps1` installs, asking for the password only
+when its rule is not already in force, `/etc/sudoers.d/yuruna-host-update-access`, which lets the test
 account write and remove one file, `/etc/sudoers.d/yuruna-host-update`, and
 nothing else. During those two phases that file holds a temporary rule that
 expires by its own date (`NOTAFTER`); `Disable-TestAutomation.ps1` removes both.
+The access entry is Yuruna's own file, replaced when its text differs, and
+`-NoOperatorPrompt` never installs it. Its password box also lists the root
+writes of the settings pass that follows, so one prompt covers both, and a
+declined prompt is not asked again.
 To see what is there: `sudo ls /etc/sudoers.d | grep yuruna`.
 
 <a id="42885ada-0005"></a>
@@ -248,12 +252,16 @@ sudo mkdir -p /usr/local/bin && sudo ln -sfn /Applications/UTM.app/Contents/MacO
 
 `install/macos.utm.sh` creates this link and refuses to report success without
 it, so a host installed with the current bootstrapper never reaches this state.
+An attended run without `--all-users` skips the link where a new login shell already finds
+the bundle's `utmctl` through another directory of `/etc/paths` or
+`/etc/paths.d` (Homebrew's `bin`, where the cask links it, once
+`/etc/paths.d/homebrew` exists).
 A host provisioned before that, or one where UTM was installed by hand from the
 `.dmg`, needs one of the two commands above. A re-run of the installer also
 hands a UTM installed from the `.dmg` to the cask, so it is upgraded from then
 on, unless a service VM is running.
 
-`/usr/local/bin` and not Homebrew's `bin`: the stock `/etc/paths` lists
+`/usr/local/bin` and not only Homebrew's `bin`: the stock `/etc/paths` lists
 `/usr/local/bin`, so a login shell, a LaunchAgent and an `ssh host command` all
 see it. Homebrew's `bin` only reaches shells that ran `brew shellenv`, which the
 status service and the runner's own children do not.
@@ -282,9 +290,12 @@ Two things make this go away, and the installer does both:
 `/etc/dotnet/install_location_$(uname -m)` records the runtime location
 machine-wide, read regardless of who starts `pwsh` or with what environment; and
 `Get-SudoPwshArgumentList` (`automation/Yuruna.Common.psm1`) adds `-E` on macOS
-for every nested launch. To repair a host that predates both:
+for every nested launch. When the write is refused, an attended install records
+an issue and goes on, and an unattended one fails. To repair a host that predates
+both, or whose write was refused:
 
 ```
+sudo mkdir -p /etc/dotnet
 echo "$(brew --prefix dotnet)/libexec" | sudo tee /etc/dotnet/install_location_$(uname -m)
 ```
 
@@ -600,13 +611,13 @@ and is dead.
 
 Two things follow, and both are guarded:
 
-- **Advertising it.** `Update-StashServiceMarkerAddress` confirms a candidate
-  against `/healthz` before publishing it, and keeps polling while it does not
-  answer, so the boot-window reply cannot end a 180 s budget on its first tick.
-  A budget that expires with nothing confirmed still publishes the last address
-  reported -- by then the stale window is long past, and refusing a
-  correct-but-slow-to-serve address would trade this bug for its opposite -- and
-  warns that it is unconfirmed.
+- **Advertising it.** Stash startup probes `/healthz` at the address that passed
+  readiness before advertising its URL in the service marker. The marker withholds
+  addresses outside the pool-facing network. Shared NAT forwards port 2222 to
+  the address that passed readiness. A later marker refresh reads the
+  hypervisor's address and checks `/healthz` within its probe budget. If that
+  refresh publishes a new address it could not confirm, it warns that the
+  address is unconfirmed.
 - **The duplication itself.** `host/macos.utm/Remove-StaleDhcpLease.ps1`
   collapses each name down to its live block. It keeps the largest-expiry block
   of every name, every name carrying only one block, and any block whose
@@ -890,6 +901,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42fba995-7607-4a66-acfd-0149a2a9f06a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,6 +33,16 @@
 .PARAMETER Restart
     Stop any existing server before starting a new one. Use this after
     a git pull or config change to ensure the server picks up new files.
+
+.PARAMETER CacheRebuild
+    The caller is rebuilding the caching proxy and has just removed it, so a
+    configured cache that does not answer is expected: that report goes to
+    Verbose instead of the output.
+
+.PARAMETER PublishHostIdentity
+    Publish the stable builder ID in status.json before starting or reusing the
+    listener. Syzygy uses this so the pool can discover a builder without a test
+    runner. A listener that fails to become ready is an error in this mode.
 
 .PARAMETER NonDestructive
     Start the service only if it is positively absent, and never disturb
@@ -77,6 +87,8 @@ param(
     [Parameter(ParameterSetName = 'NonDestructive', Mandatory)]
     [int]$Port = 0,
     [Parameter(ParameterSetName = 'Normal')][switch]$Restart,
+    [Parameter(ParameterSetName = 'Normal')][switch]$CacheRebuild,
+    [Parameter(ParameterSetName = 'Normal')][switch]$PublishHostIdentity,
     [Parameter(ParameterSetName = 'NonDestructive', Mandatory)][switch]$NonDestructive,
     [Parameter(ParameterSetName = 'NonDestructive')][switch]$ReplaceWedged,
     [Parameter(ParameterSetName = 'NonDestructive')][string]$ResultPath,
@@ -330,6 +342,16 @@ function Save-StatusServiceErrorLog {
     }
 }
 
+if ($PublishHostIdentity) {
+    Import-Module (Join-Path $ModulesDir 'Test.Status.psm1') -DisableNameChecking -ErrorAction Stop
+    $builderId = [string](Get-YurunaHostId -RuntimeDir $RuntimeDir)
+    $builderStatusPath = Join-Path $RuntimeDir 'status.json'
+    if ($builderId -notmatch '^[0-9a-f]{32}$' -or
+        -not (Initialize-StatusHostIdentity -StatusPath $builderStatusPath -HostId $builderId -HostType (Get-HostType) -Confirm:$false)) {
+        throw "Could not publish the Syzygy builder's host identity in '$builderStatusPath'. Check the status document and runtime directory permissions."
+    }
+}
+
 if ($Restart -and (Test-Path $PidFile)) {
     $oldPid = (Get-Content $PidFile).Trim()
     if ($oldPid) {
@@ -476,8 +498,8 @@ if (-not $NonDestructive -and (Test-Path $PidFile)) {
             try { $persistedSha = (Get-Content -LiteralPath $ShaFile -Raw).Trim() } catch { Write-Verbose "server.sha read failed: $($_.Exception.Message)" }
         }
         if ($currentSha -and $persistedSha -and ($currentSha -eq $persistedSha)) {
-            Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_0c4975f10de7b90a' -Arguments @{ oldPid = "$oldPid"; port = "$Port"; length = "$($currentSha.Substring(0,[Math]::Min(12,$currentSha.Length)))" })
-            Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_1ab8b41c49078fda')
+            Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_0c4975f10de7b90a' -Arguments @{ oldPid = "$oldPid"; port = "$Port"; length = "$($currentSha.Substring(0,[Math]::Min(12,$currentSha.Length)))" })
+            Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_1ab8b41c49078fda')
             Exit-StatusServiceStartupLock
             exit 0
         }
@@ -647,7 +669,7 @@ try {
     }
     # UTF-8 without BOM so a browser fetch() yields a clean string.
     [System.IO.File]::WriteAllText($IpAddressesFile, $fileContent, [System.Text.UTF8Encoding]::new($false))
-    Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_e009e767fbf24bd9' -Arguments @{ reportCount = "$reportCount"; ipAddressesFile = "$IpAddressesFile" })
+    Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_e009e767fbf24bd9' -Arguments @{ reportCount = "$reportCount"; ipAddressesFile = "$IpAddressesFile" })
 } catch {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_da36587ee2ba9291' -Arguments @{ value = "$_" })
     # Best-effort: leave a previous file intact.
@@ -795,7 +817,7 @@ try {
                         }
                     }
                     # See https://yuruna.link/42e5cdfd-0044
-                    $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork)
+                    $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVmName))
                     if ($cacheOnExternalSwitch) {
                         [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
                         $mapOk = $true
@@ -857,10 +879,12 @@ try {
             # the reader to the configuration when the configuration is right and
             # the cache is down -- or unreachable from here.
             $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_configured_at_address_not_answer_df71d10d" data-i18n-args="' + [System.Net.WebUtility]::HtmlEncode((@{ address = $configuredCacheIp } | ConvertTo-Json -Compress)) + '">Caching-proxy service: configured at ' + [System.Net.WebUtility]::HtmlEncode($configuredCacheIp) + ', not answering</span>'
-            Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_d1a8b606d415b200' -Arguments @{ configuredCacheIp = "$configuredCacheIp"; cachingProxyServiceFile = "$CachingProxyServiceFile" })
+            # A start that is rebuilding the cache has just removed it.
+            $report = Format-YurunaOperatorMessage -Key 'runner.operator_d1a8b606d415b200' -Arguments @{ configuredCacheIp = "$configuredCacheIp"; cachingProxyServiceFile = "$CachingProxyServiceFile" }
+            if ($CacheRebuild) { Write-Verbose $report } else { Write-Output $report }
         } else {
             $cachingProxyContent = '<span data-i18n="status.cache_caching_proxy_service_not_detected_eeb2edfb">Caching-proxy service: not detected</span>'
-            Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_4e4329f6b3a6f23d' -Arguments @{ cachingProxyServiceFile = "$CachingProxyServiceFile" })
+            Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_4e4329f6b3a6f23d' -Arguments @{ cachingProxyServiceFile = "$CachingProxyServiceFile" })
         }
         [System.IO.File]::WriteAllText($CachingProxyServiceFile, $cachingProxyContent, [System.Text.UTF8Encoding]::new($false))
     } else {
@@ -976,6 +1000,7 @@ if (-not $serverReady) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.status_non_destructive_not_ready' -Arguments @{ processId = $launchedPid; seconds = $readyWaitSeconds })
         Complete-NonDestructiveStart -Outcome 'start-timeout' -ProcessId $launchedPid -Reason 'status-unanswered'
     }
+    if ($PublishHostIdentity) { throw "The Syzygy host status service did not answer on port $Port." }
 }
 
 # --- REGION: Host-address beacon
@@ -1042,15 +1067,13 @@ $ip = if ($NonDestructive) { $null } else {
     } catch { $null }
 }
 
-Write-Output ""
 $serverPid = (Get-Content $PidFile).Trim()
 Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_22a9eb2cecee6010' -Arguments @{ serverPid = "$serverPid"; port = "$Port" })
 Write-Output "  Local:  http://localhost:$Port/status/"
 if ($ip) {
-    Write-Output "  Remote: http://${ip}:$Port/status/"
+    Write-Verbose "  Remote: http://${ip}:$Port/status/"
 }
-Write-Output "  Host:   http://${machineName}:$Port/status/"
-Write-Output ""
+Write-Verbose "  Host:   http://${machineName}:$Port/status/"
 
 # --- REGION: Publish where this service can be reached
 # See https://yuruna.link/42e5cdfd-0048
@@ -1087,7 +1110,7 @@ if (-not $NonDestructive) {
     }
 }
 
-Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_1ab8b41c49078fda')
+Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_1ab8b41c49078fda')
 if ($NonDestructive) {
     $startedPid = 0
     $startedAt = [long]0

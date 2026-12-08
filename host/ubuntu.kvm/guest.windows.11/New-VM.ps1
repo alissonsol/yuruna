@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4210ad59-ce3d-4890-bc1a-eb6a22a42087
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,18 +53,18 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_79ce90e85de037ab' -Arguments @{ vMName = "$VMName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_79ce90e85de037ab' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9b91b0e58e31c650')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9b91b0e58e31c650') -ErrorAction Continue
     exit 1
 }
 
 # --- REGION: Environment checks
 $arch = (& uname -m).Trim()
 if ($arch -ne 'x86_64') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_bf7819296c37a7e0' -Arguments @{ arch = "$arch" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_bf7819296c37a7e0' -Arguments @{ arch = "$arch" }) -ErrorAction Continue
     exit 1
 }
 
@@ -103,13 +103,13 @@ New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
 
 if (Test-Path -LiteralPath $diskImg) { Remove-Item -Force -LiteralPath $diskImg }
 & qemu-img create -f qcow2 $diskImg 64G | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298'); exit 1 }
+if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298') -ErrorAction Continue; exit 1 }
 
 # --- REGION: Render the autounattend.xml + build a CD with it
 # Autounattend seed ISO: Windows Setup scans all drives for autounattend.xml.
 $autoTemplate = Join-Path $ScriptDir 'vmconfig/autounattend.xml'
 if (-not (Test-Path -LiteralPath $autoTemplate)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b416f0c3ecd65028' -Arguments @{ autoTemplate = "$autoTemplate" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b416f0c3ecd65028' -Arguments @{ autoTemplate = "$autoTemplate" }) -ErrorAction Continue
     exit 1
 }
 # --- REGION: https://yuruna.link/4220a755-002d
@@ -152,7 +152,7 @@ try {
     & genisoimage -output $seedWorkspace.Image -volid AUTOUNATTEND -joliet -rock `
         $autoSrc 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_9aec44ead873e6bc' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_9aec44ead873e6bc' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" }) -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $autoIso -Confirm:$false
@@ -167,7 +167,7 @@ try {
     $ovmfVars = '/usr/share/OVMF/OVMF_VARS_4M.ms.fd'
     foreach ($p in @($ovmfCode, $ovmfVars)) {
         if (-not (Test-Path -LiteralPath $p)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_2b90323d7af4844d' -Arguments @{ p = "$p" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_2b90323d7af4844d' -Arguments @{ p = "$p" }) -ErrorAction Continue
             exit 1
         }
     }
@@ -184,7 +184,7 @@ try {
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& nproc --all)
     if ($hostCores -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_243943232cde57ac' -Arguments @{ hostCores = "$hostCores" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_243943232cde57ac' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
         exit 1
     }
     # See https://yuruna.link/42fa6f45-0015
@@ -221,7 +221,7 @@ try {
         Get-BoundedNativeOutputLine -Result $installed -IncludeError | ForEach-Object { Write-Information "$_" -InformationAction Continue }
         $message = Format-YurunaOperatorMessage -Key 'host.operator_385530ac2faec54f' -Arguments @{ lASTEXITCODE = "$virtInstallExit" }
         Write-YurunaProvisionResult -Kind $(if ($installed.Started -and $virtInstallExit -eq -1) { 'unresponsive' } else { 'tool' }) -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
 
@@ -230,7 +230,7 @@ try {
     # before first logon, so define the persistent restart policy explicitly.
     $patchedXml = $installXml -replace '<on_reboot>[^<]*</on_reboot>', '<on_reboot>restart</on_reboot>'
     if ($patchedXml -eq $installXml -and $installXml -notmatch '<on_reboot>restart</on_reboot>') {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7dcd4815768ac5a4')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7dcd4815768ac5a4') -ErrorAction Continue
         exit 1
     }
     $xmlFile = New-TemporaryFile
@@ -252,7 +252,7 @@ try {
                     Format-YurunaOperatorMessage -Key 'host.operator_1b83e0a223018f37' -Arguments @{ lASTEXITCODE = "$exitCode" }
                 }
                 Write-YurunaProvisionResult -Kind $(if ($result.Started -and -not $complete) { 'unresponsive' } else { 'tool' }) -Message $message
-                Write-Error $message
+                Write-Error $message -ErrorAction Continue
                 exit 1
             }
         }

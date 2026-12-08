@@ -522,7 +522,7 @@ Loki and Prometheus exactly as the collector would have, for the last 90 days:
 - the per-step events of the last 7 days, which is as long as Loki keeps events: the
   step-failure, host-restart and runner-fault, and event-stream panels;
 - the per-host incidents the collector would have raised before it first saw the host;
-- the *Cycle outcome over time* row, wherever its live series has no samples.
+- the *Host state over time* row, wherever its live series has no samples.
 
 It backfills the hosts the collector reaches now, and a host that joins the pool later
 on its next sweep. All times are UTC from end to end: hosts write them, the job keeps
@@ -601,6 +601,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

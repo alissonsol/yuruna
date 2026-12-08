@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b38afa-a30f-4806-9948-a381706b1765
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1114,7 +1114,7 @@ function Save-UbuntuExtensionImage {
                 "    last-modified: $($skipLines[3])"
                 "  To force a re-download, delete or rename: $($Image.BaseImageFile)"
             ) -join [Environment]::NewLine
-            Write-Information $msg -InformationAction Continue
+            Write-Verbose $msg
             return $true
         }
 

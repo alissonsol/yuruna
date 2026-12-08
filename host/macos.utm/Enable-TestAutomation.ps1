@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42ff1bc2-5f12-4c34-8a53-a45f6186f94f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,8 +25,10 @@
     unattended-test prerequisites and optional pool-storage setup. Re-running
     preserves the original capture used by Disable-TestAutomation.ps1.
     See https://yuruna.link/42e220c4-0004 and https://yuruna.link/42885ada-0001.
-    Run without sudo. Individual privileged changes announce their requirements;
-    macOS privacy grants and the account password still require the operator.
+    Run without sudo. The credential is asked for once, by the first change
+    that needs root, so a host whose settings and sudoers entry are already in
+    place asks for nothing; macOS privacy grants and the account password
+    still require the operator.
 
     It also deploys the host controller (its shim and a snapshot of this
     checkout under ~/.yuruna/host-repair/host-controller) and installs the
@@ -131,19 +133,14 @@ try {
 
     # --- REGION: Initialize host setup
     # See https://yuruna.link/42e5cdfd-000b
+    # No sudo prime here: the entry below and Set-MacHostConditionSet each ask
+    # when they have something to change.
     $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.HostSetup.psm1') -Force
     if ($NoOperatorPrompt) {
         Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $PSBoundParameters -SkipModuleInstall @noPromptArgs
     } else {
-        Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $PSBoundParameters -SudoCacheReason @(
-            'pmset (display sleep, system sleep, power-nap, hibernation)',
-            'defaults write /Library/Preferences (auto-logout delay)',
-            'sysadminctl -screenLock off (Sonoma+ unified screen lock)',
-            'systemsetup -setusingnetworktime + sntp -sS (host clock discipline)',
-            'ln -s into /usr/local/bin (utmctl, the UTM command line, on PATH)',
-            'install /etc/sudoers.d/yuruna-host-update-access (the host update elevation entry)'
-        )
+        Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $PSBoundParameters
     }
     # Feature-detected on the command that will actually run, not assumed from
     # this file's age: a checkout whose host-condition module predates
@@ -168,19 +165,19 @@ try {
     if ($capturePath) { Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_18ab1c2a314eaf6a' -Arguments @{ capturePath = "$capturePath" }) }
 
     # --- REGION: Host update elevation entry
-    # The full scope of a host update needs root for its install and enable
-    # phases, and macOS has no passwordless manifest. The entry lets the test
-    # account write and remove the temporary rule's file, and nothing else.
-    # It is Yuruna's own file, replaced when its text differs. It is
-    # installed here, with the credential primed above, because the grant
-    # assist below can wait on the operator longer than macOS keeps it.
-    # -NoOperatorPrompt never installs it. A module imported inside another
-    # one is not visible here, so each module this script calls is imported
-    # by name.
+    # See https://yuruna.link/42885ada-0004
+    # Installed before the grant assist below, which can wait on the operator
+    # longer than macOS keeps a credential, and asked for only when the entry
+    # is not already in force. A module imported inside another one is not
+    # visible here, so each module this script calls is imported by name.
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking
     if (-not $NoOperatorPrompt -and -not $WhatIfPreference) {
+        # The box also names the settings' writes: one prompt serves both.
+        if (-not (Test-HostUpdateAccessEntryInForce)) {
+            [void](Initialize-SudoCache -Reasons (@(Get-MacHostSettingSudoReason) + 'install /etc/sudoers.d/yuruna-host-update-access (the host update elevation entry)'))
+        }
         $accessEntry = Install-HostUpdateAccessEntry -Account ([Environment]::UserName) -Confirm:$false
         if ($accessEntry.Reason -in @('installed', 'replaced', 'unchanged')) {
             Write-Output (Format-YurunaOperatorMessage -Key "host.host_update_access_entry_$($accessEntry.Reason)")

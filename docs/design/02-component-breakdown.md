@@ -27,6 +27,8 @@ flowchart LR
     setup-ps1 --> test-service
     %% optional: lab mode only.
     setup-ps1 -.->|lab initialization| test-lab
+    %% optional: worker mode only.
+    setup-ps1 -.->|worker join| test-lab
     test-lab -->|Syzygy service controls| test-service
 ```
 
@@ -63,11 +65,15 @@ that restarts it explicitly after setup.
 The operator runs setup.ps1 separately: there is no bootstrap-to-setup
 invocation. Windows and Ubuntu print an Enable-TestAutomation command; macOS
 applies its host settings with -SkipPoolStorage and reports any remaining
-operator action. [setup.ps1](../../install/setup.ps1) creates `test.config.yml`
-from its template, refreshing an existing file only when the run supplies a
-project URL or NAS storage, then orchestrates
-[Enable-TestAutomation](../../test/lab/Enable-TestAutomation.ps1), storage
-preparation, the caching-proxy launcher, a wait for the pool aggregator, the
+operator action. [setup.ps1](../../install/setup.ps1) runs in one of three
+modes: a standalone host, a lab beacon, or a pool worker that joins an existing
+Syzygy lab. It creates `test.config.yml` from its template, refreshing an
+existing file only when the run supplies a project URL or NAS storage; a worker
+run keeps an existing file and writes only a project URL from its answer file.
+Every mode then applies host settings through
+[Enable-TestAutomation](../../test/lab/Enable-TestAutomation.ps1), and a
+standalone or lab run continues with storage preparation, the caching-proxy
+launcher, a wait for the pool aggregator, the
 stash launcher, and the Test-Config gate. The download-agent launcher and the lab
 steps follow the gate; all of them are
 [service VM launchers](../../test/service/) or lab scripts. After the caching
@@ -80,7 +86,18 @@ leaving a different proxy address that the operator set unchanged.
 resolved values it used to `install/setup.answers.standalone.yml` or
 `install/setup.answers.lab.yml`, an untracked file the operator feeds back to
 set up the next machine, and `setup.runTests: false` skips host settings for a
-services-only machine. The host dispatcher uses
+services-only machine. A worker run asks for the lab's dashboard address
+(`syzygy.address`, which accepts the dashboard line Start-Syzygy prints) and
+stops after host settings.
+[Test.SyzygyDiscovery](../../test/modules/Test.SyzygyDiscovery.psm1) reads the
+lab's services from the aggregator, and
+[Test.SyzygyWorker](../../test/modules/Test.SyzygyWorker.psm1) lists the local
+service VMs and SMB shares the join retires; setup asks before retiring them
+(`syzygy.retireLocalServices`). Test.SyzygyWorker then converts the host with
+[Convert-ToPoolWorker](../../test/pool/Convert-ToPoolWorker.ps1) and adds it
+to a pool through
+[Test.SyzygyMembership](../../test/modules/Test.SyzygyMembership.psm1);
+[Pool worker join](03-data-flows.md#pool-worker-join) traces the exchange. The host dispatcher uses
 [Yuruna.HostRedirect](../../automation/Yuruna.HostRedirect.psm1) to select the
 platform script; those scripts import
 [Yuruna.HostSetup](../../automation/Yuruna.HostSetup.psm1).
@@ -98,8 +115,34 @@ enrollment, storage administration,
 [Invoke-HostRepair](../../test/lab/Invoke-HostRepair.ps1), and the
 [Start-Syzygy](../../test/lab/Start-Syzygy.ps1) and
 [Stop-Syzygy](../../test/lab/Stop-Syzygy.ps1) controls, which run the four
-service VM scripts in order and in reverse. The pool-control
+service VM scripts in order and in reverse; Stop-Syzygy then stops the host
+config and status services. The pool-control
 service invokes the same pool scripts.
+Start-Syzygy first reviews the lab settings through
+[Test.LabStorageSetup](../../test/modules/Test.LabStorageSetup.psm1), with a
+30-second choice to keep them; a new or redefined lab names a `LabFolder`
+(`networkStorage.labFolder`, `syzygy/<host type>` by default) under the local
+or NAS storage parent, so several labs share one NAS. Storage without a
+`LabFolder` is not kept: Start-Syzygy asks for one as for new storage, and a
+run that cannot ask stops. It then starts the host
+status service, names the service VMs and their guest hostnames
+`yuruna-<service>-N` from the last part of the host's LAN address
+([Test.Syzygy](../../test/modules/Test.Syzygy.psm1)), retires a deployment
+named for a previous address, and creates the Syzygy's own pool,
+`syzygy-<host type>-N`, when it is missing, in a configuration store it builds
+under the LabFolder share once the pool mount point is proven to hold that
+share. An explicit `pool.configurationGitUrl` outside the LabFolder still wins
+and draws a warning. When a `LabFolder` is set, a
+storage change forces the four guests to rebuild until a start records it, and
+the run ends by checking the share mounts of the stash, pool-control, and
+download-agent guests. A guest built for a share the configuration no longer
+names releases that share in
+[yuruna-nas-credential.sh](../../automation/yuruna-nas-credential.sh) and fails
+its refresh until it is rebuilt; the check reports it as moved, with the
+rebuild command. Stop-Syzygy prefers the names of active local Syzygy VMs.
+[Remove-Syzygy](../../test/lab/Remove-Syzygy.ps1) stops them and the same
+host services after a typed STOP, then deletes a LabFolder's trees after a
+typed DELETE, keeping storage parents, configuration, and credentials.
 [Update-Syzygy](../../test/lab/Update-Syzygy.ps1) asks Start-Syzygy's questions
 first, waits for a new commit on the checkout's upstream, pulls it, and runs
 Start-Syzygy in a new process. [Invoke-HostUpdate](../../test/lab/Invoke-HostUpdate.ps1)
@@ -134,7 +177,7 @@ the shim in a `tmux` or `screen` session named `yuruna-controller`.
 Setup always brings up the cache, and the stash when storage is configured. The
 download agent defaults off in standalone mode and on in lab mode unless
 `downloadAgentService.enabled` says otherwise; lab mode also enrolls the lab
-token and adds a default pool and pool-control. Setup adopts any healthy service
+token and adds the Syzygy's pool and pool-control. Setup adopts any healthy service
 VM, the caching proxy included, unless `-Rebuild` is set; rebuilding applies
 changed provisioning settings. Whenever it runs, the caching-proxy launcher
 defaults to a full rebuild and authenticated pool CA trust recovery;
@@ -307,10 +350,10 @@ not enable this exit retain the stall as failure evidence.
 The host status listener also runs
 when testing is idle, and serves the native Linux and macOS memory gauges
 from Test.HostMemoryMetrics on its metrics endpoint. The
-caching-proxy launcher starts the host status and configuration services through
+caching-proxy launcher starts the host status and config services through
 [Test.Prelude](../../test/modules/Test.Prelude.psm1), and the shared service-VM
 start pipeline in [Test.ServiceVm](../../test/modules/Test.ServiceVm.psm1)
-ensures the configuration service before it builds a stash, download-agent, or
+ensures the config service before it builds a stash, download-agent, or
 pool-control guest, which fetches its NAS credential there at first boot.
 
 Sequence execution also reads step sentences.
@@ -663,7 +706,12 @@ a selective run can reuse a suite's recorded pass when
 [suite_impact.py](../../tools/suite_impact.py) shows every input it read is
 unchanged. The tools also include
 [Gate.Scope](../../tools/Gate.Scope.psm1), the scope resolver shared by the lint
-and shellcheck gates. The Git mirror release qualification tools also belong
+and shellcheck gates, and
+[Invoke-CrossRepoGate](../../tools/Invoke-CrossRepoGate.ps1), which runs its
+gate rows, its project stages among them, from one throttled pool;
+[Invoke-A11yCheck](../../tools/Invoke-A11yCheck.ps1), one of those rows,
+measures Chrome and each Firefox color scheme and pointer in processes of
+their own. The Git mirror release qualification tools also belong
 to this box: [Invoke-GitMirrorQualification](../../tools/Invoke-GitMirrorQualification.ps1)
 prepares candidate fixtures and merges native results,
 [Invoke-GitMirrorNativeQualification](../../tools/Invoke-GitMirrorNativeQualification.ps1)
@@ -726,6 +774,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 [Architecture](../architecture.md) | [Design overview](README.md)

@@ -4699,7 +4699,7 @@ const DataheILautomation = `{
   "automation.operator_de05acb3122a8284": "מאגר שרק נקרא default -- מנגנון ההגנה נקשר אל ⁦autoEnrollment.targetPoolId⁩.",
   "automation.operator_de580b5b7b4a75be": "הקלטת המארח הסתיימה לפני שניתן היה ללכוד תמונת מצב של האורח בחפיפה בזמן.",
   "automation.operator_df08720fd08e0df4": [
-    "⁦setup.type⁩ חייב להיות 'standalone' או 'lab' (התקבל '",
+    "⁦setup.type⁩ חייב להיות 'standalone', 'lab' או 'worker' (התקבל '",
     {
       "arg": "setupType",
       "type": "detail",
@@ -5414,6 +5414,17 @@ const DataheILautomation = `{
     },
     ")"
   ],
+  "automation.setup_worker_complete": [
+    "הגדרת צומת העבודה של Syzygy הושלמה. מאגר: ",
+    {
+      "arg": "poolId",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "automation.setup_worker_next_runner": "  השלב הבא: pwsh test/Start-TestRunner.ps1",
+  "automation.setup_worker_unassigned": "המכונה הזו הצטרפה למעבדת Syzygy בלי מאגר: אין במעבדה מאגר Syzygy משלה וגם לא מאגר 'default'. הריצו את Start-Syzygy.ps1 במארח המעבדה כדי ליצור את המאגר שלה, ואז הריצו שוב את ההגדרה.",
+  "automation.setup_worker_unfinished": "בהגדרת צומת העבודה של Syzygy נותרו שלבים שלא הושלמו.",
   "automation.stale_temp_remove_action": "הסירו את הרשומה הזמנית המיושנת של Yuruna",
   "automation.system_diagnostic_deep_mode": "מצב אבחון מעמיק",
   "automation.system_diagnostic_deep_mode_malformed": [

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b47d8f-871e-450a-a09f-784da333c78b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,7 +64,7 @@ Import-Module (Join-Path $PSScriptRoot 'modules/Yuruna.Host.DeepDiagnostics.psm1
 # --- REGION: Platform guard
 $refusal = Get-DeepDiagnosticsRefusal
 if ($refusal) {
-    Write-Error $refusal
+    Write-Error $refusal -ErrorAction Continue
     exit 1
 }
 
@@ -72,7 +72,7 @@ if ($refusal) {
 # Read without privilege, so -WhatIf shows the whole plan with no password.
 $read = Read-DeepDiagnosticsState
 if ($read.Error) {
-    Write-Error $read.Error
+    Write-Error $read.Error -ErrorAction Continue
     exit 1
 }
 $plan = Get-DeepDiagnosticsRestorePlan -State $read.State -RemoveEvidence:$RemoveEvidence

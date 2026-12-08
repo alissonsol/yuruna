@@ -89,6 +89,17 @@
       "reason": "One SBOM tool, copied byte for byte into each workspace repository so each maintains its own inventories without the framework checkout. The framework's consistency suite fails when the yuruna-project or yuruna.link copy differs from the framework's, so every copy keeps the framework copy's GUID."
     },
     {
+      "repos": [
+        "yuruna",
+        "amisad.dev"
+      ],
+      "syncTool": "test/modules/Test.SourceConsistency.Tests.ps1",
+      "files": [
+        "tools/Analyzer.SilentCatch.psm1"
+      ],
+      "reason": "One analyzer rule, copied byte for byte so amisad.dev runs the framework's rule set without the framework checkout. The framework's consistency suite fails when the amisad.dev copy, where present, differs from the framework's, so the copy keeps the framework copy's GUID."
+    },
+    {
       "repo": "yuruna.link",
       "syncTool": "redirect.test.js",
       "files": [

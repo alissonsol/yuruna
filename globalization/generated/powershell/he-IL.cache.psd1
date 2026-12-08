@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421b54f8-cf6e-eef9-5bb2-b9a5f4f92c14
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,6 +22,14 @@
     'cache.assign_hosts_to_pools_and_pools_to_test_sequences' = 'שייכו מארחים למאגרים ומאגרים לרצפי בדיקות'
     'cache.cache_size_kb' = 'גודל המטמון (KB)'
     'cache.caching_proxy_service' = 'שירות שרת מתווך עם מטמון'
+    'cache.caching_proxy_service_value1' = @(
+        'שירות שרת מתווך עם מטמון - '
+        @{
+            'arg' = 'value1'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'cache.caching_proxy_statistics' = 'נתונים סטטיסטיים של שרת מתווך עם מטמון'
     'cache.canary' = 'בדיקת תקינות'
     'cache.canary_latency_s' = 'זמן השהיה של canary (s)'

@@ -12,6 +12,14 @@ const DataheILcache = `{
   "cache.assign_hosts_to_pools_and_pools_to_test_sequences": "שייכו מארחים למאגרים ומאגרים לרצפי בדיקות",
   "cache.cache_size_kb": "גודל המטמון (KB)",
   "cache.caching_proxy_service": "שירות שרת מתווך עם מטמון",
+  "cache.caching_proxy_service_value1": [
+    "שירות שרת מתווך עם מטמון - ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "cache.caching_proxy_statistics": "נתונים סטטיסטיים של שרת מתווך עם מטמון",
   "cache.canary": "בדיקת תקינות",
   "cache.canary_latency_s": "זמן השהיה של canary (s)",

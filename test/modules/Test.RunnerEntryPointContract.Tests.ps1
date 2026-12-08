@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42fff0b4-1eb3-4eba-8efc-bcdaf457e9b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -385,6 +385,14 @@ Describe 'the cycle-start caching-proxy gate' {
         Should -Invoke -ModuleName Test.RunnerInnerLoop Remove-PortMap -Times 0 -Exactly
         Assert-True ($gate.Output -contains 'runner.operator_39426f6aa7b04537') 'the proxy is reported detected'
         Should -Invoke -ModuleName Test.RunnerInnerLoop Exit-CachingProxyServiceLock -Times 1 -Exactly
+    }
+
+    It 'detects a bridged Syzygy cache by its recorded guest name' {
+        Mock -ModuleName Test.CachingProxyService Get-YurunaServiceIntent { [pscustomobject]@{ VMName = 'yuruna-caching-proxy-42' } }
+        Mock -ModuleName Test.RunnerInnerLoop Test-CacheVMOnExternalNetwork { $VMName -eq 'yuruna-caching-proxy-42' }
+        $null = Invoke-ProxyGate
+        Should -Invoke -ModuleName Test.RunnerInnerLoop Remove-PortMap -Times 1 -Exactly -ParameterFilter { $Owner -eq 'caching-proxy-service' }
+        Should -Invoke -ModuleName Test.RunnerInnerLoop Add-PortMap -Times 0 -Exactly
     }
 
     It 'removes the forwarders for a positively external endpoint and forwards nothing' {

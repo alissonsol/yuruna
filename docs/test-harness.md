@@ -78,6 +78,10 @@ Each iteration of `Start-TestRunner.ps1`:
      checkpoints -> YAML sequences dispatched via the cycle planner.
 4. On failure: clean up the test VM unless `testCycle.stopOnFailure` is set,
    continue with other guests when allowed, and report the failed cycle.
+   A guest whose start or workload stage ended on a wedged kernel
+   (`guest_kernel_stalled`) is first removed and built again once in the same
+   cycle, unless `testCycle.stopOnFailure` is set or the cycle has already
+   failed; only a second failure is reported.
    The resident outer runner sends a notification after the configured
    `failuresBeforeAlert` streak and enters its failure pause.
 
@@ -512,15 +516,31 @@ what keeps the file-scope-fixture suites working while still emitting NUnit XML.
 
 **Each suite runs in a temp folder of its own.** The runner creates a
 `yrn-suite-<id>` folder under the run's `yrn-run-<id>` master (which sits under
-`/tmp` on Linux and macOS, in the user temp folder on Windows) and points
-`TMPDIR`, `TMP` and `TEMP` at it, so the suite, Pester's `TestDrive` and every
-process the suite starts write there. The folder is kept until the run ends,
+`/tmp` on Linux, `/private/tmp` on macOS, or the user temp folder on Windows)
+and points `TMPDIR`, `TMP` and `TEMP` at it, so the suite, Pester's `TestDrive`
+and every process the suite starts write there. The folder is kept until the run ends,
 including after a timeout or a cancellation kill, and the run's master folder
 is removed then; a folder that resists removal is named in a warning. The runner
 also sets `DOTNET_EnableDiagnostics=0`, so a killed suite process leaves no .NET
 debugger pipes or diagnostic socket behind. `tools/_InvokeOneSuite.ps1` does the
 same for itself when it runs directly. After the last suite, the runner applies
 the same temp housekeeping a test cycle does.
+
+On macOS, the Linux guest and installer fixtures use GNU Bash, coreutils, and
+sed. The Python test programs in `tools/tests/` and `host/vmconfig/tests/`
+also use Python 3.11 or newer. Install Homebrew's `bash`, `coreutils`,
+`gnu-sed`, and `python`. The runner then puts `<prefix>/opt/bash/bin`,
+`<prefix>/opt/coreutils/libexec/gnubin`, `<prefix>/opt/gnu-sed/libexec/gnubin`
+and `<prefix>/bin` ahead of the operator's `PATH` for the suite processes only,
+so the shell's startup files and its own `PATH` stay unchanged. It finds the
+prefix through `HOMEBREW_PREFIX`, the `brew` command, or `/opt/homebrew` and
+`/usr/local`, and warns with the `brew install` command when `bash`,
+`coreutils` or `gnu-sed` is missing.
+
+```sh
+brew install bash coreutils gnu-sed python
+pwsh -NoProfile -File tools/Invoke-TestSuite.ps1
+```
 
 **Parallel PowerShell startup profiles are disabled in suite workers.** Before
 launching a worker, the runner sets `DOTNET_MultiCoreJitProfile=(D)` for that
@@ -644,7 +664,7 @@ status on Windows (`0xC0000005`, `0xC00000FD`), never a code the shim, pwsh or
 the runner assigns (0 to 2, 124 to 126). Its row records `alone` as
 `load-crash` when it then passes and it is listed under `loadSensitive` with
 the others; a crash that repeats is `failed`, and a process that ended on its
-own account with no result file (a script error) is not rerun. The verdict is
+own account with no result file (a script error) is not re-run. The verdict is
 the first run's either way, and the alone run's result is kept beside it as
 `nunit-<suite>.alone.xml`.
 
@@ -699,6 +719,30 @@ and their failures or lost tests still fail an ordinary full run.
 
 `tools/Invoke-GoTest.ps1` is the same idea for the extension services: `go
 build`, `go vet` and `go test` per module, discovered by walking for `go.mod`.
+
+<a id="42d38664-0026"></a>
+
+### Why suite temp folders have this shape
+
+The per-suite temp folders described above follow from these constraints:
+
+- **Isolation.** Every process a suite starts inherits its folder through
+  `TMPDIR` (Unix), `TMP` and `TEMP` (Windows) and `YURUNA_TEST_TEMP_ROOT`, so a
+  test that leaks a file, a child killed mid-write and Pester's own `TestDrive`
+  all land in a folder the run removes.
+- **Kept until the run ends.** A cygwin mount keeps the `TMP` of the first
+  cygwin process that starts. Removing a suite folder when its worker exits,
+  even after a timeout or cancellation kill, would leave `/tmp` dangling for
+  every bash process started later in the run, so only the master folder is
+  removed, when the run ends.
+- **A short path.** The .NET runtime puts its sockets in the temp folder, and
+  a Unix socket path is capped near 104 bytes on macOS, so the master sits
+  directly under the system temp folder (`/tmp` or `/private/tmp`) rather than
+  under the longer per-user temp folder.
+- **No diagnostics endpoints.** `DOTNET_EnableDiagnostics=0` stops every .NET
+  child from creating the debugger FIFOs and the diagnostic socket at all.
+  Nobody attaches a debugger to a suite worker, and a killed process would
+  otherwise leave them behind.
 
 <a id="42d38664-000c"></a>
 
@@ -1643,6 +1687,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

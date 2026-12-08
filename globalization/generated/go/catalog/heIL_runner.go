@@ -6513,7 +6513,7 @@ const DataheILrunner = `{
     " קבצים)"
   ],
   "runner.operator_26dda5a61641423a": [
-    "poolStorage: אין סיסמה זמינה עבור '",
+    "אין סיסמה זמינה עבור '",
     {
       "arg": "networkUser",
       "type": "detail",
@@ -6685,7 +6685,7 @@ const DataheILrunner = `{
   "runner.operator_28f2c58cec967f94": "נדרשת הצלחה בבדיקות daemon-layout ו-guest-preservation במארח נתמך; טרם אושר לשימוש",
   "runner.operator_2911629c58691e3f": "  אפשרות זו, מחזור ייעצר באמצע הריצה בבקשת סיסמה שאיש אינו",
   "runner.operator_29160309e2dd574e": "⁦/dev/kvm⁩ קיים.",
-  "runner.operator_29205489a1013ab0": "⁦host.windows.hyper-v⁩ דורש הרשאות מוגברות. הפעילו מחדש את ⁦Start-TestRunner.ps1⁩ כמנהלי מערכת.",
+  "runner.operator_29205489a1013ab0": "⁦host.windows.hyper-v⁩ דורש הרשאות מוגברות. הפעילו את הפקודה הזו שוב מחלון ⁦PowerShell⁩ שנפתח עם 'הפעל כמנהל מערכת'.",
   "runner.operator_292bf0f1ef450037": "⁦Invoke-HostRepair⁩: מנהל המכונות הווירטואליות מגיב; תהליך ההרצה אינו פעיל או אינו קיים. שלב 1 (השבת שליטה) אינו ממומש בחלק זה -- הפעילו אותו ידנית: pwsh test⁦/Start-TestRunner.ps1⁩",
   "runner.operator_29607e704f43acdc": [
     "⁦users.yml⁩[",
@@ -11896,7 +11896,7 @@ const DataheILrunner = `{
   ],
   "runner.operator_6872dfb5a82ac8a9": "לוח הבקרה הקנוני אינו מכיל AGGREGATOR_BASE_PLACEHOLDER. נראה שזהו עותק שכבר בוצעה בו החלפה, שתטמיע את כתובת שירות הצבירה של מעבדה אחת בלוח הבקרה של אחרת.",
   "runner.operator_6887723b4475d137": [
-    "poolStorage: פעולת SMB חרגה מ-",
+    "פעולת SMB חרגה מ-",
     {
       "arg": "timeoutSeconds",
       "type": "detail",
@@ -15306,7 +15306,7 @@ const DataheILrunner = `{
   "runner.operator_92f3da73bdbf3747": "בטלו את עצירת המעבדה",
   "runner.operator_92fcfd32f2581e9f": "לא הוגדרו מנויים",
   "runner.operator_933b194d28de8e2c": [
-    "poolStorage: הנתיב ",
+    "הנתיב ",
     {
       "arg": "localPath",
       "type": "detail",
@@ -15915,7 +15915,7 @@ const DataheILrunner = `{
   "runner.operator_9adf9c3e3080cfe9": "שלחו הקשת מקש יחידה לפי שם.",
   "runner.operator_9afb7feae8a625ef": "     החשבון יכול להיכנס ללא התערבות -- ללא החלפת סיסמה בכניסה הראשונה.",
   "runner.operator_9b1a2ac24fe5a57d": [
-    "poolStorage: לא ניתן היה לשחרר את העיגון שאינו מגיב ב-",
+    "לא ניתן היה לשחרר את העיגון שאינו מגיב ב-",
     {
       "arg": "localPath",
       "type": "detail",
@@ -15983,7 +15983,7 @@ const DataheILrunner = `{
     }
   ],
   "runner.operator_9b9e7a8e3088e064": [
-    "poolStorage: הנתיב ",
+    "הנתיב ",
     {
       "arg": "networkPath",
       "type": "detail",
@@ -20856,7 +20856,7 @@ const DataheILrunner = `{
     " -> אינו מפורסם כאן"
   ],
   "runner.operator_db4097cfaa3c91f0": [
-    "poolStorage: הנתיב ",
+    "הנתיב ",
     {
       "arg": "networkPath",
       "type": "detail",
@@ -21908,7 +21908,7 @@ const DataheILrunner = `{
   ],
   "runner.operator_e6d3f6473ab79834": "אמתו, עדכנו באופן אטומי וטענו מחדש את מסנן מדדי Prometheus של מארחי המאגר",
   "runner.operator_e72d4f99a676e7f8": [
-    "poolStorage: עיגון ",
+    "עיגון ",
     {
       "arg": "networkPath",
       "type": "detail",
@@ -24091,6 +24091,55 @@ const DataheILrunner = `{
     },
     "). עדכנו את ה-checkout לפני שינוי תצורת המאגר."
   ],
+  "runner.pool_configuration_store_git_timed_out": [
+    "⁦git⁩ לא הסתיים בתוך ",
+    {
+      "arg": "seconds",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " שניות ונעצר; ייתכן שהשיתוף אינו מגיב."
+  ],
+  "runner.pool_configuration_store_step_failed": [
+    "לא ניתן להכין את מאגר הנתונים של pool-configuration ‏'",
+    {
+      "arg": "path",
+      "type": "detail",
+      "trust": "external"
+    },
+    "': ⁦git ",
+    {
+      "arg": "step",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "⁩ נכשל (קוד יציאה ",
+    {
+      "arg": "exitCode",
+      "type": "integer",
+      "trust": "external"
+    },
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.pool_configuration_store_unusable": [
+    "אחסון תצורת המאגר (",
+    {
+      "arg": "configurationGitUrl",
+      "type": "detail",
+      "trust": "external"
+    },
+    ") קיים, אך לא ניתן היה להכין אותו: ",
+    {
+      "arg": "reason",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "runner.pool_framework_ring_canary_not_member": [
     "  pools.yml: המאגר ",
     {
@@ -24155,6 +24204,40 @@ const DataheILrunner = `{
       "trust": "external"
     },
     "' במדויק בכלל ה-sudoers (הוא מכיל רווח, מירכאה או תו כללי); בחר שיתוף ונקודת עיגון בלעדיהם."
+  ],
+  "runner.port_netsh_label_unreadable": [
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " מציגה את תור הבקשות של היציאה הזו תחת תווית בשפת התצוגה של Windows שהבדיקה הזו אינה יכולה לקרוא, ולכן התהליך שמחזיק ביציאה לא זוהה ולא נעצר; הרשאות מוגברות אינן משנות זאת. הריצו את ",
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " כדי לראות איזה תהליך רשם את היציאה."
+  ],
+  "runner.port_netsh_queue_unrecognized": [
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " מציגה את :",
+    {
+      "arg": "port",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " בלי שורת ⁦'Request queue name:'⁩, ולכן לא שויך ליציאה אף מזהה תהליך; הריצו את ",
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " כדי לראות איזה תהליך רשם אותה."
   ],
   "runner.preflight_network_diagnostics": [
     "אבחון רשת: ",
@@ -24253,6 +24336,186 @@ const DataheILrunner = `{
     },
     "."
   ],
+  "runner.proxy_ca_enrollment_builder_key_refused": "מפתח האימות הפנימי בכספת של המארח שבנה את ה-proxy הזה נדחה כי הוא מכיל רווח או תו מירכאות, ולכן ל-proxy הזה אין מפתח שהמארחים האחרים יכולים להירשם באמצעותו. שמרו עותק נקי של מפתח המעבדה בכספת של המארח שבנה את ה-proxy הזה, ולאחר מכן הריצו שוב את ההפעלה שבנתה אותו.",
+  "runner.proxy_ca_enrollment_clock_skew": [
+    "השעון של המארח הזה מראה ",
+    {
+      "arg": "hostTime",
+      "type": "datetime",
+      "trust": "external"
+    },
+    ", ואילו השעון של המארח שבנה את ה-proxy הזה מראה ",
+    {
+      "arg": "builderTime",
+      "type": "datetime",
+      "trust": "internal"
+    },
+    ", פער גדול מדי עבור הוכחות הבקרה שלו. כוונו את השעה הנכונה במארח שבו היא שגויה מבין השניים."
+  ],
+  "runner.proxy_ca_enrollment_config_unreadable": "הקובץ ⁦test.config.yml⁩ של המארח הזה מכיל תחת ⁦repositories.mirror⁩ ערך שהמארח שבנה את ה-proxy הזה אינו יכול לקרוא, למשל מפתח אימות פגום או קצר מ-3072 סיביות. תקנו אותו במארח הזה.",
+  "runner.proxy_ca_enrollment_control_refused": [
+    "המארח שבנה את ה-proxy הזה לא הצליח לקבוע מדוע המארח דחה את הוכחת הבקרה שלו. ודאו שתשובת ⁦/control/control-status⁩ של המארח מציגה ⁦hostId ",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    "⁩, את אותו ⁦tokenTag⁩ שמופיע בתשובה של המארח הבונה עצמו, וערך ⁦utcNow⁩ קרוב לשעון שלו; תקנו את מה שאינו תואם, ואז הפעילו מחדש את ה-status service של המארח באמצעות ⁦pwsh test/service/Start-StatusService.ps1 -Restart⁩."
+  ],
+  "runner.proxy_ca_enrollment_enrolled": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": האמון ב־CA של ה-proxy נרשם; ⁦CA sha256=",
+    {
+      "arg": "caSha256",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "⁩; מפתח חתימה=",
+    {
+      "arg": "keyId",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "; המארח שמר את הקובץ הקודם בשם ⁦test.config.yml.backup⁩."
+  ],
+  "runner.proxy_ca_enrollment_identity_mismatch": [
+    "ה-status service של המארח הזה מחזיר את מזהה המארח ",
+    {
+      "arg": "reportedHostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " ולא את ",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": השורה במלאי המאגר אינה עדכנית, או שהשירות עדיין מחזיק בזהות ישנה. הפעילו אותו מחדש במארח הזה באמצעות ⁦pwsh test/service/Start-StatusService.ps1 -Restart⁩."
+  ],
+  "runner.proxy_ca_enrollment_key_mismatch": [
+    "המארח הזה אינו מחזיק במפתח האימות הפנימי של המארח שבנה את ה-proxy הזה. במארח הזה הריצו ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService ",
+    {
+      "arg": "cacheHost",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -BounceStatusService⁩, כאשר ⁦<code>⁩ הוא אסימון המעבדה הנוכחי בלוח הבקרה של מארחי Yuruna ב-proxy הזה."
+  ],
+  "runner.proxy_ca_enrollment_not_requested": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": לא התבקש שום שינוי באמון ב־CA של ה-proxy בכתובת ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); הקובץ ⁦test.config.yml⁩ של המארח לא השתנה."
+  ],
+  "runner.proxy_ca_enrollment_pending": [
+    "ה-proxy לשמירת מטמון מוכן, אך לא אושר שמפתח החתימה של ה־CA שלו רשום ב-",
+    {
+      "arg": "count",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " מתוך ",
+    {
+      "arg": "total",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " מארחים במאגר: ",
+    {
+      "arg": "pending",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". קיבועי ה־CA הקיימים נשארים במקומם; ראו למעלה את האזהרה עבור כל אחד מהמארחים האלה."
+  ],
+  "runner.proxy_ca_enrollment_refused": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " דחה את השינוי באמון ב־CA של ה-proxy בכתובת ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); הקובץ ⁦test.config.yml⁩ שלו לא השתנה."
+  ],
+  "runner.proxy_ca_enrollment_requested": [
+    "⁦",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " repositories.mirror.verificationPublicKeys: [",
+    {
+      "arg": "previous",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "] -> [",
+    {
+      "arg": "next",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "]⁩ (התבקש בכתובת ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    "; כשהמארח מקבל את השינוי, הוא שומר את הקובץ הקודם בשם ⁦test.config.yml.backup⁩)"
+  ],
+  "runner.proxy_ca_enrollment_retry": "לאחר מכן הריצו שוב, במארח שבנה את ה-proxy הזה, את ההפעלה שבנתה אותו: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל proxy אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה, והשמיטו את ⁦-RepairPoolCaTrust:$false⁩); היא בונה מחדש את ה-proxy ושומרת את המפתחות שכבר נרשמו.",
+  "runner.proxy_ca_enrollment_service_check": "ודאו שה-status service של המארח עונה בכתובת הזו (⁦pwsh test/service/Start-StatusService.ps1⁩ מפעיל אותו שם), וקראו את ⁦test/status/runtime/server.err⁩ במארח הזה כדי לברר את הסיבה.",
+  "runner.proxy_ca_enrollment_unconfirmed": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": השינוי באמון ב־CA של ה-proxy שהתבקש בכתובת ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " לא אושר (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); ייתכן שהקובץ ⁦test.config.yml⁩ של המארח אינו מכיל את המפתח החדש."
+  ],
   "runner.proxy_ca_pin_mismatch": [
     "שרת ה-proxy המטמון ב-⁦",
     {
@@ -24273,6 +24536,66 @@ const DataheILrunner = `{
       "trust": "internal"
     },
     "⁩; ה-CA המהימן נשמר. שמור את הקיבוע. במארח שבונה את ה-proxy, הפעל ⁦Start-CachingProxyServiceVM.ps1 -ForceRebuild -RepairPoolCaTrust⁩ כדי לרשום את מפתח החתימה המאומת שלו באמצעות בקרת מארחים מאומתת. מארח ללא מפתח רשום אינו יכול לאמת החלפת CA."
+  ],
+  "runner.proxy_ca_recovery_counts": [
+    "שחזור ה־CA של ה-proxy: נבדקו: ",
+    {
+      "arg": "checked",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; נרשמו: ",
+    {
+      "arg": "enrolled",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; רשומים כבר: ",
+    {
+      "arg": "alreadyEnrolled",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; משתמשים ב-proxy אחר: ",
+    {
+      "arg": "otherProxy",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; בתצוגה מקדימה: ",
+    {
+      "arg": "previewed",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "; נכשלו: ",
+    {
+      "arg": "failed",
+      "type": "integer",
+      "trust": "internal"
+    },
+    "."
+  ],
+  "runner.proxy_ca_recovery_stopped": [
+    "ה-proxy לשמירת מטמון '",
+    {
+      "arg": "vmName",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "' פועל בכתובת ",
+    {
+      "arg": "cacheIp",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ", אך שחזור האמון ב־CA של המאגר נעצר לפני ששינה מארח כלשהו במאגר: ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". עיינו ב-⁦https://yuruna.link/42f6b05f-0038⁩ לגבי העצירה הזו, ואז, במארח שבנה את ה-proxy הזה, הריצו שוב ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל proxy אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
   ],
   "runner.proxy_ca_statement_absent": [
     "ה-proxy לשמירת מטמון ב-⁦",

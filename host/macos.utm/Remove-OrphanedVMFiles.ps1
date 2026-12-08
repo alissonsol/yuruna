@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42944d84-a340-428d-8b14-0273934cf4fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -157,8 +157,8 @@ $baseImageNames = $nameInfo.BaseImageNames
 # --- REGION: Check prerequisites
 $utmctlCommand = @(Get-Command -Name utmctl -CommandType Application -ErrorAction SilentlyContinue) | Select-Object -First 1
 if (-not $utmctlCommand) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6c671ec7d3b6b0d2')
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1a34f423edf48db4')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6c671ec7d3b6b0d2') -ErrorAction Continue
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1a34f423edf48db4') -ErrorAction Continue
     exit 1
 }
 $utmctlPath = [string]$utmctlCommand.Source
@@ -175,23 +175,23 @@ if (-not (Test-Path $scanPath)) {
 # missing from a truncated list would look orphaned.
 $listing = Invoke-OrphanSweepUtmctl -Verb list -UtmctlPath $utmctlPath
 if (-not $listing.Complete) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.orphan_sweep_utmctl_unanswered' -Arguments @{ verb = 'list'; seconds = "$($listing.Seconds)" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.orphan_sweep_utmctl_unanswered' -Arguments @{ verb = 'list'; seconds = "$($listing.Seconds)" }) -ErrorAction Continue
     exit 1
 }
 $utmOutput = $listing.Line
 if ($listing.ExitCode -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6d45ba53c1de42dd' -Arguments @{ utmOutput = "$utmOutput" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6d45ba53c1de42dd' -Arguments @{ utmOutput = "$utmOutput" }) -ErrorAction Continue
     exit 1
 }
 
 # See https://yuruna.link/42e5cdfd-000c
 $utmText = ($utmOutput | ForEach-Object { "$_" }) -join "`n"
 if ($utmText -match 'OSStatus error|couldn.t be completed|utmctl does not work from SSH') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_2bb96dc39812d94e' -Arguments @{ utmText = "$utmText" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_2bb96dc39812d94e' -Arguments @{ utmText = "$utmText" }) -ErrorAction Continue
     exit 1
 }
 if ($utmText -notmatch '(?m)^\s*UUID\s+Status\s+Name\s*$|^\s*[0-9A-Fa-f-]{36}\s+\S+\s+\S.*$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6d45ba53c1de42dd' -Arguments @{ utmOutput = "$utmOutput" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6d45ba53c1de42dd' -Arguments @{ utmOutput = "$utmOutput" }) -ErrorAction Continue
     exit 1
 }
 

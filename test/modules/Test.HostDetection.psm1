@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a15892-c9f1-4438-9c35-d19e6ba7c2cc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -412,7 +412,9 @@ function Assert-Elevation {
     if (-not (Test-ElevationRequired -HostType $HostType)) { return $true }
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator")
     if (-not $isAdmin) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_29205489a1013ab0')
+        # Non-terminating: under a script launched with pwsh -File, its Stop preference
+        # is global and would turn this error into a throw before the caller's exit.
+        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_29205489a1013ab0') -ErrorAction Continue
         return $false
     }
     return $true

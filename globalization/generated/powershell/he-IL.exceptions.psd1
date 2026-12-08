@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4285f6b7-ed85-acb7-05f2-67970932d046
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1432,7 +1432,12 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ').'
+        '). '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_a6e757fc71fd4874' = @(
         'Tesseract נכשל עם קוד יציאה '
@@ -1546,7 +1551,7 @@
         }
     )
     'exceptions.runner_d3b174912efd30ac' = @(
-        'git init --bare נכשלה עבור '''
+        'הפקודה git init --bare נכשלה עבור '''
         @{
             'arg' = 'path'
             'type' = 'detail'
@@ -1558,7 +1563,12 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ').'
+        '). '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_d4288d81f5c5acb3' = @(
         'פעולת הרצף '''

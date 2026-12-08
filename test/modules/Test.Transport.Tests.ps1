@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42869a92-a8d2-410d-9364-cdfba1a4ed8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,7 +75,12 @@ function Invoke-BashRoundTrip {
     } finally { $process.Dispose() }
 }
 $script:BashPath = if ($IsWindows) {
-    $gitBash = Join-Path $env:ProgramFiles 'Git/bin/bash.exe'
+    # Git's bash beside the git.exe on PATH (a Git installed for one account),
+    # then the one under Program Files.
+    $gitExe = (Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    $gitBash = if ("$gitExe" -match '\A(?<root>.+?)[\\/](?:cmd|bin|mingw64[\\/]bin)[\\/]git(?:\.exe)?\z' -and (Test-Path -LiteralPath (Join-Path $Matches['root'] 'bin/bash.exe'))) {
+        Join-Path $Matches['root'] 'bin/bash.exe'
+    } else { Join-Path $env:ProgramFiles 'Git/bin/bash.exe' }
     if (Test-Path -LiteralPath $gitBash) { $gitBash }
 } else { (Get-Command bash -ErrorAction SilentlyContinue).Source }
 

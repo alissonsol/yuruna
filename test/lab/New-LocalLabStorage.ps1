@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 425548c6-683c-4519-9712-2f32b36e15e8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,6 +27,13 @@
 .PARAMETER Root
     Storage root, skipping the prompt. Omit it for the interactive prompt,
     which offers this platform's convention as the default.
+
+.PARAMETER LabFolder
+    Relative Syzygy lab folder under the local parent Root.
+
+.PARAMETER Redefine
+    Publish shares backed by the selected folder. Ask before copying available
+    data from the previous storage, and keep the source files in place.
 
 .PARAMETER LabName
     Lab name passed to New-Lab.ps1 (lowercase letters, digits, hyphens).
@@ -76,7 +83,9 @@ param(
     [Parameter(Position = 0)][string]$Root,
     [Parameter(Position = 1)][string]$LabName,
     [switch]$MoveLogs,
-    [switch]$Force
+    [switch]$Force,
+    [string]$LabFolder,
+    [switch]$Redefine
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -293,6 +302,23 @@ if ($WhatIfPreference) {
 }
 
 # --- REGION: Storage root
+$previousConfig = $null
+$previousStorage = @{}
+if ($PSBoundParameters.ContainsKey('LabFolder')) {
+    $LabFolder = Resolve-YurunaLabFolder -LabFolder $LabFolder
+    if (Test-Path -LiteralPath $paths.ConfigPath) { $previousConfig = Read-TestConfig -Path $paths.ConfigPath -NoCache }
+    if ($Redefine -and $previousConfig -and -not $WhatIfPreference) {
+        foreach ($kind in @('pool', 'stash')) {
+            $config = if ($kind -eq 'pool') { Get-YurunaPoolStorageConfig -Config $previousConfig }
+                else { Get-YurunaStashStorageConfig -Config $previousConfig }
+            if (-not $config) { continue }
+            $servedPath = if (Test-PoolStorageServerIsLocal -NetworkPath $config.NetworkPath) {
+                Get-LocalLabStorageServedPath -NetworkPath $config.NetworkPath -Platform $Platform
+            }
+            $previousStorage[$kind] = @{ Config = $config; ServedPath = $servedPath }
+        }
+    }
+}
 if ([string]::IsNullOrWhiteSpace($Root)) {
     # No self-defaulting here. The suggestion below is a good one for a person
     # to accept, but accepting it on their behalf creates OS accounts, SMB
@@ -301,6 +327,12 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
     Assert-YurunaPromptable -Question "Where should the lab's storage live?" -ParameterName '-Root'
     $dataDrive = if ($Platform -eq 'windows') { Get-LocalLabStorageWindowsDataDrive } else { '' }
     $suggested = Get-LocalLabStorageDefaultRoot -Platform $Platform -DataDrive $dataDrive
+    if ($previousConfig -and $previousConfig.networkStorage.labStorageRoot) {
+        $suggested = [string]$previousConfig.networkStorage.labStorageRoot
+    } elseif ($previousStorage['pool'].ServedPath) {
+        $oldRoot = Get-LocalLabStorageShareRoot -SharePath $previousStorage['pool'].ServedPath -ShareName $PoolShare -Platform $Platform
+        if ($oldRoot) { $suggested = $oldRoot }
+    }
     if ($Platform -eq 'windows') {
         $systemDrive = if ($env:SystemDrive) { $env:SystemDrive.TrimEnd('\', '/') } else { 'C:' }
         if ($dataDrive -ieq $systemDrive) {
@@ -330,15 +362,42 @@ if ([string]::IsNullOrWhiteSpace($LabName)) {
 
 $tiers = @(
     (New-LocalLabStorageTier -Kind 'pool'  -Root $Root -Account $PoolAccount  -Server $PoolServer `
-        -FolderName $PoolFolder  -ShareName $PoolShare  -Platform $Platform -DriveLetter $PoolDrive),
+        -FolderName $PoolFolder  -ShareName $PoolShare  -Platform $Platform -DriveLetter $PoolDrive -LabFolder $LabFolder),
     (New-LocalLabStorageTier -Kind 'stash' -Root $Root -Account $StashAccount -Server $StashServer `
-        -FolderName $StashFolder -ShareName $StashShare -Platform $Platform -DriveLetter $StashDrive)
+        -FolderName $StashFolder -ShareName $StashShare -Platform $Platform -DriveLetter $StashDrive -LabFolder $LabFolder)
 )
+$storageRoot = $tiers[0].StorageRoot
+$copyParameters = @{}
+$priorSharePath = @{}
+$priorShareTiers = [Collections.Generic.List[object]]::new()
+$priorMounts = [Collections.Generic.List[object]]::new()
+if ($LabFolder -and -not $WhatIfPreference) {
+    $samePath = if ($Platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    foreach ($t in $tiers) {
+        $oldMount = if ($previousConfig.networkStorage) { [string]$previousConfig.networkStorage["$($t.ConfigPrefix)LocalPath"] }
+        if (-not [string]::IsNullOrWhiteSpace($oldMount)) { $t.LocalPath = $oldMount }
+        $old = $previousStorage[$t.Kind]
+        $published = Get-LocalLabStorageSharePath -ShareName $t.ShareName -Platform $Platform
+        if ($published -and -not [string]::Equals($published, $t.FolderPath, $samePath)) {
+            if (-not $old -or -not [string]::Equals($published, $old.ServedPath, $samePath)) {
+                throw "Local share '$($t.ShareName)' already publishes '$published'. The configured lab does not authorize changing that share."
+            }
+            $priorSharePath[$t.ShareName] = $published
+            Write-Information "Share $($t.ShareName): $published -> $($t.FolderPath)"
+        }
+        if (-not [string]::Equals($published, $t.FolderPath, $samePath) -and (Test-Path -LiteralPath $t.FolderPath)) {
+            Write-Information "The selected storage folder '$($t.FolderPath)' already exists."
+        }
+        if ($published) {
+            $priorShareTiers.Add([pscustomobject]@{ Kind = $t.Kind; ShareName = $t.ShareName; Account = $t.Account; FolderPath = $published })
+        }
+    }
+}
 
 Write-Information ""
 Write-Information "Plan:"
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_03e696b55b8c6579' -Arguments @{ labName = "$LabName" })
-Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5f87f120a40e8157' -Arguments @{ root = "$Root" })
+Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5f87f120a40e8157' -Arguments @{ root = "$storageRoot" })
 foreach ($t in $tiers) {
     Write-Information "  $($t.Kind.PadRight(5)) : $($t.FolderPath)"
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_4aad448ce6d21c71' -Arguments @{ shareName = "$($t.ShareName)"; account = "$($t.Account)"; networkPath = "$($t.NetworkPath)"; localPath = "$($t.LocalPath)" })
@@ -355,11 +414,47 @@ if (-not (Test-Path -LiteralPath $newLab)) { throw "New-Lab.ps1 not found at $ne
 if ($WhatIfPreference) {
     # New-Lab takes a plain param block, so it has no -WhatIf to forward to.
     # Describing the call is the dry run; invoking it would create the folders.
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_945bb3e94bf9f06d' -Arguments @{ labName = "$LabName"; root = "$Root"; poolAccount = "$PoolAccount"; stashAccount = "$StashAccount" })
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_945bb3e94bf9f06d' -Arguments @{ labName = "$LabName"; root = "$storageRoot"; poolAccount = "$PoolAccount"; stashAccount = "$StashAccount" })
 } else {
-    & $newLab -Name $LabName -Root $Root -User @($PoolAccount, $StashAccount)
-    if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
-        throw "New-Lab.ps1 exited $LASTEXITCODE; storage was not created."
+    $copyMounts = [Collections.Generic.List[object]]::new()
+    try {
+        foreach ($t in $tiers) {
+            $old = $previousStorage[$t.Kind]
+            if (-not $old -or [string]::Equals($old.ServedPath, $t.FolderPath, $samePath)) { continue }
+            $priorMounts.Add($old.Config)
+            $source = $old.ServedPath
+            $previousPath = $source
+            if (-not $source) {
+                if (-not (Test-PoolStorageMountEntry -Config $old.Config)) {
+                    $copyMounts.Add($old.Config)
+                    # An old share can still be read if its write probe failed.
+                    if (-not (Connect-YurunaPoolStorage -Config $old.Config -Temporary -Confirm:$false -WarningAction SilentlyContinue) -and
+                        -not (Test-PoolStorageMountEntry -Config $old.Config)) {
+                        Write-Warning "Could not mount the previous $($t.Kind) share '$($old.Config.NetworkPath)' for copying. Continuing with the selected folder. $(Get-PoolStorageLastMountError)"
+                        continue
+                    }
+                }
+                $source = $old.Config.LocalPath
+                if ($source -match '^[A-Za-z]:$') { $source += '\' }
+                $previousPath = $old.Config.NetworkPath
+            }
+            if (Confirm-YurunaLabStorageCopy -Source $source -PreviousPath $previousPath -Destination $t.FolderPath) {
+                $copyKey = if ($t.Kind -eq 'pool') { 'CopyPoolFrom' } else { 'CopyStashFrom' }
+                $copyParameters[$copyKey] = $source
+            }
+        }
+        & $newLab -Name $LabName -Root $storageRoot -User @($PoolAccount, $StashAccount) @copyParameters
+        if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
+            throw "New-Lab.ps1 exited $LASTEXITCODE; storage was not created."
+        }
+    } finally {
+        foreach ($mount in $copyMounts) {
+            if (-not (Test-PoolStorageMountEntry -Config $mount)) { continue }
+            $released = Dismount-PoolStorageShare -MountPoint $mount.LocalPath
+            if (-not $released.Ok) {
+                Write-Warning "Could not release the previous share at '$($mount.LocalPath)'. $($released.Detail)"
+            }
+        }
     }
 }
 
@@ -369,7 +464,7 @@ $labPassword = Get-YurunaLabVaultPassword -Path $labVault
 if (-not $WhatIfPreference) {
     foreach ($t in $tiers) {
         if ([string]::IsNullOrEmpty([string]$labPassword[$t.Account])) {
-            throw "The lab vault at $labVault has no password for '$($t.Account)'. Re-run New-Lab.ps1 -Name $LabName -Root $Root -Force to regenerate it."
+            throw "The lab vault at $labVault has no password for '$($t.Account)'. Re-run New-Lab.ps1 -Name $LabName -Root $storageRoot -Force to regenerate it."
         }
     }
 }
@@ -403,7 +498,40 @@ if ($WhatIfPreference) {
         $null = Set-LocalLabStorageFolderAccess -Tier $t
     }
 }
-$shareState = New-LocalLabStorageShare -Tier $tiers
+$shareParameters = @{ Tier = $tiers }
+if ($LabFolder -and -not $WhatIfPreference) { $shareParameters.PreviousPath = $priorSharePath }
+$releasedMounts = [Collections.Generic.List[object]]::new()
+$publishing = $false
+try {
+    foreach ($mount in $priorMounts) {
+        if (-not (Test-PoolStorageMountEntry -Config $mount)) { continue }
+        $released = Dismount-PoolStorageShare -MountPoint $mount.LocalPath
+        if (-not $released.Ok) {
+            throw "Could not release the previous share at '$($mount.LocalPath)' before switching storage. $($released.Detail)"
+        }
+        $releasedMounts.Add($mount)
+    }
+    $publishing = $true
+    $shareState = New-LocalLabStorageShare @shareParameters
+} catch {
+    try {
+        if ($publishing -and $priorSharePath.Count -gt 0) {
+            # Another tier can fail after one share has switched. Restore the
+            # previous export set, preserving both backing directory trees.
+            $attempted = @{}
+            foreach ($t in $tiers) { $attempted[$t.ShareName] = $t.FolderPath }
+            $null = New-LocalLabStorageShare -Tier $priorShareTiers.ToArray() -PreviousPath $attempted -Confirm:$false
+        }
+        foreach ($mount in $releasedMounts) {
+            if (-not (Connect-YurunaPoolStorage -Config $mount -Confirm:$false)) {
+                Write-Warning "Could not reconnect the previous share '$($mount.NetworkPath)' at '$($mount.LocalPath)'."
+            }
+        }
+    } catch {
+        Write-Warning "Could not restore the previous local storage connections: $($_.Exception.Message)"
+    }
+    throw
+}
 foreach ($t in $tiers) {
     Write-Information "      $($t.ShareName): $($shareState[$t.ShareName]) -> $($t.FolderPath)"
 }
@@ -491,14 +619,24 @@ if (-not (Test-Path -LiteralPath $configPath) -and -not $WhatIfPreference) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0662379096e5f8cc')
     }
 }
-$wrote = Set-LocalLabStorageConfigValue -ConfigPath $configPath -Tier $tiers -MoveLogs:$MoveLogs
+$storageConfig = @{ ConfigPath = $configPath; Tier = $tiers }
+if ($LabFolder) {
+    $storageConfig.LabFolder = $LabFolder
+    $storageConfig.LabStorageRoot = $Root
+}
+if (-not $LabFolder -or $PSBoundParameters.ContainsKey('MoveLogs')) { $storageConfig.MoveLogs = $MoveLogs }
+$wrote = Set-LocalLabStorageConfigValue @storageConfig
+$effectiveMoveLogs = [bool]$MoveLogs
 if ($wrote) {
+    $writtenStorage = (Read-TestConfig -Path $configPath -NoCache).networkStorage
+    $effectiveMoveLogs = ConvertTo-PoolStorageBool -Value $writtenStorage.moveLogsToPoolStorage
     foreach ($t in $tiers) {
-        Write-Information "      $($t.ConfigPrefix)NetworkPath: $($t.NetworkPath)"
-        Write-Information "      $($t.ConfigPrefix)NetworkUser: $($t.Account)"
-        Write-Information "      $($t.ConfigPrefix)LocalPath  : $($t.LocalPath)"
+        foreach ($field in 'NetworkPath', 'NetworkUser', 'LocalPath') {
+            $key = "$($t.ConfigPrefix)$field"
+            Write-Information "      ${key}: $($writtenStorage[$key])"
+        }
     }
-    Write-Information "      moveLogsToPoolStorage: $([bool]$MoveLogs)"
+    Write-Information "      moveLogsToPoolStorage: $effectiveMoveLogs"
 }
 
 # --- REGION: Step 8 -- mount
@@ -554,6 +692,9 @@ if ($WhatIfPreference -or -not $wrote) {
 # --- REGION: Summary
 Complete-LabStorageStep
 $failed = @($tiers | Where-Object { -not $mounted[$_.Kind] })
+if ($LabFolder -and $Redefine -and -not $WhatIfPreference -and $failed.Count -eq 0) {
+    Set-LocalLabStorageVaultPath -Path $labVault -Root $storageRoot -Confirm:$false
+}
 Write-Information ""
 Write-Information "========"
 if ($WhatIfPreference) {
@@ -568,7 +709,7 @@ Write-Information ""
 Write-Information "Next:"
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_6b74a80cbd7dbcb7')
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a4bcb961c720c665')
-if (-not $MoveLogs) {
+if (-not $effectiveMoveLogs) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_e2174bc99a4ce57e')
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_bce901e7a9cde02e')
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_a21c13da46635b03')

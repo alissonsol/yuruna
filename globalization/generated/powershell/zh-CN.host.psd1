@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42367dc8-87ed-6a22-76cb-f406abe4051a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -769,7 +769,7 @@
         '）'
     )
     'host.host_controller_task_not_running' = @(
-        '  主机控制器：15 秒内没有控制器获取其锁。请查看 '
+        '  主机控制器：在设置等待期间没有控制器获取其锁。请查看 '
         @{
             'arg' = 'path'
             'type' = 'detail'
@@ -2441,7 +2441,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`”）。使用先前代理注册的宿主机仍持有旧密钥：这些宿主机在Yuruna宿主机仪表板上显示为`“现场（令牌不匹配）`”，其宿主机链接返回403，直到逐一重新注册（pwsh test/lab/Set-LabToken.ps1）。若要保留池当前共享的密钥，请从持有该密钥的宿主机构建代理。"
+        "`”）。凡是通过先前代理注册的宿主机仍持有旧密钥，因此在Yuruna宿主机仪表板上显示为`“onsite (token mismatch)`”，其宿主机链接返回403，其池CA注册也保持待处理状态。要重新注册此类宿主机，请在该宿主机上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService，并使用此代理的地址及其Yuruna宿主机仪表板上`“实验室令牌`”磁贴上的6字符代码。重新注册这些宿主机后，请在此宿主机上运行当初构建此代理的启动命令，以完成它们的池CA注册：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
     )
     'host.operator_20be2f035272a5ea' = @(
         '  正在启动用户空间转发器：'
@@ -5212,7 +5212,7 @@
         '）。'
     )
     'host.operator_713c26d7b0425606' = 'host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1仅可在Ubuntu KVM上运行。'
-    'host.operator_714943b9011e0bbd' = '此宿主机保管库中的内部身份验证密钥包含空白或引号字符，会损坏预置的密钥文件；正在使用空密钥构建。请重新注册此宿主机（pwsh test/lab/Set-LabToken.ps1）或存储不含此类字符的值，然后重新构建。'
+    'host.operator_714943b9011e0bbd' = '此宿主机保管库中的内部身份验证密钥包含空白或引号字符，会损坏预置的密钥文件，因此此代理将使用空密钥构建：它不会生成控制证明，其仪表板不显示实验室令牌，其他宿主机上的池CA注册也保持待处理状态。请将不含这些字符的实验室密钥重新存储到此宿主机的保管库中，然后在此宿主机上运行当初构建此代理的启动命令：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。'
     'host.operator_718c4e1c88e35084' = '在虚拟机上执行，并检查缓存占用量 > 0。'
     'host.operator_718c5db3d22f4ff0' = @(
         '  已将源文件名和URL记录到：'
@@ -9677,6 +9677,15 @@
             'trust' = 'internal'
         }
         ' 持有。'
+    )
+    'host.proxy_builder_key_store_failed' = @(
+        '无法将新生成的内部身份验证密钥存储到此宿主机的保管库中（'
+        @{
+            'arg' = 'message'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '）；将使用空密钥构建：代理不会生成控制证明，推送摄取保持禁用，仪表板不会显示实验室令牌，直至配置密钥并重新构建代理。'
     )
     'host.proxy_ca_refused_build' = @(
         "未构建`“"

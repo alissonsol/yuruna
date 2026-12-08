@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421b43ea-86ef-4745-ba78-cc02250870e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -295,17 +295,21 @@ r=""
 [ "${YURUNA_RETRY_LIB_SAFE_STALL:-}" = "1" ] && r="${r}M " || r="${r}m(${YURUNA_RETRY_LIB_SAFE_STALL:-unset}) "
 # A stubbed timeout records the exact argv the wrapper builds.
 timeout() { echo "TARGS:$*"; return 0; }
-o=$(YURUNA_RETRY_STALL_TIMEOUT_SECONDS=300 _yuruna_retry t /bin/true 2>&1)
+o=$(YURUNA_RETRY_STALL_TIMEOUT_SECONDS=300 _yuruna_retry t true 2>&1)
 case "$o" in
-  *"TARGS:--foreground --kill-after=30 300 /bin/true"*) r="${r}B " ;;
+  *"TARGS:--foreground --kill-after=30 300 true"*) r="${r}B " ;;
   *) r="${r}b($o) " ;;
 esac
 # Default (no stall requested) must not wrap at all: that is the state an
 # older baked lib's callers rely on, and the gate expands to empty for them.
-o=$(_yuruna_retry t /bin/true 2>&1)
-case "$o" in
+# The command must also succeed on its single attempt: macOS has no
+# /bin/true, and a command that is not found is retried with backoff.
+c=0
+o=$(YURUNA_RETRY_MAX_ATTEMPTS=1 _yuruna_retry t true 2>&1) || c=$?
+case "$c:$o" in
   *TARGS:*) r="${r}u($o)" ;;
-  *) r="${r}U" ;;
+  0:*) r="${r}U" ;;
+  *) r="${r}x($c:$o)" ;;
 esac
 echo "$r"
 '@

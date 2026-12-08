@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f17d0e-cf42-4655-b11b-a34a4a0b449c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,6 +49,8 @@
 .PARAMETER ForceRebuild
     Rebuild the VM even when the running one serves the current build or is
     still building it. Without it a re-run keeps such a VM (adopts it).
+    On macOS, a requested UTM network mode that differs from the VM's own
+    mode also rebuilds it.
 .EXAMPLE
     pwsh test/service/Start-DownloadAgentServiceVM.ps1
     # Builds + starts the VM, waits for :80, and publishes the marker.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42ef384e-ac45-406f-811f-b88d5290b043
@@ -246,13 +246,17 @@ EOF
 echo ""
 echo -e "\e[1;36m==== download-agent-service.service start and enable ====\e[0m"
 sudo systemctl daemon-reload
-sudo systemctl enable --now download-agent-service.service
+# A restart rather than enable --now: when this script runs again, after the
+# pool share mounts late, the running daemon takes the storage paths written above.
+sudo systemctl enable download-agent-service.service
+sudo systemctl restart download-agent-service.service
 
-if yuruna_service_wait_active download-agent-service.service 30 "http://127.0.0.1:${HTTP_ADDR##*:}/healthz"; then
-  ss -ltnp '( sport = :80 )' 2>/dev/null | sed -n '1,4p' || true
-  echo "download-agent-service.service ready on $HTTP_ADDR (pool=$POOL_DIR state=${STATE_DIR:-off})"
-else
+if ! yuruna_service_wait_active download-agent-service.service 30 "http://127.0.0.1:${HTTP_ADDR##*:}/healthz"; then
   echo "download-agent-service.service failed to start:" >&2
   sudo journalctl -u download-agent-service.service --no-pager -n 40 >&2 || true
   exit 1
 fi
+ss -ltnp '( sport = :80 )' 2>/dev/null | sed -n '1,4p' || true
+
+# --- REGION: Installation summary
+echo "download-agent-service.service ready on $HTTP_ADDR (pool=$POOL_DIR state=${STATE_DIR:-off})"

@@ -175,7 +175,7 @@ for manual bridge setup and rollback.
 | Host | Method |
 |------|--------|
 | **Hyper-V** | `Get-VM yuruna-caching-proxy-service \| Get-VMNetworkAdapter`, or reuse the IP `New-VM.ps1` printed. |
-| **UTM** | (a) read `eth0: <ip>` at the console login; (b) `awk -F'[ =]' '/name=yuruna-caching-proxy-service/{f=1} f && /ip_address/{print $NF; exit}' /var/db/dhcpd_leases`; (c) port-scan 192.168.64.2-254 for `:3128`. `utmctl ip-address` does **not** work for Apple Virtualization-backed VMs. |
+| **UTM** | `utmctl ip-address yuruna-caching-proxy-service` (preferred, answers through the qemu-guest-agent the UTM overlay installs once the guest has booted); otherwise (a) read `eth0: <ip>` at the console login; (b) `awk -F'[ =]' '/name=yuruna-caching-proxy-service/{f=1} f && /ip_address/{print $NF; exit}' /var/db/dhcpd_leases`; (c) port-scan 192.168.64.2-254 for `:3128`. |
 | **KVM/libvirt** | `virsh -c qemu:///system domifaddr --source agent yuruna-caching-proxy-service` (preferred, requires qemu-guest-agent which the cloud-init user-data installs); falls back to `--source lease` for the NAT `default` network and `--source arp` for bridged networks. `Get-VMIp` in `host/ubuntu.kvm/modules/Yuruna.Host.psm1` runs the same source-of-sources lookup with loopback/link-local filtering. |
 
 <a id="42f6b05f-000b"></a>
@@ -1985,11 +1985,21 @@ learned from HTTP.
 The rebuild keeps the previous aggregator's host inventory in memory so stopped
 test cycles do not have to generate new traffic for recovery to find their hosts.
 Existing verification keys, mirror mode/URL, repository URLs, secrets, and CA
-pins remain intact. Each configuration replacement is reported before writing;
-the host retains `test.config.yml.backup`. Hosts explicitly using another proxy
-are skipped. Each failed host is reported with its stage and HTTP status, and
-partial recovery fails an explicitly requested recovery and is reported as
-pending during automatic startup. The next guest build verifies the signed
+pins remain intact. Each replacement is reported before it is requested, as
+`<hostId> repositories.mirror.verificationPublicKeys: [<previous key ids>] -> [<new key ids>]`
+with the host's address; a host that accepts it keeps its previous file as
+`test.config.yml.backup`. Hosts explicitly using another proxy are skipped.
+Each failed host gets one warning that says whether its `test.config.yml`
+changed (unchanged, or unconfirmed when the write got no clear answer), names
+the cause the builder could establish, and gives the next step when the
+builder can name one. When the host refuses the read or the save with an HTTP
+error that is not a control refusal, the builder keeps only the status; the
+host's status service logs the reason in its `test/status/runtime/server.err`,
+which that warning points to.
+A closing line counts the hosts checked, enrolled, already enrolled, using
+another proxy, previewed and failed. Partial recovery fails an explicitly
+requested recovery and is reported as pending during automatic startup. The
+next guest build verifies the signed
 rotation and persists the new CA normally; existing guests need a rebuild to
 receive it. Confirm that new cycles pass `New-VM` and no longer report exit 65.
 
@@ -2000,6 +2010,12 @@ guest's reachable host address; a remote NAS keeps its resolved address. Cache
 rebuilds restart the config service to apply the current payload format.
 `/config-fetch-pool-status` reports the selected address and mount exit code on
 failure, and a failed mount does not record the credential version as current.
+When the configured pool share changed, or the mounted share cannot be
+identified, and the mounted one is too busy to unmount, the fetch detaches it and
+reports `share-changed-unmount-failed` with `old=` and `new=`; the next fetch
+mounts the configured share. When even the detach fails it reports
+`share-changed-detach-failed`, and the old share stays mounted until it is
+unmounted by hand.
 
 If a host was unavailable during recovery, repeat either command above:
 it rebuilds the proxy again and preserves already enrolled keys. An empty host
@@ -2008,14 +2024,36 @@ aggregator has discovered the hosts. Do not delete pins
 or disable verification. Hosts must share the builder's internal authentication key and
 have a reachable status service for remote enrollment.
 
-A `host-config-write` refusal with `proof-invalid` can mean that a status
-listener started before its host identity was created. Compare the public
-`/control/control-status` token tags to establish whether the hosts share a
-control key; the reply also reports the listener's current `hostId`. The listener
-reads the current `runtime/host.uuid` for each audience check, including after
-initial creation or host repair. Restart an older listener on the affected host
-with `pwsh test/service/Start-StatusService.ps1 -Restart`, then repeat enrollment
-on the proxy builder. Keep audience-bound proofs and existing CA pins intact.
+Recovery stops before it changes any pool host, and the start fails while the
+rebuilt proxy keeps running, when the builder's local `git-mirror-public-key.json`
+does not match its key id (`proxy-ca-repair-public-export-invalid`), the served
+CA statement does not verify (`proxy-ca-repair-statement-invalid`), the builder
+holds no internal authentication key (`proxy-ca-repair-control-token-missing`;
+the proxy build warns when it could not store one), or no earlier inventory was
+kept and the rebuilt aggregator did not answer in time
+(`proxy-ca-repair-aggregator-unavailable`; inside the proxy VM,
+`journalctl -u pool-aggregator-service -n 50` shows why). The error names the
+proxy's address and the stop, and `Start-Syzygy.ps1` still prints the lab
+dashboard line. Correct the cause, then repeat the start.
+
+When a host refuses the `host-config-write` with `proof-invalid` or
+`proof-expired`, the builder reads that host's public `/control/control-status`
+once and compares it with its own state, so the warning names the cause. A
+different `tokenTag` means the host holds another internal authentication key:
+on that host, run
+`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -BounceStatusService`
+with the current Lab token, then repeat the start on the builder. `host-token-missing`
+means the host holds no key, with the same remedy. When the builder's own key
+holds whitespace or a quote, the proxy build refuses it and bakes no key, so
+the proxy shows no Lab token: the warning then sends the operator to the
+builder's vault instead of the host. A different `hostId` means the
+inventory row is out of date or an older listener holds a stale identity:
+restart it with `pwsh test/service/Start-StatusService.ps1 -Restart`. A `utcNow`
+outside the proof's window means clock skew. When the reply settles nothing, as
+with a listener too old to serve the route, the warning asks for that comparison
+by hand. The listener reads the current `runtime/host.uuid` for each audience
+check, including after initial creation or host repair. Keep audience-bound
+proofs and existing CA pins intact.
 
 The builder base64-encodes the CA and splices it into the seed as
 `CA_CERT_BASE64_PLACEHOLDER`, and the renderer writes its SHA-256 (of the DER
@@ -3186,6 +3224,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

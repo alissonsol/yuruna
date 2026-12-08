@@ -15,6 +15,11 @@
       "sourceHash": "b37bd6493292c2814dbe6f13a2b751449df074e2a641ea6caa44b4415b82c679",
       "message": "שירות שרת מתווך עם מטמון"
     },
+    "cache.caching_proxy_service_value1": {
+      "sourceHash": "153e6241dc3124dbcbd3e9aac655d8e0adaa29d510456c4b898da713d11d20d7",
+      "origin": "machine",
+      "message": "שירות שרת מתווך עם מטמון - {value1}"
+    },
     "cache.caching_proxy_statistics": {
       "sourceHash": "1435e4057b263a92352a76a9685c9bf20e343b40317e8bd5042eff0ce2b1629b",
       "message": "נתונים סטטיסטיים של שרת מתווך עם מטמון"

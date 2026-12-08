@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421157f0-4a70-494a-a09e-b13c89c002b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -118,8 +118,6 @@ function Get-FakeAgent {
         @{ BaseUrl; Listener; Job }.
     .PARAMETER Plan
         The plan from Get-FakeAgentPlan.
-    .PARAMETER Port
-        Bind this exact port instead of a free one (the aggregator's 9400).
     .OUTPUTS
         [hashtable]
     #>
@@ -127,13 +125,10 @@ function Get-FakeAgent {
     [OutputType([hashtable])]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseUsingScopeModifierInNewRunspaces', '',
         Justification = 'Both values reach the responder through -ArgumentList into its param() block; the analyzer does not follow that path.')]
-    param(
-        [Parameter(Mandatory)][hashtable]$Plan,
-        [int]$Port = 0
-    )
+    param([Parameter(Mandatory)][hashtable]$Plan)
 
     $listener = $null
-    $attempts = if ($Port -gt 0) { @($Port) } else { 1..40 | ForEach-Object { Get-Random -Minimum 20000 -Maximum 60000 } }
+    $attempts = 1..40 | ForEach-Object { Get-Random -Minimum 20000 -Maximum 60000 }
     foreach ($candidatePort in $attempts) {
         $candidate = [System.Net.HttpListener]::new()
         $candidate.Prefixes.Add("http://127.0.0.1:$candidatePort/")
@@ -147,7 +142,6 @@ function Get-FakeAgent {
         }
     }
     if ($null -eq $listener) {
-        if ($Port -gt 0) { return $null }
         throw 'Could not bind a loopback HttpListener for the fake download agent.'
     }
 
@@ -270,6 +264,29 @@ function Close-FakeAgent {
     }
 
     try { $Agent.Listener.Close() } catch { Write-Verbose "Close-FakeAgent: close failed ($($_.Exception.Message))." }
+}
+
+function Resolve-FakePoolAgentEndpoint {
+    <#
+    .SYNOPSIS
+        Resolve using the fixture aggregator's port, isolated from the live lab.
+    .PARAMETER Port
+        Loopback port reserved for the fixture.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][int]$Port)
+
+    & (Get-Module Yuruna.DownloadAgent) {
+        param($FixturePort)
+        $savedPort = $script:AggregatorPort
+        try {
+            $script:AggregatorPort = $FixturePort
+            Resolve-DownloadAgentEndpoint -Refresh
+        } finally {
+            $script:AggregatorPort = $savedPort
+        }
+    } $Port
 }
 
 function Get-FakeArtifactByte {
@@ -601,6 +618,24 @@ Describe 'Yuruna.DownloadAgent endpoint ladder' {
         }
     }
 
+    It 'looks up the local download agent by its recorded Syzygy VM name' {
+        $runtimeDir = Join-Path $TestDrive 'syzygy-runtime'
+        $null = New-Item -ItemType Directory -Path $runtimeDir
+        $vmName = 'yuruna-download-agent-42'
+        [void](Write-DownloadAgentServiceMarker -RuntimeDir $runtimeDir -Active $true -VMName $vmName)
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE', 'YURUNA_CACHING_PROXY_SERVICE_IP'
+        try {
+            $env:YURUNA_RUNTIME_DIR = $runtimeDir
+            $env:YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE = ''
+            $env:YURUNA_CACHING_PROXY_SERVICE_IP = ''
+            InModuleScope Yuruna.DownloadAgent -Parameters @{ ExpectedName = $vmName } {
+                param($ExpectedName)
+                function Get-VMIp { param($VMName) "http://$VMName" }
+                (Get-DownloadAgentEndpointCandidate).BaseUrl | Should -BeExactly "http://$ExpectedName"
+            }
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
     It 'discards a candidate that does not pass /healthz' {
         $plan = Get-FakeAgentPlan
         $plan.HealthStatus = 503
@@ -649,7 +684,8 @@ Describe 'Yuruna.DownloadAgent endpoint ladder' {
             # the ladder simply runs out of rungs.
             $env:YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE = ''
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = '127.0.0.1'
-            Assert-StringEqual '' (Resolve-DownloadAgentEndpoint -Refresh) -Because 'an aggregator that is not there contributes nothing'
+            Assert-StringEqual '' (Resolve-FakePoolAgentEndpoint -Port ([uri]$deadUrl).Port) `
+                -Because 'an aggregator that is not there contributes nothing'
         } finally {
             Restore-YurunaTestEnvironment -Saved $savedPin
             Restore-YurunaTestEnvironment -Saved $savedCache
@@ -680,9 +716,6 @@ Describe 'Yuruna.DownloadAgent endpoint ladder' {
     }
 
     It 'honors the address the pool advertises, port and all' {
-        # The pool rung needs the aggregator on its fixed port, so this binds
-        # 9400 on loopback. A machine already using that port cannot host the
-        # test; say so rather than asserting nothing.
         $agentPlan = Get-FakeAgentPlan
         $agent = Get-FakeAgent -Plan $agentPlan
         $aggregatorPlan = Get-FakeAgentPlan
@@ -693,19 +726,16 @@ Describe 'Yuruna.DownloadAgent endpoint ladder' {
             target = "$($agent.BaseUrl)/"
             source = 'announce'
         } | ConvertTo-Json -Compress)
-        $aggregator = Get-FakeAgent -Plan $aggregatorPlan -Port 9400
+        $aggregator = Get-FakeAgent -Plan $aggregatorPlan
         $savedPin = Save-YurunaTestEnvironment -Name 'YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE'
         $savedCache = Save-YurunaTestEnvironment -Name 'YURUNA_CACHING_PROXY_SERVICE_IP'
         try {
-            if ($null -eq $aggregator) {
-                Set-ItResult -Skipped -Because 'port 9400 is already in use; the pool lookup fixture cannot bind'
-                return
-            }
             $env:YURUNA_EXTENSION_HOST_DOWNLOAD_AGENT_SERVICE = ''
             $env:YURUNA_CACHING_PROXY_SERVICE_IP = '127.0.0.1'
             # The advertised target carries the port; assuming :80 would reach
             # nothing on a Shared-NAT Mac, which publishes :8082.
-            Assert-StringEqual $agent.BaseUrl (Resolve-DownloadAgentEndpoint -Refresh) -Because 'the advertised target is used verbatim'
+            Assert-StringEqual $agent.BaseUrl (Resolve-FakePoolAgentEndpoint -Port ([uri]$aggregator.BaseUrl).Port) `
+                -Because 'the advertised target is used verbatim'
             Assert-True (@($aggregatorPlan.Requests) -contains 'GET /api/v1/extension-hosts?area=download-agent-service') `
                 "the pool is asked by area; saw: $(@($aggregatorPlan.Requests) -join ' | ')"
         } finally {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 429aa9e5-4b47-42a5-adc9-b48244e14f6a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -210,17 +210,17 @@ Describe 'Get-SystemDiagnostic.ps1 loads nothing beside itself' {
         Copy-Item -LiteralPath $script:DiagnosticPath -Destination $copy
 
         # Other test processes write expected module failures to the system
-        # journal. Those records are evidence, not errors from this script.
-        # Give the journal probe controlled input without putting a companion
-        # file beside the standalone diagnostic.
+        # log. Give the log probe controlled input from a separate directory
+        # so the report cannot mistake those entries for its own errors.
         $priorPath = Save-YurunaTestEnvironment -Name 'PATH'
         try {
-            if ($IsLinux) {
+            if ($IsLinux -or $IsMacOS) {
                 $nativeDir = Join-Path $TestDrive 'standalone-native'
                 $null = New-Item -ItemType Directory -Path $nativeDir
-                $journal = Join-Path $nativeDir 'journalctl'
-                [IO.File]::WriteAllText($journal, "#!/bin/sh`nprintf '%s\n' 'standalone journal fixture'`n")
-                & chmod +x $journal
+                $logCommand = if ($IsMacOS) { 'log' } else { 'journalctl' }
+                $logTool = Join-Path $nativeDir $logCommand
+                [IO.File]::WriteAllText($logTool, "#!/bin/sh`nprintf '%s\n' 'standalone system log fixture'`n")
+                & chmod +x $logTool
                 $env:PATH = $nativeDir + [IO.Path]::PathSeparator + $priorPath.PATH
             }
             $run = Invoke-DiagnosticBoundedCommand -FilePath $script:Pwsh -TimeoutSeconds 300 -ArgumentList @(
@@ -231,7 +231,7 @@ Describe 'Get-SystemDiagnostic.ps1 loads nothing beside itself' {
         $run.TimedOut | Should -BeFalse
         $run.ExitCode | Should -Be 0
         $text = "$($run.StdOut)`n$($run.StdErr)"
-        if ($IsLinux) { $text | Should -Match 'standalone journal fixture' }
+        if ($IsLinux -or $IsMacOS) { $text | Should -Match 'standalone system log fixture' }
         $text | Should -Not -Match 'is not recognized as a name of a cmdlet'
         $text | Should -Not -Match 'was not loaded because no valid module file was found'
         $text | Should -Match 'not applicable: checkout evidence is unavailable'

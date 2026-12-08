@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42509e7a-733b-48f3-a663-0952f4326255
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,7 +90,29 @@ if ($PoolId -cnotmatch '^[a-z0-9][a-z0-9-]{0,62}$') {
 }
 
 # --- REGION: Open the configuration store
-$open = Open-YurunaPoolAdminStore -ConfigurationGitUrl $ConfigurationGitUrl -ConfigurationDir $ConfigurationDir -Confirm:$false
+# Creating a pool is the one command that may also create the store it writes
+# into. Start-Syzygy and setup.ps1 ensure their pool before any service VM has
+# seeded a store, so on a new LabFolder the path names nothing yet and the
+# clone alone would fail with a bare `git clone failed (exit 128)`. The store
+# is created at exactly the path the caller resolved, never at a parent.
+# Read-only pool commands deliberately do NOT seed; see the function's notes.
+$resolved = Resolve-YurunaPoolAdminTarget -ConfigurationGitUrl $ConfigurationGitUrl -ConfigurationDir $ConfigurationDir
+if (-not [string]::IsNullOrWhiteSpace($resolved.ConfigurationGitUrl)) {
+    $seed = Initialize-YurunaPoolConfigurationStorePath -ConfigurationGitUrl $resolved.ConfigurationGitUrl -Confirm:$false
+    if (-not $seed.Ok) {
+        # A store that is already there (half-created, or one git cannot read) is not
+        # reported as missing.
+        $failure = if ($seed.Exists) {
+            Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_unusable' -Arguments @{ configurationGitUrl = "$($resolved.ConfigurationGitUrl)"; reason = "$($seed.Reason)" }
+        } else {
+            Format-YurunaOperatorMessage -Key 'runner.operator_5e931217fd513630' -Arguments @{ configurationGitUrl = "$($resolved.ConfigurationGitUrl)"; reason = "$($seed.Reason)" }
+        }
+        Write-Error $failure -ErrorAction Continue
+        exit $ExitFailure
+    }
+    if ($seed.Created) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b8e126357db609a2' -Arguments @{ configurationGitUrl = "$($resolved.ConfigurationGitUrl)" }) -InformationAction Continue }
+}
+$open = Open-YurunaPoolAdminStore -ConfigurationGitUrl $resolved.ConfigurationGitUrl -ConfigurationDir $resolved.ConfigurationDir -Confirm:$false
 $t = $open.Target
 if (-not $open.Ok) { Write-Error $open.Error -ErrorAction Continue; exit $ExitFailure }
 

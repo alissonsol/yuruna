@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4270c5ae-4f32-42b7-a8e4-08bd28d7d218
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -138,6 +138,31 @@ Describe 'Cache exposure follows the configured guest network' {
         }
         Test-CacheVMOnExternalNetwork -VMName 'custom-cache' | Should -BeFalse
     }
+
+    It 'checks the cache VM name recorded for this host when <Name> on <Platform> gets no -VMName' -ForEach @(
+        @{ Platform = 'ubuntu.kvm'; Name = 'Test-CacheVMOnExternalNetwork' },
+        @{ Platform = 'macos.utm'; Name = 'Test-CacheVMOnExternalNetwork' },
+        @{ Platform = 'windows.hyper-v'; Name = 'Test-CacheVMOnExternalNetwork' },
+        @{ Platform = 'windows.hyper-v'; Name = 'Test-CacheVmOnYurunaExternalSwitch' },
+        @{ Platform = 'windows.hyper-v'; Name = 'Get-WorkingCachingProxyServiceUrl' }
+    ) {
+        $script:Resolved = 0
+        $script:Queried = @()
+        $stubs = {
+            function Get-CachingProxyServiceVmName { $script:Resolved++; return 'yuruna-caching-proxy-42' }
+            function Get-VirshDomState { param($VMName); $script:Queried += $VMName; return $null }
+            function Get-UtmBundleNetwork { param($VMName); $script:Queried += $VMName; return $null }
+            function Test-CacheVmOnYurunaExternalSwitch { param($VMName); $script:Queried += $VMName; return $false }
+            function Get-VM { param($Name); $script:Queried += $Name; return $null }
+        }
+        $result = Invoke-LiftedDriverFunction -Driver $Platform -Name $Name -Stubs $stubs -Call { & $Name }
+        $result | Should -Not -BeTrue
+        $script:Resolved | Should -Be 1
+        # The Hyper-V switch probe answers $false before any VM query off Windows.
+        if ($IsWindows -or $Name -ne 'Test-CacheVmOnYurunaExternalSwitch') {
+            $script:Queried | Should -Be @('yuruna-caching-proxy-42')
+        }
+    }
 }
 Describe 'Cache VM address reads agree across providers' {
     It 'returns the recorded guest address on <Platform>' -ForEach @(
@@ -154,13 +179,15 @@ Describe 'Cache VM address reads agree across providers' {
     It 'does not use invalid recorded address <Address> on <Platform>' -ForEach @(
         @{ Platform = 'windows.hyper-v'; Address = '' }, @{ Platform = 'windows.hyper-v'; Address = 'not-an-address' },
         @{ Platform = 'macos.utm'; Address = '' }, @{ Platform = 'macos.utm'; Address = 'not-an-address' },
-        @{ Platform = 'ubuntu.kvm'; Address = '' }, @{ Platform = 'ubuntu.kvm'; Address = 'not-an-address' }
+        @{ Platform = 'ubuntu.kvm'; Address = ''; CacheVmName = 'yuruna-caching-proxy-service' },
+        @{ Platform = 'ubuntu.kvm'; Address = 'not-an-address'; CacheVmName = 'yuruna-caching-proxy-42' }
     ) {
         . ([scriptblock]::Create((Get-SourceFunction "host/$Platform/modules/Yuruna.Host.psm1" 'Get-CachingProxyServiceVmIp')))
         function Read-CachingProxyServiceState { return @{ ipAddress = $Address } }
         function Test-Ipv4Address { return $false }
         function Test-IpAddress { return $false }
-        function Get-VMIp { param($VMName); $VMName | Should -Be 'yuruna-caching-proxy-service'; return $null }
+        function Get-CachingProxyServiceVmName { return $CacheVmName }
+        function Get-VMIp { param($VMName); $VMName | Should -Be $CacheVmName; return $null }
         Get-CachingProxyServiceVmIp | Should -BeNullOrEmpty
     }
 }
@@ -214,39 +241,51 @@ Describe 'Standalone KVM Ubuntu cache selection follows the shared policy' {
         $source = Get-Content (Join-Path $script:RepoRoot 'host/ubuntu.kvm/modules/New-UbuntuServerVM.ps1') -Raw
         $start = $source.IndexOf('# --- REGION: Detect the caching-proxy service')
         $end = $source.IndexOf('# --- REGION:', $start + 15)
-        $script:CacheSelection = [scriptblock]::Create('[CmdletBinding()]param([AllowEmptyString()][string]$CachingProxyServiceUrl)' +
+        # A script file, not a script block: the region refuses with exit, which
+        # ends only a script run with & and sets $LASTEXITCODE for the caller.
+        $script:CacheSelection = Join-Path $TestDrive 'cache-selection.ps1'
+        Set-Content -LiteralPath $script:CacheSelection -Value ('[CmdletBinding()]param([AllowEmptyString()][string]$CachingProxyServiceUrl)' +
             "`n" + $source.Substring($start, $end - $start) + "`nreturn `$CachingProxyServiceUrl")
     }
     BeforeEach {
-        $script:CacheProbeCalls = 0
-        $script:CacheProbeUrl = ''
-        $script:CacheState = 'absent'
-        function Test-CachingProxyServiceAvailable { $script:CacheProbeCalls++; return $script:CacheProbeUrl }
-        function Get-VMState { return $script:CacheState }
+        # The stand-ins keep their state in one table they close over: called from
+        # the region's own script, $script: would name that script's scope.
+        $probe = @{ Calls = 0; Url = ''; State = 'absent' }
+        $script:CacheProbe = $probe
+        Set-Item -Path function:script:Test-CachingProxyServiceAvailable -Value { $probe.Calls++; return $probe.Url }.GetNewClosure()
+        function Get-CachingProxyServiceVmName { return 'yuruna-caching-proxy-42' }
+        Set-Item -Path function:script:Get-VMState -Value {
+            param([string]$VMName)
+            $VMName | Should -BeExactly 'yuruna-caching-proxy-42'
+            return $probe.State
+        }.GetNewClosure()
     }
     It 'discovers an unbound URL from the host cache probe' {
-        $script:CacheProbeUrl = 'http://192.0.2.8:3128'
+        $script:CacheProbe.Url = 'http://192.0.2.8:3128'
         & $script:CacheSelection | Should -Be 'http://192.0.2.8:3128'
-        $script:CacheProbeCalls | Should -Be 1
+        $script:CacheProbe.Calls | Should -Be 1
     }
     It 'preserves an explicitly bound <Case> without probing' -ForEach @(
         @{ Case = 'empty direct-fetch opt-out'; Url = '' },
         @{ Case = 'runner-selected URL'; Url = 'http://192.0.2.9:3128' }
     ) {
         & $script:CacheSelection -CachingProxyServiceUrl $Url | Should -Be $Url
-        $script:CacheProbeCalls | Should -Be 0
+        $script:CacheProbe.Calls | Should -Be 0
     }
     It 'permits direct fetching when the cache is <State>' -ForEach @(
         @{ State = 'absent' }, @{ State = 'stopped' }
     ) {
-        $script:CacheState = $State
+        $script:CacheProbe.State = $State
         & $script:CacheSelection | Should -BeNullOrEmpty
-        $script:CacheProbeCalls | Should -Be 1
+        $script:CacheProbe.Calls | Should -Be 1
     }
     It 'fails before apt rendering when the running cache cannot be reached' {
-        $script:CacheState = 'running'
+        $script:CacheProbe.State = 'running'
         $ErrorActionPreference = 'Stop'
-        { & $script:CacheSelection } | Should -Throw '*host.kvm_running_cache_unreachable*'
+        $global:LASTEXITCODE = 0
+        $refusal = & $script:CacheSelection 2>&1
+        $LASTEXITCODE | Should -Be 1 -Because 'the refusal reaches its exit under a caller that stops on errors'
+        "$refusal" | Should -BeLike '*host.kvm_running_cache_unreachable*'
     }
 }
 # The agent spares the origin the bytes, not the publisher its say on them.
@@ -484,6 +523,270 @@ Describe 'VM provisioning fails immediately on non-terminating cmdlet errors' {
             $probe = [scriptblock]::Create($assignment.Extent.Text + "; Write-Error 'failed VM start'; 'reported complete'")
             { & $probe } | Should -Throw '*failed VM start*'
         }
+    }
+}
+Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to their caller' {
+    BeforeAll {
+        # Every stream a record can arrive on, named, so one line compares the
+        # stream and the text together.
+        function ConvertTo-HyperVStreamLine {
+            param([Parameter(Mandatory)][AllowNull()][object]$Record)
+            if ($Record -is [Management.Automation.ErrorRecord]) { return "Error:$($Record.Exception.Message)" }
+            if ($Record -is [Management.Automation.WarningRecord]) { return "Warning:$($Record.Message)" }
+            if ($Record -is [Management.Automation.VerboseRecord]) { return "Verbose:$($Record.Message)" }
+            if ($Record -is [Management.Automation.DebugRecord]) { return "Debug:$($Record.Message)" }
+            if ($Record -is [Management.Automation.InformationRecord]) { return "Information:$($Record.MessageData)" }
+            return "Output:$Record"
+        }
+
+        # Runs text lifted from a Hyper-V script as a script of its own, in this
+        # process, the way a launcher runs Get-Image.ps1: the caller's
+        # preferences reach it, and its exit ends only the lifted text.
+        function Invoke-HyperVScriptText {
+            param(
+                [Parameter(Mandatory)][string]$Text,
+                [hashtable]$Argument = @{},
+                [string]$CallerErrorAction = 'Continue',
+                [string]$CallerVerbose = 'SilentlyContinue'
+            )
+            $path = Join-Path $TestDrive ('lifted-{0}.ps1' -f [guid]::NewGuid().ToString('N'))
+            [IO.File]::WriteAllText($path, $Text)
+            $ErrorActionPreference = $CallerErrorAction
+            $VerbosePreference = $CallerVerbose
+            $run = [ordered]@{ Thrown = $null; Succeeded = $null; ExitCode = $null; NextStatementRan = $false; Lines = @() }
+            try {
+                $records = & $path @Argument *>&1
+                $run.Succeeded = $?
+                $run.ExitCode = $LASTEXITCODE
+                $run.NextStatementRan = $true
+                $run.Lines = @(@($records) | Where-Object { $null -ne $_ } | ForEach-Object { ConvertTo-HyperVStreamLine -Record $_ })
+            } catch { $run.Thrown = $_ }
+            return [pscustomobject]$run
+        }
+
+        # Empty stand-ins for the commands lifted text calls, so it runs without
+        # the host modules; the operator formatter answers with its key.
+        function Get-HyperVStandIn {
+            param([Parameter(Mandatory)][Management.Automation.Language.Ast[]]$Ast)
+            $own = @('Write-Output', 'Write-Error', 'Write-Warning', 'Write-Verbose', 'Write-Information', 'Write-Debug',
+                'Write-Host', 'Write-Progress', 'Format-YurunaOperatorMessage')
+            $names = @($Ast | ForEach-Object { $_.FindAll({ param($node) $node -is [Management.Automation.Language.CommandAst] }, $true) } |
+                    ForEach-Object { $_.GetCommandName() } |
+                    Where-Object { $_ -and $_ -notin $own } | Sort-Object -Unique)
+            $lines = @('function Format-YurunaOperatorMessage { param([string]$Key, [hashtable]$Arguments) $Key }') +
+                @($names | ForEach-Object { "function $_ { }" })
+            return ($lines -join "`n")
+        }
+
+        # The elevation check as written: every statement of the paragraph that
+        # holds the role test, through the end of its refusal, with the role
+        # test answered by -FixtureElevated. A line placed beside the test runs
+        # here as it runs in the script. Every stream is shown, as under
+        # -Verbose, and a caller that passes the check reaches 'exit 7'.
+        function Get-HyperVElevationText {
+            param([Parameter(Mandatory)][string]$Script)
+            $path = Join-Path $script:RepoRoot $Script
+            $source = [IO.File]::ReadAllText($path)
+            $ast = Get-YurunaTestFileAst -Path $path
+            $check = $ast.Find({
+                    param($node)
+                    $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -match 'IsInRole'
+                }, $true)
+            if (-not $check) { throw "$Script has no Administrator role test" }
+            $role = $check.Clauses[0].Item1.Find({
+                    param($node)
+                    $node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $node.Member.Extent.Text -eq 'IsInRole'
+                }, $true)
+            $lines = [regex]::Split($source, '\r?\n')
+            $first = $check.Extent.StartLineNumber
+            while ($first -gt 1 -and $lines[$first - 2].Trim()) { $first-- }
+            $beside = @($check.Parent.Statements | Where-Object {
+                    $_.Extent.StartLineNumber -ge $first -and $_.Extent.EndOffset -le $check.Extent.StartOffset
+                })
+            $offset = $role.Extent.StartOffset - $check.Extent.StartOffset
+            $checkText = $check.Extent.Text.Remove($offset, $role.Extent.Text.Length).Insert($offset, '$FixtureElevated')
+            return (@(
+                    'param([bool]$FixtureElevated)'
+                    "`$VerbosePreference = 'Continue'"
+                    "`$InformationPreference = 'Continue'"
+                    "`$WarningPreference = 'Continue'"
+                    (Get-HyperVStandIn -Ast (@($beside) + $check))
+                    @($beside | ForEach-Object { $_.Extent.Text })
+                    $checkText
+                    'exit 7'
+                ) -join "`n")
+        }
+
+        # The text of one '# --- REGION:' of a script, up to the next region named.
+        function Get-HyperVScriptRegion {
+            param([Parameter(Mandatory)][string]$Script, [Parameter(Mandatory)][string]$From, [Parameter(Mandatory)][string]$To)
+            $source = [IO.File]::ReadAllText((Join-Path $script:RepoRoot $Script))
+            $start = $source.IndexOf("# --- REGION: $From", [StringComparison]::Ordinal)
+            $end = if ($start -ge 0) { $source.IndexOf("# --- REGION: $To", $start, [StringComparison]::Ordinal) } else { -1 }
+            if ($start -lt 0 -or $end -le $start) { throw "$Script has no '$From' region ahead of '$To'" }
+            return $source.Substring($start, $end - $start)
+        }
+
+        # A service image wrapper's fetch, with the shared image pipeline
+        # replaced: 'unreadable' makes the image lookup throw, 'ready' answers
+        # with a disk folder whose name holds spaces and parentheses.
+        function Get-HyperVImageFetchText {
+            param([Parameter(Mandatory)][string]$Service)
+            $region = Get-HyperVScriptRegion -Script "host/windows.hyper-v/guest.$Service/Get-Image.ps1" -From 'Resolve and fetch the base image' -To 'Completion'
+            return (@(
+                    'param([string]$Fixture, [string]$Record)'
+                    'function Format-YurunaOperatorMessage { param([string]$Key, [hashtable]$Arguments) if (-not $Arguments) { return $Key }; (@($Key) + @($Arguments.Keys | Sort-Object | ForEach-Object { "$_=$($Arguments[$_])" })) -join " " }'
+                    'function Get-UbuntuExtensionImageInfo { param([string]$HostType) if ($Fixture -eq "unreadable") { throw "fixture: the Hyper-V disk folder could not be read" }; [pscustomobject]@{ DownloadDir = "C:\fixture\Virtual Hard Disks (lab)"; HostType = $HostType } }'
+                    'function Write-YurunaProvisionResult { param([string]$Kind, [string]$Message) Add-Content -LiteralPath $Record -Value "$Kind|$Message" }'
+                    'function Save-UbuntuExtensionImage { [CmdletBinding()] param($Image) return $true }'
+                    $region
+                    'exit 0'
+                ) -join "`n")
+        }
+
+        # Each Write-Error that its block follows with exit, lifted with the
+        # variables it reads set and inside a catch, so $_ is a caught error.
+        # The lifted text ends with 'exit 9' in place of the script's own exit.
+        function Get-HyperVRefusalText {
+            param([Parameter(Mandatory)][string]$Script)
+            $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot $Script)
+            $blocks = $ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.StatementBlockAst] -or $node -is [Management.Automation.Language.NamedBlockAst]
+                }, $true)
+            foreach ($block in $blocks) {
+                $statements = @($block.Statements)
+                for ($index = 0; $index -lt $statements.Count; $index++) {
+                    $statement = $statements[$index]
+                    if ($statement -isnot [Management.Automation.Language.PipelineAst] -or $statement.PipelineElements.Count -ne 1) { continue }
+                    $command = $statement.PipelineElements[0]
+                    if ($command -isnot [Management.Automation.Language.CommandAst] -or $command.GetCommandName() -ne 'Write-Error') { continue }
+                    if (-not @($statements | Select-Object -Skip ($index + 1) | Where-Object { $_ -is [Management.Automation.Language.ExitStatementAst] })) { continue }
+                    $read = @($statement.FindAll({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] }, $true) |
+                            Where-Object { $_.VariablePath.IsUnqualified -and $_.VariablePath.UserPath -notin @('_', 'PSItem', 'true', 'false', 'null') } |
+                            ForEach-Object { $_.VariablePath.UserPath } | Sort-Object -Unique)
+                    [pscustomobject]@{
+                        Line = $statement.Extent.StartLineNumber
+                        Text = (@(
+                                (Get-HyperVStandIn -Ast $statement)
+                                @($read | ForEach-Object { "Set-Variable -Name '$_' -Value 'fixture value'" })
+                                "try { throw 'fixture: the step failed' } catch {"
+                                $statement.Extent.Text
+                                'exit 9'
+                                '}'
+                            ) -join "`n")
+                    }
+                }
+            }
+        }
+    }
+
+    It 'prints nothing from the elevation check of <Script> to an elevated caller, at any log level' -ForEach @(
+        foreach ($relative in 'guest.caching-proxy-service/Get-Image.ps1', 'guest.stash-service/Get-Image.ps1',
+            'guest.pool-control-service/Get-Image.ps1', 'guest.download-agent-service/Get-Image.ps1',
+            'guest.caching-proxy-service/New-VM.ps1', 'guest.stash-service/New-VM.ps1',
+            'guest.pool-control-service/New-VM.ps1', 'guest.download-agent-service/New-VM.ps1',
+            'guest.windows.11/Get-Image.ps1', 'guest.windows.11/New-VM.ps1',
+            'guest.amazon.linux.2023/Get-Image.ps1', 'guest.amazon.linux.2023/New-VM.ps1',
+            'modules/Get-UbuntuServerImage.ps1', 'modules/New-UbuntuServerVM.ps1') {
+            @{ Script = "host/windows.hyper-v/$relative" }
+        }
+    ) {
+        $run = Invoke-HyperVScriptText -Text (Get-HyperVElevationText -Script $Script) -Argument @{ FixtureElevated = $true }
+        $run.Thrown | Should -BeNullOrEmpty
+        ($run.Lines -join '|') | Should -BeNullOrEmpty -Because 'an elevated run that goes on to succeed must not read as refused'
+        $run.ExitCode | Should -Be 7 -Because 'an elevated caller passes the check'
+    }
+
+    It 'refuses a caller of <Script> that is not elevated with the requirement first, then exit 1' -ForEach @(
+        foreach ($service in 'caching-proxy-service', 'stash-service', 'pool-control-service', 'download-agent-service') {
+            @{ Script = "host/windows.hyper-v/guest.$service/Get-Image.ps1"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+            @{ Script = "host/windows.hyper-v/guest.$service/New-VM.ps1"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb' }
+        }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Warning:host.operator_93759b73418bf09d' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+        @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+        foreach ($relative in 'guest.windows.11/New-VM.ps1', 'guest.amazon.linux.2023/New-VM.ps1', 'modules/New-UbuntuServerVM.ps1') {
+            @{ Script = "host/windows.hyper-v/$relative"; Refusal = 'Verbose:This script requires elevation (Run as Administrator).|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+        }
+    ) {
+        $run = Invoke-HyperVScriptText -Text (Get-HyperVElevationText -Script $Script) -Argument @{ FixtureElevated = $false }
+        $run.Thrown | Should -BeNullOrEmpty
+        ($run.Lines -join '|') | Should -BeExactly $Refusal -Because 'a refusal is a failure, so its explanation stays loud and in order'
+        $run.ExitCode | Should -Be 1
+    }
+
+    It 'hands a <Service> image lookup failure to a launcher that stops on errors as exit code 1' -ForEach @(
+        @{ Service = 'caching-proxy-service' }, @{ Service = 'stash-service' },
+        @{ Service = 'pool-control-service' }, @{ Service = 'download-agent-service' }
+    ) {
+        $record = Join-Path $TestDrive ('provision-{0}.txt' -f [guid]::NewGuid().ToString('N'))
+        $run = Invoke-HyperVScriptText -Text (Get-HyperVImageFetchText -Service $Service) -Argument @{ Fixture = 'unreadable'; Record = $record } -CallerErrorAction 'Stop'
+        $run.Thrown | Should -BeNullOrEmpty -Because 'a thrown error skips the wrapper''s exit and the launcher''s own failure message'
+        $run.NextStatementRan | Should -BeTrue
+        $run.Succeeded | Should -BeFalse
+        $run.ExitCode | Should -Be 1
+        ($run.Lines -join '|') | Should -BeExactly 'Error:fixture: the Hyper-V disk folder could not be read'
+        (Get-Content -LiteralPath $record) | Should -BeExactly 'unsupported|fixture: the Hyper-V disk folder could not be read' -Because 'the runner files the failure under the class the stage recorded'
+    }
+
+    It 'fetches the <Service> image with its disk folder on the verbose stream only' -ForEach @(
+        @{ Service = 'caching-proxy-service' }, @{ Service = 'stash-service' },
+        @{ Service = 'pool-control-service' }, @{ Service = 'download-agent-service' }
+    ) {
+        $record = Join-Path $TestDrive ('provision-{0}.txt' -f [guid]::NewGuid().ToString('N'))
+        $quiet = Invoke-HyperVScriptText -Text (Get-HyperVImageFetchText -Service $Service) -Argument @{ Fixture = 'ready'; Record = $record } -CallerErrorAction 'Stop'
+        $quiet.Thrown | Should -BeNullOrEmpty
+        ($quiet.Lines -join '|') | Should -BeNullOrEmpty -Because 'a launcher shows the success stream at every log level'
+        $quiet.ExitCode | Should -Be 0
+        $verbose = Invoke-HyperVScriptText -Text (Get-HyperVImageFetchText -Service $Service) -Argument @{ Fixture = 'ready'; Record = $record } -CallerVerbose 'Continue'
+        ($verbose.Lines -join '|') | Should -BeExactly 'Verbose:host.operator_2dfa662521f0753f downloadDir=C:\fixture\Virtual Hard Disks (lab)'
+        $verbose.ExitCode | Should -Be 0
+        $record | Should -Not -Exist -Because 'a fetch that succeeds records no failure'
+    }
+
+    It 'refuses a <Service> image fetch off Windows with exit code 1, under a launcher that stops on errors' -ForEach @(
+        @{ Service = 'caching-proxy-service'; Key = 'host.operator_b25fa68e7e7fc91e' }, @{ Service = 'stash-service'; Key = 'host.operator_9fc234da9c539846' },
+        @{ Service = 'pool-control-service'; Key = 'host.operator_313ce3a59f817c8a' }, @{ Service = 'download-agent-service'; Key = 'host.operator_34e141bc7bcd4971' }
+    ) {
+        $region = Get-HyperVScriptRegion -Script "host/windows.hyper-v/guest.$Service/Get-Image.ps1" -From 'Platform guard' -To 'Elevation check'
+        # The guard reads the automatic $IsWindows, which a test cannot change
+        # without changing it for the whole session; the lifted text reads a
+        # parameter of the same meaning instead.
+        $region.Contains('-not $IsWindows') | Should -BeTrue
+        $text = @('param([bool]$FixtureWindows)', 'function Format-YurunaOperatorMessage { param([string]$Key) $Key }',
+            $region.Replace('-not $IsWindows', '-not $FixtureWindows'), 'exit 7') -join "`n"
+        $refused = Invoke-HyperVScriptText -Text $text -Argument @{ FixtureWindows = $false } -CallerErrorAction 'Stop'
+        $refused.Thrown | Should -BeNullOrEmpty
+        $refused.Succeeded | Should -BeFalse
+        $refused.ExitCode | Should -Be 1
+        ($refused.Lines -join '|') | Should -BeExactly "Error:$Key"
+        $passed = Invoke-HyperVScriptText -Text $text -Argument @{ FixtureWindows = $true } -CallerErrorAction 'Stop'
+        ($passed.Lines -join '|') | Should -BeNullOrEmpty
+        $passed.ExitCode | Should -Be 7
+    }
+
+    It 'hands every refusal of <Script> to a caller that stops on errors as its exit code' -ForEach @(
+        foreach ($relative in 'guest.caching-proxy-service/Get-Image.ps1', 'guest.stash-service/Get-Image.ps1',
+            'guest.pool-control-service/Get-Image.ps1', 'guest.download-agent-service/Get-Image.ps1',
+            'guest.caching-proxy-service/New-VM.ps1', 'guest.stash-service/New-VM.ps1',
+            'guest.pool-control-service/New-VM.ps1', 'guest.download-agent-service/New-VM.ps1',
+            'guest.windows.11/Get-Image.ps1', 'guest.windows.11/New-VM.ps1',
+            'guest.amazon.linux.2023/Get-Image.ps1', 'guest.amazon.linux.2023/New-VM.ps1',
+            'modules/Get-UbuntuServerImage.ps1', 'modules/New-UbuntuServerVM.ps1',
+            'Enable-TestAutomation.ps1', 'Disable-TestAutomation.ps1') {
+            @{ Script = "host/windows.hyper-v/$relative" }
+        }
+    ) {
+        $refusals = @(Get-HyperVRefusalText -Script $Script)
+        $refusals.Count | Should -BeGreaterThan 0 -Because "$Script reports at least one refusal before it exits"
+        $thrown = @(foreach ($refusal in $refusals) {
+                $run = Invoke-HyperVScriptText -Text $refusal.Text -CallerErrorAction 'Stop'
+                if ($run.Thrown -or -not $run.NextStatementRan -or $run.Succeeded -or $run.ExitCode -ne 9 -or @($run.Lines | Where-Object { $_ -like 'Error:*' }).Count -ne 1) {
+                    "line $($refusal.Line): thrown=[$($run.Thrown)] exit=$($run.ExitCode) lines=$($run.Lines -join '|')"
+                }
+            })
+        $thrown | Should -BeNullOrEmpty -Because 'each refusal writes one error record and leaves through its exit, so the caller reads the exit code and goes on'
     }
 }
 Describe 'Host control results preserve the caller contract' {
@@ -2315,5 +2618,54 @@ function Test-IsAdministrator { `$true }
             }
         }
         @($missing) | Should -BeNullOrEmpty
+    }
+}
+Describe 'A proxy builder that cannot store its minted key still builds, with an empty key' {
+    BeforeAll {
+        # The key region of each builder, lifted beside stand-ins for the vault and
+        # the store, so no vault on this host is read or written.
+        function Get-BuilderKeyRegion {
+            param([string]$Provider)
+            $source = Get-Content (Join-Path $script:RepoRoot "host/$Provider/guest.caching-proxy-service/New-VM.ps1") -Raw
+            $start = $source.IndexOf('# --- REGION: Internal authentication key', [StringComparison]::Ordinal)
+            $end = $source.IndexOf('# --- REGION:', $start + 15, [StringComparison]::Ordinal)
+            return [scriptblock]::Create($source.Substring($start, $end - $start) + "`nreturn `$internalAuthKey")
+        }
+    }
+    BeforeEach {
+        $_repoRootForExt = $TestDrive
+        $repoRoot = $TestDrive
+        $script:StoreAnswer = $null
+        # Renders the arguments too, so a test can see that a warning carries its reason.
+        function Format-YurunaOperatorMessage { param($Key, $Arguments) return (@($Key) + @($Arguments.Values)) -join ' ' }
+        function Get-EffectiveUser { param($LogicalUser) return @{ vaultKey = '' } }
+        function Test-VaultEntry { param($VaultKey) return $false }
+        function Get-Password { param($Username) return '' }
+        function Import-Module { }
+        function Set-InternalAuthKey {
+            param($Token)
+            if (-not $script:StoreAnswer) { throw "Authentication state file 'vault.yml' could not be replaced: fixture-locked" }
+            return $script:StoreAnswer
+        }
+    }
+    It 'shows why the vault refused the key and builds with an EMPTY key on <Provider>' -ForEach @(
+        @{ Provider = 'windows.hyper-v' }, @{ Provider = 'ubuntu.kvm' }, @{ Provider = 'macos.utm' }
+    ) {
+        $records = @(& (Get-BuilderKeyRegion -Provider $Provider) 3>&1)
+        $warnings = @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
+        $values = @($records | Where-Object { $_ -isnot [Management.Automation.WarningRecord] })
+        $values[-1] | Should -BeExactly '' -Because 'the build goes on with no key rather than one the vault does not hold'
+        $warnings | Should -HaveCount 1 -Because 'one warning says the key was not stored, why, and what the build does instead'
+        $warnings[0] | Should -BeLike 'host.proxy_builder_key_store_failed *fixture-locked*'
+    }
+    It 'announces a stored key as the new lab-wide key on <Provider>' -ForEach @(
+        @{ Provider = 'windows.hyper-v' }, @{ Provider = 'ubuntu.kvm' }, @{ Provider = 'macos.utm' }
+    ) {
+        $script:StoreAnswer = @{ ok = $true; vaultKey = 'internal-auth-key'; keyChanged = $true; verified = $true }
+        $records = @(& (Get-BuilderKeyRegion -Provider $Provider) 3>&1)
+        $warnings = @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] } | ForEach-Object { $_.Message })
+        $values = @($records | Where-Object { $_ -isnot [Management.Automation.WarningRecord] })
+        $values[-1] | Should -Match '^[0-9a-f]{48}$'
+        ($warnings -join "`n") | Should -BeLike '*host.operator_2098089a9d722ad9*'
     }
 }

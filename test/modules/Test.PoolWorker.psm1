@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f1c309-1ba8-498f-b2f0-a6425d163096
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,6 +68,7 @@
 # -- so a service added to the framework joins this teardown by existing.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.ServiceVm.psm1')        -Force -DisableNameChecking -Verbose:$false
+Import-Module (Join-Path $PSScriptRoot 'Test.ServiceCensus.psm1')    -DisableNameChecking -Verbose:$false
 Import-Module (Join-Path $PSScriptRoot 'Test.ExtensionService.psm1') -Force -DisableNameChecking -Verbose:$false
 # Get-PoolStorageServerName: the share-path grammar lives in one module, so this
 # converter and the mount path cannot disagree on what a share path names. The
@@ -460,20 +461,29 @@ function Get-PoolWorkerServiceState {
     .SYNOPSIS
         The service roster enriched with each VM's current state on this host.
     .DESCRIPTION
+        Include each recorded Syzygy deployment alongside the shipped names,
+        since a host can still have a legacy VM from a standalone setup.
         'unknown' rather than a throw when the per-host VM contract is not loaded or
         a driver call fails -- Get-PoolWorkerServiceTeardownPlan treats unknown as
         present, so an unreadable state costs a redundant stop-script run rather
         than a skipped teardown.
+    .PARAMETER RuntimeDir
+        The service marker directory. Defaults to the configured runtime directory.
     .OUTPUTS
         [pscustomobject[]] the roster records plus State.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]])]
-    param()
+    param([AllowEmptyString()][string]$RuntimeDir = $env:YURUNA_RUNTIME_DIR)
+    if (-not $RuntimeDir) { $RuntimeDir = Join-Path $PSScriptRoot '../status/runtime' }
     $roster = @(Get-YurunaServiceVmRoster)
+    $deployed = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $RuntimeDir).Rows | Where-Object {
+        -not $_.Ambiguity -and $_.HostingMode -eq 'vm' -and $_.VMName -clike "yuruna-$($_.Key)-*" -and
+            (Test-YurunaSyzygyServiceVmName -VMName $_.VMName)
+    })
     $canState = [bool](Get-Command Get-VMState -ErrorAction SilentlyContinue)
     $out = [System.Collections.Generic.List[pscustomobject]]::new()
-    foreach ($svc in $roster) {
+    foreach ($svc in ($deployed + $roster)) {
         $state = 'unknown'
         if ($canState) {
             try { $state = [string](Get-VMState -VMName $svc.VMName) } catch {
@@ -564,7 +574,9 @@ function Invoke-PoolWorkerServiceTeardown {
             continue
         }
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_fd84f55857e825f1' -Arguments @{ displayName = "$($item.DisplayName)"; vMName = "$($item.VMName)"; state = "$($item.State)" }) -InformationAction Continue
-        & $pwshExe -NoProfile -File $script | Out-Host
+        $arguments = @('-NoProfile', '-File', $script)
+        if (Test-YurunaSyzygyServiceVmName -VMName $item.VMName) { $arguments += '-VMName', $item.VMName }
+        & $pwshExe @arguments | Out-Host
         $code = [int]$LASTEXITCODE
         if ($code -eq 0) {
             [void]$results.Add([pscustomobject]@{ Key = $item.Key; DisplayName = $item.DisplayName
@@ -845,6 +857,25 @@ function Get-PoolWorkerServedShare {
     return [string[]]@($served)
 }
 
+function Get-PoolWorkerManagedShare {
+    <#
+    .SYNOPSIS
+        Find the shares created by local lab setup, even without test.config.yml.
+    #>
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $names = [string[]]@('yuruna.pool', 'yuruna.stash')
+    if ($IsLinux) {
+        # Setup publishes these two shares through this managed Samba include.
+        # Its presence is visible before setup has primed sudo for testparm.
+        if (Test-Path -LiteralPath '/etc/samba/yuruna.conf' -PathType Leaf) { return $names }
+        return
+    }
+    $tiers = $names | ForEach-Object { @{ ShareName = $_ } }
+    return (Get-PoolWorkerServedShare -Tier $tiers)
+}
+
 <#
 .SYNOPSIS
     Releases the mounts standing between each tier and the lab's storage: the
@@ -1098,7 +1129,7 @@ function Test-PoolWorkerReady {
         # asked to keep serving them (other machines may still mount them).
         [switch]$KeepServedShare
     )
-    $services = @(Get-PoolWorkerServiceState)
+    $services = @(Get-PoolWorkerServiceState -RuntimeDir $RuntimeDir)
 
     $active = @()
     try {
@@ -1150,6 +1181,6 @@ Export-ModuleMember -Function `
     Get-PoolWorkerCachingProxyArea, `
     Get-PoolWorkerReadinessVerdict, Get-PoolWorkerServiceState, Invoke-PoolWorkerServiceTeardown, `
     Clear-PoolWorkerAdvertisement, Remove-PoolWorkerAlias, Get-PoolWorkerConfiguredServer, `
-    Get-PoolWorkerStorageTier, Get-PoolWorkerServedShare, Get-PoolWorkerUnmountedTier, `
+    Get-PoolWorkerStorageTier, Get-PoolWorkerServedShare, Get-PoolWorkerManagedShare, Get-PoolWorkerUnmountedTier, `
     Clear-PoolWorkerSupersededMount, Invoke-PoolWorkerShareWithdrawal, Connect-PoolWorkerStorage, `
     Test-PoolWorkerAddressIsThisHost, Test-PoolWorkerReady

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42737e44-4d56-4bc8-a429-c72432343f1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -394,10 +394,21 @@ Describe 'the shared sudo wrappers stay the chokepoint' {
             $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
             $n.Name -eq 'Set-MacHostConditionSet' }, $true))
         Assert-Equal -Expected 1 -Actual $fn.Count 'Set-MacHostConditionSet must be defined once'
+        # Request-MacSudo probes with Test-MacSudoAvailable and asks only when
+        # the probe fails and the pass may ask.
         $probes = @($fn[0].Body.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
-            $n.GetCommandName() -eq 'Test-MacSudoAvailable' }, $true))
+            $n.GetCommandName() -in @('Test-MacSudoAvailable', 'Request-MacSudo') }, $true))
         Assert-True ($probes.Count -ge 4) "every privileged block must probe for itself; found $($probes.Count)"
+        $request = @($ast.FindAll({ param($n)
+            $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Request-MacSudo' }, $true))
+        Assert-Equal -Expected 1 -Actual $request.Count 'Request-MacSudo must be defined once'
+        $requestProbes = @($request[0].Body.FindAll({ param($n)
+            $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Test-MacSudoAvailable' }, $true))
+        Assert-True ($requestProbes.Count -ge 1) 'Request-MacSudo answers from sudo itself'
+        $requestEnv = @($request[0].Body.FindAll({ param($n)
+            $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -match '^env:YURUNA_SUDO_PRIMED$' }, $true))
+        Assert-Equal -Expected 0 -Actual $requestEnv.Count 'nor does Request-MacSudo read who started the run'
         $envReads = @($fn[0].Body.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.VariableExpressionAst] -and
             $n.VariablePath.UserPath -match '^env:YURUNA_SUDO_PRIMED$' }, $true))

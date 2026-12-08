@@ -1661,8 +1661,9 @@
       "message": "{folder} {bytes} (arquivos {fileCount})"
     },
     "runner.operator_26dda5a61641423a": {
-      "sourceHash": "a06e84925f2cabbc2e1b8f86515d82c4145523c34703c7d39bf89367e4ec81b7",
-      "message": "poolStorage: nenhuma senha disponível para '{networkUser}'; não é possível montar a partilha."
+      "sourceHash": "05fd3e24b417a3780a994e235a896c49bba8e3d5933c1cdb4b7975100ae562fb",
+      "origin": "machine",
+      "message": "Nenhuma senha disponível para '{networkUser}'; não é possível montar o compartilhamento."
     },
     "runner.operator_26e46bcd3899a7d0": {
       "sourceHash": "52f8b7b9bab416b938513ae21044e319d43977a4f69aa7289821349cd91e3673",
@@ -1761,8 +1762,9 @@
       "message": "/dev/kvm presente."
     },
     "runner.operator_29205489a1013ab0": {
-      "sourceHash": "3b2aed603337985371ff6bed01c529583b4f192c083c193d625f6d0ae64a5f7f",
-      "message": "host.windows.hyper-v requer elevação. Re-run Start-TestRunner.ps1 como Administrador."
+      "sourceHash": "d150230496f25e1ea429d639774eca3a94b5362e1581063f8234ead5b91b8bb4",
+      "origin": "machine",
+      "message": "host.windows.hyper-v requer elevação. Execute este comando novamente em uma janela do PowerShell aberta com Executar como administrador."
     },
     "runner.operator_292bf0f1ef450037": {
       "sourceHash": "b0870c98be7a0fdd942e4c3377afb1c396241a4f1a00f750b1b5e8d42200bddf",
@@ -4457,8 +4459,9 @@
       "message": "O painel canônico não carrega nenhum AGGREGATOR BASE PLACEHOLDER. Parece uma cópia já substituída, que iria assar o endereço agregador de um laboratório no painel de outro."
     },
     "runner.operator_6887723b4475d137": {
-      "sourceHash": "6de8fa1fd46d727b9b65d2180749e650f81aebc08dc0ee06f386b13c185cb966",
-      "message": "poolStorage: A operação SMB excedeu {timeoutSeconds}s; abandonando (o redirecionador libera a chamada órfã em seu próprio tempo)."
+      "sourceHash": "05ceeecefe56d8fef8659921d3dd4c8a2029213b4ce857dc5535cd0401a15b93",
+      "origin": "machine",
+      "message": "A operação SMB excedeu {timeoutSeconds}s; abandonando (o redirecionador libera a chamada órfã em seu próprio tempo)."
     },
     "runner.operator_6894dbd9a8e209ac": {
       "sourceHash": "2b2c28ae02bcd2a7b7beff73d106ccbd36ede8039cf7745c797a2aebb854a29d",
@@ -6269,8 +6272,9 @@
       "message": "nenhum assinante configurado"
     },
     "runner.operator_933b194d28de8e2c": {
-      "sourceHash": "2870b40416444b9e2cf6ef543c1c9095cd61bc3752ec93c22c40a6b4f69126d5",
-      "message": "poolStorage: {localPath} é montado, mas não responde; liberando o monte morto antes de remontar."
+      "sourceHash": "4caf35934c68207ae805a5b9c97a4c8440a2c54940bafecc691e1de1dfc86881",
+      "origin": "machine",
+      "message": "{localPath} está montado, mas não responde; liberando a montagem inativa antes de montar de novo."
     },
     "runner.operator_936654f35dc1384e": {
       "sourceHash": "04c390fdfa77fd6b3d915369766d41be89227adfc85c027085144a3b1f5c595d",
@@ -6625,8 +6629,9 @@
       "message": "A conta pode entrar sem assistência -- sem rotação de primeiro login."
     },
     "runner.operator_9b1a2ac24fe5a57d": {
-      "sourceHash": "f92db422ddad56b518b67aa07801b286467bd525e510190d678efa2af0662b15",
-      "message": "poolStorage: não foi possível liberar a montagem morta no {localPath}; a nova montagem abaixo pode falhar com 'O arquivo existe' ou 'o dispositivo está ocupado'."
+      "sourceHash": "1a31bd2c51923fa3cc95cf7e45f0ed04c49386633db11899ccce2167877a9935",
+      "origin": "machine",
+      "message": "Não foi possível liberar a montagem morta no {localPath}; a nova montagem abaixo pode falhar com 'O arquivo existe' ou 'o dispositivo está ocupado'."
     },
     "runner.operator_9b1d71aa576b45f6": {
       "sourceHash": "3665765d832153cce07213185f47d938a61cb7736f333e4658276ee5eed83a32",
@@ -6649,8 +6654,9 @@
       "message": "* este host pára de anunciar {count} serviço(s) para o grupo: {join}"
     },
     "runner.operator_9b9e7a8e3088e064": {
-      "sourceHash": "3f5bf52de4ceb458d8d0d41f1a0abd186bc26a1adcbd86fe667171a73790cd40",
-      "message": "poolStorage: {networkPath} montado em {localPath} mas não é gravável por '{networkUser}': {error}. A montagem fica no lugar; corrija as permissões da partilha para essa conta."
+      "sourceHash": "ae7a95ac9424198aae1cfc28d379f06aaf2009d9dcf4b67e6ed33aca12f11415",
+      "origin": "machine",
+      "message": "{networkPath} está montado em {localPath}, mas não é gravável por '{networkUser}': {error}. A montagem foi mantida; corrija as permissões do compartilhamento para essa conta."
     },
     "runner.operator_9ba18d5e6791dd85": {
       "sourceHash": "d259759a35bd660d13c344a797d5c29594ad8c04a9aef76ac16d890817320e70",
@@ -9151,8 +9157,9 @@
       "message": "{share} -> não publicado aqui"
     },
     "runner.operator_db4097cfaa3c91f0": {
-      "sourceHash": "f59116d76b20543a86e30a763fbba36d91505866e8acde982a77f670d4880b03",
-      "message": "armazenamento: montado {networkPath} em {localPath}"
+      "sourceHash": "6523f218e5dc7f7b5adfdc1b3915ae32a14a6917a3ea4efe84b9820d7b3b2181",
+      "origin": "machine",
+      "message": "{networkPath} montado em {localPath}"
     },
     "runner.operator_db6414f7fa84b289": {
       "sourceHash": "d00ab02b02b14a413e8c643297d9ea616530ce8166c4d1cc09291cad2eb201b7",
@@ -9671,8 +9678,9 @@
       "message": "Validar, atualizar atomicamente e recarregar o filtro métrico pool-host Prometeus"
     },
     "runner.operator_e72d4f99a676e7f8": {
-      "sourceHash": "001123b2b145a696b9cfb7857eb8c74b2ef247c77c82b0f74ecc2d07394acaed",
-      "message": "armazenamento: não foi possível montar o {networkPath} no {localPath}: {message}"
+      "sourceHash": "b14049d24a08bc68c3d03ec04dfe100034a49a5531f4ea3cef851c35a89eb958",
+      "origin": "machine",
+      "message": "A montagem de {networkPath} em {localPath} falhou: {message}"
     },
     "runner.operator_e76cf89c53ed33b7": {
       "sourceHash": "a52ef58196cfa1f39ffa827865c5ad1dc2e4739026fc5cfa98511ee77a08c9ba",
@@ -11898,7 +11906,7 @@
       "message": "http://localhost:{port}/status/ funciona, mas clientes da LAN que acessam http://{address}:{port}/status/ terão o tempo esgotado."
     },
     "runner.config_port_firewall_unconfirmed": {
-      "sourceHash": "28b64cd9ad83e6c8c1355bcfce6965c42c9a88fbcb5efa7ab85008b59b103790",
+      "sourceHash": "927173b90e333a1a74969e584b7aa723a9b75aa9fd460d928b27c409afde3061",
       "message": "O serviço de configuração não conseguiu confirmar que a porta TCP :{port} de entrada está aberta para os convidados de serviço, que buscam nela sua credencial do NAS: {detail}"
     },
     "runner.ufw_port_rule_left": {
@@ -13059,6 +13067,111 @@
       "sourceHash": "d0d12ddd815a6a54b11425f2f67ee695e228590d159e2ebf8379cd2735a535cc",
       "origin": "machine",
       "message": "A chave de host SSH fixada para '{vmName}' foi registrada durante esta espera e nenhum login foi autenticado com ela, e o convidado em {address} agora apresenta outra chave, como faz um convidado novo quando o servidor SSH do instalador dá lugar ao do sistema instalado. A fixação é esquecida e a espera continua (redefinição {count} de {limit}; chave fixada: {pin})."
+    },
+    "runner.pool_configuration_store_step_failed": {
+      "sourceHash": "698ba4eef3918a370f8d6d7a1882234cda413baa2691e1635e1cbf4b9c499c03",
+      "origin": "machine",
+      "message": "Não foi possível preparar o repositório pool-configuration '{path}': git {step} falhou (código de saída {exitCode}). {detail}"
+    },
+    "runner.pool_configuration_store_unusable": {
+      "sourceHash": "266a1eb256d0f78cb5361872690601f7f5c01270b941ec97c578ad60bbf219a7",
+      "origin": "machine",
+      "message": "O repositório pool-configuration ({configurationGitUrl}) existe, mas não pôde ser preparado: {reason}"
+    },
+    "runner.pool_configuration_store_git_timed_out": {
+      "sourceHash": "f4b9b0ed30eda896a792d0070bc13d2fa30cdb2b414fe580b40e1bbd220f66ba",
+      "origin": "machine",
+      "message": "O git não terminou em {seconds} segundos e foi interrompido; o compartilhamento pode não estar respondendo."
+    },
+    "runner.proxy_ca_enrollment_requested": {
+      "sourceHash": "adc1b2b4bbcc78ef4c47805777ebbc1949d0d5cdbc4303652fc66854c04fd421",
+      "origin": "machine",
+      "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}] (solicitado em {baseUrl}; esse hospedeiro guarda o arquivo anterior como test.config.yml.backup quando aceita a alteração)"
+    },
+    "runner.proxy_ca_enrollment_enrolled": {
+      "sourceHash": "1c8796ab4243c99cf0012921e7965aa51dee56b203be0afecbf346df9e990183",
+      "origin": "machine",
+      "message": "{hostId}: confiança na CA do proxy registrada; CA sha256={caSha256}; chave de assinatura={keyId}; esse hospedeiro guardou o arquivo anterior como test.config.yml.backup."
+    },
+    "runner.proxy_ca_enrollment_not_requested": {
+      "sourceHash": "a12dafe283077e46ae9906aac795bc6b5f3e20f260d9f72a38a54d2430caa317",
+      "origin": "machine",
+      "message": "{hostId}: nenhuma alteração da confiança na CA do proxy foi solicitada em {baseUrl} ({detail}); o test.config.yml desse hospedeiro não foi alterado."
+    },
+    "runner.proxy_ca_enrollment_refused": {
+      "sourceHash": "96f636c97dad7c45104f33e168ed5b265555fa6848016a36df3a3357c6374f5f",
+      "origin": "machine",
+      "message": "{hostId} recusou a alteração da confiança na CA do proxy em {baseUrl} ({detail}); o test.config.yml dele não foi alterado."
+    },
+    "runner.proxy_ca_enrollment_unconfirmed": {
+      "sourceHash": "64d73e85fccaf342472d6e48b2278f11037be4dc329689bc3d585ba2fece2501",
+      "origin": "machine",
+      "message": "{hostId}: a alteração da confiança na CA do proxy solicitada em {baseUrl} não foi confirmada ({detail}); o test.config.yml desse hospedeiro pode não conter a nova chave."
+    },
+    "runner.proxy_ca_enrollment_key_mismatch": {
+      "sourceHash": "b2f8c7a74bc7ac01a0dcd91914c920cbdead1c592e9d2ccac7694f868bbddb31",
+      "origin": "machine",
+      "message": "Esse hospedeiro não tem a chave de autenticação interna do hospedeiro que criou este proxy. Nesse hospedeiro, execute pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceStatusService, em que <code> é o token do laboratório exibido no momento no painel de hospedeiros Yuruna deste proxy."
+    },
+    "runner.proxy_ca_enrollment_builder_key_refused": {
+      "sourceHash": "9f45705cdd124d0016f39881b6c0c5efe3b04d9ecb136e386f7f41a39cf9d07a",
+      "origin": "machine",
+      "message": "A chave de autenticação interna do próprio hospedeiro que criou este proxy foi recusada por conter espaço em branco ou aspas; por isso, este proxy não tem nenhuma chave com a qual os outros hospedeiros possam se registrar. Armazene uma cópia limpa da chave do laboratório no cofre do hospedeiro que criou este proxy e depois execute novamente a inicialização que o criou."
+    },
+    "runner.proxy_ca_enrollment_identity_mismatch": {
+      "sourceHash": "6ec86b7b25e5905acf432577421c312b7f6f12830756673d5dba7384cfc3b640",
+      "origin": "machine",
+      "message": "O status service desse hospedeiro responde com o identificador de hospedeiro {reportedHostId}, e não {hostId}: a linha do inventário do grupo está desatualizada ou esse serviço ainda mantém uma identidade antiga. Reinicie-o nesse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart."
+    },
+    "runner.proxy_ca_enrollment_clock_skew": {
+      "sourceHash": "2673ed75ea5cc6ad117fee7ead354d58d6e6d969f22e60e0cead2e8dcf1805d3",
+      "origin": "machine",
+      "message": "O relógio desse hospedeiro marca {hostTime}, enquanto o do hospedeiro que criou este proxy marca {builderTime}: uma diferença grande demais para as provas de controle dele. Acerte a hora naquele dos dois que estiver errado."
+    },
+    "runner.proxy_ca_enrollment_control_refused": {
+      "sourceHash": "005901a9909db0141944e274ac931b988fb867841da226e4bd220c8e914f9c16",
+      "origin": "machine",
+      "message": "O hospedeiro que criou este proxy não conseguiu determinar por que esse hospedeiro recusou a prova de controle. Verifique se a resposta de /control/control-status desse hospedeiro mostra hostId {hostId}, o mesmo tokenTag da resposta do próprio hospedeiro que criou o proxy e um utcNow próximo do relógio dele; corrija o que for diferente e reinicie o status service desse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart."
+    },
+    "runner.proxy_ca_enrollment_service_check": {
+      "sourceHash": "b0c76de4a2943ec68a4fb9cd08d1e185c57e6d0ef0b66fd16a65485393aee175",
+      "origin": "machine",
+      "message": "Verifique se o status service desse hospedeiro responde nesse endereço (pwsh test/service/Start-StatusService.ps1 o inicia lá) e leia test/status/runtime/server.err nesse hospedeiro para saber o motivo."
+    },
+    "runner.proxy_ca_enrollment_config_unreadable": {
+      "sourceHash": "8054553ee1bd68585e6595e74fb22c961410d7bbcc71581eef7a47b97f6052d8",
+      "origin": "machine",
+      "message": "O test.config.yml desse hospedeiro contém em repositories.mirror um valor que o hospedeiro que criou este proxy não consegue ler, como uma chave de verificação malformada ou com menos de 3072 bits. Corrija-o nesse hospedeiro."
+    },
+    "runner.proxy_ca_enrollment_retry": {
+      "sourceHash": "e21cbf3c7eb308807d1b6c6fa48546104ab21e620fc7e92044d8d7b2d3e70ebe",
+      "origin": "machine",
+      "message": "Depois, no hospedeiro que criou este proxy, execute novamente a inicialização que o criou: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório e omita -RepairPoolCaTrust:$false); ela recria o proxy e mantém as chaves já registradas."
+    },
+    "runner.proxy_ca_recovery_counts": {
+      "sourceHash": "831469001bc863e2939fe5ef55b23873aca169d12941ea0f3a3ab14b84ee1907",
+      "origin": "machine",
+      "message": "recuperação da CA do proxy: verificados: {checked}; registrados: {enrolled}; já registrados: {alreadyEnrolled}; usando outro proxy: {otherProxy}; pré-visualizados: {previewed}; com falha: {failed}."
+    },
+    "runner.proxy_ca_enrollment_pending": {
+      "sourceHash": "1540b6d9d1279dabced47443488807df3a5a1cac9d4e92d137d04cffea27589c",
+      "origin": "machine",
+      "message": "O proxy de cache está pronto, mas a chave de assinatura da CA dele não está confirmada como registrada em {count} de {total} hospedeiros do grupo: {pending}. As fixações de CA existentes permanecem; veja acima o aviso de cada um desses hospedeiros."
+    },
+    "runner.proxy_ca_recovery_stopped": {
+      "sourceHash": "44f547c16c48ccae0babfe84caef166dbfbe9b3cc8fac1205ff6e8f1ff37b4eb",
+      "origin": "machine",
+      "message": "O proxy de cache '{vmName}' está em execução em {cacheIp}, mas a recuperação da confiança na CA do grupo parou antes de alterar qualquer hospedeiro do grupo: {detail}. Consulte https://yuruna.link/42f6b05f-0038 sobre essa parada e depois, no hospedeiro que criou este proxy, execute novamente pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
+    },
+    "runner.port_netsh_queue_unrecognized": {
+      "sourceHash": "0befa12053a3393530352a9b6943e27a1875eb765842ea7dd11a02f4f0bbd667",
+      "origin": "machine",
+      "message": "{command} lista :{port} sem uma linha 'Request queue name:', então nenhum ID de processo foi associado à porta; execute {command} para ver qual processo a registrou."
+    },
+    "runner.port_netsh_label_unreadable": {
+      "sourceHash": "c39233438aafdaeb7205238d2bd7ace332da716b16209946b516e26694f15ce8",
+      "origin": "machine",
+      "message": "{command} mostra a fila de solicitações desta porta sob um rótulo no idioma de exibição do Windows que esta verificação não consegue ler; por isso, o processo que ocupa a porta não foi identificado nem interrompido, e a elevação não muda isso. Execute {command} para ver qual processo registrou a porta."
     }
   }
 }

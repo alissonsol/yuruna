@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4204cc85-c9be-4586-abd7-86749463bbe5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,7 +37,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 
 # --- REGION: Platform guard
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1fd3d6987faac1a7')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_1fd3d6987faac1a7') -ErrorAction Continue
     exit 1
 }
 
@@ -54,7 +54,7 @@ try {
     # The host cannot say where the image goes (its architecture or disk
     # folder), so no retry of this stage can succeed.
     Write-YurunaProvisionResult -Kind unsupported -Message $_.Exception.Message
-    Write-Error $_.Exception.Message
+    Write-Error $_.Exception.Message -ErrorAction Continue
     exit 1
 }
 if (-not (Save-UbuntuExtensionImage -Image $image -Verbose:($VerbosePreference -ne 'SilentlyContinue'))) {

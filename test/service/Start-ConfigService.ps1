@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 426b5e54-fbb6-4398-849c-4e49eda31278
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,7 +78,8 @@ if ($Serve -and (Get-Variable -Name PSStyle -ErrorAction Ignore)) {
     try { $PSStyle.OutputRendering = 'PlainText' } catch { $null = $_ }
 }
 
-# Seconds to wait for the detached service to accept on $Port before warning.
+# Seconds to wait for the detached service to pass the guests' handshake on
+# $Port before warning.
 $script:ConfigServiceReadyTimeoutSeconds = 30
 $script:ConfigServiceDefaultPort         = 8443
 
@@ -139,6 +140,11 @@ function Resolve-YurunaNasPayload {
     # credential exists (a non-empty vaultKey, or an already-stored entry).
     $hasReal = $false
     try {
+        # The authentication extension keeps users.yml for the life of a
+        # process, and this one serves for days: a vaultKey mapped after it
+        # started, such as a NAS account a lab start just stored, would stay
+        # invisible and the share refused until a restart.
+        if (Get-Command Reset-UsersConfigCache -ErrorAction SilentlyContinue) { Reset-UsersConfigCache -Confirm:$false }
         $eff = Get-EffectiveUser -LogicalUser $user
         $vaultKey = if ($eff -and $eff.vaultKey) { [string]$eff.vaultKey } else { $user }
         $hasReal = (-not [string]::IsNullOrWhiteSpace($eff.vaultKey)) -or (Test-VaultEntry -VaultKey $vaultKey)
@@ -317,13 +323,7 @@ if ($Serve) {
 
 # --- REGION: Launcher
 Import-Module (Join-Path $TestRoot 'modules/Test.VMUtility.psm1') -Global -Force
-# Non-blocking TCP connect probe (used for both skip-if-healthy and readiness).
-function Test-YurunaConfigPortAccepting {
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param([Parameter(Mandatory)][int]$ProbePort, [int]$TimeoutMs = 1000)
-    return Test-TcpEndpointOpen -Address '127.0.0.1' -Port $ProbePort -TimeoutMilliseconds $TimeoutMs
-}
+Import-Module (Join-Path $TestRoot 'modules/Test.PortOwner.psm1') -Global -Force
 
 # Health marker the runner / status service / operator can read to see the service
 # is alive (turns "silently down" into a visible state). Best-effort.
@@ -369,21 +369,29 @@ function Show-YurunaConfigServerLog {
 }
 
 # --- REGION: Check for an existing server
-# Skip-if-healthy: the runner re-ensures this every cycle, so a no-op when an
-# instance is already serving keeps it cheap + non-disruptive. -Restart forces a
-# replace (deploying new service code). Either way, a host reboot / crash that
-# leaves no live listener falls through to a fresh launch -- self-healing.
+# Skip-if-healthy: every service start ensures this, so a no-op while the
+# recorded instance serves keeps it cheap and non-disruptive. -Restart forces a
+# replace (deploying new service code). A port that merely accepts is not
+# enough: an instance left from a removed or replaced runtime tree serves a CA
+# no newly seeded guest trusts, so the instance must pass the guests' own
+# handshake. A host reboot or crash that leaves no live listener falls through
+# to a fresh launch -- self-healing.
 $existingPid = $null
 if (Test-Path -LiteralPath $PidFile) { try { $existingPid = [int](Get-Content -Raw -LiteralPath $PidFile).Trim() } catch { $existingPid = $null } }
 $existingProc = if ($existingPid) { Get-Process -Id $existingPid -ErrorAction SilentlyContinue } else { $null }
-if (-not $Restart -and $existingProc -and (Test-YurunaConfigPortAccepting -ProbePort $Port)) {
-    Write-Output "config service already running (pid $existingPid) on :$Port; no action."
+$existingRecorded = $existingProc -and (Test-PidFileIdentity -PidFile $PidFile -Process $existingProc)
+if (-not $Restart -and $existingRecorded -and (Test-YurunaConfigServiceIdentity -Port $Port)) {
+    Write-Verbose "config service already running (pid $existingPid) on :$Port; no action."
     Write-YurunaConfigHealth -Up $true -HealthPort $Port
     return
 }
-if ($existingProc -and (Test-PidFileIdentity -PidFile $PidFile -Process $existingProc)) {
-    Write-Output "Replacing config service (pid $existingPid)..."
+if ($existingRecorded) {
+    # Without -Restart, the recorded instance failed the guests' handshake.
+    if ($Restart) { Write-Verbose "Replacing config service (pid $existingPid)..." }
+    else { Write-Warning "The config service (pid $existingPid) on :$Port does not pass the guests' handshake with this machine's certificate authority; replacing it." }
     Stop-Process -Id $existingPid -Force -ErrorAction SilentlyContinue
+    # Its socket closes with it; the port check below must not find it there.
+    Wait-Process -Id $existingPid -Timeout 10 -ErrorAction SilentlyContinue
 } elseif ($existingProc) {
     # Confirm identity before a force-kill: the OS can recycle config-server.pid
     # onto an unrelated process on a long-uptime host, and killing that would
@@ -391,6 +399,23 @@ if ($existingProc -and (Test-PidFileIdentity -PidFile $PidFile -Process $existin
     Write-Warning "PID $existingPid is not the config service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file."
 }
 if (Test-Path -LiteralPath $PidFile) { Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue }
+
+# --- REGION: Reclaim the port from an unrecorded config service
+# A config service keeps serving after its PID file is gone -- its runtime tree
+# removed or replaced while it ran -- and then holds the port with a CA no newly
+# seeded guest trusts, so a new listener could not bind. Only such a service of
+# this user and this tree is stopped; any other holder is named and nothing is
+# launched. A service VM keeps the port it was built with, so the advice is to
+# free the port, not to move the service.
+$holder = Resolve-YurunaConfigPortHolder -Port $Port -ScriptPath $PSCommandPath -Confirm:$false
+if ($holder.Status -eq 'Conflict') {
+    Write-Warning "Port $Port is held by another process, so the config service cannot start and service VMs cannot fetch their NAS credential: $($holder.Detail). Stop that process; the config service starts on the next service start."
+    Write-YurunaConfigHealth -Up $false -HealthPort $Port
+    return
+}
+if ($holder.Status -eq 'Recovered') {
+    Write-Warning "Stopped a config service that no PID file recorded on :$Port ($($holder.Detail)), as one left from a removed runtime tree is: newly seeded guests cannot verify it."
+}
 
 # --- REGION: Mint the CA and the server leaf
 # Mint (idempotent) the CA + server leaf NOW, in the launcher, so the detached
@@ -401,10 +426,11 @@ if (Test-Path -LiteralPath $PidFile) { Remove-Item -LiteralPath $PidFile -Force 
 # --- REGION: Open the host firewall (best-effort)
 # Best-effort: open the host firewall for the config port (the raw TcpListener
 # needs no urlacl/sslcert, but an inbound filter still applies, and service
-# guests fetch their NAS credential here). Windows: Start-CachingProxyServiceVM
-# already runs elevated. Linux: the shared ufw helper, without a sudo prompt;
-# where that cannot read ufw, the rule that holds is the one the elevated
-# host setup adds (host/ubuntu.kvm/Enable-TestAutomation.ps1). Idempotent.
+# guests fetch their NAS credential here). Windows: a 'Yuruna config service'
+# rule for the port, which only an elevated launch can add or change. Linux:
+# the shared ufw helper, without a sudo prompt; where that cannot read ufw, the
+# rule that holds is the one the elevated host setup adds
+# (host/ubuntu.kvm/Enable-TestAutomation.ps1). Idempotent.
 if ($IsLinux) {
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.StatusFirewall.psm1') -Force
     $fw = Set-YurunaStatusFirewallRule -Port $Port -NonInteractive
@@ -424,12 +450,40 @@ if ($IsLinux) {
     }
 }
 if ($IsWindows) {
+    # A rule that already admits inbound TCP on the port is kept as it stands:
+    # an administrator may have narrowed it to the guests' subnet or to the
+    # profiles in use, and rebuilding it would undo that without a word. A
+    # disabled one is enabled. When none admits the port, a rule for it is
+    # added and no rule of that name is removed: every checkout's launcher
+    # uses the name, so one for another port can be how another checkout's
+    # config service reaches its own guests. A change this launch cannot make
+    # (it needs Administrator) warns, as on Linux: the launch is the
+    # operator's notice before a service guest's NAS mount fails against the
+    # port.
+    $ruleName = 'Yuruna config service'
     try {
-        $ruleName = 'Yuruna config service'
-        Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
-        New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Any -ErrorAction Stop | Out-Null
-        Write-Verbose "Opened inbound firewall for TCP/$Port ($ruleName)."
-    } catch { Write-Verbose "firewall rule for config port failed (non-fatal): $($_.Exception.Message)" }
+        $rules = @(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)
+        $admitting = @($rules | Where-Object {
+                $filter = $_ | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue
+                # A local port entry admits the port when it is the port, Any, or
+                # a range such as 8000-8999 that holds it.
+                $portAdmitted = @($filter.LocalPort | Where-Object {
+                        "$_" -in @('Any', "$Port") -or ("$_" -match '^(\d+)-(\d+)$' -and [int]$Matches[1] -le $Port -and $Port -le [int]$Matches[2])
+                    }).Count -gt 0
+                "$($_.Direction)" -eq 'Inbound' -and "$($_.Action)" -eq 'Allow' -and "$($filter.Protocol)" -in @('TCP', 'Any') -and $portAdmitted
+            })
+        if (@($admitting | Where-Object { "$($_.Enabled)" -eq 'True' }).Count) {
+            Write-Verbose "Kept the inbound firewall rule for TCP/$Port ($ruleName)."
+        } elseif ($admitting.Count) {
+            Enable-NetFirewallRule -Name $admitting[0].Name -ErrorAction Stop
+            Write-Verbose "Enabled the inbound firewall rule for TCP/$Port ($ruleName)."
+        } else {
+            New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Any -ErrorAction Stop | Out-Null
+            Write-Verbose "Opened inbound firewall for TCP/$Port ($ruleName)."
+        }
+    } catch {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.config_port_firewall_unconfirmed' -Arguments @{ port = "$Port"; detail = "'$ruleName': $($_.Exception.Message)" })
+    }
 }
 
 # --- REGION: Launch the server as a detached process
@@ -475,17 +529,26 @@ if ($launchFailedEarly) {
     Write-Warning "Full logs: $(Join-Path $RuntimeDir 'config-server.err') (stderr), $(Join-Path $RuntimeDir 'config-server.out') (stdout)."
     return
 }
+# Ready means the launched process is alive and passes the guests' handshake;
+# a listener that is not this child proves nothing about what it serves.
 $deadline = [DateTime]::UtcNow.AddSeconds($script:ConfigServiceReadyTimeoutSeconds)
 $ready = $false
+$childExited = $false
 while ([DateTime]::UtcNow -lt $deadline) {
-    if (Test-YurunaConfigPortAccepting -ProbePort $Port) { $ready = $true; break }
+    $childExited = if ($IsWindows) { $proc.HasExited } else { -not (Get-Process -Id $bgPidInt -ErrorAction SilentlyContinue) }
+    if ($childExited) { break }
+    if (Test-YurunaConfigServiceIdentity -Port $Port) { $ready = $true; break }
     Start-Sleep -Milliseconds 500
 }
 Write-YurunaConfigHealth -Up $ready -HealthPort $Port
 if ($ready) {
     Write-Output "config service up on :$Port (mTLS; serves NAS creds to this host's VMs)."
+} elseif ($childExited) {
+    Write-Warning "config service process exited before it served on :$Port. Captured output from the detached service (plain text):"
+    Show-YurunaConfigServerLog -RuntimeDir $RuntimeDir
+    Write-Warning "Full logs: $(Join-Path $RuntimeDir 'config-server.err') (stderr), $(Join-Path $RuntimeDir 'config-server.out') (stdout)."
 } else {
-    Write-Warning "config service process started but port $Port is not accepting after $script:ConfigServiceReadyTimeoutSeconds s."
+    Write-Warning "config service process started but did not pass the guests' mutual-TLS handshake on :$Port within $script:ConfigServiceReadyTimeoutSeconds s."
     Write-Warning "Captured output from the detached service (plain text):"
     Show-YurunaConfigServerLog -RuntimeDir $RuntimeDir
     Write-Warning "Full logs: $(Join-Path $RuntimeDir 'config-server.err') (stderr), $(Join-Path $RuntimeDir 'config-server.out') (stdout)."

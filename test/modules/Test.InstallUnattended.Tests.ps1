@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b8405a-5067-4b26-aad4-fe6a74c84f58
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -143,7 +143,8 @@ function Get-LineIndex {
 # Whether a node of the Windows installer lies on a path the unattended mode
 # never takes: the else branch of an if on $Unattended, a clause whose
 # condition requires -not $Unattended, the relaunch of a non-administrator
-# (refused unattended before it), or a function whose every call site does.
+# (refused unattended before it; a further condition joined with -and only
+# narrows it), or a function whose every call site does.
 function Test-AttendedOnly {
     param([Parameter(Mandatory)]$Node, [Parameter(Mandatory)]$Ast, [int]$Depth = 0)
     if ($Depth -gt 8) { return $false }
@@ -153,7 +154,7 @@ function Test-AttendedOnly {
             $inElse = $p.ElseClause -and $child -eq $p.ElseClause
             if ($inElse -and @($p.Clauses | Where-Object { $_.Item1.Extent.Text -eq '$Unattended' }).Count -gt 0) { return $true }
             foreach ($clause in $p.Clauses) {
-                if ($child -eq $clause.Item2 -and $clause.Item1.Extent.Text -match '-not \$Unattended\b|^-not \$isAdmin$') { return $true }
+                if ($child -eq $clause.Item2 -and $clause.Item1.Extent.Text -match '-not \$Unattended\b|^-not \$isAdmin(?!.*-or\b)( -and .+)?$') { return $true }
             }
         }
         if ($p -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
@@ -438,11 +439,16 @@ Describe 'install/ubuntu.kvm.sh --unattended' -Skip:(-not $IsLinux) {
         Assert-Equal 1 $read.Count 'one question in the file'
         $return = Get-LineIndex -Lines $lines -Text '  if (( ${YURUNA_UNATTENDED:-0} )); then'
         Assert-True ($return -lt $read[0] -and $lines[$return + 2] -eq '    return 0') 'the unattended run returns before the baseline question'
-        $sudoV = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^sudo -v ') { $i } })
-        Assert-Equal 1 $sudoV.Count ''
-        $announce = Get-LineIndex -Lines $lines -Text 'if (( YURUNA_UNATTENDED )); then' -From (Get-LineIndex -Lines $lines -Text '# --- REGION: Elevation announcement')
-        $else = Get-LineIndex -Lines $lines -Text 'else' -From $announce
-        Assert-True ($else -lt $sudoV[0]) 'sudo -v is on the attended branch'
+        # The one password prompt is the sudo -v of yuruna_prime_sudo, after the
+        # return an unattended run takes at the top of that function.
+        $sudoV = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*sudo -v( |$)') { $i } })
+        Assert-Equal 1 $sudoV.Count 'one sudo -v in the file'
+        $prime = Get-LineIndex -Lines $lines -Text 'yuruna_prime_sudo() {' -From (Get-LineIndex -Lines $lines -Text '# --- REGION: Elevation announcement')
+        $primeEnd = Get-LineIndex -Lines $lines -Text '}' -From $prime
+        Assert-True ($prime -lt $sudoV[0] -and $sudoV[0] -lt $primeEnd) 'sudo -v is asked for only by yuruna_prime_sudo'
+        $primeReturn = Get-LineIndex -Lines $lines -Text '  if (( ${YURUNA_UNATTENDED:-0} )); then' -From $prime
+        Assert-True ($primeReturn -lt $sudoV[0]) 'the unattended branch of yuruna_prime_sudo comes before its sudo -v'
+        Assert-True ($lines[($primeReturn + 1)..($primeReturn + 3)] -contains '    return 0') 'that branch returns before the prompt'
         Assert-Match -Pattern '(?s)if \(\( YURUNA_UNATTENDED \)\); then\n  log "Leaving the status service running \(unattended\)"\nelse\n  log "Stopping anything[^\n]+\n  capture_installer_state\n  stop_yuruna_processes\nfi' -Actual $text
         $preflight = Get-LineIndex -Lines $lines -Text '# --- REGION: Preflight: an unattended run needs a provisioned host'
         $refusal = Get-LineIndex -Lines $lines -Text '    refuse runner_present "A Yuruna runner is still running; an unattended run stops nothing."' -From $preflight

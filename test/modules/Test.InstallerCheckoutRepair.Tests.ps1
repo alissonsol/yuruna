@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42bf15a1-0a45-4de9-b937-54eada83f868
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,8 @@ BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChildPath '..')).Path
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
-    $script:SharedHelpers = @('group_names', 'unique_backup_path', 'carry_test_status', 'reclone_checkout', 'renormalize_checkout')
+    $script:SharedHelpers = @('group_names', 'unique_backup_path', 'carry_test_status', 'reclone_checkout', 'renormalize_checkout',
+        'yuruna_require_step', 'yuruna_holds_sudo', 'yuruna_not_performed', 'report_not_performed')
     $script:Bodies = @{}
     $script:Texts = @{}
     foreach ($installer in @('install/ubuntu.kvm.sh', 'install/macos.utm.sh')) {
@@ -569,7 +570,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
             param([int]$Code, [string[]]$Issue = @(), [string]$Installer = 'ubuntu.kvm')
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'logs') -Force
-            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.11.23'
+            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.07'
             $issueLines = ($Issue | ForEach-Object { "YURUNA_ISSUES+=('" + $_.Replace("'", "'\''") + "')" }) -join "`n"
             $body = @(
                 'set -euo pipefail', 'YURUNA_ISSUES=()', $issueLines,
@@ -596,7 +597,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $record = Get-Content -LiteralPath $r.File -Raw | ConvertFrom-Json
         $record.outcome | Should -Be 'succeeded'
         $record.exitCode | Should -Be 0
-        $record.version | Should -Be '2026.11.23'
+        $record.version | Should -Be '2026.12.07'
         $record.step | Should -Be 'Installing libvirt'
         @($record.issues).Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $r.Root 'logs/ubuntu.kvm.install.1.result.json') | Should -BeTrue
@@ -632,7 +633,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         Assert-True ($start -ge 0 -and $end -gt $start) 'fixture sanity: the writer region is found'
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'bin') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.11.23'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.07'
         # A pwsh that answers the version the test last wrote: the region asks
         # once when it is read and once more from the writer.
         Set-Content -LiteralPath (Join-Path $root 'pwsh.version') -Value '7.7.0' -NoNewline
@@ -700,7 +701,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-InstallResult' }, $true)
         $root = Join-Path $TestDrive 'win'
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'checkout'), (Join-Path $root 'local') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.11.23'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.07'
         $saved = Save-YurunaTestEnvironment -Name 'LOCALAPPDATA'
         try {
             $env:LOCALAPPDATA = Join-Path $root 'local'
@@ -747,7 +748,7 @@ Describe 'Windows installer elevation runs only a checked, administrator-only co
     }
 
     It 'elevates through the encoded command, never through -File on the original path' {
-        $block = $script:WinText.Substring($script:WinText.IndexOf("if (-not `$isAdmin) {"))
+        $block = $script:WinText.Substring($script:WinText.IndexOf("if (-not `$isAdmin -and -not `$script:RunUnelevated) {"))
         $block = $block.Substring(0, $block.IndexOf('Start-Process'))
         $block | Should -Match "'-EncodedCommand', \`$encoded"
         $block | Should -Not -Match "'-File', `"``\`"\`$PSCommandPath"

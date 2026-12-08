@@ -11,6 +11,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"yuruna.com/test/extension/extension-sdk/hostinfo"
 )
 
 const testHostID = "42512149deadbeef"
@@ -20,7 +22,7 @@ const testHostID = "42512149deadbeef"
 // possibly empty in a sandboxed CI with no non-loopback interface -- the contract
 // is the shape, not a specific address).
 func TestHostInfo(t *testing.T) {
-	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", HostID: testHostID}).Handler())
+	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", HostID: testHostID, DefaultPoolID: "syzygy-ubuntu-7"}).Handler())
 	defer srv.Close()
 
 	resp, m := do(t, "GET", srv.URL+"/api/hostinfo", "")
@@ -29,6 +31,10 @@ func TestHostInfo(t *testing.T) {
 	}
 	if m["localHostId"] != testHostID || m["version"] != "test" {
 		t.Fatalf("hostinfo should carry the host id and version; got %v", m)
+	}
+	// The page header shows the VM name, and a joining host reads the pool.
+	if m["hostName"] != hostinfo.HostName() || m["defaultPoolId"] != "syzygy-ubuntu-7" {
+		t.Fatalf("hostinfo should carry the host name and default pool; got %v", m)
 	}
 	ips, ok := m["serverIps"].(string)
 	if !ok {
@@ -48,6 +54,18 @@ func TestHostInfo(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A lab that named no default pool reports an empty one; a joining host then
+// joins a 'default' pool if the store has one, and otherwise stays unassigned.
+func TestHostInfoReportsNoDefaultPool(t *testing.T) {
+	srv := httptest.NewServer(New(&fakeConfiguration{}, Options{Version: "test", HostID: testHostID}).Handler())
+	defer srv.Close()
+
+	_, m := do(t, "GET", srv.URL+"/api/hostinfo", "")
+	if v, ok := m["defaultPoolId"]; !ok || v != "" {
+		t.Fatalf("defaultPoolId = %v (present %v), want an empty string", v, ok)
 	}
 }
 

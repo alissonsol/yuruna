@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f363d0-c7d5-4dcc-941a-c4422523b7e4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -399,6 +399,22 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
             foreach ($k in @('YURUNA_HOST_ID', 'YURUNA_CACHING_PROXY_SERVICE_IP')) {
                 $text | Should -Match ([regex]::Escape($k)) -Because "seed '$seed' must carry '$k' or its guests cannot re-resolve"
             }
+        }
+    }
+
+    It 'writes the wgetrc no_proxy line before the first resolver run in every runcmd seed' {
+        # The resolver only rewrites an existing 'no_proxy = ' line, so a seed
+        # that appends it after 'enable --now' leaves the first resolution out
+        # of wgetrc until the next timer run.
+        foreach ($seed in @('ubuntu.server', 'amazon.linux.2023', 'stash-service', 'pool-control-service', 'download-agent-service', 'caching-proxy-service')) {
+            $text = Get-Content -Raw (Join-Path $script:RepoRoot "host/vmconfig/$seed.base.user-data")
+            $runcmd = $text.IndexOf("`nruncmd:")
+            if ($runcmd -lt 0) { continue }
+            $body = $text.Substring($runcmd)
+            $append = $body.IndexOf('cat >> /etc/wgetrc')
+            $enable = $body.IndexOf('systemctl enable --now yuruna-host-locate')
+            if ($append -lt 0 -or $enable -lt 0) { continue }
+            $append | Should -BeLessThan $enable -Because "seed '$seed' must write no_proxy before the resolver's first run"
         }
     }
 

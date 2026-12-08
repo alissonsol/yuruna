@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421b40b9-fcaf-4a1a-bb31-9464b1ad442a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -716,7 +716,8 @@ function Start-YurunaStatusServiceIfEnabled {
         identically.
     .DESCRIPTION
         -Restart forces a kill+relaunch (Debug-TestSequence, which must pick up
-        file/config edits on every re-invocation). Omitting it lets
+        file/config edits on every re-invocation). -CacheRebuild passes on that
+        the caller has just removed the caching proxy it is rebuilding. Omitting -Restart lets
         Start-StatusService.ps1 compare the running server's persisted
         server.sha against the current framework HEAD and skip the relaunch when
         the code in memory is still current -- zero downtime on the common
@@ -732,13 +733,14 @@ function Start-YurunaStatusServiceIfEnabled {
         [AllowNull()]$Config,
         [Parameter(Mandatory)][string]$StartScript,
         [switch]$NoStatusService,
-        [switch]$Restart
+        [switch]$Restart,
+        [switch]$CacheRebuild
     )
     $decision = Resolve-StatusServiceStart -Config $Config -NoStatusService:$NoStatusService
     if ($decision.ShouldStart) {
         try {
-            if ($Restart) { & $StartScript -Port $decision.Port -Restart | ForEach-Object { Write-Information $_ -InformationAction Continue } }
-            else          { & $StartScript -Port $decision.Port | ForEach-Object { Write-Information $_ -InformationAction Continue } }
+            if ($Restart) { & $StartScript -Port $decision.Port -Restart -CacheRebuild:$CacheRebuild | ForEach-Object { Write-Information $_ -InformationAction Continue } }
+            else          { & $StartScript -Port $decision.Port -CacheRebuild:$CacheRebuild | ForEach-Object { Write-Information $_ -InformationAction Continue } }
         } catch {
             # Start-StatusService.ps1 tags an unrecoverable status-port conflict
             # (port owned by another user / another checkout) so the cycle can

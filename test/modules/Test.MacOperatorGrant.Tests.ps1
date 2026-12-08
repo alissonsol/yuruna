@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d41f07-9c3b-4a15-8e62-5b0f3ca9d7e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -102,6 +102,7 @@ Describe 'the operator-grant registry' {
     }
 
     It 'reports the skip variable as an override rather than as a grant' {
+        Mock Test-MacScreenRecordingGrant -ModuleName Test.HostCondition.Mac { 'denied' }
         $sr = @(Get-MacOperatorGrant -Id 'ScreenRecording')[0]
         $saved = Save-YurunaTestEnvironment -Name $sr.SkipEnvVar
         try {
@@ -310,10 +311,14 @@ Describe 'the host-settings sweep' {
             }
             return $false
         }
+        # The prompt is the reasons Request-MacSudo shows: a pass that sets
+        # none asks for nothing.
         $sites = @($fn.FindAll({ param($n)
-            $n -is [Management.Automation.Language.CommandAst] -and (
+            ($n -is [Management.Automation.Language.AssignmentStatementAst] -and
+                $n.Left.Extent.Text -eq '$script:MacSudoAskReason' -and $n.Right.Extent.Text -ne '$null') -or
+            ($n -is [Management.Automation.Language.CommandAst] -and (
                 $n.GetCommandName() -eq 'Initialize-SudoCache' -or
-                ($n.GetCommandName() -eq 'killall' -and $n.Extent.Text -match 'Dock|ScreenSaverEngine'))
+                ($n.GetCommandName() -eq 'killall' -and $n.Extent.Text -match 'Dock|ScreenSaverEngine')))
         }, $true))
         Assert-True ($sites.Count -ge 4) "the prompt and the three restarts are all found ($($sites.Count))"
         foreach ($site in $sites) { Assert-True (& $gated $site) "gated: $($site.Extent.Text)" }

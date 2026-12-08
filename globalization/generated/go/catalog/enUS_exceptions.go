@@ -1420,7 +1420,12 @@ const DataenUSexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    ")."
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "exceptions.runner_a6e757fc71fd4874": [
     "Tesseract failed with exit code ",
@@ -1546,7 +1551,12 @@ const DataenUSexceptions = `{
       "type": "detail",
       "trust": "external"
     },
-    ")."
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
   ],
   "exceptions.runner_d4288d81f5c5acb3": [
     "Sequence action '",

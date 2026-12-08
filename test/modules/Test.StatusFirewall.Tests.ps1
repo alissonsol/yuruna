@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4241baeb-2bf8-4508-8226-252c7f0dd6ac
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -326,6 +326,175 @@ Describe 'Start-ConfigService reports a config-port rule it could not apply' {
         $run = Invoke-ConfigPortFirewallSlice -Ensured $true -Blocked $false -Message 'already allowed'
         Assert-Equal 0 $run.ExitCode
         Assert-Equal 0 @($run.Lines | Where-Object { $_ -match 'WARNING:' }).Count "a reachable port raises no warning; output: $($run.Lines -join ' | ')"
+    }
+}
+
+Describe 'Start-ConfigService keeps, repairs or reports the Windows config-port rule' {
+    # The Windows branch of the launcher's firewall step is sliced out and run
+    # in a child pwsh on every platform: functions in the fixture script stand
+    # in for the Windows Defender Firewall cmdlets, answer from a rule list the
+    # test chooses, record each call and refuse the ones the test names the way
+    # a launch without Administrator is refused. No firewall is touched.
+    BeforeAll {
+        $script:WindowsLauncherSource = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $PSCommandPath) '../service/Start-ConfigService.ps1')
+        $script:WindowsGlobalization = Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory (Split-Path -Parent $PSCommandPath)) 'automation/Yuruna.Globalization.psm1'
+        # The expected warning renders through the same catalog as the launcher's.
+        Import-Module $script:WindowsGlobalization -DisableNameChecking
+        $script:RuleName = 'Yuruna config service'
+        $script:Created = "new|$($script:RuleName)|Inbound|Allow|TCP|8443|Any"
+        # A path inside a single-quoted literal of the fixture script.
+        function ConvertTo-FixtureLiteral { param([string]$Text) "'" + $Text.Replace("'", "''") + "'" }
+        # The stand-ins, by the name of the cmdlet each one replaces.
+        $script:StandIn = [ordered]@{
+            'Get-NetFirewallRule'       = 'function Get-NetFirewallRule { [CmdletBinding()] param([string]$DisplayName) Write-FixtureCall "get|$DisplayName"; $script:Rules | Where-Object { $_.DisplayName -eq $DisplayName } }'
+            'Get-NetFirewallPortFilter' = 'function Get-NetFirewallPortFilter { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$AssociatedNetFirewallRule) process { [pscustomobject]@{ Protocol = $AssociatedNetFirewallRule.Protocol; LocalPort = $AssociatedNetFirewallRule.LocalPort } } }'
+            'Enable-NetFirewallRule'    = 'function Enable-NetFirewallRule { [CmdletBinding()] param([string]$Name) Write-FixtureCall "enable|$Name"; if ($script:Refused -contains ''Enable-NetFirewallRule'') { Write-Error ''Access is denied.'' } }'
+            'Remove-NetFirewallRule'    = 'function Remove-NetFirewallRule { [CmdletBinding()] param([Parameter(ValueFromPipeline)]$InputObject, [string]$DisplayName) process { Write-FixtureCall "remove|$(if ($InputObject) { $InputObject.DisplayName } else { $DisplayName })"; if ($script:Refused -contains ''Remove-NetFirewallRule'') { Write-Error ''Access is denied.'' } } }'
+            'New-NetFirewallRule'       = 'function New-NetFirewallRule { [CmdletBinding()] param([string]$DisplayName, [string]$Direction, [string]$Action, [string]$Protocol, [string]$LocalPort, [string]$Profile) Write-FixtureCall "new|$DisplayName|$Direction|$Action|$Protocol|$LocalPort|$Profile"; if ($script:Refused -contains ''New-NetFirewallRule'') { Write-Error ''Access is denied.''; return }; [pscustomobject]@{ DisplayName = $DisplayName } }'
+        }
+        function Get-ConfigPortFirewallRegion {
+            $start = $script:WindowsLauncherSource.IndexOf('# --- REGION: Open the host firewall (best-effort)', [StringComparison]::Ordinal)
+            $end = if ($start -ge 0) { $script:WindowsLauncherSource.IndexOf('# --- REGION: Launch the server as a detached process', $start, [StringComparison]::Ordinal) } else { -1 }
+            if ($start -lt 0 -or $end -le $start) { throw 'the launcher no longer frames its firewall step between the two region markers' }
+            return $script:WindowsLauncherSource.Substring($start, $end - $start)
+        }
+        function Invoke-ConfigPortWindowsFirewallSlice {
+            param([hashtable[]]$Rule = @(), [string[]]$Refuse = @(), [switch]$WithVerbose)
+            $region = Get-ConfigPortFirewallRegion
+            # Both fixtures in this file choose a branch by rewriting these
+            # literals, so each must stay the only one of its kind.
+            foreach ($gate in 'if ($IsLinux)', 'if ($IsWindows)') {
+                if ([regex]::Matches($region, [regex]::Escape($gate)).Count -ne 1) { throw "the firewall step no longer has exactly one '$gate'" }
+            }
+            $body = $region.Replace('if ($IsLinux)', 'if ($false)').Replace('if ($IsWindows)', 'if ($true)')
+            $root = New-YurunaTestTempDir -Prefix 'config-port-firewall'
+            try {
+                $log = Join-Path $root 'calls.log'
+                $rules = Join-Path $root 'rules.json'
+                [IO.File]::WriteAllText($rules, (ConvertTo-Json -InputObject @($Rule) -Depth 4))
+                $refused = (@($Refuse) | ForEach-Object { ConvertTo-FixtureLiteral $_ }) -join ', '
+                $fixture = @(
+                    # The launcher runs under Stop, which a refusal must not turn into a failed launch.
+                    "`$ErrorActionPreference = 'Stop'"
+                    $(if ($WithVerbose) { "`$VerbosePreference = 'Continue'" })
+                    "Import-Module $(ConvertTo-FixtureLiteral $script:WindowsGlobalization) -DisableNameChecking"
+                    '$Port = 8443'
+                    "`$script:CallLog = $(ConvertTo-FixtureLiteral $log)"
+                    "`$script:Rules = @(Get-Content -Raw -LiteralPath $(ConvertTo-FixtureLiteral $rules) | ConvertFrom-Json)"
+                    "`$script:Refused = @($refused)"
+                    'function Write-FixtureCall { param([string]$Text) [IO.File]::AppendAllText($script:CallLog, "$Text`n") }'
+                    $script:StandIn.Values
+                    # On Windows the first firewall cmdlet without a stand-in
+                    # would import NetSecurity, and that import replaces the
+                    # stand-ins with the cmdlets that change the host firewall.
+                    # With module auto-loading off, such a call fails instead.
+                    '$PSModuleAutoloadingPreference = ''None'''
+                    $body
+                    'exit 0'
+                ) | Where-Object { $null -ne $_ }
+                $path = Join-Path $root 'Start-ConfigService.fixture.ps1'
+                [IO.File]::WriteAllText($path, ($fixture -join "`n") + "`n")
+                $run = Invoke-FixtureScript -Path $path
+                $run.Calls = @(if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log })
+                $run.Warnings = @($run.Lines | Where-Object { $_ -like 'WARNING:*' })
+                return $run
+            } finally { Remove-YurunaTestTempDir $root }
+        }
+        function Get-FixtureRule {
+            param([string]$Name = '{fixture-rule}', [string]$Enabled = 'True', [string]$Direction = 'Inbound', [string]$Action = 'Allow',
+                [string]$Protocol = 'TCP', [string[]]$LocalPort = @('8443'), [string]$RemoteAddress = 'Any', [string]$RuleProfile = 'Any')
+            @{ Name = $Name; DisplayName = $script:RuleName; Enabled = $Enabled; Direction = $Direction; Action = $Action
+                Protocol = $Protocol; LocalPort = $LocalPort; RemoteAddress = $RemoteAddress; Profile = $RuleProfile }
+        }
+    }
+
+    It 'stands in for every Windows Defender Firewall cmdlet the step calls' {
+        # A cmdlet the fixture does not stand in for would run for real, and on
+        # an elevated host it would change the host firewall.
+        $region = [Management.Automation.Language.Parser]::ParseInput((Get-ConfigPortFirewallRegion), [ref]$null, [ref]$null)
+        $called = @($region.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and "$($n.GetCommandName())" -like '*-NetFirewall*' }, $true) |
+                ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
+        Assert-True ($called.Count -ge 3) "the step reads, opens and repairs the rule: $($called -join ', ')"
+        $missing = @($called | Where-Object { $_ -notin @($script:StandIn.Keys) })
+        Assert-Equal 0 $missing.Count "cmdlets the step calls with no stand-in: $($missing -join ', ')"
+    }
+
+    It 'warns above Verbose, and still launches, when <Case>' -ForEach @(
+        @{ Case = 'no rule exists and creating one is refused'; Rule = @(); Refuse = @('New-NetFirewallRule'); Calls = @('get|Yuruna config service', 'new|Yuruna config service|Inbound|Allow|TCP|8443|Any') }
+        @{ Case = 'the disabled rule cannot be enabled'; Rule = @(@{ Enabled = 'False' }); Refuse = @('Enable-NetFirewallRule'); Calls = @('get|Yuruna config service', 'enable|{fixture-rule}') }
+        @{ Case = 'a rule for another port is there and creating one for the port is refused'; Rule = @(@{ LocalPort = @('9443') }); Refuse = @('New-NetFirewallRule'); Calls = @('get|Yuruna config service', 'new|Yuruna config service|Inbound|Allow|TCP|8443|Any') }
+    ) {
+        $rules = @($Rule | ForEach-Object { $shape = $_; Get-FixtureRule @shape })
+        $run = Invoke-ConfigPortWindowsFirewallSlice -Rule $rules -Refuse $Refuse
+        $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
+        Assert-Equal 0 $run.ExitCode "the firewall step never fails a launch; $detail"
+        $expected = Format-YurunaOperatorMessage -Key 'runner.config_port_firewall_unconfirmed' -Arguments @{ port = '8443'; detail = "'$($script:RuleName)': Access is denied." }
+        Assert-Equal 1 @($run.Warnings | Where-Object { $_ -ceq "WARNING: $expected" }).Count "one warning names the port, the rule and the refusal; $detail"
+        Assert-Equal 1 $run.Warnings.Count "nothing else warns; $detail"
+        Assert-False ($run.Warnings[0] -match '(?i)status') "the config port is not described as the status port; $detail"
+        Assert-StringEqual ($Calls -join ' || ') ($run.Calls -join ' || ') "nothing is changed after the refusal; $detail"
+    }
+
+    It 'keeps an enabled rule that admits the port as it stands, <Case>' -ForEach @(
+        @{ Case = 'scoped to the guests subnet and one profile'; Shape = @{ RemoteAddress = '192.168.7.0/24'; RuleProfile = 'Private' } }
+        @{ Case = 'admitting another port beside it'; Shape = @{ LocalPort = @('8443', '9443') } }
+        @{ Case = 'beside a stale rule of the same name'; Shape = @{}; Stale = $true }
+        @{ Case = 'as an earlier launch created it'; Shape = @{} }
+        @{ Case = 'admitting every local port'; Shape = @{ LocalPort = @('Any') } }
+        @{ Case = 'admitting a port range that holds the port'; Shape = @{ LocalPort = @('8000-8999') } }
+        @{ Case = 'admitting a port range that ends at the port'; Shape = @{ LocalPort = @('8400-8443') } }
+        @{ Case = 'admitting every protocol'; Shape = @{ Protocol = 'Any'; LocalPort = @('Any') } }
+    ) {
+        $rules = @(Get-FixtureRule @Shape)
+        if ($Stale) { $rules += Get-FixtureRule -Name '{stale-rule}' -LocalPort @('9443') }
+        $run = Invoke-ConfigPortWindowsFirewallSlice -Rule $rules
+        $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
+        Assert-Equal 0 $run.ExitCode $detail
+        Assert-StringEqual "get|$($script:RuleName)" ($run.Calls -join ' || ') "an administrator's narrowing survives the launch; $detail"
+        Assert-Equal 0 $run.Warnings.Count "a rule that admits the port raises no warning; $detail"
+    }
+
+    It 'enables a disabled rule that admits the port, without rebuilding it' {
+        $run = Invoke-ConfigPortWindowsFirewallSlice -Rule @(Get-FixtureRule -Enabled 'False' -RemoteAddress '192.168.7.0/24')
+        $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
+        Assert-StringEqual "get|$($script:RuleName) || enable|{fixture-rule}" ($run.Calls -join ' || ') $detail
+        Assert-Equal 0 $run.Warnings.Count $detail
+    }
+
+    It 'adds a rule for the port beside one of the same name that does not admit it, and leaves that one: <Case>' -ForEach @(
+        @{ Case = 'another port, as the rule of another checkout''s config service is'; Shape = @{ LocalPort = @('9443') } }
+        @{ Case = 'UDP'; Shape = @{ Protocol = 'UDP' } }
+        @{ Case = 'outbound'; Shape = @{ Direction = 'Outbound' } }
+        @{ Case = 'a block rule'; Shape = @{ Action = 'Block' } }
+        @{ Case = 'a port range that leaves the port out'; Shape = @{ LocalPort = @('9000-9999') } }
+        @{ Case = 'a port range that ends below the port'; Shape = @{ LocalPort = @('8000-8442') } }
+        @{ Case = 'a port keyword'; Shape = @{ LocalPort = @('RPC') } }
+    ) {
+        # Every checkout's launcher uses the one rule name, so removing by it
+        # would cut another checkout's guests off from their own config port.
+        $run = Invoke-ConfigPortWindowsFirewallSlice -Rule @(Get-FixtureRule @Shape)
+        $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
+        Assert-StringEqual "get|$($script:RuleName) || $($script:Created)" ($run.Calls -join ' || ') "the rule already there is not removed; $detail"
+        Assert-Equal 0 $run.Warnings.Count $detail
+    }
+
+    It 'opens the port when no rule exists' {
+        $run = Invoke-ConfigPortWindowsFirewallSlice
+        $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
+        Assert-StringEqual "get|$($script:RuleName) || $($script:Created)" ($run.Calls -join ' || ') "inbound TCP 8443 on every profile; $detail"
+        Assert-Equal 0 $run.Warnings.Count $detail
+    }
+
+    It 'reports a rule it <Case> at Verbose only' -ForEach @(
+        @{ Case = 'kept'; Rule = @(@{}) }
+        @{ Case = 'enabled'; Rule = @(@{ Enabled = 'False' }) }
+        @{ Case = 'created'; Rule = @() }
+    ) {
+        $rules = @($Rule | ForEach-Object { $shape = $_; Get-FixtureRule @shape })
+        $run = Invoke-ConfigPortWindowsFirewallSlice -Rule $rules -WithVerbose
+        $detail = "calls: $($run.Calls -join ' | '); output: $($run.Lines -join ' | ')"
+        Assert-Equal 0 $run.Warnings.Count $detail
+        Assert-Equal 1 @($run.Lines | Where-Object { $_ -like 'VERBOSE:*' -and $_ -match 'TCP/8443' -and $_.Contains($script:RuleName) }).Count "the outcome is on record at Verbose; $detail"
     }
 }
 

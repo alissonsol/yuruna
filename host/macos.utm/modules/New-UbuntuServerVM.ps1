@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 420eae9d-b5a9-4ca6-af97-df678c83b820
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -79,7 +79,7 @@ $downloadDir = "$HOME/yuruna/image/ubuntu.env"
 $macosVersion = & sw_vers -productVersion 2>$null
 $macosMajor = [int]($macosVersion -split '\.')[0]
 if ($macosMajor -lt 12) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_f51ff9819bafacb5' -Arguments @{ macosVersion = "$macosVersion" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_f51ff9819bafacb5' -Arguments @{ macosVersion = "$macosVersion" }) -ErrorAction Continue
     exit 1
 }
 Write-Verbose "macOS version: $macosVersion (OK)"
@@ -87,11 +87,11 @@ Write-Verbose "macOS version: $macosVersion (OK)"
 # Check Apple Silicon chip (any generation works under QEMU+HVF)
 $chipName = (& system_profiler SPHardwareDataType 2>$null | Select-String "Chip" | ForEach-Object { $_ -replace '.*Chip:\s*', '' }).Trim()
 if (-not $chipName) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_c748b36dc0a02031')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_c748b36dc0a02031') -ErrorAction Continue
     exit 1
 }
 if ($chipName -notmatch 'Apple M\d') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7e08260225888b2c' -Arguments @{ chipName = "$chipName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7e08260225888b2c' -Arguments @{ chipName = "$chipName" }) -ErrorAction Continue
     exit 1
 }
 Write-Verbose "Chip: $chipName (OK)"
@@ -99,7 +99,7 @@ Write-Verbose "Chip: $chipName (OK)"
 # Check UTM version (requires v4.0.0 or later for ConfigurationVersion 4 / QEMU backend)
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
     exit 1
 }
 $utmVersion = (& /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" $utmPlist 2>$null)
@@ -107,8 +107,8 @@ if ($utmVersion) {
     $utmParts = $utmVersion -split '\.'
     $utmMajor = [int]$utmParts[0]
     if ($utmMajor -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce8e82f0d1b545c8' -Arguments @{ utmVersion = "$utmVersion" })
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9c80476fdd14c462')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_ce8e82f0d1b545c8' -Arguments @{ utmVersion = "$utmVersion" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9c80476fdd14c462') -ErrorAction Continue
         exit 1
     }
     Write-Verbose "UTM version: $utmVersion (OK)"
@@ -134,7 +134,7 @@ $_repoRootForExt = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $S
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
 $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
 $Password = Get-LocalOsPassword -Username $Username
-if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }); exit 1 }
+if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -145,7 +145,7 @@ Import-Module (Join-Path $_repoRootForExt 'automation/Yuruna.Common.psm1') -Forc
 try {
     $PasswordHash = ConvertTo-Sha512CryptHash -Plaintext $Password
 } catch {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a22129b198b9c117' -Arguments @{ message = "$($_.Exception.Message)" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a22129b198b9c117' -Arguments @{ message = "$($_.Exception.Message)" }) -ErrorAction Continue
     exit 1
 }
 
@@ -166,7 +166,7 @@ Import-Module (Join-Path (Split-Path -Parent $ScriptDir) "modules/Yuruna.Host.ps
 # Runs AFTER the base image is confirmed so a failed image fetch never
 # destroys a working VM.
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 # --- REGION: Create copies and files for VM
@@ -184,7 +184,7 @@ $DiskImage = "$DataDir/disk.qcow2"
 Write-Verbose "Creating 64GB disk image (qcow2 format for QEMU backend)..."
 & qemu-img create -f qcow2 "$DiskImage" 64G 2>&1 | ForEach-Object { Write-Verbose $_ }
 if ($LASTEXITCODE -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_15c7a852ad128a63')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_15c7a852ad128a63') -ErrorAction Continue
     exit 1
 }
 
@@ -210,7 +210,7 @@ try {
     $OverlayUserData = Join-Path $HostVmConfigDir 'ubuntu.server.utm.overlay.yml'
     $MetaDataTemplate = Join-Path $HostVmConfigDir 'ubuntu.server.meta-data'
     foreach ($p in @($BaseUserData, $OverlayUserData)) {
-        if (-not (Test-Path -LiteralPath $p)) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fcf4372c1612b691' -Arguments @{ p = "$p" }); exit 1 }
+        if (-not (Test-Path -LiteralPath $p)) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fcf4372c1612b691' -Arguments @{ p = "$p" }) -ErrorAction Continue; exit 1 }
     }
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force
@@ -221,7 +221,7 @@ try {
     $TestSshModule = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) "test/modules/Test.Ssh.psm1"
     Import-Module $TestSshModule -Force
     $SshAuthorizedKey = Get-YurunaSshPublicKey
-    if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+    if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
     # --- REGION: Detect the caching-proxy service
     # See https://yuruna.link/42e220c4-0004
@@ -238,7 +238,8 @@ try {
         }
     } else {
     $CachingProxyServiceUrl = ""
-    $cacheState = Get-VMStateRecord -VMName 'yuruna-caching-proxy-service'
+    $cacheVMName = Get-CachingProxyServiceVmName
+    $cacheState = Get-VMStateRecord -VMName $cacheVMName
     $squidStatus = [string]$cacheState.State
 
     # Delegate to the host driver: state-file and UTM guest-address discovery
@@ -262,10 +263,10 @@ try {
         $detail = @"
 
 ========
-ERROR: yuruna-caching-proxy-service VM is started but no :3128 listener was
+ERROR: $cacheVMName VM is started but no :3128 listener was
        found at the recorded or UTM-discovered guest address.
 ========
-  utmctl status yuruna-caching-proxy-service : $squidStatus
+  utmctl status $cacheVMName : $squidStatus
   Recorded / UTM guest address      : no answer
 
 The cache VM is bridged to the host's physical NIC (QEMU/vmnet
@@ -287,7 +288,7 @@ To intentionally skip the cache:
         $Host.UI.WriteLine([ConsoleColor]::Red, $Host.UI.RawUI.BackgroundColor, $detail)
         exit 1
     } elseif ($squidStatus -notin @('stopped', 'absent')) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.utm_cache_state_unconfirmed' -Arguments @{ state = "$squidStatus"; reason = "$($cacheState.Reason)" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.utm_cache_state_unconfirmed' -Arguments @{ state = "$squidStatus"; reason = "$($cacheState.Reason)" }) -ErrorAction Continue
         exit 1
     } elseif ($squidStatus) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b8e47643acd55dfa' -Arguments @{ squidStatus = "$squidStatus" })
@@ -377,7 +378,7 @@ To intentionally skip the cache:
     Write-Verbose "Generating seed.iso with autoinstall configuration..."
     & hdiutil makehybrid -o "$($seedWorkspace.Image)" -joliet -iso -default-volume-name cidata "$SeedDir" 2>&1 | ForEach-Object { Write-Verbose $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88') -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
@@ -386,7 +387,7 @@ To intentionally skip the cache:
     # config.plist selects the QEMU backend.
     $TemplatePath = Join-Path $ScriptDir "config.plist.template"
     if (-not (Test-Path $TemplatePath)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" }) -ErrorAction Continue
         exit 1
     }
 
@@ -409,7 +410,7 @@ To intentionally skip the cache:
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& /usr/sbin/sysctl -n hw.physicalcpu)
     if ($hostCores -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
         exit 1
     }
     $vmCores = [math]::Max(4, [math]::Floor($hostCores / 2))
@@ -417,7 +418,7 @@ To intentionally skip the cache:
     if ($Cores) {
         $coresInt = 0
         if (-not [int]::TryParse($Cores, [ref]$coresInt) -or $coresInt -lt 1) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0e7d8993e0f54ff9' -Arguments @{ cores = "$Cores" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0e7d8993e0f54ff9' -Arguments @{ cores = "$Cores" }) -ErrorAction Continue
             exit 1
         }
         if ($coresInt -gt $hostCores) {
@@ -429,7 +430,7 @@ To intentionally skip the cache:
 
     # --- REGION: https://yuruna.link/42fa6f45-0016
     # The UTM plist __MEMORY_SIZE__ is in MB, so convert from the byte count.
-    try { $vmMemoryBytes = ConvertTo-MemoryStartupBytes $MemoryStartupBytes } catch { Write-Error $_.Exception.Message; exit 1 }
+    try { $vmMemoryBytes = ConvertTo-MemoryStartupBytes $MemoryStartupBytes } catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
     $vmMemoryMb = if ($vmMemoryBytes -gt 0) { [int]($vmMemoryBytes / 1MB) } else { 12288 }
 
     $plistValues = @{

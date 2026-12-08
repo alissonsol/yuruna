@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b84cc3-7873-4cc2-800e-3d90a4776081
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1'
 
 # --- REGION: Platform guard
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b6e237c7cda71c3f')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b6e237c7cda71c3f') -ErrorAction Continue
     exit 1
 }
 
@@ -101,7 +101,7 @@ if (Test-Path -Path $baseImageFile) {
         } catch {
             $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
             Write-YurunaProvisionResult -Kind tool -Message $message
-            Write-Error $message
+            Write-Error $message -ErrorAction Continue
             exit 1
         }
         if ($keptPrevious) {
@@ -154,7 +154,7 @@ if (-not $windowsOk) {
                 } catch {
                     $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
                     Write-YurunaProvisionResult -Kind tool -Message $message
-                    Write-Error $message
+                    Write-Error $message -ErrorAction Continue
                     exit 1
                 }
                 if ($keptPrevious) {

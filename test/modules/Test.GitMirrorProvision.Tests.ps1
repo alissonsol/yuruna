@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42064213-0b2d-4567-9d5d-580219d8c1fb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -202,6 +202,18 @@ if path.endswith(('signing-key.pem', '/credentials')):
         $export = Get-Content (Join-Path $env:YURUNA_RUNTIME_DIR 'git-mirror-public-key.json') -Raw | ConvertFrom-Json
         $export.publicKey | Should -BeExactly $result.PublicKey
         $export.keyId | Should -BeExactly $result.KeyId
+    }
+
+    It 'warns when a key it mints replaces the fingerprint the pool hosts pin, and only reports the first one' {
+        $first = @(Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{} 3>&1 6>&1)
+        $firstResult = $first | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
+        @($first | Where-Object { $_ -is [Management.Automation.WarningRecord] }).Count | Should -Be 0
+        @($first | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { "$($_.MessageData)" }) |
+            Should -Contain "signing key fingerprint:  -> $($firstResult.KeyId)"
+        $second = @(Get-CachingProxyGitMirrorSeedSetting -RepoRoot $script:repo -Config @{} 3>&1 6>&1)
+        $secondResult = $second | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
+        (@($second | Where-Object { $_ -is [Management.Automation.WarningRecord] } | ForEach-Object Message) -join '|') |
+            Should -BeExactly "signing key fingerprint: $($firstResult.KeyId) -> $($secondResult.KeyId)"
     }
 
     It 'reuses the stored key across proxy rebuilds' {

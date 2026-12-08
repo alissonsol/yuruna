@@ -759,7 +759,7 @@ const DataptBRhost = `{
     ")"
   ],
   "host.host_controller_task_not_running": [
-    "  controlador do hospedeiro: nenhum controlador obteve sua trava em 15 segundos. Leia shim.log e controller.log em ",
+    "  controlador do hospedeiro: nenhum controlador obteve sua trava enquanto a configuração aguardava. Leia shim.log e controller.log em ",
     {
       "arg": "path",
       "type": "detail",
@@ -2421,13 +2421,13 @@ const DataptBRhost = `{
   ],
   "host.operator_1fd3d6987faac1a7": "host/ubuntu.kvm/guest.pool-control-service/Get-Image.ps1 só é executado no Ubuntu KVM.",
   "host.operator_2098089a9d722ad9": [
-    "chave de autenticação interna: o cofre desta máquina não tinha nenhum, de modo que uma chave NEW lab-wide foi cunhada e armazenada (vaultKey '",
+    "chave de autenticação interna: o cofre deste hospedeiro não tinha nenhuma, então uma NOVA chave para todo o laboratório foi gerada e armazenada (vaultKey '",
     {
       "arg": "vaultKey",
       "type": "detail",
       "trust": "external"
     },
-    "'). Qualquer máquina matriculada contra um proxy anterior ainda possui a chave OLD: essas máquinas mostram como 'onsite (token mismatch)' no painel de máquinas Yuruna e seus links Host respondem 403 até que cada um re-introduz (pwsh test/lab/Set-LabToken.ps1). Para manter a chave que o pool já compartilha, construa o proxy de um O hospedeiro que o segura."
+    "'). Todo hospedeiro inscrito por meio de um proxy anterior ainda guarda a chave ANTIGA; por isso, ele aparece como 'onsite (token mismatch)' no painel de hospedeiros Yuruna, os links Host dele respondem 403 e o registro da CA do grupo nele fica pendente. Para inscrever novamente um hospedeiro assim, execute nele: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService, com o endereço deste proxy e o código de 6 caracteres do bloco do token do laboratório no painel de hospedeiros Yuruna dele. Depois de inscrevê-los novamente, execute neste hospedeiro a inicialização que criou este proxy para concluir o registro da CA do grupo neles: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
   ],
   "host.operator_20be2f035272a5ea": [
     "Iniciando o encaminhamento do espaço de usuário: ",
@@ -5196,7 +5196,7 @@ const DataptBRhost = `{
     ")."
   ],
   "host.operator_713c26d7b0425606": "host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1 só é executado no Ubuntu KVM.",
-  "host.operator_714943b9011e0bbd": "A chave de autenticação interna no cofre desta máquina contém espaço em branco ou um caractere de citação, que corromperia o arquivo de chave cozido; construindo com uma chave EMPTY. Reinicie esta máquina (pwsh test/lab/Set-LabToken.ps1) ou armazenar um valor limpo, em seguida, reconstruir.",
+  "host.operator_714943b9011e0bbd": "A chave de autenticação interna no cofre deste hospedeiro contém espaço em branco ou aspas, o que corromperia o arquivo de chave embutido na VM; por isso, este proxy é construído com uma chave VAZIA: ele não gera provas de controle, o painel dele não mostra token do laboratório e o registro da CA do grupo nos outros hospedeiros fica pendente. Armazene outra vez a chave do laboratório no cofre deste hospedeiro, sem esses caracteres, e depois execute neste hospedeiro a inicialização que criou este proxy: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório).",
   "host.operator_718c4e1c88e35084": "na VM e verificando a ocupação de cache > 0.",
   "host.operator_718c5db3d22f4ff0": [
     "Nome de arquivo e URL de origem gravados para: ",
@@ -9653,6 +9653,15 @@ const DataptBRhost = `{
       "trust": "internal"
     },
     "."
+  ],
+  "host.proxy_builder_key_store_failed": [
+    "Não foi possível armazenar no cofre deste hospedeiro uma chave de autenticação interna recém-gerada (",
+    {
+      "arg": "message",
+      "type": "detail",
+      "trust": "external"
+    },
+    "); construindo com uma chave VAZIA: o proxy não gerará provas de controle, o push-ingest permanece desativado e o painel não mostra token do laboratório até que uma chave seja provisionada e o proxy seja reconstruído."
   ],
   "host.proxy_ca_refused_build": [
     "'",

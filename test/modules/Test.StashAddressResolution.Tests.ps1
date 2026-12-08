@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42393379-b183-472a-aafb-3e90a62215aa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -178,6 +178,36 @@ function Get-StashDiscoveryCallCount {
 
 Describe 'An address is confirmed before it is advertised' {
 
+    It 'confirms the address from startup without requesting another candidate' {
+        Set-StashDiscovery -IpAnswer @('192.168.64.11') -Healthy @('192.168.64.11', '192.168.64.5')
+        $dir = New-MarkerDir
+        $url = Update-StashServiceMarkerAddress -RuntimeDir $dir -VMName 'yuruna-stash-service' `
+            -PreferredAddress '192.168.64.5' -PoolSegment (New-PoolSegment '192.168.64.1')
+        Assert-StringEqual -Expected 'http://192.168.64.5' -Actual $url
+        Assert-StringEqual -Expected 'http://192.168.64.5' -Actual (Get-MarkerUrl -Dir $dir)
+        Assert-Equal -Expected 0 -Actual (Get-StashDiscoveryCallCount)
+    }
+
+    It 'withholds the startup candidate when TCP was ready but the stash health check fails' {
+        Set-StashDiscovery -IpAnswer @('192.168.64.11') -Healthy @('192.168.64.11')
+        $dir = New-MarkerDir
+        $url = Update-StashServiceMarkerAddress -RuntimeDir $dir -VMName 'yuruna-stash-service' `
+            -PreferredAddress '192.168.64.5' -PoolSegment (New-PoolSegment '192.168.64.1')
+        Assert-True ($null -eq $url) 'a responding TCP port did not prove stash HTTP'
+        Assert-True ([string]::IsNullOrEmpty((Get-MarkerUrl -Dir $dir))) 'no URL was published'
+        Assert-Equal -Expected 0 -Actual (Get-StashDiscoveryCallCount) -Because 'the old address is not the startup candidate'
+    }
+
+    It 'does not update a marker for a different guest with a preferred address' {
+        Set-StashDiscovery -IpAnswer @('192.168.64.11') -Healthy @('192.168.64.11', '192.168.64.5')
+        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-9","stashBaseUrl":"http://192.168.64.9"}'
+        $url = Update-StashServiceMarkerAddress -RuntimeDir $dir -VMName 'yuruna-stash-5' `
+            -PreferredAddress '192.168.64.5' -PoolSegment (New-PoolSegment '192.168.64.1')
+        Assert-True ($null -eq $url) 'the proof belongs to another guest'
+        Assert-StringEqual -Expected 'http://192.168.64.9' -Actual (Get-MarkerUrl -Dir $dir)
+        Assert-Equal -Expected 0 -Actual (Get-StashDiscoveryCallCount)
+    }
+
     It 'polls past a dead predecessor and publishes the live guest' {
         # The incident this exists for: a rebuilt VM has not taken its lease
         # yet, so the only block bearing its name is the previous
@@ -226,6 +256,16 @@ Describe 'An address is confirmed before it is advertised' {
 }
 
 Describe 'Only an address the rest of the lab can reach is advertised' {
+
+    It 'withholds a healthy preferred address outside the pool-facing segment' {
+        Set-StashDiscovery -IpAnswer @('192.168.7.11') -Healthy @('192.168.7.11', '192.168.64.5')
+        $dir = New-MarkerDir -Json '{"active":true,"vmName":"yuruna-stash-service","stashBaseUrl":"http://192.168.7.11"}'
+        $url = Update-StashServiceMarkerAddress -RuntimeDir $dir -VMName 'yuruna-stash-service' `
+            -PreferredAddress '192.168.64.5' -PoolSegment (New-PoolSegment '192.168.7.101') -WarningAction SilentlyContinue
+        Assert-True ($null -eq $url) 'the verified address is host-private'
+        Assert-True ([string]::IsNullOrEmpty((Get-MarkerUrl -Dir $dir))) 'the former address is withdrawn'
+        Assert-Equal -Expected 0 -Actual (Get-StashDiscoveryCallCount)
+    }
 
     It 'refuses an address that exists only inside this host' {
         # A stash VM on a hypervisor-private network (macOS shared vmnet,

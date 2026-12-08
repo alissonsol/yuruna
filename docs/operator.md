@@ -63,24 +63,27 @@ judgment, fails under `setup.ps1`, or you are repairing a host.
 
 ### A.1 Install the framework
 
-Paste the one-liner for the host OS ([B.3](#b3-install-the-framework)).
+Paste the one-liner for the host OS ([B.3](#b3-install-the-framework)),
+from your own administrator account. This run prepares the host for every
+account, so it carries the all-users switch
+([install/README.md](../install/README.md#install-for-all-users)).
 
 Windows (PowerShell, self-elevates):
 
 ```
-irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)" | iex
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
 ```
 
 macOS (Terminal):
 
 ```
-/bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh?nocache=$(date +%Y%m%d%H%M%S)")"
+/bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh?nocache=$(date +%Y%m%d%H%M%S)")" _ --all-users
 ```
 
 Ubuntu (Terminal):
 
 ```
-bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/ubuntu.kvm.sh?nocache=$(date +%Y%m%d%H%M%S)")
+bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/ubuntu.kvm.sh?nocache=$(date +%Y%m%d%H%M%S)") --all-users
 ```
 
 **Reboot if the installer says RESTART REQUIRED.** The framework lands
@@ -102,9 +105,12 @@ installer stops before it starts. See [B.4](#b4-create-the-yuruna-test-user)
 to repair an account created without it.
 
 **Sign in as the new account (default `yurunatest`) for everything
-that follows**, and repeat the [A.1](#a1-install-the-framework)
-one-liner in that session -- the clone is per-user, and the second run
-is quick.
+that follows**, and run the [A.1](#a1-install-the-framework) one-liner
+in that session **without** the all-users switch: the clone is per-user,
+and this run installs what the account needs for itself. On a host the
+first run prepared it is quick, and it asks for administrator rights only
+for what belongs to the account (on Ubuntu, its group membership and the
+bridge DHCP-identity grant; on macOS, the host settings).
 
 > **Lab?** Switch to the [Lab operator guide](lab-operator.md) now --
 > it picks up after this step.
@@ -570,9 +576,11 @@ comment-based help.
 
 Sign in as this user for everything that follows, so the config,
 vault, and runtime state belong to the test account. The clone is
-per-user -- hence A.2 repeats the install one-liner in the test-user
-session; the heavyweight work is already done, so that run only
-clones and seeds the config.
+per-user -- hence A.2 runs the install one-liner again, without the
+all-users switch, in the test-user session; the administrator's first
+run already did the heavyweight work for every account, so this one
+clones, seeds the config, and asks for administrator rights only for
+what belongs to this account.
 
 <a id="42ad660e-001a"></a>
 
@@ -839,8 +847,9 @@ Its closing report distinguishes three things:
   capture proves `Enable-TestAutomation` added them. macOS
   removes nothing. On Windows the config service rule is not in this
   list: `test/service/Start-ConfigService.ps1` opens it itself when it
-  launches, so remove the `Yuruna config service` rule yourself if you
-  no longer want it.
+  launches, so remove the `Yuruna config service` rules yourself if you
+  no longer want them; a launch adds a rule for its port beside any
+  same-named rule that does not admit that port.
 - **Only reported.** The closing `NOT reversed (deliberately)` list
   names what it will not touch, most with the command to do it
   yourself: packages and PSGallery modules, the credential vault
@@ -876,7 +885,9 @@ lives under its own vault key:
 | `yuruna-download-agent-service` | `download-agent-service-admin` |
 
 (`yuruna-pool-control-service` appears when a lab builds that VM --
-[lab-operator.md](lab-operator.md).) One shared account would mean one
+[lab-operator.md](lab-operator.md).) `Start-Syzygy.ps1` names the same VMs
+`yuruna-<role>-N` ([test/lab/README.md](../test/lab/README.md)) with the same
+administrators. One shared account would mean one
 vault entry: building any VM would overwrite the password the others
 were provisioned with, and their console logins would silently stop
 working.
@@ -909,6 +920,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

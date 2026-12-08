@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 423d3dd4-8e4d-441b-9914-81735aaf24c6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -61,6 +61,12 @@
 .PARAMETER Force
     Skip this script's own confirmation prompt. The operating system may still
     prompt (UAC consent, sudo password).
+.PARAMETER SyzygyProxyBaseUrl
+    The lab origin selected in setup. Copy only the bindings that join this
+    lab and use the mirror key supplied by the selected reference host.
+.PARAMETER RetireLocalServices
+    With SyzygyProxyBaseUrl, allow retirement of local service VMs and shares.
+    Setup passes this only after the operator confirms the conversion.
 
 .EXAMPLE
     pwsh test/lab/Set-LabToken.ps1 -LabToken k3v9qa
@@ -96,7 +102,9 @@ param(
     [switch]$KeepLocalShares,
     [switch]$SkipValidation,
     [switch]$NonInteractive,
-    [switch]$Force
+    [switch]$Force,
+    [string]$SyzygyProxyBaseUrl,
+    [switch]$RetireLocalServices
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
@@ -175,7 +183,9 @@ Write-ConvertStep -Title "Pre-flight against $ReferenceHost"
 
 $reference = $null
 try {
-    $reference = Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $StatusPort
+    $reference = if ($SyzygyProxyBaseUrl) {
+        Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $StatusPort -Direct
+    } else { Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $StatusPort }
 } catch {
     Write-Error ((Format-YurunaOperatorMessage -Key 'runner.operator_0b5b89a98217c515' -Arguments @{ referenceHost = "$ReferenceHost"; statusPort = "$StatusPort"; message = "$($_.Exception.Message)" }))
     exit 1
@@ -211,7 +221,7 @@ if ($refNs -is [System.Collections.IDictionary]) {
     }
 }
 foreach ($user in $refUsers) {
-    $capability = Test-ConfigSyncCredentialEndpoint -ReferenceHost $ReferenceHost -Port $StatusPort -User $user
+    $capability = Test-ConfigSyncCredentialEndpoint -ReferenceHost $ReferenceHost -Port $StatusPort -User $user -Direct:([bool]$SyzygyProxyBaseUrl)
     if (-not $capability.Ready) {
         Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_05c7282e24926d99' -Arguments @{ user = "$user"; error = "$($capability.Error)" })
         exit 1
@@ -291,7 +301,13 @@ try {
 } finally {
     $WhatIfPreference = $PreviousWhatIf
 }
-$servedShare = @(Get-PoolWorkerServedShare -Tier (Get-PoolWorkerStorageTier -Config $preflightConfig))
+$servedShare = if ($SyzygyProxyBaseUrl) { @(Get-PoolWorkerManagedShare) }
+else { @(Get-PoolWorkerServedShare -Tier (Get-PoolWorkerStorageTier -Config $preflightConfig)) }
+$servedShare = @($servedShare | Where-Object { $_ })
+if ($SyzygyProxyBaseUrl -and -not $RetireLocalServices -and
+    (@($plan | Where-Object { $_.Action -ne 'absent' }).Count -or $servedShare.Count)) {
+    throw 'Local service VMs or SMB shares require confirmation. Run setup again and confirm the Syzygy conversion.'
+}
 if ($servedShare.Count -eq 0) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5ba9084b1d879b87') -InformationAction Continue
 } elseif ($KeepLocalShares) {
@@ -352,11 +368,18 @@ if ($PSBoundParameters.ContainsKey('Verbose')) { $syncArgs['Verbose'] = $true }
 # In-process, not a child pwsh: the sync's own redirector already runs the
 # per-host script in its own child, and a second nesting level would put the
 # reference-host prompts two pipes away from the operator's console.
-& $syncScript @syncArgs
-$syncExit = [int]$LASTEXITCODE
-if ($syncExit -ne 0) {
-    Write-Error ((Format-YurunaOperatorMessage -Key 'runner.operator_ac5925b7ec6e9ced' -Arguments @{ syncExit = "$syncExit" }))
-    exit 1
+if ($SyzygyProxyBaseUrl) {
+    # Call the module directly so neither authentication credential becomes a
+    # process argument during the host-specific sync.
+    $sync = Test.ConfigServiceSync\Sync-HostConfiguration @syncArgs -RepoRoot $RepoRoot `
+        -SyzygyProxyBaseUrl $SyzygyProxyBaseUrl -AcceptMirrorKey
+} else {
+    & $syncScript @syncArgs
+    $syncExit = [int]$LASTEXITCODE
+    if ($syncExit -ne 0) {
+        Write-Error ((Format-YurunaOperatorMessage -Key 'runner.operator_ac5925b7ec6e9ced' -Arguments @{ syncExit = "$syncExit" }))
+        exit 1
+    }
 }
 
 # See https://yuruna.link/42010605-0089
@@ -377,7 +400,9 @@ Write-ConvertStep -Title 'Retire the local service VMs'
 if ($toRetire.Count -eq 0) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_7b3131e52bc106ed') -InformationAction Continue
 }
-$teardown = @(Invoke-PoolWorkerServiceTeardown -TestRoot $TestRoot -Plan $plan)
+$teardown = if (-not $SyzygyProxyBaseUrl -or $RetireLocalServices) {
+    @(Invoke-PoolWorkerServiceTeardown -TestRoot $TestRoot -Plan $plan)
+}
 foreach ($result in $teardown) {
     Write-Information "  $($result.DisplayName) -> $($result.Action) ($($result.Message))" -InformationAction Continue
 }
@@ -483,8 +508,10 @@ foreach ($name in $candidates) {
 }
 $aliasPlan = @(Get-PoolWorkerAliasPlan -CandidateName $candidates `
     -ConfiguredServer (Get-PoolWorkerConfiguredServer -Config $config) -Resolution $resolution)
-foreach ($outcome in @(Remove-PoolWorkerAlias -RepoRoot $RepoRoot -Plan $aliasPlan -NonInteractive:$NonInteractive)) {
-    Write-Information "  $($outcome.Name) -> $($outcome.Action) ($($outcome.Message))" -InformationAction Continue
+if (-not $SyzygyProxyBaseUrl -or $RetireLocalServices) {
+    foreach ($outcome in @(Remove-PoolWorkerAlias -RepoRoot $RepoRoot -Plan $aliasPlan -NonInteractive:$NonInteractive)) {
+        Write-Information "  $($outcome.Name) -> $($outcome.Action) ($($outcome.Message))" -InformationAction Continue
+    }
 }
 
 # --- REGION: 7. Verify this host is now a pool worker
@@ -511,10 +538,12 @@ if ($SkipValidation) {
 }
 # See https://yuruna.link/42010605-0087
 $unconverged = @()
-$syncCredentials = @(Sync-ConfigSyncVaultCredential -RepoRoot $RepoRoot -NetworkStorage `
-    $(if ($config -is [System.Collections.IDictionary] -and $config['networkStorage'] -is [System.Collections.IDictionary]) { $config['networkStorage'] } else { @{} }) `
-    -ReferenceHost $ReferenceHost -Port $StatusPort -InternalAuthKey $token `
-    -NonInteractive:$NonInteractive -RequireReferenceValue)
+$syncCredentials = if ($SyzygyProxyBaseUrl) { $sync.CredentialResult } else {
+    @(Sync-ConfigSyncVaultCredential -RepoRoot $RepoRoot -NetworkStorage `
+        $(if ($config -is [System.Collections.IDictionary] -and $config['networkStorage'] -is [System.Collections.IDictionary]) { $config['networkStorage'] } else { @{} }) `
+        -ReferenceHost $ReferenceHost -Port $StatusPort -InternalAuthKey $token `
+        -NonInteractive:$NonInteractive -RequireReferenceValue)
+}
 foreach ($credential in $syncCredentials) {
     if (-not $credential.Converged) { $unconverged += [string]$credential.User }
 }

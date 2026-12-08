@@ -667,6 +667,12 @@
     },
     {
       "wireCode": "host_repair.idle",
+      "path": "test/modules/Test.Syzygy.psm1",
+      "matchCount": 1,
+      "reason": "Hypervisor VM state used to identify an active Syzygy guest."
+    },
+    {
+      "wireCode": "host_repair.idle",
       "path": "test/service/Invoke-StatusServiceRuntime.ps1",
       "matchCount": 1,
       "reason": "Runner liveness classification in the status service runtime; not the host-repair state."
@@ -1345,6 +1351,12 @@
     },
     {
       "wireCode": "host_repair.running",
+      "path": "test/modules/Test.Syzygy.psm1",
+      "matchCount": 1,
+      "reason": "Hypervisor VM state used to identify an active Syzygy guest."
+    },
+    {
+      "wireCode": "host_repair.running",
       "path": "test/modules/Test.VMUtility.psm1",
       "matchCount": 2,
       "reason": "Virtual machine state; not a host-repair request state."
@@ -1420,6 +1432,12 @@
       "path": "host/modules/Yuruna.DownloadAgent.psm1",
       "matchCount": 1,
       "reason": "Progress status while a download-agent fetch starts; not a host-repair phase."
+    },
+    {
+      "wireCode": "host_repair.starting",
+      "path": "test/modules/Test.Syzygy.psm1",
+      "matchCount": 1,
+      "reason": "Hypervisor VM state used to identify an active Syzygy guest."
     },
     {
       "wireCode": "host_repair.starting",

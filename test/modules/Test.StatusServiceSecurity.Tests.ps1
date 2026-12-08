@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427642c0-6914-46fa-a327-c4a7e4ddc547
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -421,6 +421,210 @@ Describe 'control routes accept the scope that covers them' {
     It 'hands the route''s scopes to the verifier' {
         $script:ServerText | Should -Match ([regex]::Escape('$ctlScope = $routeGuard.ProofScope'))
         $script:ServerText | Should -Match ([regex]::Escape('Test-YurunaControlProof -Token $ctlToken -Wire $ctlWire -Audience (Get-ArchiveHostId) -AllowedScope $ctlScope'))
+    }
+}
+
+# The published tag and every proof minter read the key trimmed, so the gate
+# reads it the same way: a stored copy with surrounding whitespace names the
+# pool's key on /control/control-status and must accept that key's proofs.
+Describe 'the control gate verifies a proof with the key value its tag is made from' {
+    BeforeAll {
+        Import-Module (Join-Path $here 'Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
+        $start = $script:ServerText.IndexOf('# --- REGION: Control request authorization', [StringComparison]::Ordinal)
+        $end = $script:ServerText.IndexOf('# --- REGION: /control/test-config', $start, [StringComparison]::Ordinal)
+        Assert-True ($start -ge 0 -and $end -gt $start) 'the control gate must exist'
+        $script:ControlGate = [scriptblock]::Create(@'
+param([AllowEmptyString()][string]$StoredKey, [string]$Wire, [string]$ListenerHostId, [string]$RemoteAddress = '192.0.2.10', [switch]$NoKey)
+$refusals = [System.Collections.Generic.List[string]]::new()
+function Import-Extension { param([string]$Area, [switch]$RequireSingle) $null = $Area, $RequireSingle }
+function Get-StatusControlRouteGuard { param($Path, $Method) $null = $Path, $Method; [pscustomobject]@{ RequiresHeader = $true; ProofScope = @() } }
+function Get-EffectiveUser { param([string]$LogicalUser) if (-not $NoKey -and $LogicalUser -eq 'internal-auth-key') { @{ vaultKey = 'internal-auth-key' } } }
+function Test-VaultEntry { param([string]$VaultKey) $null = $VaultKey; $true }
+function Get-Password { param([string]$Username) $null = $Username; $StoredKey }
+function Get-ArchiveHostId { $ListenerHostId }
+function Send-JsonError { param($Response, [int]$StatusCode, [string]$Json, $Request, [string]$Key, [hashtable]$Arguments, [string]$Reason) $null = $Response, $Json, $Request, $Key, $Arguments; $refusals.Add("$StatusCode|$Reason") }
+$headers = [System.Net.WebHeaderCollection]::new()
+$headers['X-Yuruna'] = '1'
+if ($Wire) { $headers['X-Yuruna-Control'] = $Wire }
+$req = [pscustomobject]@{ HttpMethod = 'POST'; Headers = $headers; RemoteEndPoint = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Parse($RemoteAddress), 50000) }
+$res = [pscustomobject]@{ ContentType = ''; Headers = [System.Net.WebHeaderCollection]::new(); StatusCode = 200 }
+$path = 'control/test-config'
+$passed = $false
+foreach ($one in 0) {
+'@ + "`n" + $script:ServerText.Substring($start, $end - $start) + "`n" + @'
+$passed = $true
+}
+[pscustomobject]@{ Passed = $passed; Refusal = ($refusals -join ',') }
+'@)
+        $script:GateHost = 'a' * 32
+    }
+    It 'accepts a proof from the key when the vault holds it with <Case>' -ForEach @(
+        @{ Case = 'a trailing newline'; Stored = "fixture-key`n" }
+        @{ Case = 'a trailing space'; Stored = 'fixture-key ' }
+        @{ Case = 'a leading tab and a trailing CRLF'; Stored = "`tfixture-key`r`n" }
+        @{ Case = 'nothing around it'; Stored = 'fixture-key' }
+    ) {
+        $wire = Get-YurunaControlProof -Token 'fixture-key' -Audience $script:GateHost -ExpiryUnixSeconds ([DateTimeOffset]::UtcNow.AddSeconds(120).ToUnixTimeSeconds())
+        (Get-YurunaControlTag -Token $Stored.Trim()) | Should -BeExactly (Get-YurunaControlTag -Token 'fixture-key') -Because 'the tag the listener publishes names the same key'
+        $gate = & $script:ControlGate -StoredKey $Stored -Wire $wire -ListenerHostId $script:GateHost
+        $gate.Refusal | Should -BeNullOrEmpty
+        $gate.Passed | Should -BeTrue
+    }
+    It 'refuses <Case> with <Expected>' -ForEach @(
+        @{ Case = 'a proof from another key'; Mint = 'other-key'; Audience = ('a' * 32); Offset = 120; Stored = "fixture-key`n"; NoKey = $false; Expected = '403|proof-invalid' }
+        @{ Case = 'a proof for another host'; Mint = 'fixture-key'; Audience = ('b' * 32); Offset = 120; Stored = "fixture-key`n"; NoKey = $false; Expected = '403|proof-invalid' }
+        @{ Case = 'a proof that expired'; Mint = 'fixture-key'; Audience = ('a' * 32); Offset = -60; Stored = "fixture-key`n"; NoKey = $false; Expected = '403|proof-expired' }
+        @{ Case = 'a proof that expires too late'; Mint = 'fixture-key'; Audience = ('a' * 32); Offset = 1300; Stored = 'fixture-key'; NoKey = $false; Expected = '403|proof-invalid' }
+        @{ Case = 'a key that is only whitespace'; Mint = 'fixture-key'; Audience = ('a' * 32); Offset = 120; Stored = " `n"; NoKey = $false; Expected = '403|host-token-missing' }
+        @{ Case = 'no stored key'; Mint = 'fixture-key'; Audience = ('a' * 32); Offset = 120; Stored = ''; NoKey = $true; Expected = '403|host-token-missing' }
+    ) {
+        $wire = Get-YurunaControlProof -Token $Mint -Audience $Audience -ExpiryUnixSeconds ([DateTimeOffset]::UtcNow.AddSeconds($Offset).ToUnixTimeSeconds())
+        $gate = & $script:ControlGate -StoredKey $Stored -Wire $wire -ListenerHostId $script:GateHost -NoKey:$NoKey
+        $gate.Passed | Should -BeFalse
+        $gate.Refusal | Should -BeExactly $Expected
+    }
+    It 'refuses a remote request that carries no proof' {
+        $gate = & $script:ControlGate -StoredKey "fixture-key`n" -Wire '' -ListenerHostId $script:GateHost
+        $gate.Refusal | Should -BeExactly '403|proof-missing'
+    }
+    It 'lets a loopback caller through without a proof' {
+        $gate = & $script:ControlGate -StoredKey 'fixture-key' -Wire '' -ListenerHostId $script:GateHost -RemoteAddress '127.0.0.1'
+        $gate.Passed | Should -BeTrue
+    }
+}
+
+# A proxy builder that enrolls the pool keeps only the HTTP status of a refused
+# configuration write, so the reason a host refused it is on that host's log.
+Describe 'the configuration writer logs why it refused the proxy address' {
+    BeforeAll {
+        $start = $script:ServerText.IndexOf("`n    `$cacheIpErr = `$null", [StringComparison]::Ordinal) + 1
+        $end = $script:ServerText.IndexOf("`n    # Re-merge the on-disk secrets node", $start, [StringComparison]::Ordinal) + 1
+        Assert-True ($start -gt 0 -and $end -gt $start) 'the proxy address check must exist'
+        $script:ProxyAddressCheck = [scriptblock]::Create(@'
+param([System.Collections.IDictionary]$parsedDoc, [bool]$ValidAddress, [int]$ProxyPort)
+$logged = [Collections.Generic.List[string]]::new()
+$res = [pscustomobject]@{ StatusCode = 200 }
+function Test-IpAddress { param([string]$Address) $null = $Address; $ValidAddress }
+function Get-CachingProxyServicePort { param([string]$Scheme) $null = $Scheme; $ProxyPort }
+function Write-ServerErr { param([string]$Message) $logged.Add($Message) }
+function Send-JsonError { param($Response, [int]$StatusCode, [string]$Json) $null = $Json; $Response.StatusCode = $StatusCode }
+function ConvertTo-JsonEscapedString { param($Value) [string]$Value }
+function Invoke-ProxyAddressCheck {
+'@ + "`n" + $script:ServerText.Substring($start, $end - $start) + "`n" + @'
+    'checked'
+}
+$outcome = Invoke-ProxyAddressCheck
+[pscustomobject]@{ Status = $res.StatusCode; Logged = $logged.ToArray(); Continued = ($outcome -eq 'checked') }
+'@)
+    }
+    It 'logs and refuses an address that is not an IP address' {
+        $check = & $script:ProxyAddressCheck -parsedDoc @{ vmStart = @{ cachingProxyIp = 'not-an-ip' } } -ValidAddress $false -ProxyPort 3128
+        $check.Status | Should -Be 400
+        $check.Continued | Should -BeFalse
+        $check.Logged | Should -Contain "test-config write refused: vmStart.cachingProxyIp='not-an-ip' is not a valid IPv4 or IPv6 address"
+    }
+    It 'logs and refuses an address that does not answer on the proxy port' {
+        $port = Get-YurunaTestFreePort
+        $check = & $script:ProxyAddressCheck -parsedDoc @{ vmStart = @{ cachingProxyIp = '127.0.0.1' } } -ValidAddress $true -ProxyPort $port
+        $check.Status | Should -Be 400
+        $check.Continued | Should -BeFalse
+        @($check.Logged | Where-Object { $_ -ceq "test-config write refused: vmStart.cachingProxyIp='127.0.0.1' is not reachable on TCP :$port" }) | Should -HaveCount 1
+    }
+    It 'logs nothing and goes on for <Case>' -ForEach @(
+        @{ Case = 'an empty proxy address'; Doc = @{ vmStart = @{ cachingProxyIp = '' } } }
+        @{ Case = 'a document without vmStart'; Doc = @{ custom = 'keep' } }
+    ) {
+        $check = & $script:ProxyAddressCheck -parsedDoc $Doc -ValidAddress $true -ProxyPort 3128
+        $check.Status | Should -Be 200
+        $check.Continued | Should -BeTrue
+        $check.Logged | Should -HaveCount 0
+    }
+}
+
+# A proxy builder that enrolls the pool keeps only the HTTP status of a read or
+# save its host refused, and its warning sends the operator to that host's
+# server.err for the reason. The route, the save and the body reader run here
+# as the listener has them, with its own log writer and a scratch log.
+Describe 'the configuration route logs each refusal it answers' {
+    BeforeAll {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$null)
+        $listenerCode = (@('Write-ServerErr', 'ConvertTo-JsonEscapedString', 'Get-StatusMessageBytes', 'Send-JsonError', 'Send-JsonReply',
+                'Invoke-TestConfigWrite', 'Step-PendingRequestBody') | ForEach-Object { (Get-YurunaTestFunctionAst -Ast $ast -Name $_).Extent.Text }) -join "`n"
+        $start = $script:ServerText.IndexOf('# --- REGION: /control/test-config: read/write', [StringComparison]::Ordinal)
+        $end = $script:ServerText.IndexOf('# --- REGION: /control/runtime-env', $start, [StringComparison]::Ordinal)
+        Assert-True ($start -ge 0 -and $end -gt $start) 'the configuration route must exist'
+        # The stand-ins read Fixture* names: a stand-in resolves a name through
+        # its caller's scope first, where the listener's own variables answer.
+        $script:ConfigRoute = [scriptblock]::Create(@'
+param([string]$FixtureDirectory, [string]$FixtureMethod, [long]$FixtureLength = -1, [byte[]]$FixtureBody, [string]$FixtureBodyStatus)
+$serverLogFile = Join-Path $FixtureDirectory 'server.err'
+$testConfigFile = Join-Path $FixtureDirectory 'test.config.yml'
+function Resolve-PageLocale { param($AcceptLanguage) $null = $AcceptLanguage; [pscustomobject]@{ Tag = 'en-US' } }
+function Set-ResponseLocaleHeaders { param($Response, $Locale) $null = $Response, $Locale }
+function Format-CatalogMessage { param($Key, $Arguments, $Locale) $null = $Arguments, $Locale; [string]$Key }
+function Get-TestConfigChannelProof { param($Document, $Nonce) $null = $Document, $Nonce }
+function Add-PendingRequestBody { param($RequestContext, $Completion) $null = $RequestContext, $Completion }
+function Update-StatusBoundedBodyRead { param($BodyRead) $null = $BodyRead; $FixtureBodyStatus }
+function Close-StatusBoundedBodyRead { param($BodyRead) $null = $BodyRead }
+'@ + "`n" + $listenerCode + "`n" + @'
+$req = [pscustomobject]@{ HttpMethod = $FixtureMethod; Headers = [System.Net.WebHeaderCollection]::new()
+    QueryString = [System.Collections.Specialized.NameValueCollection]::new(); ContentLength64 = $FixtureLength; ContentEncoding = [Text.Encoding]::UTF8 }
+$res = [pscustomobject]@{ StatusCode = 200; ContentType = ''; ContentLength64 = 0; KeepAlive = $true
+    Headers = [System.Net.WebHeaderCollection]::new(); OutputStream = [IO.MemoryStream]::new() }
+$ctx = [pscustomobject]@{ Request = $req; Response = $res }
+if ($FixtureBodyStatus) {
+    $pendingBodies = [Collections.Generic.List[object]]::new()
+    $pendingBodies.Add([pscustomobject]@{ Bytes = $FixtureBody; Tag = [pscustomobject]@{ RequestContext = $ctx
+            Completion = [pscustomobject]@{ Kind = 'test-config'; MaximumBytes = 1MB; SizeMessage = 'status.api_payload_too_large_1_mb_350b49df'; Anonymous = $true } } })
+    Step-PendingRequestBody
+} elseif ($null -ne $FixtureBody) {
+    Invoke-TestConfigWrite -RequestContext $ctx -BodyBytes $FixtureBody
+} else {
+    $path = 'control/test-config'
+    foreach ($one in 0) {
+'@ + "`n" + $script:ServerText.Substring($start, $end - $start) + "`n" + @'
+    }
+}
+[pscustomobject]@{ Status = $res.StatusCode; Logged = @(if (Test-Path -LiteralPath $serverLogFile) { [IO.File]::ReadAllLines($serverLogFile) }) }
+'@)
+        function New-RouteFixture {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                Justification = 'Test fixture: makes a folder under TestDrive.')]
+            param([string]$Config)
+            $directory = Join-Path $TestDrive ('route-' + [guid]::NewGuid().ToString('N'))
+            $null = New-Item -ItemType Directory -Path $directory -Force
+            if ($Config) { [IO.File]::WriteAllText((Join-Path $directory 'test.config.yml'), $Config) }
+            return $directory
+        }
+    }
+    It 'logs <Case> once and answers <Status>' -ForEach @(
+        @{ Case = 'a read on a host without test.config.yml'; Config = ''; Method = 'GET'; Length = -1; Body = $null; BodyStatus = ''; Status = 404
+            Line = 'test-config read refused: .*test\.config\.yml does not exist$' }
+        @{ Case = 'a read of a test.config.yml that does not parse'; Config = "repositories:`n  projectUrl: [unclosed`nvmStart: {"; Method = 'GET'; Length = -1; Body = $null; BodyStatus = ''; Status = 500
+            Line = 'test-config read failed: \S' }
+        @{ Case = 'a save that declares more than 1 MB'; Config = ''; Method = 'POST'; Length = (1MB + 1); Body = $null; BodyStatus = ''; Status = 413
+            Line = 'test-config write refused: a body of 1048577 bytes exceeds 1 MB$' }
+        @{ Case = 'a save whose body is not JSON'; Config = ''; Method = 'POST'; Length = -1; Body = '{not json'; BodyStatus = ''; Status = 400
+            Line = 'test-config write refused: the body is not JSON: \S' }
+        @{ Case = 'a save whose body grew past 1 MB'; Config = ''; Method = 'POST'; Length = -1; Body = $null; BodyStatus = 'too_large'; Status = 413
+            Line = 'test-config write refused: the body exceeds 1048576 bytes$' }
+        @{ Case = 'a save whose body did not arrive in time'; Config = ''; Method = 'POST'; Length = -1; Body = $null; BodyStatus = 'timeout'; Status = 408
+            Line = 'test-config write refused: the body did not arrive in time$' }
+        @{ Case = 'a save whose body could not be read'; Config = ''; Method = 'POST'; Length = -1; Body = $null; BodyStatus = 'error'; Status = 400
+            Line = 'test-config write refused: the body could not be read$' }
+    ) {
+        $directory = New-RouteFixture -Config $Config
+        $bytes = if ($null -ne $Body) { [Text.Encoding]::UTF8.GetBytes($Body) } else { $null }
+        $outcome = & $script:ConfigRoute -FixtureDirectory $directory -FixtureMethod $Method -FixtureLength $Length -FixtureBody $bytes -FixtureBodyStatus $BodyStatus
+        $outcome.Status | Should -Be $Status
+        $outcome.Logged | Should -HaveCount 1
+        $outcome.Logged[0] | Should -Match ('^\[[^\]]+\] ' + $Line)
+    }
+    It 'logs nothing for a read it answers' {
+        $directory = New-RouteFixture -Config "setting: kept`n"
+        $outcome = & $script:ConfigRoute -FixtureDirectory $directory -FixtureMethod 'GET'
+        $outcome.Status | Should -Be 200
+        $outcome.Logged | Should -HaveCount 0
     }
 }
 

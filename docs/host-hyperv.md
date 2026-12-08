@@ -362,14 +362,19 @@ reaches the host at least once a minute.
 (`no-interrupts-serviced` or `guest-silent`) with the readings behind it, and
 the remediation names the wedged kernel instead of a package mirror. A wait
 that ended on either rule, or on the `livelocked` verdict, files the step as
-`guest_kernel_stalled` instead of `wait_timeout`: with
-`testCycle.autoRemediation.enabled` on, the runner retries it unattended on a
-runner-minute budget of its own (`RetryMinutesPerDay`, 180 in 24 hours), so a
-host whose guests keep wedging does not spend the budget of real step
-timeouts, and once that budget is spent the usual failure pause runs its
-length. A guest that wedges without a kernel fault report on the console and
-without the verdict, such as the third shape, still spends the whole step
-budget and files as `wait_timeout`. A wait that times out before either rule
+`guest_kernel_stalled` instead of `wait_timeout`. Unless
+`testCycle.stopOnFailure` is set or another failure of the cycle already
+stands, the runner then removes the guest and builds it again once in the same
+cycle, and a cycle whose rebuilt guest passes is a pass. When the rebuilt guest
+fails with the class too, and
+`testCycle.autoRemediation.enabled` is on, the runner retries the cycle
+unattended on a runner-minute budget of its own (`RetryMinutesPerDay`, 180 in
+24 hours), so a host whose guests keep wedging does not spend the budget of
+real step timeouts, and once that budget is spent the usual failure pause runs
+its length. A guest that wedges without a kernel fault report on the console
+and without the verdict, such as the third shape, still spends the whole step
+budget, files as `wait_timeout` and is not built again. A wait that times out
+before either rule
 or the verdict holds keeps its class too, but the record names what the
 processor window saw: the progress advisory lists `no-interrupts-serviced`
 once a processor has serviced no interrupt for a minute, and an `ocr_timeout`
@@ -507,13 +512,22 @@ counter and timer
 ([Hyper-V clocks](https://docs.kernel.org/virt/hyperv/clocks.html)), so no
 guest kernel parameter or newer Ubuntu kernel avoids that path.
 
-**What to do.** Nothing in the harness repairs it. The cycle's unattended retry
-rebuilds the VM, and a rebuilt guest usually passes. Report the readings above
-to the platform vendor -- above all, jump sizes from RCU jiffies counts against
-hypervisor time at each partition's start or reset -- and keep the host's
-Windows build and firmware current. Treat guest-side changes -- one vCPU,
-`nohz=off`, kernels with Hyper-V synthetic timers -- as experiments that need
-enough clean cycles to compare, not as fixes.
+**What to do.** Nothing in the harness repairs the defect. The runner removes a
+guest whose kernel wedged and builds it again once in the same cycle; a guest
+rebuilt by the following cycle has usually passed. When the rebuilt guest
+fails too, the cycle fails under that failure's class and is retried or paused
+as that class is: unattended, as described above, when it is
+`guest_kernel_stalled` again, and for the full failure pause when the VM could
+not be built again (`provisioning_failure`). A recovered cycle runs two
+builds, so it can be reported as over its cycle-time budget. Count the
+`guest_kernel_stalled` step failures and the `guest-kernel` degradation events
+against cycle results to see how often guests wedge and how often the rebuild
+recovers. Report the
+readings above to the platform vendor -- above all, jump sizes from RCU
+jiffies counts against hypervisor time at each partition's start or reset --
+and keep the host's Windows build and firmware current. Treat guest-side
+changes -- one vCPU, `nohz=off`, kernels with Hyper-V synthetic timers -- as
+experiments that need enough clean cycles to compare, not as fixes.
 
 <a id="42dc5bb9-0008"></a>
 
@@ -1042,6 +1056,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

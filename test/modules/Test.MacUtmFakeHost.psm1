@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d9bcb8-2e31-4e63-94f1-fc3ab0b50782
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,9 @@ S="$YRN_FAKE_STATE"
 # Every file a stand-in reads, writes or removes is under the fake host's
 # state or home directory; without them it refuses to run at all.
 if [ -z "$S" ] || [ -z "$YRN_FAKE_LOG" ] || [ -z "$YRN_FAKE_HOME" ]; then echo "fake $YRN_TOOL: fake host is not entered" >&2; exit 97; fi
-{ printf '%s' "$YRN_TOOL"; for a in "$@"; do printf ' %s' "$a"; done; printf '\n'; } >> "$YRN_FAKE_LOG"
+call="$YRN_TOOL"
+for a in "$@"; do call="$call $a"; done
+printf '%s\n' "$call" >> "$YRN_FAKE_LOG"
 st() { if [ -f "$S/$1" ]; then cat "$S/$1"; fi; }
 pop() {
   q="$S/$1"

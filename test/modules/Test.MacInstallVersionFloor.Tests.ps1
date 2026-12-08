@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4207f1a4-6b1e-4c0a-9a05-9b2a1f6c3d77
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -503,14 +503,19 @@ Describe 'the utmctl link onto PATH' -Skip:$IsWindows {
         if ($from -lt 0 -or $to -le $from) { throw 'The UTM verification region was not found in the installer.' }
         $script:UtmRegion = $installerText.Substring($from, $to - $from)
         function Invoke-UtmctlLink {
-            param([Parameter(Mandatory)][string]$Root, [string]$Stub = '')
+            param([Parameter(Mandatory)][string]$Root, [string]$Stub = '', [switch]$OnLoginPath, [string]$ExtraPath = '')
             New-FakeTool -Path "$Root/UTM.app/Contents/MacOS/utmctl" -VersionLine 'utmctl bundle'
-            Invoke-InstallerShell -Body (@($Stub, @"
+            # A default-mode attended run, on a Mac whose login PATH does not
+            # already carry the bundle's utmctl unless the case says it does.
+            $loginPath = if ($OnLoginPath) { 'utmctl_on_login_path() { return 0; }' } else { 'utmctl_on_login_path() { return 1; }' }
+            Invoke-InstallerShell -Body (@($Stub, $loginPath, @"
+YURUNA_UNATTENDED=0
+YURUNA_ALL_USERS=0
 UTM_APP='$Root/UTM.app'
 UTMCTL_BUNDLE="`$UTM_APP/Contents/MacOS/utmctl"
 PATH_LINK_DIR='$Root/local/bin'
 YURUNA_INSTALL_LOG=''
-export PATH='$Root/local/bin:/usr/bin:/bin'
+export PATH='$ExtraPath$Root/local/bin:/usr/bin:/bin'
 "@, $script:UtmRegion, "printf 'TARGET %s\n' `"`$(readlink '$Root/local/bin/utmctl' || true)`"", "echo FINISHED") -join "`n")
         }
     }
@@ -524,6 +529,15 @@ export PATH='$Root/local/bin:/usr/bin:/bin'
                 'the earlier target is named with the new one, so it can be put back from the log'
             Assert-Match ([regex]::Escape("TARGET $root/UTM.app/Contents/MacOS/utmctl")) $r.Output 'the link names the bundle afterwards'
             Assert-Match 'FINISHED' $r.Output
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    It 'writes no link when a login shell already finds the bundle''s utmctl, without --all-users' {
+        $root = New-FloorSandbox
+        try {
+            New-FakeTool -Path "$root/brew/bin/utmctl" -VersionLine 'utmctl via the cask'
+            $r = Invoke-UtmctlLink -Root $root -OnLoginPath -ExtraPath "$root/brew/bin:"
+            Assert-Match 'LOG utmctl resolves to .* on the PATH a login shell gets, so no link in .* is written \(--all-users writes one\)' $r.Output $r.Output
+            Assert-Match '(?m)^TARGET $' $r.Output 'nothing is linked in the link directory'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'reports a first link as <none> -> new' {
@@ -823,5 +837,30 @@ sudo() { if [[ "${1:-}" == -n ]]; then shift; fi; "$@"; }
         $r.Run.ExitCode | Should -Be 0
         [IO.File]::ReadAllText($r.File) | Should -BeExactly "$($r.Wanted)`n"
         $r.Run.Output | Should -Match 'Recording the .NET runtime location'
+    }
+
+    It 'records a refused write as an issue with both repair commands, and an attended run goes on' {
+        $root = Join-Path $TestDrive 'refused'
+        $file = Join-Path $root 'etc/dotnet/install_location_arm64'
+        $prelude = $script:DotnetPrelude -replace '(?m)^sudo\(\).*$', 'sudo() { return 1; }'
+        $body = @($prelude, $script:DotnetLifted, "record_dotnet_install_location '$file' '$root/brew/libexec'", 'echo CONTINUED') -join "`n"
+        $run = Invoke-YurunaTestShell -Body $body
+        $run.ExitCode | Should -Be 0
+        $run.Output | Should -Match ([regex]::Escape("ISSUE Could not record the .NET runtime location in $file"))
+        $run.Output | Should -Match ([regex]::Escape("sudo mkdir -p $(Split-Path -Parent $file) && echo '$root/brew/libexec' | sudo tee $file"))
+        $run.Output | Should -Match 'CONTINUED'
+        Test-Path -LiteralPath $file | Should -BeFalse
+    }
+
+    It 'ends an unattended run when the write is refused' {
+        $root = Join-Path $TestDrive 'refused-unattended'
+        $file = Join-Path $root 'etc/dotnet/install_location_arm64'
+        $prelude = ($script:DotnetPrelude -replace '(?m)^sudo\(\).*$', 'sudo() { return 1; }') +
+            "`ndie() { printf 'DIE %s\n' `"`$*`"; exit 1; }`nYURUNA_UNATTENDED=1"
+        $body = @($prelude, $script:DotnetLifted, "record_dotnet_install_location '$file' '$root/brew/libexec'", 'echo CONTINUED') -join "`n"
+        $run = Invoke-YurunaTestShell -Body $body
+        $run.ExitCode | Should -Be 1
+        $run.Output | Should -Match ([regex]::Escape("DIE Could not record the .NET runtime location in $file"))
+        $run.Output | Should -Not -Match 'CONTINUED'
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42c500e1-53a2-2a0c-075b-981a925571bd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -4563,7 +4563,7 @@
     'automation.operator_de05acb3122a8284' = 'a pool merely NAMED default -- the guard binds to autoEnrollment.targetPoolId.'
     'automation.operator_de580b5b7b4a75be' = 'Host recording ended before an overlapping guest snapshot could be captured.'
     'automation.operator_df08720fd08e0df4' = @(
-        'setup.type must be ''standalone'' or ''lab'' (got '''
+        'setup.type must be ''standalone'', ''lab'', or ''worker'' (got '''
         @{
             'arg' = 'setupType'
             'type' = 'detail'
@@ -5278,6 +5278,17 @@
         }
         ')'
     )
+    'automation.setup_worker_complete' = @(
+        'Syzygy worker setup is complete. Pool: '
+        @{
+            'arg' = 'poolId'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'automation.setup_worker_next_runner' = '  Next: pwsh test/Start-TestRunner.ps1'
+    'automation.setup_worker_unassigned' = 'This machine joined the Syzygy lab without a pool: the lab has neither its Syzygy pool nor a ''default'' pool. Run Start-Syzygy.ps1 on the lab host to create its pool, then run setup again.'
+    'automation.setup_worker_unfinished' = 'Syzygy worker setup has unfinished steps.'
     'automation.stale_temp_remove_action' = 'Remove the stale Yuruna temp entry'
     'automation.system_diagnostic_deep_mode' = 'Deep diagnostics mode'
     'automation.system_diagnostic_deep_mode_malformed' = @(

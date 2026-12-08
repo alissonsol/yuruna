@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 424bfe15-8ad8-42d2-a867-c5ab398deded
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,6 +28,8 @@
     reach outside themselves -- the restore sweep, the teardown, the child
     script runner and the report writers -- is a recording stand-in, and the
     run's exit is a sentinel exception instead of a process exit.
+    The host-settings step uses a disposable child and the real stream capture
+    to check the console summary, detailed log, and closing report together.
 #>
 
 BeforeAll {
@@ -215,5 +217,117 @@ Describe 'Invoke-ServiceVMEnsure fails the step and tears nothing down on a pres
         $script:Log.Restore.Count | Should -Be 0
         $script:Log.Run.Count | Should -Be 0
         $script:Log.Planned | Should -Contain 'Start the stash service VM'
+    }
+}
+
+Describe 'setup reports what host automation could not apply' {
+    BeforeAll {
+        foreach ($name in @(
+                'Get-ChildTranscriptDirectory', 'ConvertTo-PlainLogText', 'Get-ChildLogLine',
+                'Write-ChildOutputToLog', 'Read-ChildStreamEvent', 'Invoke-RepoScript',
+                'Get-SetupHostAutomationCondition', 'Add-UnmetCondition', 'Add-WarnedStep',
+                'Write-StepOutcome', 'Write-SetupReport')) {
+            $definition = Get-YurunaTestFunctionAst -Ast $setupAst -Name $name
+            if ($definition) { . ([scriptblock]::Create($definition.Extent.Text)) }
+        }
+        $step = $setupAst.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq 'Invoke-SetupStep' -and
+            $node.Extent.Text.Contains('Configure host settings (Enable-TestAutomation -SkipPoolStorage)')
+        }, $true)
+        if (-not $step) { throw 'The setup host-settings step could not be located.' }
+        $script:HostSettingsStep = [scriptblock]::Create($step.Extent.Text)
+
+        function Get-CurrentPwshPath { return [Environment]::ProcessPath }
+        function Write-SetupMessage { param([AllowEmptyString()][string]$Message) return $Message }
+        function Write-SetupLogLine {
+            param([string]$Level, [AllowEmptyString()][string]$Message)
+            $script:HostSettingsLog.Add("${Level}: $Message")
+        }
+    }
+
+    BeforeEach {
+        Initialize-SetupFixture
+        $script:Warned = [System.Collections.Generic.List[string]]::new()
+        $script:Skipped = @()
+        $script:Blocked = @()
+        $script:HostSettingsLog = [System.Collections.Generic.List[string]]::new()
+        $script:ChildLogRoot = Join-Path $TestDrive 'setup.children'
+        $script:ChildLogSeq = 0
+        $script:LogFile = Join-Path $TestDrive 'setup.log'
+        $script:HostType = 'host.windows.hyper-v'
+        $null = [IO.Directory]::CreateDirectory((Join-Path $script:TestRoot 'lab'))
+    }
+
+    It 'handles <Case> with one <Outcome> line and keeps the full diagnostics in the log' -ForEach @(
+        @{
+            Case = 'unmet host conditions'; Code = 2; Outcome = 'WARN'
+            ConditionJson = '["Resume lock setting could not\nbe read from powercfg.", "Host controller did not acquire its lock."]'
+            Detail = 'Resume lock setting could not be read from powercfg. Host controller did not acquire its lock.'
+        }
+        @{
+            Case = 'a hard failure with a reported condition'; Code = 1; Outcome = 'FAIL'
+            ConditionJson = '["The host controller task\tcould not be registered."]'
+            Detail = 'The host controller task could not be registered.'
+        }
+        @{
+            Case = 'a warning with a malformed condition record'; Code = 2; Outcome = 'WARN'
+            ConditionJson = '{"ignored":"fixture message, not a condition record"}'
+            Detail = ''
+        }
+        @{
+            Case = 'a hard failure without a condition record'; Code = 1; Outcome = 'FAIL'
+            ConditionJson = ''
+            Detail = 'exited 1'
+        }
+        @{
+            Case = 'a successful run with interim diagnostics'; Code = 0; Outcome = 'PASS'
+            ConditionJson = '["Host controller did not acquire its lock."]'
+            Detail = ''
+        }
+    ) {
+        $body = @'
+param([switch]$SkipPoolStorage, [switch]$ReportConditions)
+if (-not $SkipPoolStorage) { exit 4 }
+[Console]::Error.WriteLine('fixture command stderr detail')
+if ($ReportConditions -and 'CONDITION_JSON') {
+    [Console]::WriteLine('YURUNA_HOST_AUTOMATION_CONDITIONS CONDITION_JSON')
+}
+exit EXIT_CODE
+'@
+        [IO.File]::WriteAllText((Join-Path $script:TestRoot 'lab/Enable-TestAutomation.ps1'),
+            $body.Replace('CONDITION_JSON', $ConditionJson).Replace('EXIT_CODE', [string]$Code))
+
+        $actualWindows = $IsWindows
+        try {
+            Set-Variable -Name IsWindows -Value $true -Scope Local -Force
+            $records = @(& $script:HostSettingsStep 6>&1)
+        } finally {
+            Set-Variable -Name IsWindows -Value $actualWindows -Scope Local -Force
+        }
+        $console = @($records | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } |
+            ForEach-Object { [string]$_.MessageData })
+        $console | Should -HaveCount 1
+        $console[0] | Should -Match ('^  - \[' + $Outcome + '\]: Configure host settings')
+        $console[0] | Should -Not -Match '[\r\n]|fixture command stderr detail|YURUNA_HOST_AUTOMATION_CONDITIONS|fixture message'
+        ($script:HostSettingsLog -join "`n") | Should -Match '(?m)^EXEC: .*Enable-TestAutomation\.ps1.* -ReportConditions(?: |$)'
+        ($script:HostSettingsLog -join "`n") | Should -Match 'CHILD:   fixture command stderr detail'
+        $report = @(Write-SetupReport)
+        $report | Should -Contain "Log: $script:LogFile"
+        if ($Outcome -eq 'PASS') {
+            $script:Warned.Count | Should -Be 0
+            $script:Failed.Count | Should -Be 0
+            $console[0] | Should -Not -Match 'did not acquire|See the setup log'
+        } else {
+            $console[0] | Should -Match 'See the setup log'
+            $reportLine = @($report | Where-Object { $_ -like '*Configure host settings*' })
+            $reportLine | Should -HaveCount 1
+            $reportLine[0] | Should -Match 'See the setup log'
+            if ($Detail) {
+                $console[0] | Should -Match ([regex]::Escape($Detail))
+                $reportLine[0] | Should -Match ([regex]::Escape($Detail))
+            }
+        }
     }
 }

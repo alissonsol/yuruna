@@ -208,6 +208,15 @@ pause.addEventListener('click', function () {
     stopPolling();
   }
 });
+// The machine name is the service VM's name, which tells apart the caching
+// proxies of a lab that runs several. Read once: the heading names the document
+// and must not change with every poll.
+yurunaRequest('/api/hostinfo', 8000).then(function (d) {
+  if (!d || !d.hostName) { return; }
+  var heading = document.querySelector('h1');
+  heading.removeAttribute('data-i18n');
+  heading.textContent = window.YurunaI18n.t("cache.caching_proxy_service_value1", {value1: (d.hostName)});
+}).catch(function () { /* the heading keeps the service name */ });
 refresh();
 startPolling();
 </script>

@@ -1457,8 +1457,9 @@
       "message": "host/ubuntu.kvm/guest.pool-control-service/Get-Image.ps1仅在Ubuntu KVM上运行。"
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "724d4fcdc49d322ce9682890079694b88bfd9159f43d15050b02ddec5a228c30",
-      "message": "内部身份验证密钥：此宿主机的保管库中没有密钥，因此已生成并存储新的实验室通用密钥（vaultKey为“{vaultKey}”）。使用先前代理注册的宿主机仍持有旧密钥：这些宿主机在Yuruna宿主机仪表板上显示为“现场（令牌不匹配）”，其宿主机链接返回403，直到逐一重新注册（pwsh test/lab/Set-LabToken.ps1）。若要保留池当前共享的密钥，请从持有该密钥的宿主机构建代理。"
+      "sourceHash": "034553857ebc04268093316ae35f3933f5c4fb356d8073f8ef918220a4f4f3da",
+      "origin": "machine",
+      "message": "内部身份验证密钥：此宿主机的保管库中没有密钥，因此已生成并存储新的实验室通用密钥（vaultKey为“{vaultKey}”）。凡是通过先前代理注册的宿主机仍持有旧密钥，因此在Yuruna宿主机仪表板上显示为“onsite (token mismatch)”，其宿主机链接返回403，其池CA注册也保持待处理状态。要重新注册此类宿主机，请在该宿主机上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService，并使用此代理的地址及其Yuruna宿主机仪表板上“实验室令牌”磁贴上的6字符代码。重新注册这些宿主机后，请在此宿主机上运行当初构建此代理的启动命令，以完成它们的池CA注册：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
     },
     "host.operator_20be2f035272a5ea": {
       "sourceHash": "24253cca0685c65478cfbc4bff7093a2fd6a35f4749e23b5177dc192fbec02a5",
@@ -1686,7 +1687,7 @@
       "message": "未找到qemu-img。请安装QEMU for Windows（winget install SoftwareFreedomConservancy.QEMU），或将qemu-img添加到PATH。"
     },
     "host.operator_2dfa662521f0753f": {
-      "sourceHash": "0ed71b48e31d4cc90fdf4b3850d126b0545f4e1935a77db33c82ff22a0e26d14",
+      "sourceHash": "e0f6ae77be727602f325ff28d9f2c13844e9bfaf5ba2f2f7c23836d311d23a93",
       "message": "Hyper-V默认VHDX文件夹：{downloadDir}"
     },
     "host.operator_2e323024e58e4960": {
@@ -2498,8 +2499,9 @@
       "message": "host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1仅可在Ubuntu KVM上运行。"
     },
     "host.operator_714943b9011e0bbd": {
-      "sourceHash": "206b5187816fde4146c297e231f63b4e867e1245c7403ff6ba3720432f23e5f9",
-      "message": "此宿主机保管库中的内部身份验证密钥包含空白或引号字符，会损坏预置的密钥文件；正在使用空密钥构建。请重新注册此宿主机（pwsh test/lab/Set-LabToken.ps1）或存储不含此类字符的值，然后重新构建。"
+      "sourceHash": "2ac6f1554a060e67a3278450692902fffcf3bd511bba2e707ae0b704a2141c86",
+      "origin": "machine",
+      "message": "此宿主机保管库中的内部身份验证密钥包含空白或引号字符，会损坏预置的密钥文件，因此此代理将使用空密钥构建：它不会生成控制证明，其仪表板不显示实验室令牌，其他宿主机上的池CA注册也保持待处理状态。请将不含这些字符的实验室密钥重新存储到此宿主机的保管库中，然后在此宿主机上运行当初构建此代理的启动命令：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
     },
     "host.operator_718c4e1c88e35084": {
       "sourceHash": "7769f55d83aa2ca0828788db3add5e0a94010b94fdf073039912411a5a18d14d",
@@ -4947,9 +4949,9 @@
       "message": "  主机控制器：无法注册或启动计划任务 Yuruna Host Controller（{detail}）。请重新运行此脚本。"
     },
     "host.host_controller_task_not_running": {
-      "sourceHash": "afc73009c8fca35788ba730ad8d3ce382dedb435022dd56a271fe2c5c0aa61fc",
+      "sourceHash": "cdb39ac2cc9d93664bcad0ef585f0ecfc34955a89fd5db51485b949acd6c8502",
       "origin": "machine",
-      "message": "  主机控制器：15 秒内没有控制器获取其锁。请查看 {path} 下的 shim.log 和 controller.log 以了解原因。"
+      "message": "  主机控制器：在设置等待期间没有控制器获取其锁。请查看 {path} 下的 shim.log 和 controller.log 以了解原因。"
     },
     "host.host_controller_task_running": {
       "sourceHash": "444729338ea952ca010dae692017f4111c4bb3d10bb121dd94a8496db14d995e",
@@ -5399,6 +5401,11 @@
       "sourceHash": "62d0bd9da29b9e6564e96892aeeac69a90f45d037b35330fc5cc2fb26a1eb6f0",
       "origin": "machine",
       "message": "Get-VMScreenshot：无法从 '{path}' 读取帧尺寸；已丢弃 '{vmName}' 的窗口截图。"
+    },
+    "host.proxy_builder_key_store_failed": {
+      "sourceHash": "95cc594f890d88da3d4f407038bbda34587b3c207a18e191f7ec6053038fac23",
+      "origin": "machine",
+      "message": "无法将新生成的内部身份验证密钥存储到此宿主机的保管库中（{message}）；将使用空密钥构建：代理不会生成控制证明，推送摄取保持禁用，仪表板不会显示实验室令牌，直至配置密钥并重新构建代理。"
     }
   }
 }

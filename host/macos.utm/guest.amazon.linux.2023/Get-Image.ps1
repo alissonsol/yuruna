@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f8008d-9acf-4ba5-8a9f-c29d843ce6a5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@ Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1'
 
 # --- REGION: Platform guard
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_d0f5ad55eaf0f55a')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_d0f5ad55eaf0f55a') -ErrorAction Continue
     exit 1
 }
 
@@ -105,7 +105,7 @@ if (-not $agentServed) {
     $html = Invoke-WebRequest -Uri $sourceUrl -ErrorAction Stop
     $qcow2Link = ($html.Links | Where-Object { $_.href -match '\.qcow2$' } | Select-Object -First 1).href
     if (-not $qcow2Link) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_533d1ebbe03304b9' -Arguments @{ sourceUrl = "$sourceUrl" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_533d1ebbe03304b9' -Arguments @{ sourceUrl = "$sourceUrl" }) -ErrorAction Continue
         exit 1
     }
     $downloadUrl = $sourceUrl + $qcow2Link
@@ -140,7 +140,7 @@ if (-not $agentServed) {
         -OnMismatch 'WarnAndDelete' `
         -Confirm:$false
     if (-not $downloaded) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_877d321158118deb' -Arguments @{ downloadUrl = "$downloadUrl" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_877d321158118deb' -Arguments @{ downloadUrl = "$downloadUrl" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -155,7 +155,7 @@ try {
 } catch {
     $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$baseImageFile"; message = "$($_.Exception.Message)" }
     Write-YurunaProvisionResult -Kind tool -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     exit 1
 }
 if ($keptPrevious) {

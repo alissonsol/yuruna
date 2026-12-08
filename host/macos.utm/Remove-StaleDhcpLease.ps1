@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4287fe47-ee43-47e6-b67f-e2fb5baf90c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -103,7 +103,7 @@ $RepoRoot  = Resolve-Path (Join-Path -Path $ScriptDir -ChildPath '..' -Additiona
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_808c686d372a1e15')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_808c686d372a1e15') -ErrorAction Continue
     exit 1
 }
 if (-not (Test-Path -LiteralPath $LeasePath)) {
@@ -216,7 +216,7 @@ if ($result.Blocked) {
     exit 1
 }
 if ($result.ExitCode -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_29ec111859986081' -Arguments @{ leasePath = "$LeasePath"; exitCode = "$($result.ExitCode)"; trim = "$($result.Output.Trim())" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_29ec111859986081' -Arguments @{ leasePath = "$LeasePath"; exitCode = "$($result.ExitCode)"; trim = "$($result.Output.Trim())" }) -ErrorAction Continue
     exit 1
 }
 

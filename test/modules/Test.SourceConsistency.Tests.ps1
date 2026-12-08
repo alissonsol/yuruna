@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e220c4-9472-4e35-bf37-59a7e003196b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -610,6 +610,19 @@ Describe 'VM seed overlay contracts' {
         }
     }
 
+    It 'starts the guest agent so UTM can discover the address of <Service>' -TestCases @(
+        @{ Service = 'caching-proxy-service' }, @{ Service = 'stash-service' },
+        @{ Service = 'pool-control-service' }, @{ Service = 'download-agent-service' }
+    ) {
+        param($Service)
+        $base = Join-Path $script:SeedRoot "$Service.base.user-data"
+        $overlay = Join-Path $script:SeedRoot "$Service.utm.overlay.yml"
+        $seed = ConvertFrom-Yaml (Merge-CloudInitUserData -BasePath $base -OverlayPath $overlay)
+        $seed.packages | Should -Contain 'qemu-guest-agent'
+        $seed.runcmd | Should -Contain 'systemctl enable qemu-guest-agent.service || true'
+        $seed.runcmd | Should -Contain 'systemctl start qemu-guest-agent.service || true'
+    }
+
     It 'keeps the shared service-agent overlays identical for each provider' {
         foreach ($platform in 'hyperv', 'kvm', 'utm') {
             $expected = $null
@@ -748,6 +761,15 @@ Describe 'Shared source regions' {
                 $copy = Get-FileHash -LiteralPath (Join-Path $root $relative) -Algorithm SHA256
                 $copy.Hash | Should -BeExactly $canonical.Hash -Because "$relative has the same contract in all three repositories"
             }
+        }
+    }
+
+    It 'keeps the silent-catch analyzer rule identical in amisad.dev where that checkout is present' {
+        $relative = 'tools/Analyzer.SilentCatch.psm1'
+        $canonical = Get-FileHash -LiteralPath (Join-Path $script:RepoRoot $relative) -Algorithm SHA256
+        foreach ($root in @($script:AmisadRoot | Where-Object { Test-Path -LiteralPath $_ -PathType Container })) {
+            $copy = Get-FileHash -LiteralPath (Join-Path $root $relative) -Algorithm SHA256
+            $copy.Hash | Should -BeExactly $canonical.Hash -Because 'amisad.dev declares the framework rule set in its analyzer settings'
         }
     }
 
@@ -897,14 +919,16 @@ Describe 'Shared source regions' {
         $names = @('Initialize environment', 'Detect architecture', 'Load retry helpers',
             'Service user', 'Load service helpers', 'Service locale', 'Service tunables', 'Storage paths', 'Package dependencies',
             'Locate the daemon source', 'Build', 'Install the binary', 'Storage directories',
-            'Environment file', 'systemd unit', 'Start the service and wait for readiness')
+            'Environment file', 'systemd unit', 'Start the service and wait for readiness', 'Installation summary')
         foreach ($service in 'download-agent-service', 'pool-control-service', 'stash-service') {
             $path = Join-Path $script:RepoRoot "guest/ubuntu.server.26/ubuntu.server.26.$service.sh"
             $text = Get-ConsistencyWorkflowSource -Path $path
-            $regions = @([regex]::Matches($text, '(?m)^# --- REGION: ([^\r\n]+)') |
-                ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -in $names })
+            $allRegions = @([regex]::Matches($text, '(?m)^# --- REGION: ([^\r\n]+)') | ForEach-Object { $_.Groups[1].Value })
+            $regions = @($allRegions | Where-Object { $_ -in $names })
             $regions.Count | Should -Be $names.Count
             ($regions -join ',') | Should -BeExactly ($names -join ',')
+            # The summary is the script's final block, after the readiness gate has passed.
+            ($allRegions[-2..-1] -join ',') | Should -BeExactly 'Start the service and wait for readiness,Installation summary' -Because $service
         }
     }
 
@@ -1257,6 +1281,195 @@ Describe 'Shared source regions' {
         Confirm-SiblingCheckout -Path $script:LinkRoot
         (Get-Content (Join-Path $script:LinkRoot 'index.html') -Raw) |
             Should -BeExactly (Get-Content (Join-Path $script:LinkRoot '404.html') -Raw)
+    }
+}
+
+Describe 'Host scripts keep the console to outcomes and hand each refusal to their caller' {
+    BeforeAll {
+        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Assert.psm1') -Force -Global -DisableNameChecking
+        $script:HyperVRoot = Join-Path $script:RepoRoot 'host/windows.hyper-v'
+        $script:HyperVScript = @(Get-ChildItem -LiteralPath $script:HyperVRoot -Recurse -File -Include '*.ps1', '*.psm1' |
+                ForEach-Object FullName | Sort-Object)
+
+        # How a Hyper-V script says that it needs elevation: the catalog line,
+        # or the literal English the workload builders write beside it.
+        $script:ElevationRequirement = @('host.operator_3e3de8bf7b8f6ba1', 'This script requires elevation (Run as Administrator).')
+
+        function Get-ElevationRequirementNode {
+            param([Parameter(Mandatory)][Management.Automation.Language.Ast]$Ast)
+            $wanted = $script:ElevationRequirement
+            @($Ast.FindAll({
+                        param($node)
+                        ($node -is [Management.Automation.Language.StringConstantExpressionAst] -or
+                        $node -is [Management.Automation.Language.ExpandableStringExpressionAst]) -and $node.Value -cin $wanted
+                    }.GetNewClosure(), $true))
+        }
+
+        # The refusal that holds a node: the body of an if clause whose
+        # condition negates the Administrator role test. $null means an
+        # elevated run reaches the node too.
+        function Get-NotElevatedBranch {
+            param([Parameter(Mandatory)][Management.Automation.Language.Ast]$Node)
+            for ($parent = $Node.Parent; $parent; $parent = $parent.Parent) {
+                if ($parent -isnot [Management.Automation.Language.IfStatementAst]) { continue }
+                foreach ($clause in $parent.Clauses) {
+                    $body = $clause.Item2
+                    if ($Node.Extent.StartOffset -lt $body.Extent.StartOffset -or $Node.Extent.EndOffset -gt $body.Extent.EndOffset) { continue }
+                    $condition = $clause.Item1.Extent.Text
+                    if ($condition -match '^\s*-not\b' -and $condition -match 'IsInRole|Test-IsAdministrator') { return $body }
+                }
+            }
+            return $null
+        }
+
+        # A Write-Error that its own block follows with exit reports a refusal,
+        # and the exit code is what the caller reads. A launcher runs some of
+        # these scripts in its own process, where an inherited 'Stop' turns a
+        # plain Write-Error into a thrown error that skips the exit.
+        function Get-RefusalWriteError {
+            param([Parameter(Mandatory)][string]$Path)
+            $ast = Get-YurunaTestFileAst -Path $Path
+            $relative = [IO.Path]::GetRelativePath($script:RepoRoot, $Path).Replace('\', '/')
+            $blocks = $ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.StatementBlockAst] -or $node -is [Management.Automation.Language.NamedBlockAst]
+                }, $true)
+            foreach ($block in $blocks) {
+                $statements = @($block.Statements)
+                for ($index = 0; $index -lt $statements.Count; $index++) {
+                    $statement = $statements[$index]
+                    if ($statement -isnot [Management.Automation.Language.PipelineAst] -or $statement.PipelineElements.Count -ne 1) { continue }
+                    $command = $statement.PipelineElements[0]
+                    if ($command -isnot [Management.Automation.Language.CommandAst] -or $command.GetCommandName() -ne 'Write-Error') { continue }
+                    $exits = @($statements | Select-Object -Skip ($index + 1) | Where-Object { $_ -is [Management.Automation.Language.ExitStatementAst] })
+                    if ($exits.Count -eq 0) { continue }
+                    $action = Get-YurunaTestCommandArgumentAst -Command $command -Name 'ErrorAction'
+                    [pscustomobject]@{
+                        Site      = "${relative}:$($statement.Extent.StartLineNumber)"
+                        Continues = $action -is [Management.Automation.Language.StringConstantExpressionAst] -and $action.Value -eq 'Continue'
+                    }
+                }
+            }
+        }
+    }
+
+    It 'states the elevation requirement of <Script> only as the opening of its refusal' -ForEach @(
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1' }
+    ) {
+        $nodes = Get-ElevationRequirementNode -Ast (Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot $Script))
+        $nodes.Count | Should -BeGreaterThan 0 -Because "$Script tells a caller that is not elevated what it needs"
+        foreach ($node in $nodes) {
+            $branch = Get-NotElevatedBranch -Node $node
+            $branch | Should -Not -BeNullOrEmpty -Because "$Script line $($node.Extent.StartLineNumber) runs before the role test, so an elevated run prints it"
+            $first = @($branch.Statements)[0]
+            ($node.Extent.StartOffset -ge $first.Extent.StartOffset -and $node.Extent.EndOffset -le $first.Extent.EndOffset) |
+                Should -BeTrue -Because "$Script opens its refusal with the requirement, ahead of the remedy"
+        }
+    }
+
+    It 'states the elevation requirement in no Hyper-V script where an elevated run reaches it' {
+        $stated = 0
+        $outside = @(foreach ($path in $script:HyperVScript) {
+                foreach ($node in Get-ElevationRequirementNode -Ast (Get-YurunaTestFileAst -Path $path)) {
+                    $stated++
+                    if (-not (Get-NotElevatedBranch -Node $node)) {
+                        '{0}:{1}' -f [IO.Path]::GetRelativePath($script:RepoRoot, $path).Replace('\', '/'), $node.Extent.StartLineNumber
+                    }
+                }
+            })
+        $stated | Should -BeGreaterOrEqual 14 -Because 'every Hyper-V script that requires elevation still says so when it refuses'
+        $outside | Should -BeNullOrEmpty -Because 'a requirement printed outside the refusal reads as a failure on a run that succeeded'
+    }
+
+    It 'writes the Hyper-V disk folder of the <Service> image on the verbose stream' -ForEach @(
+        @{ Service = 'caching-proxy-service' }, @{ Service = 'stash-service' },
+        @{ Service = 'pool-control-service' }, @{ Service = 'download-agent-service' }
+    ) {
+        $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot "host/windows.hyper-v/guest.$Service/Get-Image.ps1")
+        $key = $ast.Find({
+                param($node)
+                $node -is [Management.Automation.Language.StringConstantExpressionAst] -and $node.Value -ceq 'host.operator_2dfa662521f0753f'
+            }, $true)
+        $key | Should -Not -BeNullOrEmpty -Because 'the wrapper still names the folder the image lands in'
+        $writer = $key.Parent
+        while ($writer -and -not ($writer -is [Management.Automation.Language.CommandAst] -and $writer.GetCommandName() -ne 'Format-YurunaOperatorMessage')) {
+            $writer = $writer.Parent
+        }
+        $writer.GetCommandName() | Should -BeExactly 'Write-Verbose' -Because 'the launcher runs the wrapper in its own process, where the success stream reaches the console at every log level'
+    }
+
+    It 'writes to the success stream from the <HostKind> <Service> image wrapper only when it refuses' -ForEach @(
+        foreach ($hostKind in 'windows.hyper-v', 'ubuntu.kvm', 'macos.utm') {
+            foreach ($service in 'caching-proxy-service', 'stash-service', 'pool-control-service', 'download-agent-service') {
+                @{ HostKind = $hostKind; Service = $service }
+            }
+        }
+    ) {
+        $path = Join-Path $script:RepoRoot "host/$HostKind/guest.$Service/Get-Image.ps1"
+        $ast = Get-YurunaTestFileAst -Path $path
+        $writes = @($ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Write-Output'
+                }, $true))
+        foreach ($write in $writes) {
+            $block = $write.Parent
+            while ($block -and $block -isnot [Management.Automation.Language.StatementBlockAst] -and $block -isnot [Management.Automation.Language.NamedBlockAst]) {
+                $block = $block.Parent
+            }
+            $last = @($block.Statements)[-1]
+            $refuses = $last -is [Management.Automation.Language.ExitStatementAst] -and $last.Pipeline -and $last.Pipeline.Extent.Text -ne '0'
+            $refuses | Should -BeTrue -Because "line $($write.Extent.StartLineNumber) of $HostKind/guest.$Service/Get-Image.ps1 prints on a fetch that succeeds"
+        }
+    }
+
+    It 'lets every refusal of <Script> reach its exit under a caller that stops on errors' -ForEach @(
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.caching-proxy-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.stash-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.pool-control-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.download-agent-service/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.windows.11/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1' }
+        @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1' }
+        @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1' }
+        @{ Script = 'host/windows.hyper-v/modules/New-UbuntuServerVM.ps1' }
+        @{ Script = 'host/windows.hyper-v/Enable-TestAutomation.ps1' }
+        @{ Script = 'host/windows.hyper-v/Disable-TestAutomation.ps1' }
+    ) {
+        $refusals = @(Get-RefusalWriteError -Path (Join-Path $script:RepoRoot $Script))
+        $refusals.Count | Should -BeGreaterThan 0 -Because "$Script reports at least one refusal before it exits"
+        @($refusals | Where-Object { -not $_.Continues } | ForEach-Object Site) |
+            Should -BeNullOrEmpty -Because 'each Write-Error ahead of an exit binds -ErrorAction Continue, so the exit code still reaches the caller'
+    }
+
+    It 'binds -ErrorAction Continue to every Write-Error that a <HostKind> script follows with exit' -ForEach @(
+        @{ HostKind = 'windows.hyper-v'; Floor = 70 }
+        @{ HostKind = 'ubuntu.kvm'; Floor = 110 }
+        @{ HostKind = 'macos.utm'; Floor = 110 }
+    ) {
+        $scripts = @(Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot "host/$HostKind") -Recurse -File -Include '*.ps1', '*.psm1' |
+                ForEach-Object FullName | Sort-Object)
+        $refusals = @(foreach ($path in $scripts) { Get-RefusalWriteError -Path $path })
+        $refusals.Count | Should -BeGreaterOrEqual $Floor -Because "the $HostKind scripts report their refusals before they exit"
+        @($refusals | Where-Object { -not $_.Continues } | ForEach-Object Site) |
+            Should -BeNullOrEmpty -Because 'a Write-Error that throws under a caller''s Stop preference skips the exit and the caller''s own failure handling'
     }
 }
 

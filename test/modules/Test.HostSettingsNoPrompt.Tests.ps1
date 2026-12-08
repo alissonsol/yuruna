@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42943432-e3ca-4bf8-aed1-54ee11042ee9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -80,6 +80,8 @@ function New-EnableSandbox {
         current-io-error) carries a snapshot.
     .PARAMETER EntryReason
         What the stand-in entry install answers.
+    .PARAMETER EntryInForce
+        Whether the stand-in check finds the entry's rule already in force.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Test fixture: builds a sandbox tree under the temp path that the test removes.')]
@@ -89,6 +91,7 @@ function New-EnableSandbox {
         [string]$FilesReason = 'installed',
         [switch]$ShimChanged,
         [ValidateSet('installed', 'unchanged', 'replaced', 'failed')][string]$EntryReason = 'installed',
+        [switch]$EntryInForce,
         [ValidateSet('ended', 'absent', 'failed')][string]$SessionReason = 'ended',
         [ValidateRange(0, 9)][int]$ClaimedFrom = 0,
         [string]$JournalStatus = 'ok',
@@ -129,6 +132,10 @@ function Install-PSScriptAnalyzerIfMissing {
     Write-StubCall -Name 'Install-PSScriptAnalyzerIfMissing' -Bound `$PSBoundParameters -Confirm `$ConfirmPreference
     `$true
 }
+function Get-MacHostSettingSudoReason {
+    [CmdletBinding()] param()
+    @('pmset', 'defaults', 'sysadminctl', 'systemsetup', 'ln')
+}
 function Initialize-SudoCache {
     [CmdletBinding()] param([string[]]`$Reasons = @())
     Write-StubCall -Name 'Initialize-SudoCache' -Bound @{ ReasonCount = `$Reasons.Count } -Confirm `$ConfirmPreference
@@ -141,7 +148,7 @@ function Set-MacHostConditionSet {
     Write-StubCall -Name 'Set-MacHostConditionSet' -Bound `$PSBoundParameters -Confirm `$ConfirmPreference
     $unmet
 }
-Export-ModuleMember -Function Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Initialize-SudoCache, Set-MacHostConditionSet
+Export-ModuleMember -Function Install-PowerShellYamlIfMissing, Install-PSScriptAnalyzerIfMissing, Get-MacHostSettingSudoReason, Initialize-SudoCache, Set-MacHostConditionSet
 "@)
     [IO.File]::WriteAllText((Join-Path $root 'test/modules/Test.HostAutomationState.psm1'), $recorder + @"
 
@@ -193,6 +200,11 @@ function Install-HostUpdateControllerFile {
     Write-StubCall -Name 'Install-HostUpdateControllerFile' -Bound `$PSBoundParameters -Confirm `$ConfirmPreference
     [pscustomobject]@{ ShimChanged = [IO.File]::Exists('$state/shim.changed'); Snapshot = $snapshot; CurrentWritten = `$true; Shim = '$shim'; Reason = '$FilesReason' }
 }
+function Test-HostUpdateAccessEntryInForce {
+    [CmdletBinding()] param([scriptblock]`$Native)
+    Write-StubCall -Name 'Test-HostUpdateAccessEntryInForce' -Bound @{} -Confirm `$ConfirmPreference
+    `$$([bool]$EntryInForce)
+}
 function Install-HostUpdateAccessEntry {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]`$Account, [scriptblock]`$Native, [string]`$WorkDirectory)
@@ -206,7 +218,7 @@ function Stop-HostUpdateControllerSession {
     `$reason = [IO.File]::ReadAllText('$state/session.reason')
     [pscustomobject]@{ Ended = (`$reason -ne 'failed'); Reason = `$reason }
 }
-Export-ModuleMember -Function Test-HostUpdateControllerDeployment, Install-HostUpdateControllerFile, Install-HostUpdateAccessEntry, Stop-HostUpdateControllerSession
+Export-ModuleMember -Function Test-HostUpdateControllerDeployment, Install-HostUpdateControllerFile, Test-HostUpdateAccessEntryInForce, Install-HostUpdateAccessEntry, Stop-HostUpdateControllerSession
 "@)
     [IO.File]::WriteAllText((Join-Path $root 'test/modules/Test.HostIdentity.psm1'), $recorder + @"
 
@@ -415,7 +427,7 @@ Describe 'Enable-TestAutomation.ps1 -NoOperatorPrompt' {
 }
 
 Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setup path)' {
-    It 'keeps installs, the sudo prime, the dialogs and the storage questionnaire, even under YURUNA_NONINTERACTIVE=1' {
+    It 'keeps installs, the dialogs and the storage questionnaire, even under YURUNA_NONINTERACTIVE=1' {
         # install/setup.ps1 runs the script with YURUNA_NONINTERACTIVE=1 and an
         # operator present to answer the consent dialogs; only the explicit
         # switch may take them away.
@@ -426,8 +438,8 @@ Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setu
             Assert-Equal 1 (Get-StubCall -Result $r -Name 'Install-PowerShellYamlIfMissing').Count 'powershell-yaml is still ensured'
             Assert-Equal 1 (Get-StubCall -Result $r -Name 'Install-PSScriptAnalyzerIfMissing').Count 'PSScriptAnalyzer is still ensured'
             $sudo = Get-StubCall -Result $r -Name 'Initialize-SudoCache'
-            Assert-Equal 1 $sudo.Count 'the sudo prompt is still primed early'
-            Assert-Equal '6' $sudo[0].Bound['ReasonCount'] 'with its reason banner, which names the sudoers entry'
+            Assert-Equal 1 $sudo.Count 'the entry is not in force, so the credential is asked for once'
+            Assert-Equal '6' $sudo[0].Bound['ReasonCount'] 'with its reason banner, which names the settings it also serves and the sudoers entry'
             $set = Get-StubCall -Result $r -Name 'Set-MacHostConditionSet'
             Assert-Equal 1 $set.Count ''
             Assert-False ($set[0].Bound.ContainsKey('NoGuiDisruption')) 'the settings may restart the Dock and raise the dialogs'
@@ -441,6 +453,7 @@ Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setu
             Assert-Equal 'False' $entry[0].Bound['Confirm'] ''
             $names = @($r.Calls | ForEach-Object Name)
             Assert-True ([array]::IndexOf($names, 'Install-HostUpdateAccessEntry') -gt [array]::IndexOf($names, 'Initialize-SudoCache')) 'after the credential is primed'
+            Assert-True ([array]::IndexOf($names, 'Initialize-SudoCache') -gt [array]::IndexOf($names, 'Test-HostUpdateAccessEntryInForce')) 'which is asked for only once the entry is found not in force'
             Assert-True ([array]::IndexOf($names, 'Install-HostUpdateAccessEntry') -lt [array]::IndexOf($names, 'Set-MacHostConditionSet')) `
                 'before the grant assist, which can wait longer than macOS keeps the credential'
             Assert-True ($r.Messages -contains 'host.host_update_access_entry_installed') 'the entry''s outcome is reported'
@@ -450,6 +463,17 @@ Describe 'Enable-TestAutomation.ps1 without -NoOperatorPrompt (the attended setu
             Assert-True ($r.Messages -contains 'host.host_controller_deployed_macos') 'the deployment is reported'
             Assert-Equal 0 (Get-StubCall -Result $r -Name 'Test-HostUpdateControllerDeployment').Count 'the attended run deploys instead of verifying'
             Assert-Equal 0 (Get-StubCall -Result $r -Name 'Stop-HostUpdateControllerSession').Count 'an unchanged shim leaves the session alone'
+        } finally { Remove-YurunaTestTempDir $sb.Root }
+    }
+
+    It 'asks for no credential when the sudoers entry is already in force' {
+        $sb = New-EnableSandbox -ConditionModule 'capable' -EntryInForce -EntryReason 'unchanged'
+        try {
+            $r = Invoke-EnableSandbox -Sandbox $sb -Preset '1'
+            Assert-Equal 0 $r.ExitCode "output: $($r.Output)"
+            Assert-Equal 0 (Get-StubCall -Result $r -Name 'Initialize-SudoCache').Count 'a host whose entry is in place asks for nothing here'
+            Assert-Equal 1 (Get-StubCall -Result $r -Name 'Install-HostUpdateAccessEntry').Count 'the entry is still checked'
+            Assert-True ($r.Messages -contains 'host.host_update_access_entry_unchanged') 'and reported unchanged'
         } finally { Remove-YurunaTestTempDir $sb.Root }
     }
 

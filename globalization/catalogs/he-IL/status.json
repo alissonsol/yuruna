@@ -1109,6 +1109,11 @@
       "sourceHash": "e326622ecab09052f451a6732c375a8fc251a8114a555d22b8961853dd722e00",
       "message": "מארח: {value1}"
     },
+    "status.guest_name_suffix_value1": {
+      "sourceHash": "fb2b7aeaa38e549f7c481bacb68f2cb17842ee107f92eafe453a517ee921bdf2",
+      "origin": "machine",
+      "message": ": {value1}"
+    },
     "status.images_refresh": {
       "sourceHash": "4cbffcd41dba7f8b65a306cca5c08d0369fff4b8c100d705530ea46a4d2a6885",
       "message": "רענון דמויות מערכת"

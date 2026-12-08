@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a28f50-90bf-4aa0-a8f6-cda286b79d39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,6 +76,10 @@ set -euo pipefail
 HTTP_ADDR=0.0.0.0:80
 STATE_DIR=/fixture/state
 POOL_DIR=/fixture/pool
+SHARE_FOLDER=/fixture/share
+METADATA_DIR=/fixture/metadata
+BUFFER_DIR=/fixture/buffer
+AGGREGATOR_URL=
 sudo() { printf 'sudo %s\n' "$*" >> "$YURUNA_SERVICE_CALLS"; }
 ss() { :; }
 yuruna_service_wait_active() {
@@ -356,6 +360,16 @@ Describe 'Service guest readiness output belongs to the service' {
         ($result.Process.StdOut + $result.Process.StdErr) | Should -Match "$Service-service.service ready"
         ($result.Process.StdOut + $result.Process.StdErr) | Should -Not -Match 'FETCHED AND EXECUTED:'
     }
+    It '<Service> restarts a running daemon, so a second run after a late pool mount applies its storage paths' -ForEach @(
+        @{ Service='download-agent' }, @{ Service='pool-control' }, @{ Service='stash' }
+    ) -Skip:(-not $script:CanRunBash) {
+        $result = Invoke-ServiceReadinessFixture $Service $true
+        $result.Process.ExitCode | Should -Be 0
+        $calls = @($result.Calls -split '\r?\n')
+        $calls | Should -Contain "sudo systemctl enable $Service-service.service"
+        $calls | Should -Contain "sudo systemctl restart $Service-service.service"
+        $calls | Should -Not -Contain "sudo systemctl enable --now $Service-service.service"
+    }
     It '<Service> fails with journal diagnostics when its readiness gate fails' -ForEach @(
         @{ Service='download-agent' }, @{ Service='pool-control' }
     ) -Skip:(-not $script:CanRunBash) {
@@ -366,6 +380,36 @@ Describe 'Service guest readiness output belongs to the service' {
     }
 }
 
+
+Describe 'The stash bring-up creates its share folder only on the mounted share' {
+    It '<Action> the folder when the share is <State>' -ForEach @(
+        @{ Action='creates'; State='mounted'; Mounted='true' }, @{ Action='does not create'; State='not mounted'; Mounted='false' }
+    ) -Skip:(-not $script:CanRunBash) {
+        $source = Get-Content (Join-Path $script:RepoRoot 'guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh') -Raw
+        $start = $source.IndexOf('# --- REGION: Storage paths')
+        $end = $source.IndexOf('# --- REGION: Package dependencies', $start)
+        $paths = $source.Substring($start, $end - $start)
+        $paths.Contains('ENVF=/etc/yuruna/ystash-nas.env') | Should -BeTrue -Because 'the fixture replaces the seeded environment file'
+        $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $fixture
+        $envFile = Join-Path $fixture 'ystash-nas.env'
+        Set-Content -LiteralPath $envFile -Value "YSTASH_NAS_NETWORK_PATH='//ystash-nas/work/yuruna.stash'`nYSTASH_NAS_HOST_ID='host-fixture'`nYSTASH_NAS_MOUNT='/mnt/ystash-nas'" -NoNewline
+        $prefix = @'
+set -euo pipefail
+sudo() { printf 'sudo %s\n' "$*" >> "$YURUNA_SERVICE_CALLS"; }
+mountpoint() { [ "$YURUNA_SERVICE_MOUNTED" = true ]; }
+'@
+        $entry = Join-Path $fixture 'fixture.sh'
+        $calls = Join-Path $fixture 'calls.txt'
+        $null = New-Item -ItemType File -Path $calls
+        Set-Content -LiteralPath $entry -Value ($prefix + "`n" + $paths.Replace('ENVF=/etc/yuruna/ystash-nas.env', "ENVF='$envFile'")) -Encoding utf8NoBOM
+        $result = Invoke-BoundedNativeCommand -FilePath (Get-Command bash).Source -ArgumentList @($entry) -TimeoutSeconds 10 `
+            -Environment @{ YURUNA_SERVICE_CALLS=$calls; YURUNA_SERVICE_MOUNTED=$Mounted }
+        $result.ExitCode | Should -Be 0 -Because ($result.StdOut + $result.StdErr)
+        $made = @(Get-Content -LiteralPath $calls) -contains 'sudo mkdir -p /mnt/ystash-nas/stash/host-fixture'
+        $made | Should -Be ($Mounted -eq 'true') -Because 'a folder made under a bare mount point would be hidden by the later mount'
+    }
+}
 
 Describe 'Windows guest JDK selection follows the native operating system' {
     BeforeAll {

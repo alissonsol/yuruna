@@ -1884,14 +1884,23 @@ pode ter expirado durante uma etapa longa, a pós-instalação de um cask brew
 pode ter executado `sudo -k`, ou uma regra /etc/sudoers.d pode conceder a
 gravação sem envolver qualquer timestamp.
 
-Initialize-SudoCache ainda executa primeiro para que um operador em um
-terminal seja solicitado uma vez, visivelmente, com as razões na tela, em
-vez de encontrar um prompt de senha isolado no meio de um bloco. Recusa
-silenciosamente quando não há ninguém para perguntar, e as sondagens abaixo
-encaminham cada bloco para seu ramo de aviso com o comando exato. Ignorado
-inteiramente quando se exige não perturbar a interface gráfica: a preparação
-pode emitir um prompt de senha, e as sondagens por bloco já cobrem um
-hospedeiro em que root não está acessível.
+A credencial é solicitada apenas onde uma gravação é necessária. Cada
+bloco lê sua configuração primeiro e chama Request-MacSudo somente
+quando essa configuração precisa mudar, de modo que um hospedeiro cujas
+configurações já estão no lugar não solicita nada. A primeira dessas
+chamadas que não encontra credencial solicita uma vez, por meio de
+Initialize-SudoCache, com todas as gravações como root que a passagem
+pode fazer na tela, em vez de encontrar um prompt de senha isolado no
+meio de um bloco; um prompt recusado ou não atendido não é repetido, e
+cada bloco seguinte informa seu comando manual. Initialize-SudoCache
+recusa silenciosamente quando não há ninguém para perguntar, e as
+sondagens então encaminham cada bloco para seu ramo de aviso com o
+comando exato. Com uma credencial que o processo já possui, a primeira
+chamada mostra a mesma lista uma vez, sem prompt, para que nenhuma
+gravação como root execute sem aviso. A sincronização de relógio, que é
+consultiva, usa apenas uma credencial já obtida. Quando se exige não
+perturbar a interface gráfica, nada é solicitado: as sondagens por bloco
+já cobrem um hospedeiro em que root não está acessível.
 
 <a id="4213a0b3-006b"></a>
 
@@ -2914,7 +2923,9 @@ costuma já não existir quando um ciclo termina.
 
 Um ciclo que se recuperou -- uma retomada a quente executou novamente a sequência malsucedida
 e ela passou -- chega a um resultado de aprovação com os espelhos da primeira tentativa
-ainda na pasta. Um registro em qualquer lugar sob a pasta do ciclo
+ainda na pasta. Um convidado construído de novo depois que seu kernel travou não deixa
+nenhum: a reconstrução remove as cópias dessa construção e o índice de falhas quando
+remove a VM. Um registro em qualquer lugar sob a pasta do ciclo
 significa "this cycle failed", e o manifesto o cataloga como
 tal, portanto uma aprovação limpa todas as cópias, inclusive as dos convidados; o
 evento step_failure mantém a tentativa recuperada observável no
@@ -4508,7 +4519,11 @@ Todo o ciclo de vida de um convidado: limpeza -> New-VM -> Start-VM -> Start-Gue
 New-VM.Resource -> capturas de tela -> carga de trabalho -> parada. Extraído do foreach de convidados
 do ciclo para permitir testes unitários. O foreach chamador despacha conforme
 $IterState.Control: 'break' encerra a varredura de convidados, 'continue' passa ao próximo
-convidado, 'proceed' prossegue. O estado mutável do ciclo retorna de duas maneiras -- os
+convidado, 'proceed' prossegue e 'rebuild' executa mais uma vez a iteração do mesmo
+convidado. Só Complete-GuestStepFailure pede 'rebuild', no máximo uma vez por convidado
+por ciclo, depois de salvar a evidência e remover a VM de um convidado cujo kernel
+travou; a estrutura da iteração é criada uma vez por convidado e sobrevive às duas
+execuções. O estado mutável do ciclo retorna de duas maneiras -- os
 quatro campos de falha por $IterState e a configuração recarregável pela
 estrutura compartilhada $cfg (alterada no local pelo Sync por etapa; o chamador relê os
 espelhos necessários de $cfg após a chamada). Este auxiliar relê somente as opções
@@ -7366,23 +7381,28 @@ motivo informado nomeia a metade ausente para que não pareça arbitrário.
 
 <a id="4213a0b3-01a6"></a>
 
-## install/setup.ps1: O grupo default é derivado, não perguntado
+## install/setup.ps1: O grupo do laboratório é derivado, não perguntado
 
-O grupo 'default' NÃO é perguntado e não tem chave no arquivo de respostas. Um
+O grupo do laboratório NÃO é perguntado e não tem chave no arquivo de respostas. Um
 laboratório sem grupo é um laboratório no qual nenhum hospedeiro pode ser inscrito;
 assim, "não" só produzia um beacon que parecia concluído e não inscrevia ninguém. O
 grupo é DERIVADO no fim da execução a partir do armazenamento que esta execução
-configurou: a pasta de grupo que acabou em test.config.yml é inspecionada, e um grupo
-'default' é criado ali quando o repositório de intenções não contém nenhum. Um grupo
-existente com esse nome é deixado exatamente como está (New-Pool -IfMissing), de modo
-que um operador que pausou ou renomeou o seu o mantém em toda nova execução.
+configurou: a pasta de grupo que acabou em test.config.yml é inspecionada, e o grupo
+do Syzygy é criado ali quando o repositório de configuração não o contém. Seu nome,
+syzygy-<tipo de hospedeiro>-<sufixo>, vem de Get-SyzygyName, com o sufixo de endereço
+que os nomes das VMs de serviço usam, de modo que a configuração, Start-Syzygy.ps1 e a
+semente do pool-control concordam sobre ele. Um grupo existente com esse nome é
+deixado exatamente como está (New-Pool -IfMissing), de modo que um operador que pausou
+o seu o mantém em toda nova execução. Um grupo 'default' de um laboratório
+configurado antes dos grupos Syzygy permanece ao lado dele, e um hospedeiro que entra
+só recorre a ele quando o grupo do Syzygy não existe.
 
 Um arquivo de respostas mais antigo ainda pode trazer lab.createDefaultPool. Ele
 deliberadamente não é lido: honrar 'false' produziria esse mesmo laboratório
 configurado pela metade, e ignorar silenciosamente uma chave que o operador escreveu é
 pior do que dizê-lo.
 
-A etapa que garante a existência do grupo 'default' do laboratório sempre é executada e
+A etapa que garante a existência do grupo Syzygy do laboratório sempre é executada e
 é derivada em vez de perguntada: o repositório de intenções fica em qualquer
 armazenamento de grupo com que esta execução realmente tenha terminado; portanto, ele
 é relido de test.config.yml em vez de ser previsto a partir do questionário. Uma

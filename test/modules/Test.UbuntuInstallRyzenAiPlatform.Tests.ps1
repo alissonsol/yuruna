@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421942f3-d52f-4211-83d4-3fe55a882f99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -564,6 +564,7 @@ gzip() { printf 'tar'; }
 gpg() { local out=''; while (( $# )); do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done; : > "$out"; }
 gpgv() { echo '[GNUPG:] VALIDSIG E1F036B1FEE7221FC778ECEFB0B5E88696AFE6CB 2026-02-02 0 0 4 0 1 8 00 96E07AF25771955980DAD10020D04E5A713660A7'; }
 tar() { local dir=''; while (( $# )); do case "$1" in -C) dir="$2"; shift 2 ;; *) shift ;; esac; done; mkdir -p "$dir/git-2.53.0/contrib/subtree"; }
+nproc() { printf '4\n'; }
 make() { printf 'MAKE %s\n' "$*" >> "$FAKE_ROOT/calls"; }
 '@
     }
@@ -575,7 +576,7 @@ make() { printf 'MAKE %s\n' "$*" >> "$FAKE_ROOT/calls"; }
             $calls = Get-SandboxCall -Root $root
             Assert-Match 'BUILT' $r.Output 'the build reports success'
             Assert-Match 'SUDO DEBIAN_FRONTEND=noninteractive apt-get install .*-t trixie-backports .*libpcre2-dev' $calls 'the PCRE2 headers are installed'
-            Assert-Match 'MAKE -C \S+/git-2\.53\.0 -j\S+ prefix=/usr/local NO_TCLTK=1 USE_LIBPCRE2=YesPlease all' $calls 'core git is built with PCRE2'
+            Assert-Match 'MAKE -C \S+/git-2\.53\.0 -j4 prefix=/usr/local NO_TCLTK=1 USE_LIBPCRE2=YesPlease all' $calls 'core git is built with PCRE2 and the fixture CPU count'
             Assert-Match 'SUDO make -C \S+/git-2\.53\.0/contrib/subtree .*install' $calls 'git-subtree is installed'
             Assert-Match 'installed git-subtree beside it' $r.Output 'the subtree install is reported'
         } finally { Remove-YurunaTestTempDir $root }
@@ -703,7 +704,7 @@ Describe 'osinfo diagnostics under the installer''s strict mode' {
             Set-Content -LiteralPath (Join-Path $root 'virt.list') -Value "linux2022`nlinux2024"
             $r = Invoke-PlatformShell -Root $root -Body "$script:Strict`nosinfo_db_diag pre; echo SURVIVED"
             Assert-True ($r.Output -notmatch 'ERR-TRAP-FIRED') 'a grep with no match does not trip the ERR trap'
-            Assert-Match 'count: 2 lines' $r.Output 'the listing is still measured'
+            Assert-Match 'count:[ \t]+2 lines' $r.Output 'the listing is still measured'
             Assert-Match 'ubuntu\* short-ids visible: <none>' $r.Output 'the absence is reported'
         } finally { Remove-YurunaTestTempDir $root }
     }

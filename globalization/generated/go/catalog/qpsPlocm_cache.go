@@ -12,6 +12,15 @@ const DataqpsPlocmcache = `{
   "cache.assign_hosts_to_pools_and_pools_to_test_sequences": "[!‮Áššíğñ ħóšţš ţó ƥóóļš áñď ƥóóļš ţó ţéšţ šéʠúéñçéš‬ ~~~~~~~~~~~~~~~~~~~~]",
   "cache.cache_size_kb": "[!‮çáçħé šížé (ĶɃ)‬ ~~~~~~]",
   "cache.caching_proxy_service": "[!‮Çáçħíñğ ƥřóẋý šéřṽíçé‬ ~~~~~~~~~]",
+  "cache.caching_proxy_service_value1": [
+    "[!‮Çáçħíñğ ƥřóẋý šéřṽíçé - ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    },
+    "‬ ~~~~~~~~~~~~~]"
+  ],
   "cache.caching_proxy_statistics": "[!‮Çáçħíñğ ƥřóẋý šţáţíšţíçš‬ ~~~~~~~~~~]",
   "cache.canary": "[!‮çáñářý‬ ~~~]",
   "cache.canary_latency_s": "[!‮çáñářý ļáţéñçý (š)‬ ~~~~~~~~]",

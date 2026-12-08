@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 426b4671-5d78-44e6-b6d7-77924967ec88
@@ -87,6 +87,9 @@ CONFIGURATION_GIT_URL="$(sed -n 's/^YURUNA_POOL_CONFIGURATION_GIT_URL=//p' /etc/
 if ! grep -q '^YURUNA_POOL_CONFIGURATION_GIT_URL=' /etc/yuruna/pool.env 2>/dev/null; then
   CONFIGURATION_GIT_URL="$(sed -n 's/^YURUNA_POOL_INTENT_GIT_URL=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 fi
+# The pool a joining host is added to when it has none. A seed without the
+# key reports none, as before the key existed.
+DEFAULT_POOL_ID="$(sed -n 's/^YURUNA_POOL_DEFAULT_ID=//p' /etc/yuruna/pool.env 2>/dev/null | head -1 || true)"
 
 # --- REGION: Storage paths
 # See https://yuruna.link/42e220c4-000f
@@ -315,6 +318,7 @@ POOL_CONTROL_REPO_DIR=$REPO_DIR
 POOL_CONTROL_AGGREGATOR_URL=$AGGREGATOR_URL
 POOL_CONTROL_HOST_ID=$HOST_ID
 POOL_CONTROL_CONFIGURATION_GIT_URL=$CONFIGURATION_GIT_URL
+POOL_CONTROL_DEFAULT_POOL_ID=$DEFAULT_POOL_ID
 POOL_CONTROL_STATE_DIR=$STATE_DIR
 POOL_CONTROL_PRESENCE_INTERVAL=$PRESENCE_INTERVAL
 POOL_CONTROL_AUTH_TOKEN_FILE=$AUTH_TOKEN_FILE
@@ -342,7 +346,7 @@ Wants=network-online.target
 Type=simple
 User=$SERVICE_USER
 EnvironmentFile=/etc/yuruna/pool-control-service.env
-ExecStart=/usr/local/bin/pool-control-service --http-addr=\${POOL_CONTROL_HTTP_ADDR} --repo-dir=\${POOL_CONTROL_REPO_DIR} --pwsh=\${POOL_CONTROL_PWSH} --aggregator-url=\${POOL_CONTROL_AGGREGATOR_URL} --host-id=\${POOL_CONTROL_HOST_ID} --configuration-git-url=\${POOL_CONTROL_CONFIGURATION_GIT_URL} --state-dir=\${POOL_CONTROL_STATE_DIR} --presence-interval=\${POOL_CONTROL_PRESENCE_INTERVAL} --auth-token-file=\${POOL_CONTROL_AUTH_TOKEN_FILE} --scan-cidr=\${POOL_CONTROL_SCAN_CIDR} --scan-port=\${POOL_CONTROL_SCAN_PORT} --scan-interval=\${POOL_CONTROL_SCAN_INTERVAL} --language=\${POOL_CONTROL_LANGUAGE} --allow-pseudo-locale=\${POOL_CONTROL_ALLOW_PSEUDO_LOCALE}
+ExecStart=/usr/local/bin/pool-control-service --http-addr=\${POOL_CONTROL_HTTP_ADDR} --repo-dir=\${POOL_CONTROL_REPO_DIR} --pwsh=\${POOL_CONTROL_PWSH} --aggregator-url=\${POOL_CONTROL_AGGREGATOR_URL} --host-id=\${POOL_CONTROL_HOST_ID} --configuration-git-url=\${POOL_CONTROL_CONFIGURATION_GIT_URL} --default-pool-id=\${POOL_CONTROL_DEFAULT_POOL_ID} --state-dir=\${POOL_CONTROL_STATE_DIR} --presence-interval=\${POOL_CONTROL_PRESENCE_INTERVAL} --auth-token-file=\${POOL_CONTROL_AUTH_TOKEN_FILE} --scan-cidr=\${POOL_CONTROL_SCAN_CIDR} --scan-port=\${POOL_CONTROL_SCAN_PORT} --scan-interval=\${POOL_CONTROL_SCAN_INTERVAL} --language=\${POOL_CONTROL_LANGUAGE} --allow-pseudo-locale=\${POOL_CONTROL_ALLOW_PSEUDO_LOCALE}
 Restart=on-failure
 RestartSec=5
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -357,13 +361,17 @@ EOF
 echo ""
 echo -e "\e[1;36m==== pool-control-service.service start and enable ====\e[0m"
 sudo systemctl daemon-reload
-sudo systemctl enable --now pool-control-service.service
+# A restart rather than enable --now: when this script runs again, after the
+# pool share mounts late, the running daemon takes the storage paths written above.
+sudo systemctl enable pool-control-service.service
+sudo systemctl restart pool-control-service.service
 
-if yuruna_service_wait_active pool-control-service.service 30 "http://127.0.0.1:${HTTP_ADDR##*:}/healthz"; then
-  ss -ltnp '( sport = :80 )' 2>/dev/null | sed -n '1,4p' || true
-  echo "pool-control-service.service ready on $HTTP_ADDR (state=${STATE_DIR:-off})"
-else
+if ! yuruna_service_wait_active pool-control-service.service 30 "http://127.0.0.1:${HTTP_ADDR##*:}/healthz"; then
   echo "pool-control-service.service failed to start:" >&2
   sudo journalctl -u pool-control-service.service --no-pager -n 40 >&2 || true
   exit 1
 fi
+ss -ltnp '( sport = :80 )' 2>/dev/null | sed -n '1,4p' || true
+
+# --- REGION: Installation summary
+echo "pool-control-service.service ready on $HTTP_ADDR (state=${STATE_DIR:-off})"

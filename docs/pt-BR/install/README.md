@@ -29,9 +29,8 @@ hospedeiro, `host/<platform>/Enable-TestAutomation.ps1`.
 ## Configuração guiada
 
 O instalador acima coloca os pacotes e o repositório na máquina. O
-[setup.ps1](../../../install/setup.ps1) percorre o resto do caminho -- até um **hospedeiro
-autônomo** ou um **laboratório** em funcionamento -- perguntando apenas o
-que não consegue inferir:
+[setup.ps1](../../../install/setup.ps1) configura um **hospedeiro de pool**,
+um **hospedeiro autônomo** ou um **laboratório**.
 
 ```
 pwsh install/setup.ps1                    # interactive
@@ -42,21 +41,39 @@ pwsh install/setup.ps1 -logLevel Debug    # everything the run and its children 
 
 | Modo | O que ele configura |
 |------|-----------------|
+| **Hospedeiro de pool** (Pool worker) | Entra em um laboratório Syzygy existente pelo endereço do caching proxy. Descobre os serviços do laboratório, cadastra o hospedeiro e o adiciona ao pool Syzygy do laboratório se ele ainda estiver sem pool. Um laboratório configurado antes dos pools Syzygy o adiciona ao pool `default`. Sem nenhum dos dois, o hospedeiro fica sem pool e a configuração emite um aviso. |
 | **Hospedeiro autônomo** (Standalone host) | Uma máquina que executa os testes sozinha: configurações do hospedeiro, armazenamento, o caching-proxy-service e o serviço stash. |
-| **Laboratório** (Lab) | Um ponto de descoberta ao qual outras máquinas se conectam: armazenamento compartilhado, o caching-proxy-service, os serviços stash, pool-control e download-agent, este hospedeiro cadastrado e um pool `default`. |
+| **Laboratório** (Lab) | Um ponto de descoberta ao qual outras máquinas se conectam: armazenamento compartilhado, o caching-proxy-service, os serviços stash, pool-control e download-agent, este hospedeiro cadastrado e o pool próprio do Syzygy, `syzygy-<tipo de hospedeiro>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
 
-O armazenamento é uma das perguntas, não uma suposição: **esta máquina**
-(compartilhamentos SMB locais, o padrão no modo autônomo), **um
-compartilhamento NAS existente** (montado, nunca criado -- crie antes os
-compartilhamentos e suas contas no NAS) ou **nenhum**, que existe apenas no
-modo autônomo e dispensa o armazenamento compartilhado e o serviço stash.
+Para entrar no Syzygy, responda **Yes** (Sim) à primeira pergunta da
+configuração e informe a URL da página inicial do caching proxy, por exemplo
+`http://192.168.7.42/`. Use o endereço de um laboratório em que você confia.
+A configuração usa o código de cadastro atual do painel do laboratório,
+descobre os serviços download-agent e pool-control e configura o caching proxy,
+a confiança no espelho Git e o armazenamento compartilhado do laboratório.
+Se a máquina tiver VMs de serviço ou compartilhamentos SMB locais, a
+configuração lista esses recursos e pede confirmação antes de removê-los.
+Os dados dos compartilhamentos permanecem no disco após a remoção.
+
+Para configurar um hospedeiro de pool sem interação, use `setup.type: worker`
+e `syzygy.address` no arquivo de respostas. Defina
+`syzygy.retireLocalServices: true` para autorizar a conversão de um hospedeiro
+que já fornece serviços locais. Os arquivos de respostas gerados para
+hospedeiros de pool definem esse valor como `false` para a próxima máquina.
+
+Hospedeiros autônomos e laboratórios podem usar **compartilhamentos SMB
+locais** ou **compartilhamentos NAS existentes**. Crie os compartilhamentos
+NAS e suas contas antes da configuração. O modo autônomo usa
+compartilhamentos locais por padrão e também oferece **nenhum** para dispensar
+o armazenamento e o serviço stash.
 
 A configuração do NAS configura e verifica **o armazenamento do pool e do
 stash**. Nos arquivos de respostas, `storage.networkPath` e
 `storage.networkUser` mantêm seu significado atual como coordenadas do pool;
-`storage.stashNetworkPath` e `storage.stashNetworkUser` identificam o
-compartilhamento e a conta do stash. Valores omitidos usam a configuração
-`networkStorage.*` existente, oferecida como padrão nas perguntas interativas.
+`storage.stashStorageNetworkPath` e `storage.stashStorageNetworkUser`
+identificam o compartilhamento e a conta do stash. Valores omitidos usam a
+configuração `networkStorage.*` existente, oferecida como padrão nas perguntas
+interativas.
 Os caminhos locais de montagem existentes são preservados; os padrões da
 plataforma preenchem os caminhos ausentes. Uma substituição escolhida é
 informada como `previous -> new` antes da gravação da configuração, e o arquivo
@@ -87,11 +104,11 @@ configuração existente. Sem `-AnswerFile`, entrada ou saída redirecionada ou
 capturada interrompe a execução quando uma pergunta não pode chegar a um
 operador, em vez de selecionar um padrão que ninguém viu.
 
-Ele não instala nada e não clona nada -- ele orquestra os scripts que já
-fazem cada tarefa. O armazenamento é configurado **antes** das VMs de
-serviço nos dois modos, porque o serviço stash sai com código 1 sem ele e o
-caching-proxy-service incorpora a configuração de armazenamento na configuração
-inicial do convidado durante sua criação.
+A configuração orquestra os scripts existentes do repositório. Em hospedeiros
+autônomos e laboratórios, ela configura o armazenamento **antes** das VMs de
+serviço, pois o serviço stash sai com código 1 sem ele e o
+caching-proxy-service incorpora essa configuração na inicialização do
+convidado durante sua criação.
 
 Reexecutar é seguro: cada etapa detecta o que já está feito e a pula, então
 uma execução interrompida no meio é retomada bastando executá-la de novo.
@@ -247,6 +264,80 @@ Para fixar em um *outro release específico* em vez do que vem embutido
 neste instalador, passe a tag diretamente: `-YurunaBranch 2026.06.20` /
 `YURUNA_BRANCH=2026.06.20`.
 
+<a id="420f54a5-0009"></a>
+
+## Instalar para todos os usuários
+
+Uma instalação assistida pede direitos de administrador apenas para as
+etapas que precisam deles e instala o que pode para a conta que a executa.
+Adicione a opção para todos os usuários quando preparar um hospedeiro para
+todas as contas, como faz um administrador na primeira execução em um
+hospedeiro de laboratório
+([guia do operador, A.1](../operator.md#a1-instalar-o-framework)):
+`--all-users` ou `YURUNA_ALL_USERS=1` no macOS e no Ubuntu, `-AllUsers` no
+Windows.
+
+- **Ubuntu.** Sem a opção, o instalador lista aquilo para que precisa de
+  root antes da primeira alteração e pede o `sudo` uma vez, somente quando
+  essa lista não está vazia, de modo que uma execução em um hospedeiro
+  preparado não precisa de `sudo`. Um PowerShell ausente é instalado apenas
+  para a conta, sob `~/.local`. Ele deixa os pacotes instalados em suas
+  versões e lista os mais novos no final. Com a opção, ele pede o `sudo` no
+  início e executa todas as etapas, inclusive as atualizações.
+- **macOS.** Toda execução assistida pede o `sudo` uma vez, para as
+  configurações do hospedeiro. Executado sozinho, o script de configurações
+  do hospedeiro só pede quando encontra uma configuração a mudar. Sem a
+  opção, ele não escreve `/usr/local/bin/utmctl` onde um shell de login já
+  encontra o `utmctl` do UTM.
+- **Windows.** Sem a opção, um hospedeiro em que todo pacote para a máquina
+  está instalado, o Hyper-V está implantado, o checkout pertence a esta conta
+  e nenhum executor de testes deixou seu estado nele nem em `~\.yuruna` roda
+  sem aviso do UAC e não atualiza nenhum pacote para a máquina; o executor
+  então precisa de uma janela elevada. Nos
+  outros casos a execução é elevada por inteiro: um Git ou GitHub CLI
+  ausente é instalado só para a conta, antes do aviso do UAC, e um
+  `windows_exporter` ausente fica para o executor de testes, que o instala no
+  seu primeiro ciclo. Com a opção, a execução é sempre elevada, e o Git e o
+  GitHub CLI são instalados para a máquina.
+
+As execuções não assistidas da atualização do hospedeiro ignoram a opção e
+executam todas as etapas.
+
+**A partir da web:**
+
+macOS UTM:
+
+```
+/bin/bash -c "$(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/macos.utm.sh?nocache=$(date +%Y%m%d%H%M%S)")" _ --all-users
+```
+
+Windows Hyper-V:
+
+```
+& ([scriptblock]::Create((irm "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/windows.hyper-v.ps1?nocache=$(Get-Date -Format yyyyMMddHHmmss)"))) -AllUsers
+```
+
+Ubuntu KVM/libvirt:
+
+```
+bash <(curl -fsSL "https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/install/ubuntu.kvm.sh?nocache=$(date +%Y%m%d%H%M%S)") --all-users
+```
+
+**Localmente, a partir da raiz do repositório:**
+
+```
+# Windows
+.\install\windows.hyper-v.ps1 -AllUsers
+
+# macOS  (env var or flag, equivalent)
+YURUNA_ALL_USERS=1 bash install/macos.utm.sh
+bash install/macos.utm.sh --all-users
+
+# Ubuntu  (env var or flag, equivalent)
+YURUNA_ALL_USERS=1 bash install/ubuntu.kvm.sh
+bash install/ubuntu.kvm.sh --all-users
+```
+
 <a id="420f54a5-0006"></a>
 
 ## Instalação verificada (release assinado)
@@ -283,7 +374,7 @@ bloco é uma única instrução, então uma verificação que falha o interrompe
 quando o console executa as linhas coladas uma de cada vez:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.11.23'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/windows.hyper-v.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -295,7 +386,7 @@ $ErrorActionPreference='Continue'; & "$t\windows.hyper-v.ps1" }
 defina `S=install/ubuntu.kvm.sh` na primeira linha:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.11.23'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -335,7 +426,7 @@ ocupa a posição de `$0` que o `bash -c` dá ao texto do script, para que
 `--repair` chegue como argumento:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.11.23/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07/install/macos.utm.sh')" _ --repair
 ```
 
 Forma verificada: execute o bloco **macOS UTM / Ubuntu KVM** de **Instalação
@@ -390,6 +481,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.11.23
+Última revisão: 2026.12.07
 
 Voltar para [Yuruna](../../../README.md)

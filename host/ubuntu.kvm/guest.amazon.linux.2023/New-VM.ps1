@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4264b221-526c-4487-9f9f-8d58b28b11dd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,17 +48,17 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
 
 if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3127c22c5596f553' -Arguments @{ hostname = "$Hostname" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3127c22c5596f553' -Arguments @{ hostname = "$Hostname" }) -ErrorAction Continue
     exit 1
 }
 $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0deceeff2eb90b38')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0deceeff2eb90b38') -ErrorAction Continue
     exit 1
 }
 
@@ -150,7 +150,7 @@ try {
     $TestSshModule = Join-Path $repoRoot 'test/modules/Test.Ssh.psm1'
     Import-Module $TestSshModule -Force -DisableNameChecking
     $sshPub = Get-YurunaSshPublicKey
-    if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+    if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
     # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
     # byte-identical across the three host platforms). Anchor contract:
@@ -161,7 +161,7 @@ try {
     $overlayUserData  = Join-Path $hostVmConfigDir 'amazon.linux.2023.kvm.overlay.yml'
     foreach ($f in @($baseUserData, $overlayUserData, $metaDataTemplate)) {
         if (-not (Test-Path -LiteralPath $f)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
             exit 1
         }
     }
@@ -173,7 +173,7 @@ try {
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
     $plaintextPassword = Get-LocalOsPassword -Username $Username
-    if (-not $plaintextPassword) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }); exit 1 }
+    if (-not $plaintextPassword) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -218,7 +218,7 @@ try {
     & genisoimage -output $seedWorkspace.Image -volid cidata -joliet -rock `
         (Join-Path $seedDir 'user-data') (Join-Path $seedDir 'meta-data') 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_3d53fa1f73f89fed' -Arguments @{ lASTEXITCODE = "$LASTEXITCODE" }) -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $seedImg -Confirm:$false
@@ -233,12 +233,12 @@ try {
     $backingImg = New-PrivateBackingImage -BaseImageFile $baseImageFile -VMDirectory $vmDir
     # An overlay must never be smaller than its backing disk; retain the 16 GiB floor.
     $baseInfo = (& qemu-img info --output=json -- $backingImg | ConvertFrom-Json)
-    if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_411b830ef7e4b606' -Arguments @{ baseImageFile = "$baseImageFile" }); exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_411b830ef7e4b606' -Arguments @{ baseImageFile = "$baseImageFile" }) -ErrorAction Continue; exit 1 }
     $baseVirtualBytes = [int64]$baseInfo.'virtual-size'
     $overlayBytes = [int64]16 * 1024 * 1024 * 1024  # 16 GiB minimum
     if ($baseVirtualBytes -gt $overlayBytes) { $overlayBytes = $baseVirtualBytes }
     & qemu-img create -f qcow2 -F qcow2 -b $backingImg $diskImg $overlayBytes | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298'); exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_919e5b9a9a611298') -ErrorAction Continue; exit 1 }
 
     # --- REGION: https://yuruna.link/42d69dfa-0008
     $osVariant = Resolve-KvmOsVariant -Candidates @('amazonlinux2023')
@@ -251,7 +251,7 @@ try {
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& nproc --all)
     if ($hostCores -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_243943232cde57ac' -Arguments @{ hostCores = "$hostCores" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_243943232cde57ac' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
         exit 1
     }
     # See https://yuruna.link/42fa6f45-0015
@@ -297,7 +297,7 @@ try {
         $virtInstallOutput | ForEach-Object { Write-Output "$_" }
         $message = Format-YurunaOperatorMessage -Key 'host.operator_d74692e9db12304f' -Arguments @{ virtInstallExit = "$virtInstallExit" }
         Write-YurunaProvisionResult -Kind $(if ($installed.Started -and $virtInstallExit -eq -1) { 'unresponsive' } else { 'tool' }) -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
 } finally {

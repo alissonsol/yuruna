@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a04c70-e7da-4354-977e-5dd4778e74a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -72,8 +72,8 @@ function Stop-ConcurrentVM {
         cleared (Stop-StashServiceVM.ps1 owns that), so the dashboard keeps
         advertising a service that is no longer running.
 
-        The defaults are the four shipped service VM names. An operator who
-        renames one with -VMName passes the new name here.
+        The defaults allow the four shipped service VM names and Syzygy's
+        address-derived names. Pass an explicit list to use different names.
     .PARAMETER ExceptVmName
         A VM to leave alone -- the dev loop where an operator re-runs a
         sequence against a guest they left up on purpose.
@@ -103,9 +103,10 @@ function Stop-ConcurrentVM {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_2cf896e3e62bdec5' -Arguments @{ message = "$($_.Exception.Message)" })
         return $false
     }
+    $allowSyzygyNames = -not $PSBoundParameters.ContainsKey('AlwaysAllow')
     $stillRunning = [System.Collections.Generic.List[string]]::new()
     foreach ($name in $all) {
-        if ($AlwaysAllow -contains $name) { continue }
+        if ($AlwaysAllow -contains $name -or ($allowSyzygyNames -and (Test-YurunaSyzygyServiceVmName -VMName $name))) { continue }
         if ($ExceptVmName -and $name -eq $ExceptVmName) { continue }
         if ((Get-VMState -VMName $name) -ne 'running') { continue }
         if (-not $PSCmdlet.ShouldProcess($name, (Format-YurunaOperatorMessage -Key 'runner.operator_984c43950954554c'))) { continue }
@@ -181,6 +182,7 @@ function Get-VmAdmission {
     if (-not (Get-Command Get-VMName -ErrorAction SilentlyContinue) -or -not (Get-Command Get-VMState -ErrorAction SilentlyContinue)) {
         return (& $verdict 'unknown' 'no-host-driver' @() 0 'the host driver functions Get-VMName and Get-VMState are not loaded')
     }
+    $allowSyzygyNames = -not $PSBoundParameters.ContainsKey('AlwaysAllow')
     $reason = 'inventory-failed'
     $detail = ''
     for ($probe = 1; $probe -le $MaxProbes; $probe++) {
@@ -191,7 +193,7 @@ function Get-VmAdmission {
         try { $names = @(Get-VMName) } catch { $failure = "the inventory failed: $($_.Exception.Message)" }
         if (-not $failure) {
             foreach ($name in $names) {
-                if ($AlwaysAllow -contains $name) { continue }
+                if ($AlwaysAllow -contains $name -or ($allowSyzygyNames -and (Test-YurunaSyzygyServiceVmName -VMName $name))) { continue }
                 if ($ExceptVmName -and $name -eq $ExceptVmName) { continue }
                 $state = 'unknown'
                 try { $state = [string](Get-VMState -VMName $name) } catch { $state = 'unknown' }

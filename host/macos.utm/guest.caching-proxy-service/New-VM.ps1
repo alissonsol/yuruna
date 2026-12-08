@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4220d762-3e46-4f5b-808c-166adb4d8b1b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -103,7 +103,7 @@ if ($MacAddress) {
     Import-Module (Join-Path $ScriptDir '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $MacAddress = ConvertTo-YurunaMacAddress -MacAddress $MacAddress
     if (-not $MacAddress) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a147a3482612cdd')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a147a3482612cdd') -ErrorAction Continue
         exit 1
     }
 }
@@ -116,7 +116,7 @@ $DataDir = "$UtmDir/Data"
 # UTM presence check (no nested-virt / M3 check -- squid needs neither).
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
     exit 1
 }
 
@@ -130,7 +130,7 @@ if (-not (Test-Path $utmPlist)) {
 $TestSshModule = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) "test/modules/Test.Ssh.psm1"
 Import-Module $TestSshModule -Force
 $SshAuthorizedKey = Get-YurunaSshPublicKey -ReadOnly:$PlanOnly
-if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
 # --- REGION: Vault admin password
 # See https://yuruna.link/42f6b05f-0041
@@ -153,7 +153,7 @@ if ($PlanOnly) {
     if ($persisted) { $passwordArguments.ProposedSecret = $persisted }
 } elseif ($persisted) { Set-Password -Username 'caching-proxy-service-admin' -NewPassword $persisted }
 $AdminPassword = Get-Password @passwordArguments
-if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_47959938846e1bd4'); exit 1 }
+if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_47959938846e1bd4') -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 if (-not $PlanOnly) { [void](Save-CachingProxyServiceState -Secret $AdminPassword -Confirm:$false) }
@@ -164,7 +164,7 @@ foreach ($f in @((Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-servic
         (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.utm.overlay.yml'),
         (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.meta-data'))) {
     if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -194,13 +194,13 @@ $serviceLanguage = Resolve-SeedLanguageTag -Config $tc
 # A zot release this host's test.config.yml names in place of the seed's pin,
 # for when the pinned release cannot sync the lab's images.
 try { $zotOverride = Resolve-CachingProxyZotOverride -Config $tc }
-catch { Write-Error $_.Exception.Message; exit 1 }
+catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 # The names the VM answers to besides its addresses, from the same file. Read in
 # the plan, while the working proxy is still in place, because a malformed
 # vmStart.serviceHostNames entry refuses the build.
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.ExtensionService.psm1') -DisableNameChecking -Verbose:$false
 try { $serviceHostNames = Get-ExtensionServiceHostNameSeed -Config $tc }
-catch { Write-Error $_.Exception.Message; exit 1 }
+catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 $allowPseudoLocaleValue = if ($AllowPseudoLocale) { 'true' } else { 'false' }
 
 # --- REGION: Report seed values baked empty
@@ -289,8 +289,14 @@ if ($internalAuthKey -match '[\s''"]') {
 if ([string]::IsNullOrEmpty($internalAuthKey) -and -not $keyReadFailed) {
     $internalAuthKey = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
     Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.ConfigServiceSync.psm1') -Global -Force -DisableNameChecking
-    $keyProvision = Set-InternalAuthKey -Token $internalAuthKey
-    if ($keyProvision.ok) {
+    # The vault throws when it cannot replace its file; the build then goes on with an
+    # EMPTY key, as it does for a store that did not verify, and the warning says why.
+    $keyProvision = $null
+    try { $keyProvision = Set-InternalAuthKey -Token $internalAuthKey }
+    catch { Write-Warning ((Format-YurunaOperatorMessage -Key 'host.proxy_builder_key_store_failed' -Arguments @{ message = "$($_.Exception.Message)" })) }
+    if ($null -eq $keyProvision) {
+        $internalAuthKey = ''
+    } elseif ($keyProvision.ok) {
         # A warning, not a status line: this mint sets the key for the WHOLE lab, and
         # it is silent from every other host's point of view. A pool that was already
         # enrolled against an earlier proxy keeps the old key and reads as
@@ -384,7 +390,7 @@ if (-not $bumpCa) { throw 'bump-ca-unavailable: existing proxy preserved' }
 # The proxy bumps HTTPS with a CA this host keeps across rebuilds, so the
 # fingerprint every guest and host pins stays the same; see Get-YurunaBumpCa.
 Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Global -Force
-if (-not $bumpCa) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.bump_ca_unavailable'); exit 1 }
+if (-not $bumpCa) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.bump_ca_unavailable') -ErrorAction Continue; exit 1 }
 $bumpCaCertB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCa.CertPem))
 $bumpCaKeyB64  = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCa.KeyPem))
 
@@ -418,6 +424,7 @@ $UserData = New-CloudInitUserData `
     -BasePath    (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.base.user-data') `
     -OverlayPath (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.utm.overlay.yml') `
     -RepoRoot    $_repoRootForExt `
+    -ServiceVMName $VMName `
     -Replacement @{
         YURUNA_LANGUAGE_PLACEHOLDER = $serviceLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
@@ -470,7 +477,7 @@ Set-Password -Username 'caching-proxy-grafana-admin' -NewPassword $grafanaAdminP
 Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
 
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 
@@ -501,7 +508,7 @@ if ($LASTEXITCODE -ne 0) {
 # See https://yuruna.link/42e220c4-0004
 # Keep enough virtual capacity for the Squid cache and OS/log headroom.
 if (-not (Expand-ExtensionVmDisk -Path $DiskImage -SizeBytes 512GB -Format 'qcow2')) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_016292885d6c36cc' -Arguments @{ diskImage = "$DiskImage" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_016292885d6c36cc' -Arguments @{ diskImage = "$DiskImage" }) -ErrorAction Continue
     exit 1
 }
 
@@ -514,9 +521,10 @@ $seedWorkspace = $null
 try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $DataDir
     $SeedDir = $seedWorkspace.Source
-    # meta-data is shared under host/vmconfig/ (byte-identical across all 3 host platforms).
     $hostVmConfigDir = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) 'host/vmconfig'
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'caching-proxy-service.meta-data') -Destination "$SeedDir/meta-data"
+    $metaDataTemplate = Join-Path $hostVmConfigDir 'caching-proxy-service.meta-data'
+    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
 
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
@@ -527,7 +535,7 @@ try {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5f1478be62ab5e8d')
     & hdiutil makehybrid -o "$($seedWorkspace.Image)" -joliet -iso -default-volume-name cidata "$SeedDir" 2>&1 | ForEach-Object { Write-Verbose $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88') -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
@@ -570,9 +578,9 @@ verify all three checks below before starting guest installs):
      (install squid + apache2, then pre-warm):
        utmctl start __VM_NAME__
 
-  3. Find the VM's IP. `utmctl ip-address` needs the qemu-guest-agent
-     inside the guest (not installed by this seed) -- use one of these
-     instead:
+  3. Find the VM's IP. The seed installs qemu-guest-agent, so
+     `utmctl ip-address __VM_NAME__` answers once the guest has booted;
+     until it does (or on an older bundle), use one of these instead:
      a) Easiest -- look in the UTM window for __VM_NAME__; the Linux
         console prints "eth0: <ip>" at the login prompt after DHCP.
      b) Apple's shared-NAT DHCP leases (usually user-readable):

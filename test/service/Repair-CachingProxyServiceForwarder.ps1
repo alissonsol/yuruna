@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a369ad-01e2-44e3-b547-f5faae54a6ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,8 +67,13 @@ param(
 $global:InformationPreference = "Continue"
 $global:ProgressPreference    = "SilentlyContinue"
 
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
+# A caller that runs this script with & would also lose the rest of the
+# explanation after the first line.
 if (-not $IsMacOS) {
-    Write-Error "Repair-CachingProxyServiceForwarder.ps1 is macOS-only. On Hyper-V the External vSwitch keeps the cache LAN-direct with no host-side layer to repair."
+    Write-Error "Repair-CachingProxyServiceForwarder.ps1 is macOS-only. On Hyper-V the External vSwitch keeps the cache LAN-direct with no host-side layer to repair." -ErrorAction Continue
     exit 1
 }
 
@@ -91,7 +96,7 @@ $httpPort  = Get-CachingProxyServicePort -Scheme http
 $httpsPort = Get-CachingProxyServicePort -Scheme https
 
 if ($CacheIp -and -not (Test-IpAddress $CacheIp)) {
-    Write-Error "CacheIp '$CacheIp' is not a valid IPv4 or IPv6 address."
+    Write-Error "CacheIp '$CacheIp' is not a valid IPv4 or IPv6 address." -ErrorAction Continue
     exit 1
 }
 
@@ -112,7 +117,7 @@ if ($CacheIp) {
     $probe = Invoke-CachingProxyServiceProbe -CacheIp $CacheIp -CacheSource '-CacheIp parameter'
     foreach ($probeLine in $probe.Lines) { Write-Output $probeLine }
     if (-not $probe.HttpProxyReachable) {
-        Write-Error "${CacheIp}:${httpPort} did not answer squid HTTP after retries. The IP you passed is not serving squid. If the VM is up but on a different LAN IP, omit -CacheIp and let the LAN scan find it."
+        Write-Error "${CacheIp}:${httpPort} did not answer squid HTTP after retries. The IP you passed is not serving squid. If the VM is up but on a different LAN IP, omit -CacheIp and let the LAN scan find it." -ErrorAction Continue
         exit 1
     }
     Write-Output "  -CacheIp parameter probed OK: ${CacheIp}:${httpPort} answered."
@@ -123,11 +128,11 @@ if ($CacheIp) {
     # /24 scan + state refresh atomically. No need to re-implement here.
     $foundUrl = Test-CachingProxyServiceAvailable
     if (-not $foundUrl) {
-        Write-Error "Could not locate yuruna-caching-proxy-service VM on the LAN."
-        Write-Error "  Yuruna.Host.psm1's Test-CachingProxyServiceAvailable returned no URL."
-        Write-Error "  If the VM is stopped/missing, rebuild with: pwsh test/service/Start-CachingProxyServiceVM.ps1"
-        Write-Error "  If you already know the VM's LAN IP, rerun with:"
-        Write-Error "    pwsh test/service/Repair-CachingProxyServiceForwarder.ps1 -CacheIp <lan-ip>"
+        Write-Error "Could not locate yuruna-caching-proxy-service VM on the LAN." -ErrorAction Continue
+        Write-Error "  Yuruna.Host.psm1's Test-CachingProxyServiceAvailable returned no URL." -ErrorAction Continue
+        Write-Error "  If the VM is stopped/missing, rebuild with: pwsh test/service/Start-CachingProxyServiceVM.ps1" -ErrorAction Continue
+        Write-Error "  If you already know the VM's LAN IP, rerun with:" -ErrorAction Continue
+        Write-Error "    pwsh test/service/Repair-CachingProxyServiceForwarder.ps1 -CacheIp <lan-ip>" -ErrorAction Continue
         exit 1
     }
     $CacheIp = ([Uri]$foundUrl).IdnHost

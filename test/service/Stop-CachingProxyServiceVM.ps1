@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42008bcd-66da-4584-84a4-c4454a7f8958
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,8 +51,13 @@ $global:ProgressPreference    = "SilentlyContinue"
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.LogLevel.psm1') -Global -Force -DisableNameChecking
 Use-LogLevelFromEnv
 
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
+# Start-Syzygy's retire step runs this stop that way and reads the refusal
+# from the exit code and $?.
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed."
+    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed." -ErrorAction Continue
     exit 1
 }
 
@@ -76,7 +81,7 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 Import-Module (Join-Path $ModulesDir 'Test.ServiceCensus.psm1') -Global -Force -DisableNameChecking
 $serviceOp = Enter-YurunaServiceOperation -Key 'caching-proxy' -VMName $VMName -Operation Stop -Script 'Stop-CachingProxyServiceVM.ps1' -Confirm:$false
 if (-not $serviceOp.Proceed) {
-    Write-Error $serviceOp.Message
+    Write-Error $serviceOp.Message -ErrorAction Continue
     exit 1
 }
 # Every exit below runs the finally at the end of this file, which records the
@@ -218,25 +223,20 @@ if ($IsMacOS) {
     [void](Initialize-YurunaHost -RepoRoot $RepoRoot)
     [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
 
-    # (Get-VMHost) loads the Hyper-V module on first use; fails cleanly if
-    # Hyper-V isn't installed -- same dependency Start-CachingProxyServiceVM.ps1 has.
-    $downloadDir = (Get-VMHost).VirtualHardDiskPath
-    $vmDir       = Join-Path $downloadDir $VMName
-
+    # The host contract's Remove-VM owns the disk directory, an absent VM's
+    # leftover included, and deletes it only when no registered VM still uses
+    # a disk in it. A directory it keeps, or cannot delete, is a warning, so a
+    # caller under ErrorActionPreference Stop goes on. A VM that still does not
+    # read absent keeps its disks, and the final state check reports the stop
+    # as failed.
+    # See https://yuruna.link/42f52e37-0004
     if ((Get-VMState -VMName $VMName) -ne 'absent') {
         Write-Output "  VM found (state: $(Get-VMState -VMName $VMName)) -- stopping and removing..."
         [void](Stop-VM -VMName $VMName -Force -Confirm:$false)
-        [void](Remove-VM -VMName $VMName -Confirm:$false)
     } else {
         Write-Output "  No VM registered with Hyper-V."
     }
-
-    if (Test-Path $vmDir) {
-        Write-Output "  Removing VM disk directory $vmDir"
-        Remove-Item -LiteralPath $vmDir -Recurse -Force
-    } else {
-        Write-Output "  No VM disk directory found at $vmDir."
-    }
+    [void](Remove-VM -VMName $VMName -Confirm:$false)
 
     # Shared across every extension service on this host, so deleting it makes
     # the next stash / pool-control build re-download too.
@@ -278,7 +278,7 @@ if ($IsMacOS) {
     Write-Output "  (delete manually if you want the next Start-CachingProxyServiceVM.ps1"
     Write-Output "   to re-download a fresh cloud image)."
 } else {
-    Write-Error "Unsupported host. Stop-CachingProxyServiceVM.ps1 runs on macOS (UTM), Windows (Hyper-V), or Linux (KVM/libvirt)."
+    Write-Error "Unsupported host. Stop-CachingProxyServiceVM.ps1 runs on macOS (UTM), Windows (Hyper-V), or Linux (KVM/libvirt)." -ErrorAction Continue
     exit 1
 }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e3dca5-b895-4c27-bb43-907134f1b511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,6 +90,39 @@ Describe 'Service mirror readiness requires the intended full commit' {
         $result = Test-ServiceVmFrameworkSource -Address 192.0.2.1 -Expected @{ Version = '1.2.3'; Revision = 'aaaaaaaa'; Commit = ('a' * 40) }
         $result.Verified | Should -BeTrue
         $result.Matches | Should -Be $Matches
+    }
+}
+
+Describe 'A framework source check shows its probes only to explain a warning or a refusal' {
+    It 'keeps a guest pre-flight that passes off the console, and shows the probes of one that fails (Ok: <Ok>)' -ForEach @(
+        @{ Ok = $true }
+        @{ Ok = $false }
+    ) {
+        $script:Preflight = @{ Ok = $Ok; Reason = 'ArchiveNotServed'; Summary = 'fixture summary'; Port = 8080; ServingHosts = @()
+            Snapshot = @{ Version = '1.2.3'; Revision = 'aaaaaaaa'; IsDirty = $false; DirtyPaths = @() }
+            Probes = @(@{ BaseUrl = 'http://192.0.2.9:8080'; Detail = 'fixture probe answer' }) }
+        Mock -ModuleName Test.FrameworkSource Test-GuestFrameworkSourcePreflight { $script:Preflight }
+        $refused = $null
+        $all = @(Assert-GuestFrameworkSource -RepoRoot $script:RepoRoot -StatusDecision $null -ServiceLabel 'fixture service' -ErrorAction SilentlyContinue -ErrorVariable refused 6>&1)
+        $shown = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        ($all | Where-Object { $_ -is [bool] } | Select-Object -Last 1) | Should -Be $Ok
+        @($refused).Count | Should -Be ([int](-not $Ok))
+        ($shown -contains '  http://192.0.2.9:8080: fixture probe answer') | Should -Be (-not $Ok) -Because 'a probe is evidence only for a refusal'
+        ($shown -contains '  Verdict: the guest will be served this enlistment.') | Should -BeFalse -Because 'a passing pre-flight is an outcome of the start, not one of its own'
+    }
+    It 'keeps a service check that confirms its enlistment off the console, and shows the answer of one it cannot confirm (Verified: <Verified>)' -ForEach @(
+        @{ Verified = $true }
+        @{ Verified = $false }
+    ) {
+        $script:Check = @{ Verified = $Verified; Matches = $Verified; Version = '1.2.3'; Source = 'lan-mirror'; Summary = 'fixture summary'; Evidence = 'fixture evidence' }
+        Mock -ModuleName Test.FrameworkSource Test-ServiceVmFrameworkSource { $script:Check }
+        $all = @(Assert-ServiceVmFrameworkSource -Address '192.0.2.1' -Expected @{ Version = '1.2.3'; Revision = 'aaaaaaaa' } -ServiceLabel 'fixture service' 6>&1 3>&1)
+        $shown = @($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
+        $warned = @($all | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+        ($all | Where-Object { $_ -is [bool] } | Select-Object -Last 1) | Should -BeTrue
+        ($shown -contains '  service reports:  1.2.3 (source: lan-mirror)') | Should -Be (-not $Verified) -Because 'the answer is shown beside the warning it explains'
+        $warned.Count | Should -Be ([int](-not $Verified))
+        ($shown -match '^  Verdict: ').Count | Should -Be 0
     }
 }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4236c7a4-0e24-4a2c-beef-a19ebb5235fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ $script:AlphabetLeading = [char[]]('abcdefghijklmnopqrstuvwxyz' +
                                    '0123456789')
 
 function Get-VaultLogPath {
-    if (-not (Test-Path $script:VaultDir)) {
+    if (-not (Test-Path -LiteralPath $script:VaultDir)) {
         New-Item -ItemType Directory -Path $script:VaultDir -Force | Out-Null
     }
     return $script:LogPath
@@ -77,7 +77,7 @@ function Write-VaultEvent {
         if (Get-Command Invoke-LogRotation -ErrorAction SilentlyContinue) {
             $null = Invoke-LogRotation -Path $logPath -Confirm:$false
         }
-        Add-Content -Path $logPath -Value ($rec | ConvertTo-Json -Compress -Depth 3) -Encoding utf8
+        Add-Content -LiteralPath $logPath -Value ($rec | ConvertTo-Json -Compress -Depth 3) -Encoding utf8
     } catch {
         Write-Verbose "Vault log write failed: $($_.Exception.Message)"
     }
@@ -114,33 +114,77 @@ function Invoke-WithVaultLock {
     }
 }
 
-# Read+parse vault.yml (or return an empty shape). Caller already holds
-# the lock. Throws on malformed YAML so the cycle fails loudly rather
-# than silently overwriting a half-written file.
+# Read+parse vault.yml, or return the empty shape when the file does not
+# exist. An existing file that cannot be opened or parsed throws, also for a
+# caller whose error preference is Continue (module functions see the
+# session's preference, not the Stop a calling script sets for itself),
+# because an empty answer for it would let the next write replace every entry
+# the file still holds. A writer holds the lock around this read and its
+# write; a preview reads without it.
 function Read-VaultUnlocked {
-    param([switch]$ReadOnly)
-    $exists = if ($ReadOnly) { Test-Path -LiteralPath $script:VaultPath -ErrorAction Stop }
-        else { Test-Path $script:VaultPath }
-    if (-not $exists) {
-        return [ordered]@{ users = [ordered]@{} }
+    try {
+        if (-not (Test-Path -LiteralPath $script:VaultPath -ErrorAction Stop)) {
+            return [ordered]@{ users = [ordered]@{} }
+        }
+        $raw = Get-Content -Raw -LiteralPath $script:VaultPath -ErrorAction Stop
+        if (-not $raw -or -not $raw.Trim()) {
+            return [ordered]@{ users = [ordered]@{} }
+        }
+        return ($raw | ConvertFrom-Yaml -Ordered)
+    } catch {
+        throw "Authentication vault '$($script:VaultPath)' could not be read: $($_.Exception.GetBaseException().Message)"
     }
-    $raw = if ($ReadOnly) { Get-Content -Raw -LiteralPath $script:VaultPath -ErrorAction Stop }
-        else { Get-Content -Raw $script:VaultPath }
-    if (-not $raw -or -not $raw.Trim()) {
-        return [ordered]@{ users = [ordered]@{} }
-    }
-    return ($raw | ConvertFrom-Yaml -Ordered)
 }
 
-# Atomic write: temp + rename. Caller already holds the lock.
+# Replace a state file in one rename, so a reader sees the previous file or
+# the new one and never a missing or half-written file. The caller holds the
+# vault lock, which also keeps two writers off the one temporary copy. On
+# Windows the rename fails while another process (a reader, an antivirus or
+# indexing scanner) holds the target open, so a failed rename is retried for
+# about two seconds. A write that does not land throws, and the temporary
+# copy, which can hold secrets in plaintext, is removed. The outer catch is
+# what stops a caller whose preference is Continue: there a failed .NET call
+# ends only its own statement, and the caller would go on as if the write
+# had landed.
+function Write-AuthStateFile {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Text
+    )
+    $tmp = "$Path.tmp"
+    try {
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($Path))
+        [System.IO.File]::WriteAllText($tmp, $Text, [System.Text.UTF8Encoding]::new($false))
+        # A Windows rename never replaces a target marked read-only, however
+        # long it retries, while a POSIX rename ignores the target's mode. The
+        # attribute is cleared first, so a read-only state file is replaced on
+        # every platform; the file that replaces it does not carry the attribute.
+        if ($IsWindows -and [System.IO.File]::Exists($Path)) {
+            $attributes = [System.IO.File]::GetAttributes($Path)
+            if ($attributes -band [System.IO.FileAttributes]::ReadOnly) {
+                [System.IO.File]::SetAttributes($Path, $attributes -band -bnot [System.IO.FileAttributes]::ReadOnly)
+            }
+        }
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                [System.IO.File]::Move($tmp, $Path, $true)
+                return
+            } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
+                if ($attempt -ge 20) { throw }
+                Start-Sleep -Milliseconds 100
+            }
+        }
+    } catch {
+        throw "Authentication state file '$Path' could not be replaced: $($_.Exception.GetBaseException().Message)"
+    } finally {
+        if ([System.IO.File]::Exists($tmp)) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# The caller holds the lock.
 function Write-VaultUnlocked {
     param([System.Collections.IDictionary]$Vault)
-    if (-not (Test-Path $script:VaultDir)) {
-        New-Item -ItemType Directory -Path $script:VaultDir -Force | Out-Null
-    }
-    $tmp = "$($script:VaultPath).tmp"
-    ($Vault | ConvertTo-Yaml) | Set-Content -Path $tmp -Encoding utf8 -NoNewline
-    Move-Item -Path $tmp -Destination $script:VaultPath -Force
+    Write-AuthStateFile -Path $script:VaultPath -Text ($Vault | ConvertTo-Yaml)
 }
 
 # --- REGION: users.yml -- logical -> corporate-identity mapping
@@ -354,8 +398,8 @@ function Repair-AuthenticationStateFile {
                  held has to be set again with Set-Password.
     A readable file is never touched. The vault mutex is held throughout, and a
     file counts as damaged only when two reads a moment apart return the same
-    bytes: the users.yml writers rewrite that file in place without the mutex,
-    and a read inside such a rewrite is not damage.
+    bytes: the users.yml template copy and merge write that file in place
+    without the mutex, and a read inside such a write is not damage.
 .OUTPUTS
     [pscustomobject[]] one per repaired file: Name, Path, Problem (empty,
     unparseable or not-a-mapping), BackupPath, Recreated.
@@ -492,7 +536,9 @@ function Get-EffectiveUser {
 #>
 function Initialize-VaultConnection {
     Invoke-WithVaultLock -Action {
-        if (Test-Path $script:VaultPath) {
+        # A probe that fails throws: read as absent, it would start an empty
+        # vault over the existing one.
+        if (Test-Path -LiteralPath $script:VaultPath -ErrorAction Stop) {
             Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail 'reused'
             return
         }
@@ -635,7 +681,7 @@ function Get-Password {
     if ($ReadOnly) {
         # Writers replace the vault atomically. A preview reads its snapshot
         # without creating mutex state, mapping files or audit records.
-        try { $vault = Read-VaultUnlocked -ReadOnly }
+        try { $vault = Read-VaultUnlocked }
         catch { throw 'Authentication vault could not be read as valid YAML.' }
         if ($vault -isnot [System.Collections.IDictionary] -or
             ($vault.Contains('users') -and $vault.users -isnot [System.Collections.IDictionary])) {
@@ -770,7 +816,8 @@ function Set-Password {
     here would silently mint a junk random password". poolStorage's loud-fail
     pre-check uses this to refuse mounting an SMB share with an auto-generated
     password the NAS would reject. Never writes; returns $false for a missing
-    vault, missing key, or empty password.
+    vault, missing key, or empty password, and throws for a vault.yml that
+    exists but cannot be read.
 #>
 function Test-VaultEntry {
     [CmdletBinding()]
@@ -785,6 +832,35 @@ function Test-VaultEntry {
         if (-not ($entry -is [System.Collections.IDictionary])) { return $false }
         return -not [string]::IsNullOrEmpty([string]$entry['password'])
     })
+}
+
+<#
+.SYNOPSIS
+    Report the vault path and presence of an explicitly mapped credential.
+.DESCRIPTION
+    Reads the atomically replaced vault and the current user mapping without
+    initializing files, writing audit entries, or returning credential values.
+#>
+function Get-StoredCredentialStatus {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$LogicalUser)
+
+    $mapping = Resolve-UserMapping -LogicalUser $LogicalUser -ReadOnly
+    $configured = $false
+    if ($mapping.vaultKey) {
+        try { $vault = Read-VaultUnlocked }
+        catch { throw 'Authentication vault could not be read as valid YAML.' }
+        if ($vault -isnot [System.Collections.IDictionary] -or
+            ($vault.Contains('users') -and $vault.users -isnot [System.Collections.IDictionary])) {
+            throw 'Authentication vault does not contain a valid users map.'
+        }
+        if ($vault.Contains('users')) {
+            $entry = $vault.users[$mapping.vaultKey]
+            $configured = $entry -is [System.Collections.IDictionary] -and -not [string]::IsNullOrEmpty([string]$entry['password'])
+        }
+    }
+    return @{ Configured = $configured; Path = $script:VaultPath }
 }
 
 <#
@@ -804,6 +880,9 @@ function Test-VaultEntry {
     A non-empty vaultKey is the switch that moves an operator-supplied
     credential (e.g. internal-auth-key) off the auto-generate-junk path onto
     the operator-owned path Get-Password/Test-VaultEntry require.
+
+    An existing users.yml that cannot be read or parsed is refused, never
+    replaced by a mapping that holds only this entry.
 #>
 function Set-UserVaultKey {
     [CmdletBinding(SupportsShouldProcess)]
@@ -815,13 +894,23 @@ function Set-UserVaultKey {
     # Bootstrap users.yml from the template when the runtime file is absent.
     $null = Read-UsersConfig
     $doc = [ordered]@{ strict = $true; users = [ordered]@{} }
-    if (Test-Path -LiteralPath $script:UsersPath) {
-        $raw = Get-Content -Raw -LiteralPath $script:UsersPath
-        if ($raw -and $raw.Trim()) {
-            $parsed = $raw | ConvertFrom-Yaml -Ordered
-            if ($parsed -is [System.Collections.IDictionary]) { $doc = $parsed }
-        }
+    # An existing mapping that cannot be opened or parsed throws rather than
+    # being replaced by a file that holds only this entry.
+    $mappingRead = $false
+    try {
+        $raw = if (Test-Path -LiteralPath $script:UsersPath -ErrorAction Stop) { Get-Content -Raw -LiteralPath $script:UsersPath -ErrorAction Stop } else { '' }
+        $parsed = if ($raw -and $raw.Trim()) { $raw | ConvertFrom-Yaml -Ordered } else { $null }
+        $mappingRead = $true
+    } catch {
+        throw "Authentication user mapping '$($script:UsersPath)' could not be read: $($_.Exception.GetBaseException().Message)"
     }
+    # A session preference of SilentlyContinue or Ignore discards that throw
+    # when no try/catch above this call catches it, and execution reaches this
+    # line; the mapping must still not be replaced. The vault writers need no
+    # such check: they read inside Invoke-WithVaultLock, and a throw inside its
+    # try/finally leaves the whole locked block, write included.
+    if (-not $mappingRead) { return $false }
+    if ($parsed -is [System.Collections.IDictionary]) { $doc = $parsed }
     if (-not $doc.Contains('users') -or -not ($doc['users'] -is [System.Collections.IDictionary])) {
         $doc['users'] = [ordered]@{}
     }
@@ -842,7 +931,15 @@ function Set-UserVaultKey {
     }
     $entry['vaultKey'] = $VaultKey
     $yaml = ConvertTo-Yaml $doc
-    [System.IO.File]::WriteAllText($script:UsersPath, $yaml, [System.Text.UTF8Encoding]::new($false))
+    # Replaced under the vault lock, so a reader sees the previous mapping or
+    # the new one and never a truncated file. A write that fails throws; under a
+    # session preference of SilentlyContinue or Ignore with no try/catch above
+    # this call, that throw is discarded at the assignment below and execution
+    # goes on. $written then keeps the $false set first, never a same-named
+    # variable of an outer scope, and the call records and reports no change.
+    $written = $false
+    $written = Invoke-WithVaultLock -Action { Write-AuthStateFile -Path $script:UsersPath -Text $yaml; $true }
+    if (-not $written) { return $false }
     $null = Write-VaultEvent -EventName 'vaultkey' -Outcome 'ok' -Username $LogicalUser -Detail "vaultKey=$VaultKey"
     Reset-UsersConfigCache -Confirm:$false
     return $true
@@ -924,7 +1021,12 @@ function Remove-UserEntry {
     if (-not $PSCmdlet.ShouldProcess("$script:UsersPath [$LogicalUser]", 'Remove')) { return $false }
     $doc['users'].Remove($LogicalUser)
     $yaml = ConvertTo-Yaml $doc
-    [System.IO.File]::WriteAllText($script:UsersPath, $yaml, [System.Text.UTF8Encoding]::new($false))
+    # As in Set-UserVaultKey: a failed write whose throw a SilentlyContinue or
+    # Ignore preference discards leaves $written at $false, so nothing is
+    # recorded or reported as removed.
+    $written = $false
+    $written = Invoke-WithVaultLock -Action { Write-AuthStateFile -Path $script:UsersPath -Text $yaml; $true }
+    if (-not $written) { return $false }
     $null = Write-VaultEvent -EventName 'remove' -Outcome 'ok' -Username $LogicalUser -Detail 'users.yml entry'
     Reset-UsersConfigCache -Confirm:$false
     return $true
@@ -938,6 +1040,7 @@ Export-ModuleMember -Function `
     Get-LoginCredential, `
     Get-EffectiveUser, `
     Test-VaultEntry, `
+    Get-StoredCredentialStatus, `
     Read-UsersConfig, `
     Reset-UsersConfigCache, `
     Repair-AuthenticationStateFile, `

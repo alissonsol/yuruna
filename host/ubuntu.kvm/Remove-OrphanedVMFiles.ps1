@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 429b56f1-0d8f-43a6-a6dc-445eb58c952f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,7 @@ if (-not (Test-Path -LiteralPath $vmRoot)) {
 # Runs after the scan, unlike the other hosts: a host with no VM directory has
 # nothing to sweep, so a missing virsh must not turn that into a failure.
 if (-not (Get-Command virsh -ErrorAction SilentlyContinue)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6f88583aeb61d648')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6f88583aeb61d648') -ErrorAction Continue
     exit 1
 }
 
@@ -107,7 +107,7 @@ $virshUri = 'qemu:///system'
 # --- REGION: Enumerate registered VMs
 $virshOutput = & virsh --connect $virshUri list --all --name 2>&1
 if ($LASTEXITCODE -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_477902afa81ff4c0' -Arguments @{ virshOutput = "$virshOutput" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_477902afa81ff4c0' -Arguments @{ virshOutput = "$virshOutput" }) -ErrorAction Continue
     exit 1
 }
 $registered = @{}

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a4c7d2-1f58-4b93-8c07-5e6d2a91f374
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1341,7 +1341,7 @@ Describe 'independent tool processes preserve complete gate evidence' {
     }
 
     BeforeEach {
-        foreach ($name in @('Get-GateRemediation', 'Add-Row', 'Invoke-ToolGateBatch', 'Add-SerialStageRow')) {
+        foreach ($name in @('Get-GateRemediation', 'Add-Row', 'Invoke-ToolGateBatch', 'Add-StageRow', 'Get-GateStartOrder')) {
             . ([scriptblock]::Create((Get-CrossRepoFunction -Name $name)))
         }
         $script:rows = [Collections.Generic.List[object]]::new()
@@ -1453,7 +1453,7 @@ Start-Sleep -Seconds 300
         }
     }
 
-    It 'records the rows a serial stage prints, and a stage that prints none under its own name' {
+    It 'records the rows a stage prints, and a stage that prints none under its own name' {
         $stage = Join-Path $script:BatchRoot 'stage.ps1'
         [IO.File]::WriteAllText($stage, @'
 param([string]$Mode)
@@ -1465,8 +1465,12 @@ if ($Mode -eq 'report') {
 Write-Output 'the stage stopped early'
 exit 3
 '@, [Text.UTF8Encoding]::new($false))
-        Add-SerialStageRow -Name 'fixture-stage' -Arguments @('-NoProfile', '-File', $stage, '-Mode', 'report') -TimeoutSeconds 120
-        Add-SerialStageRow -Name 'silent-stage' -Arguments @('-NoProfile', '-File', $stage, '-Mode', 'silent') -TimeoutSeconds 120
+        $outcome = @(Invoke-ToolGateBatch -ThrottleLimit 2 -TimeoutSeconds 120 -ResultOnly -Work @(
+                [pscustomobject]@{ Name = 'fixture-stage'; Arguments = @('-NoProfile', '-File', $stage, '-Mode', 'report') }
+                [pscustomobject]@{ Name = 'silent-stage'; Arguments = @('-NoProfile', '-File', $stage, '-Mode', 'silent') }))
+        $outcome | Should -HaveCount 2
+        Add-StageRow -Name 'fixture-stage' -Result @($outcome | Where-Object Name -CEQ 'fixture-stage')[0]
+        Add-StageRow -Name 'silent-stage' -Result @($outcome | Where-Object Name -CEQ 'silent-stage')[0]
         @($script:rows.Gate) | Should -Be @('fixture-stage', 'silent-stage')
         $script:rows[0].State | Should -Be 'not-applicable'
         $script:rows[0].Detail | Should -BeExactly 'nothing to check'
@@ -1475,12 +1479,12 @@ exit 3
         $script:rows[1].Detail | Should -Match 'the stage stopped early'
     }
 
-    It 'runs one serial stage in a process of its own and prints its rows on one line' {
-        $project = Join-Path $TestDrive ('serial-stage-' + [guid]::NewGuid().ToString('N'))
+    It 'runs one stage in a process of its own and prints its rows on one line' {
+        $project = Join-Path $TestDrive ('stage-' + [guid]::NewGuid().ToString('N'))
         [void][IO.Directory]::CreateDirectory($project)
         $null = & git -C $project init --quiet 2>&1
         $output = & $script:PowerShell -NoProfile -File $script:CrossRepoPath -ProjectRoot $project `
-            -SerialStage project-shellcheck 2>&1 | Out-String
+            -Stage project-shellcheck 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 0 -Because $output
         $line = @($output -split "`r?`n" | Where-Object { $_.StartsWith('YURUNA_GATE_STAGE ') })
         $line | Should -HaveCount 1 -Because $output
@@ -1515,7 +1519,7 @@ Describe 'nested fixture' {
     }
 }
 '@, [Text.UTF8Encoding]::new($false))
-        $output = & $script:PowerShell -NoProfile -File $gate -ProjectRoot $project -SerialStage amisad-tests 2>&1 | Out-String
+        $output = & $script:PowerShell -NoProfile -File $gate -ProjectRoot $project -Stage amisad-tests 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 0 -Because $output
         $line = @($output -split "`r?`n" | Where-Object { $_.StartsWith('YURUNA_GATE_STAGE ') })
         $line | Should -HaveCount 1 -Because $output
@@ -1536,7 +1540,67 @@ Describe 'nested fixture' {
         $detail | Should -Not -Match "`n"
     }
 
-    It 'stops a serial stage and a pooled tool at the ceiling and still writes evidence its readers parse' {
+    It 'starts every tool with the shared .NET startup profile disabled and leaves the caller unchanged' {
+        $saved = Save-YurunaTestEnvironment -Name 'DOTNET_MultiCoreJitProfile'
+        try {
+            # The suite worker already carries the setting; the gate must supply it itself.
+            [Environment]::SetEnvironmentVariable('DOTNET_MultiCoreJitProfile', $null)
+            $tool = Join-Path $script:BatchRoot 'profile.ps1'
+            [IO.File]::WriteAllText($tool, @'
+if ($env:DOTNET_MultiCoreJitProfile -cne '(D)') { Write-Output "startup profile setting: '$env:DOTNET_MultiCoreJitProfile'"; exit 79 }
+exit 0
+'@, [Text.UTF8Encoding]::new($false))
+            $outcome = @(Invoke-ToolGateBatch -ThrottleLimit 1 -TimeoutSeconds 120 -ResultOnly `
+                    -Work @([pscustomobject]@{ Name = 'profile'; Arguments = @('-NoProfile', '-File', $tool) }))
+            $outcome | Should -HaveCount 1
+            $outcome[0].Code | Should -Be 0 -Because $outcome[0].Output
+            [Environment]::GetEnvironmentVariable('DOTNET_MultiCoreJitProfile') | Should -BeNullOrEmpty -Because 'the setting belongs to the tool processes only'
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
+    It 'starts the named long gates first and keeps every other gate in its order' {
+        $work = @('doc-translation', 'amisad-tests', 'region-anchors', 'accessibility', 'project-lint') |
+            ForEach-Object { [pscustomobject]@{ Name = $_ } }
+        $order = @(Get-GateStartOrder -Work $work -First @('accessibility', 'framework-lint', 'amisad-tests'))
+        @($order.Name) | Should -Be @('accessibility', 'amisad-tests', 'doc-translation', 'region-anchors', 'project-lint') -Because 'a named gate with no item is skipped'
+    }
+
+    It 'runs the amisad.dev stage beside the other pooled tools' {
+        $workspace = Join-Path $TestDrive ('overlap-' + [guid]::NewGuid().ToString('N'))
+        $framework = Join-Path $workspace 'yuruna'
+        $project = Join-Path $workspace 'project'
+        foreach ($path in @((Join-Path $framework 'tools'), (Join-Path $workspace 'amisad.dev/test'), $project)) {
+            [void][IO.Directory]::CreateDirectory($path)
+        }
+        $null = & git -C $project init --quiet 2>&1
+        $gate = Join-Path $framework 'tools/Invoke-CrossRepoGate.ps1'
+        Copy-Item -LiteralPath $script:CrossRepoPath -Destination $gate
+        [IO.File]::WriteAllText((Join-Path $workspace 'amisad.dev/test/AmisAd.Regression.Tests.ps1'), "Describe 'fixture' { }`n")
+        # Each stand-in announces itself and waits for the other. Only a stage
+        # that runs while the translation check runs sees its marker.
+        $standIn = @'
+param([string]$Suite, [string]$Xml, [string]$ProjectRoot, [switch]$Quiet)
+$markers = '{0}'
+[IO.File]::WriteAllText((Join-Path $markers 'ready-{1}'), 'ready')
+$deadline = [DateTime]::UtcNow.AddSeconds(30)
+while ([DateTime]::UtcNow -lt $deadline) {{
+    if ([IO.File]::Exists((Join-Path $markers 'ready-{2}'))) {{
+        [IO.File]::WriteAllText((Join-Path $markers '{1}-saw-{2}'), 'seen')
+        exit 0
+    }}
+    Start-Sleep -Milliseconds 50
+}}
+exit 0
+'@
+        [IO.File]::WriteAllText((Join-Path $framework 'tools/_InvokeOneSuite.ps1'), ($standIn -f $workspace, 'amisad', 'translation'))
+        [IO.File]::WriteAllText((Join-Path $framework 'tools/Test-DocTranslation.ps1'), ($standIn -f $workspace, 'translation', 'amisad'))
+        $output = & $script:PowerShell -NoProfile -File $gate -ProjectRoot $project -GateThrottleLimit 4 -StageTimeoutSeconds 120 -Quiet 2>&1 | Out-String
+        [IO.File]::Exists((Join-Path $workspace 'ready-amisad')) | Should -BeTrue -Because $output
+        [IO.File]::Exists((Join-Path $workspace 'amisad-saw-translation')) | Should -BeTrue -Because 'the amisad.dev stage runs in the pool, not before it'
+        [IO.File]::Exists((Join-Path $workspace 'translation-saw-amisad')) | Should -BeTrue -Because $output
+    }
+
+    It 'stops a stage and another pooled tool at the ceiling and still writes evidence its readers parse' {
         $workspace = Join-Path $TestDrive ('ceiling-' + [guid]::NewGuid().ToString('N'))
         $framework = Join-Path $workspace 'yuruna'
         $project = Join-Path $workspace 'project'
@@ -1546,8 +1610,8 @@ Describe 'nested fixture' {
         $null = & git -C $project init --quiet 2>&1
         $gate = Join-Path $framework 'tools/Invoke-CrossRepoGate.ps1'
         Copy-Item -LiteralPath $script:CrossRepoPath -Destination $gate
-        # The amisad.dev suite hangs in a serial stage and the translation check
-        # hangs in the pool. No other tool exists here, so every other row is
+        # The amisad.dev suite hangs in its stage and the translation check
+        # hangs beside it. No other tool exists here, so every other row is
         # settled at once and only the two stopped stages cost time.
         $serialRecord = Join-Path $workspace 'serial.json'
         $poolRecord = Join-Path $workspace 'pool.json'

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42046a95-dbf3-4dd6-b06d-4ee539c58a98
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,8 +51,13 @@ $ModulesDir  = $paths.ModulesDir
 $ExitOk      = Get-EntryPointExitCode -Outcome Ok
 $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
+# Start-Syzygy's retire step runs this stop that way and reads the refusal
+# from the exit code and $?.
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed."
+    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed." -ErrorAction Continue
     exit $ExitFailure
 }
 
@@ -81,7 +86,7 @@ $deployment = Get-ExtensionServiceDeploymentIdentity -Area $Area -RuntimeDir $ru
 $hostingMode = if ($deployment.HostingMode -eq 'host-process') { 'host-process' } else { 'vm' }
 $serviceOp = Enter-YurunaServiceOperation -HostingMode $hostingMode -Key $ServiceKey -VMName $VMName -Operation Stop -Script (Split-Path -Leaf $CallerScript) -Confirm:$false
 if (-not $serviceOp.Proceed) {
-    Write-Error $serviceOp.Message
+    Write-Error $serviceOp.Message -ErrorAction Continue
     exit $ExitFailure
 }
 # Every exit below runs the finally at the end of this file, which records the

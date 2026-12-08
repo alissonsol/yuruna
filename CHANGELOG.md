@@ -4,6 +4,17 @@ Yuruna uses [Calendar Versioning](https://calver.org/): `YYYY.MM.DD`.
 Tags are cut from the `main` branch; entries below summarize each
 tagged release.
 
+## 2026.12.07
+
+- **Several labs on one network.** Start-Syzygy names service VMs by host
+  address and storage by LabFolder, setup joins a lab as a Pool worker, and
+  new Remove-Syzygy deletes a LabFolder.
+- **Also in this release.** Installers install for the current user unless
+  given `--all-users` or `-AllUsers`, Update-Syzygy asks for sudo before
+  waiting, a guest whose kernel wedges is rebuilt once in the cycle, macOS
+  writes no unneeded `utmctl` link, and Helm 4.3.3 and OpenTofu 1.13.11 are
+  pinned.
+
 ## 2026.11.23
 
 - **Host update and repair on Diagnostics.** Update host has a host
@@ -171,7 +182,7 @@ tagged release.
   Prometheus keep 90 days, not 30. The Ubuntu 24.04/26.04 and Windows 11 `k8s`
   scripts no longer export the PFX under the fixed password `password`; each run
   writes a random one to `aspnetapp.pfx.password`. Replace any PFX with no password
-  file by rerunning `k8s`.
+  file by re-running `k8s`.
 - **Also in this release.** A cycle passes only with an outcome record naming its
   generation; a missing or stale one is `outcome_unrecorded`. Warm resume without a
   restore point replays only observing steps. Project checkouts build and verify
@@ -716,6 +727,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4237ad83-6e92-4eb7-a7bf-243c8271c38d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,7 +99,8 @@ Describe 'b' { It 'c' { 1 | Should -Be 1 } }
             $master = Split-Path -Parent $seen.root
             [IO.Path]::GetFileName($master) | Should -Match '^yrn-run-[0-9a-f]{12}$' -Because 'each suite folder sits in the run master'
             if (-not $IsWindows) {
-                Split-Path -Parent $master | Should -Be '/tmp' -Because 'a short base keeps runtime socket paths under the Unix length cap'
+                $tempBase = if ($IsMacOS) { '/private/tmp' } else { '/tmp' }
+                Split-Path -Parent $master | Should -BeExactly $tempBase -Because 'a short canonical base keeps paths comparable and under the Unix socket length cap'
             }
             foreach ($name in 'tmpdir', 'tmp', 'temp') { $seen[$name] | Should -BeExactly $seen.root -Because "$name must name the suite folder" }
             Get-TrimmedPath $seen.path | Should -BeExactly $seen.root
@@ -154,6 +155,10 @@ Describe 'direct' {
             Test-Path -LiteralPath $record | Should -BeTrue -Because $output
             $folder, $tmpdir, $diagnostics = (Get-Content -LiteralPath $record -Raw).Trim() -split '\|'
             [IO.Path]::GetFileName($folder) | Should -Match '^yrn-suite-[0-9a-f]{12}$'
+            if (-not $IsWindows) {
+                $tempBase = if ($IsMacOS) { '/private/tmp' } else { '/tmp' }
+                Split-Path -Parent $folder | Should -BeExactly $tempBase -Because 'direct workers use the same short canonical base as the runner'
+            }
             $tmpdir | Should -BeExactly $folder
             $diagnostics | Should -BeExactly '0'
             Test-Path -LiteralPath $folder | Should -BeFalse
@@ -411,6 +416,82 @@ Describe 'startup JIT profile containment' {
             [Environment]::GetEnvironmentVariable('DOTNET_MultiCoreJitProfile') | Should -BeNullOrEmpty -Because 'child containment must leave the calling environment unchanged'
         } finally {
             Restore-YurunaTestEnvironment -Saved $savedProfile
+            Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+Describe 'macOS suite processes get the GNU tools the Linux guest fixtures run' {
+    BeforeAll {
+        $tokens = $null
+        $errors = $null
+        $ast = [Management.Automation.Language.Parser]::ParseFile($script:Runner, [ref]$tokens, [ref]$errors)
+        $definition = $ast.Find({ param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-SuiteToolPath' }, $false)
+        . ([scriptblock]::Create($definition.Extent.Text))
+        $script:Separator = [IO.Path]::PathSeparator
+    }
+
+    It 'puts Homebrew bash, coreutils, gnu-sed and bin ahead of the operator PATH, each once' {
+        $prefix = Join-Path $TestDrive 'brew-all'
+        foreach ($directory in 'opt/bash/bin', 'opt/coreutils/libexec/gnubin', 'opt/gnu-sed/libexec/gnubin', 'bin') {
+            $null = New-Item -ItemType Directory -Path (Join-Path $prefix $directory) -Force
+        }
+        $operator = @('/usr/bin', (Join-Path $prefix 'bin'), '/bin') -join $script:Separator
+        $tools = Get-SuiteToolPath -Path $operator -Prefix $prefix
+        $tools.Path.Split($script:Separator) | Should -Be @(
+            (Join-Path $prefix 'opt/bash/bin'), (Join-Path $prefix 'opt/coreutils/libexec/gnubin'),
+            (Join-Path $prefix 'opt/gnu-sed/libexec/gnubin'), (Join-Path $prefix 'bin'), '/usr/bin', '/bin')
+        $tools.Missing | Should -HaveCount 0
+    }
+
+    It 'names each missing formula and adds no directory for it' {
+        $prefix = Join-Path $TestDrive 'brew-partial'
+        foreach ($directory in 'opt/coreutils/libexec/gnubin', 'bin') {
+            $null = New-Item -ItemType Directory -Path (Join-Path $prefix $directory) -Force
+        }
+        $tools = Get-SuiteToolPath -Path '/usr/bin' -Prefix $prefix
+        $tools.Path.Split($script:Separator) | Should -Be @((Join-Path $prefix 'opt/coreutils/libexec/gnubin'), (Join-Path $prefix 'bin'), '/usr/bin')
+        $tools.Missing | Should -Be @('bash', 'gnu-sed')
+    }
+
+    It 'leaves the PATH unchanged and names every formula when no Homebrew prefix is found' {
+        $tools = Get-SuiteToolPath -Path (@('/usr/bin', '/bin') -join $script:Separator) -Prefix ''
+        $tools.Path | Should -BeExactly (@('/usr/bin', '/bin') -join $script:Separator)
+        $tools.Missing | Should -Be @('bash', 'coreutils', 'gnu-sed')
+    }
+
+    It 'runs the suites with GNU Bash and coreutils when the operator PATH puts the system tools first' -Skip:(-not $IsMacOS -or
+        -not (Get-Command brew -CommandType Application -ErrorAction SilentlyContinue)) {
+        $prefix = Split-Path -Parent (Split-Path -Parent (Get-Command brew -CommandType Application | Select-Object -First 1).Source)
+        if (-not (Test-Path -LiteralPath (Join-Path $prefix 'opt/bash/bin')) -or -not (Test-Path -LiteralPath (Join-Path $prefix 'opt/coreutils/libexec/gnubin'))) {
+            Set-ItResult -Skipped -Because 'Homebrew bash and coreutils are not installed'
+            return
+        }
+        $root = New-FixtureTree
+        $saved = Save-YurunaTestEnvironment -Name 'PATH', 'HOMEBREW_PREFIX'
+        try {
+            $systemFirst = @('/usr/bin', '/bin', '/usr/sbin', '/sbin', (Join-Path $prefix 'bin')) -join $script:Separator
+            [Environment]::SetEnvironmentVariable('PATH', $systemFirst)
+            [Environment]::SetEnvironmentVariable('HOMEBREW_PREFIX', $null)
+            Set-FixtureSuite -Root $root -Name 'Alpha' -Body @'
+Describe 'suite tools' {
+    It 'resolves bash to Bash 4 or newer' {
+        [int](& bash -c 'echo ${BASH_VERSINFO[0]}') | Should -BeGreaterOrEqual 4
+    }
+    It 'resolves chmod to GNU coreutils' {
+        $null = & chmod --version 2>&1
+        $LASTEXITCODE | Should -Be 0
+    }
+}
+'@
+            $run = Invoke-Runner -Root $root
+            $run.ExitCode | Should -Be 0 -Because $run.Output
+            $run.Result.totals.tests | Should -Be 2
+            $run.Result.totals.failed | Should -Be 0
+            $env:PATH | Should -BeExactly $systemFirst -Because 'only the suite processes get the tool PATH'
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
             Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
         }
     }

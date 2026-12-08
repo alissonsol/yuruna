@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b7c9d4-3f1a-4e8c-9d52-7c4a1b6e8f30
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1320,7 +1320,8 @@ Describe 'Microsoft''s Ubuntu 24.04 suite for PowerShell' {
         $script:SuiteSettings = ($settings -join "`n").Replace('="/etc/apt/', '="$FAKE_ROOT/etc/apt/')
         # The top-level lines of the run's own index refresh, lifted as text: the calls that
         # keep the suite from stopping a run and retire it once it is no longer needed.
-        $script:RefreshBlock = [regex]::Match($script:InstallerText, '(?m)^log "Refreshing apt index"\nsudo apt-get update -q[^\n]*\nretire_pwsh_noble_source\n').Value
+        $refresh = Get-YurunaTestShellFunction -Text $script:InstallerText -Name 'refresh_apt_index'
+        $script:RefreshBlock = if ($refresh -match '(?m)^  log "Refreshing apt index"\n  sudo apt-get update -q[^\n]*\n  retire_pwsh_noble_source\n\}') { $refresh + "`nrefresh_apt_index`n" } else { '' }
         # madison answers from what the sandbox's apt would know: the host's own sources
         # (madison.host) and, once an update has read the suite's index, the suite. apt-get
         # update fails on apt.update-fails, and on suite.unverifiable while the suite is

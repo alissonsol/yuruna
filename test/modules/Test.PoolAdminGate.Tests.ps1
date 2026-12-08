@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42074735-e5df-4b56-b216-96e6299e53f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -196,6 +196,63 @@ Describe 'CI gate marks pools.yml required and admin git ops route through retry
             (Test-AnyExtentMatch -Nodes $direct  -Pattern "'$op'") | Should -Be $true
             (Test-AnyExtentMatch -Nodes $wrapped -Pattern "'$op'") | Should -Be $false
         }
+    }
+    It 'Test.PoolAdmin.psm1 runs git only through the bounded, prompt-proof wrappers' {
+        # A raw git call has no time bound, can stop at a credential prompt, and its exit
+        # code is easy to drop, which reports a store as created after git refused its
+        # settings or its seed.
+        @(Get-CommandInvocation -Ast (Get-FileAst $adminPath) -Name 'git').Count | Should -Be 0
+    }
+    It 'no pool module writes a safe.directory exception into a git configuration' {
+        # A store owned by another account is named as safe on each command line only. A
+        # configuration entry would outlive the command and trust that path for every
+        # later git call on the machine; a wildcard would trust every repository.
+        foreach ($path in $adminPath, $syncPath) {
+            $text = Get-Content -Raw -LiteralPath $path
+            $text | Should -Not -Match '--global|--system' -Because "$path never writes git's global or system configuration"
+            $text | Should -Not -Match 'safe\.directory\s*=\s*\*' -Because "$path never trusts every repository"
+        }
+    }
+    It 'every push and clone of the admin clone carries the store''s ownership exception' {
+        # A path store owned by another account refuses a clone or a push that does not
+        # name it as safe, so each call site must pass the per-store arguments.
+        $ast = Get-FileAst $adminPath
+        $wrapped = Get-CommandInvocation -Ast $ast -Name 'Invoke-PoolAdminGitWithRetry'
+        $pushes = @($wrapped | Where-Object { $_.Extent.Text -match "'push'" })
+        $clones = @($wrapped | Where-Object { $_.Extent.Text -match "'clone'" })
+        $pushes.Count | Should -BeGreaterOrEqual 2
+        $clones.Count | Should -BeGreaterOrEqual 1
+        foreach ($call in $pushes) { $call.Extent.Text | Should -Match '\$pushArguments' }
+        foreach ($call in $clones) { $call.Extent.Text | Should -Match '\$storeArguments\.Clone' }
+    }
+}
+
+Describe 'Open-YurunaPoolConfiguration reads a store url the way git does' {
+    AfterAll { Unlock-YurunaPoolConfigurationClone -All }
+    It 'clones an ssh host alias written as <Url> unchanged, with no store exception' -ForEach @(
+        @{ Url = 'nas:pool-configuration.git' }
+        @{ Url = 'nas:/srv/pool-configuration.git' }
+    ) {
+        # git reads host:path as an ssh remote whenever the colon comes before any slash, so
+        # a Host alias from ~/.ssh/config is a store on another machine, not a drive.
+        Mock -ModuleName Test.PoolAdmin Invoke-PoolAdminGitWithRetry { 0 }
+        $r = Open-YurunaPoolConfiguration -ConfigurationGitUrl $Url -ConfigurationDir (Join-Path $TestDrive 'alias-clone') -Confirm:$false
+        $r.Ok | Should -Be $true -Because $r.Error
+        Should -Invoke -ModuleName Test.PoolAdmin Invoke-PoolAdminGitWithRetry -Times 1 -Exactly -Scope It -ParameterFilter {
+            ($ArgumentList -join '|') -ceq "clone|--quiet|$Url|$(Join-Path $TestDrive 'alias-clone')"
+        }
+    }
+    It 'refuses a store on a drive this session does not have at once, before any clone' {
+        # A mapped drive belongs to the session that mapped it; naming the drive at once
+        # beats a clone that is retried for its whole budget.
+        $used = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
+        if ($IsWindows) { $used += @([IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() }) }
+        $letter = @([char[]]'QRSTUVWJKLMNOP' | Where-Object { "$_" -notin $used })[0]
+        Mock -ModuleName Test.PoolAdmin Invoke-PoolAdminGitWithRetry { 0 }
+        $r = Open-YurunaPoolConfiguration -ConfigurationGitUrl "${letter}:\pool-configuration.git" -ConfigurationDir (Join-Path $TestDrive 'drive-clone') -Confirm:$false
+        $r.Ok | Should -Be $false
+        $r.Error | Should -Match "'$letter'"
+        Should -Invoke -ModuleName Test.PoolAdmin Invoke-PoolAdminGitWithRetry -Times 0 -Exactly -Scope It
     }
 }
 

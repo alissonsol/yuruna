@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42164e74-5d7b-4c0c-b125-3cd662a1a7ed
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -545,8 +545,13 @@ if ($Start -eq $End) {
 }
 if (-not $OldAddress) { $usageErrors += '-OldAddress <ip-or-hostname> (the old cache VM) is required' }
 if (-not $NewAddress) { $usageErrors += '-NewAddress <ip-or-hostname> (the new cache VM) is required' }
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
+# A caller that runs this script with & would also lose the usage text after
+# the first error.
 if ($usageErrors.Count -gt 0) {
-    foreach ($usageError in $usageErrors) { Write-Error "Move-CachingProxyService: $usageError" }
+    foreach ($usageError in $usageErrors) { Write-Error "Move-CachingProxyService: $usageError" -ErrorAction Continue }
     @(
         'Usage:'
         '  pwsh test/service/Move-CachingProxyService.ps1 -Start -OldAddress <old> -NewAddress <new> [-OldUser yuruna] [-OldPassword ...] [-NewUser yuruna] [-NewPassword ...]'
@@ -559,12 +564,12 @@ if ($usageErrors.Count -gt 0) {
 $OldAddress = $OldAddress.Trim()
 $NewAddress = $NewAddress.Trim()
 if ($OldAddress -ieq $NewAddress) {
-    Write-Error "OldAddress and NewAddress are both '$OldAddress' -- the migration needs two different cache VMs."
+    Write-Error "OldAddress and NewAddress are both '$OldAddress' -- the migration needs two different cache VMs." -ErrorAction Continue
     exit 1
 }
 
 if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
-    Write-Error 'OpenSSH client (ssh) not found on PATH. Install the OpenSSH client feature and retry.'
+    Write-Error 'OpenSSH client (ssh) not found on PATH. Install the OpenSSH client feature and retry.' -ErrorAction Continue
     exit 1
 }
 # SSH_ASKPASS_REQUIRE=force needs OpenSSH 8.4+; without it ssh silently
@@ -575,7 +580,7 @@ if ($sshVersionText -match 'OpenSSH[^0-9]*([0-9]+)\.([0-9]+)') {
     $sshMajor = [int]$Matches[1]
     $sshMinor = [int]$Matches[2]
     if (($sshMajor -lt 8) -or ($sshMajor -eq 8 -and $sshMinor -lt 4)) {
-        Write-Error "OpenSSH 8.4+ is required for non-interactive password login (found: $sshVersionText)."
+        Write-Error "OpenSSH 8.4+ is required for non-interactive password login (found: $sshVersionText)." -ErrorAction Continue
         exit 1
     }
 } else {
@@ -585,7 +590,7 @@ if ($sshVersionText -match 'OpenSSH[^0-9]*([0-9]+)\.([0-9]+)') {
 if (-not $OldPassword) { $OldPassword = Read-Host -MaskInput "Password for $OldUser@$OldAddress (old cache)" }
 if (-not $NewPassword) { $NewPassword = Read-Host -MaskInput "Password for $NewUser@$NewAddress (new cache)" }
 if (-not $OldPassword -or -not $NewPassword) {
-    Write-Error 'Both VM passwords are required.'
+    Write-Error 'Both VM passwords are required.' -ErrorAction Continue
     exit 1
 }
 

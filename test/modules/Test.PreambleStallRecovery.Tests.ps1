@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 425d1ef1-c9ad-47cc-8b78-45a0c1156135
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -199,6 +199,122 @@ Describe 'Invoke-BoundedNativeCommand' {
                 $survivor = Get-Process -Id $r.ProcessId -ErrorAction SilentlyContinue
                 if ($survivor -and $survivor.ProcessName -eq 'sleep') { $survivor.Kill() }
             }
+        }
+    }
+
+    It 'kills every generation of a tree and leaves a process outside it running' {
+        $dir = New-YurunaTestTempDir -Prefix 'yuruna-bounded'
+        $root = $null
+        $bystander = $null
+        $ids = @()
+        try {
+            # Each generation records its own process id and starts the next
+            # as its child; the last one only waits.
+            $script = Join-Path $dir 'generation.ps1'
+            Set-Content -LiteralPath $script -Encoding ascii -Value @'
+param([int]$Generation, [string]$Directory)
+Set-Content -LiteralPath (Join-Path $Directory "generation$Generation.pid") -Value $PID
+if ($Generation -gt 1) { & (Get-Process -Id $PID).Path -NoProfile -File $PSCommandPath -Generation ($Generation - 1) -Directory $Directory }
+else { Start-Sleep -Seconds 600 }
+'@
+            $bystander = [Diagnostics.Process]::Start('sleep', '600')
+            $start = [Diagnostics.ProcessStartInfo]::new($script:Pwsh)
+            foreach ($argument in @('-NoProfile', '-File', $script, '-Generation', '3', '-Directory', $dir)) { $start.ArgumentList.Add($argument) }
+            $start.UseShellExecute = $false
+            $root = [Diagnostics.Process]::Start($start)
+            $files = @(1..3 | ForEach-Object { Join-Path $dir "generation$_.pid" })
+            $deadline = [DateTime]::UtcNow.AddSeconds(180)
+            while ([DateTime]::UtcNow -lt $deadline -and @($files | Where-Object { (Test-Path -LiteralPath $_) -and (Get-Item -LiteralPath $_).Length -gt 0 }).Count -lt 3) {
+                Start-Sleep -Milliseconds 100
+            }
+            $ids = @($files | ForEach-Object { [int]((Get-Content -LiteralPath $_ -Raw).Trim()) })
+            $ids[2] | Should -Be $root.Id -Because 'the third generation is the process this case started'
+
+            $kill = & (Get-Module Yuruna.Common) { param($Process) Initialize-BoundedNativeCleanup; Invoke-BoundedNativeTreeKill -Process $Process } $root
+            $kill.Wait(120000) | Should -Be $true
+            $kill.Result       | Should -Be $true
+            $root.WaitForExit(120000) | Should -Be $true
+            $deadline = [DateTime]::UtcNow.AddSeconds(120)
+            $alive = $ids
+            while ($alive.Count -gt 0 -and [DateTime]::UtcNow -lt $deadline) {
+                Start-Sleep -Milliseconds 100
+                $alive = @($ids | Where-Object { $_ -ne $root.Id -and (Get-Process -Id $_ -ErrorAction SilentlyContinue) })
+            }
+            $alive.Count | Should -Be 0 -Because 'the kill reaches the children of the child, not only the process it was handed'
+            $bystander.HasExited | Should -Be $false -Because 'a process outside the tree is never signaled'
+        } finally {
+            foreach ($id in $ids) {
+                $left = Get-Process -Id $id -ErrorAction SilentlyContinue
+                if ($left -and $left.ProcessName -match '^pwsh') { try { $left.Kill() } catch { $null = $_ } }
+            }
+            foreach ($process in @($root, $bystander)) {
+                if ($process) {
+                    try { if (-not $process.HasExited) { $process.Kill() } } catch { $null = $_ }
+                    $process.Dispose()
+                }
+            }
+            Remove-YurunaTestTempDir $dir
+        }
+    }
+
+    It 'refuses a tree that holds the process asking for the kill' {
+        $dir = New-YurunaTestTempDir -Prefix 'yuruna-bounded'
+        try {
+            # The outer shell starts an inner one, and the inner one asks for
+            # the tree of its own parent. A kill that went ahead would stop
+            # both, so neither could report anything.
+            $script = Join-Path $dir 'ancestor.ps1'
+            Set-Content -LiteralPath $script -Encoding ascii -Value @'
+param([string]$Module, [int]$Generation)
+if ($Generation -gt 0) {
+    & (Get-Process -Id $PID).Path -NoProfile -File $PSCommandPath -Module $Module -Generation 0
+    exit $LASTEXITCODE
+}
+Import-Module $Module -DisableNameChecking
+$parent = (Get-Process -Id $PID).Parent
+$kill = & (Get-Module Yuruna.Common) { param($Process) Initialize-BoundedNativeCleanup; Invoke-BoundedNativeTreeKill -Process $Process } $parent
+if (-not $kill.Wait(60000)) { exit 3 }
+[Console]::Out.WriteLine("killed=$($kill.Result) parentExited=$($parent.HasExited)")
+exit 0
+'@
+            $module = Join-Path $repoRoot 'automation/Yuruna.Common.psm1'
+            $r = Invoke-BoundedNativeCommand -FilePath $script:Pwsh `
+                -ArgumentList @('-NoProfile', '-File', $script, '-Module', $module, '-Generation', '1') -TimeoutSeconds 180
+            $r.TimedOut | Should -Be $false -Because 'both shells must still be running to print the answer and exit'
+            $r.ExitCode | Should -Be 0
+            $r.StdOut   | Should -Match 'killed=False parentExited=False'
+        } finally { Remove-YurunaTestTempDir $dir }
+    }
+
+    It 'finds a tree on Linux without reading the threads of every process' {
+        if (-not $IsLinux) {
+            Set-ItResult -Skipped -Because 'only the Linux kill finds the tree from one stat file per process'
+            return
+        }
+        # /proc/self/io counts the read calls this process has issued. A walk
+        # that reads one stat file per process stays near one call per
+        # process for a childless tree. Process.Kill($true) reads the stat
+        # and status file of every process and the stat file of each of its
+        # threads, twice, which is more than ten calls per process and grows
+        # with the host's thread count.
+        $readCall = {
+            $line = [IO.File]::ReadAllLines('/proc/self/io') | Where-Object { $_.StartsWith('syscr:') }
+            [long]($line -replace '^syscr:\s*', '')
+        }
+        & (Get-Module Yuruna.Common) { Initialize-BoundedNativeCleanup }
+        $child = [Diagnostics.Process]::Start('sleep', '600')
+        try {
+            $processes = @([IO.Directory]::GetDirectories('/proc') | Where-Object { [IO.Path]::GetFileName($_) -match '^[0-9]+$' }).Count
+            $before = & $readCall
+            $kill = & (Get-Module Yuruna.Common) { param($Process) Invoke-BoundedNativeTreeKill -Process $Process } $child
+            $kill.Wait(120000) | Should -Be $true
+            $spent = (& $readCall) - $before
+            $kill.Result | Should -Be $true
+            $child.WaitForExit(120000) | Should -Be $true
+            $spent | Should -BeLessThan (3 * $processes) -Because "the walk reads one file for each of the $processes processes, not one for each thread"
+        } finally {
+            try { if (-not $child.HasExited) { $child.Kill() } } catch { $null = $_ }
+            $child.Dispose()
         }
     }
 

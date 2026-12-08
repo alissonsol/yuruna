@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42697c34-7060-4995-8ce1-baeb7bd4bbd6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,6 +30,9 @@ $modulePath = Join-Path $here 'Test.PoolStorage.psm1'
 Import-Module $modulePath -Force -DisableNameChecking -ErrorAction SilentlyContinue
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
+# Operator messages are compared with the formatter's own rendering, so an
+# assertion holds in whichever language the configuration selects.
+Import-Module (Join-Path $here '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 # Build a ledger object the way Read-PoolStorageLedger would (replicated map +
 # scalar status), for the pure pending/merge tests.
@@ -61,6 +64,12 @@ Describe 'Get-PoolStorageUncPath (SMB path normalization)' {
     It 'handles a multi-segment share path' {
         Assert-Equal -Expected '\\srv\work\sub' -Actual (Get-PoolStorageUncPath -Path '//srv/work/sub' -Style windows) -Because 'multi win'
         Assert-Equal -Expected '//srv/work/sub' -Actual (Get-PoolStorageUncPath -Path '\\srv\work\sub' -Style unix) -Because 'multi unix'
+    }
+    It 'keeps a trailing separator and spaces in a share path, so each caller decides how to compare them' {
+        Get-PoolStorageUncPath -Path '//srv/work/sub/' -Style windows | Should -BeExactly '\\srv\work\sub\'
+        Get-PoolStorageUncPath -Path '\\srv\work\sub\' -Style unix | Should -BeExactly '//srv/work/sub/'
+        Get-PoolStorageUncPath -Path '//srv/work/sub//' -Style windows | Should -BeExactly '\\srv\work\sub\'
+        Get-PoolStorageUncPath -Path '//nas/My Share/lab folder/yuruna.pool' -Style windows | Should -BeExactly '\\nas\My Share\lab folder\yuruna.pool'
     }
 }
 
@@ -212,6 +221,656 @@ Describe 'Get-PoolStorageLastMountError (the reason travels with the bool)' {
     }
 }
 
+Describe 'Dismount-PoolStorageShare on Linux' {
+    BeforeEach {
+        # The native calls are mocked, so exercise the Linux branch on every host.
+        InModuleScope Test.PoolStorage {
+            Set-Variable -Name IsWindows -Value $false -Scope Script
+            Set-Variable -Name IsMacOS -Value $false -Scope Script
+            Set-Variable -Name IsLinux -Value $true -Scope Script
+        }
+    }
+
+    AfterEach {
+        InModuleScope Test.PoolStorage { Remove-Variable -Name IsWindows, IsMacOS, IsLinux -Scope Script }
+    }
+
+    It 'reports a busy privileged unmount without retrying as an unprivileged user' {
+        Mock Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage {
+            if ($FilePath -eq 'sudo') {
+                return @{ ExitCode = 32; StdOut = ''; StdErr = 'umount: /mnt/fixture: target is busy.' }
+            }
+            return @{ ExitCode = 32; StdOut = ''; StdErr = 'umount: /mnt/fixture: must be superuser to unmount.' }
+        }
+
+        $released = Dismount-PoolStorageShare -MountPoint '/mnt/fixture'
+
+        $released.Ok | Should -BeFalse
+        $released.Busy | Should -BeTrue
+        $released.Detail | Should -BeExactly 'sudo: umount: /mnt/fixture: target is busy.'
+        Should -Invoke Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage -Times 0 -Exactly -ParameterFilter {
+            $FilePath -eq 'umount'
+        }
+    }
+}
+
+Describe 'Connect-YurunaPoolStorage -SecurePassword (a typed password is proven before it is stored)' -Skip:(-not $IsLinux) {
+    BeforeAll {
+        # The vault reader the mount falls back to; mocked below so each case
+        # can count whether the vault was read.
+        function global:Get-Password { param([string]$Username) $null = $Username; 'vault-secret' }
+    }
+    AfterAll { Remove-Item -LiteralPath function:global:Get-Password -ErrorAction SilentlyContinue }
+    BeforeEach {
+        $script:MountPoint = Join-Path $TestDrive "mnt-$([guid]::NewGuid().ToString('N'))"
+        New-Item -ItemType Directory -Path $script:MountPoint -Force | Out-Null
+        $script:CredFile = Join-Path $TestDrive 'fixture.cred'
+        $script:MountedWith = [Collections.Generic.List[string]]::new()
+        Mock Get-Password -ModuleName Test.PoolStorage { 'vault-secret' }
+        Mock Test-PoolStorageMountEntry -ModuleName Test.PoolStorage { $false }
+        Mock Test-PoolStorageCifsHelper -ModuleName Test.PoolStorage { $true }
+        Mock Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage { @{ Ok = $true; Error = '' } }
+        Mock Get-PoolStorageMountCommand -ModuleName Test.PoolStorage {
+            @{ CredentialFile = $script:CredFile; Argument = @('-t', 'cifs', '//srv/work', $script:MountPoint, '-o', "credentials=$script:CredFile") }
+        }
+        # The mount reads the password from the credentials file it is handed,
+        # which exists only for the length of the mount call.
+        Mock Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage {
+            param($FilePath, $ArgumentList)
+            if ($FilePath -ne 'sudo' -or $ArgumentList[1] -ne 'mount') { throw "Unexpected fixture command: $FilePath $($ArgumentList -join ' ')" }
+            $line = [IO.File]::ReadAllLines($script:CredFile) | Where-Object { $_ -like 'password=*' }
+            $script:MountedWith.Add($line.Substring('password='.Length))
+            @{ ExitCode = 0; StdErr = '' }
+        }
+    }
+    It 'mounts with the typed password and never reads the vault' {
+        $typed = [securestring]::new()
+        foreach ($c in 'typed-secret'.ToCharArray()) { $typed.AppendChar($c) }
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath $script:MountPoint) -SecurePassword $typed -Confirm:$false 6>$null | Should -BeTrue
+        $script:MountedWith | Should -Be @('typed-secret')
+        Should -Invoke Get-Password -ModuleName Test.PoolStorage -Times 0
+        Test-Path -LiteralPath $script:CredFile | Should -BeFalse -Because 'the credentials file is removed after the mount'
+    }
+    It 'mounts with the stored password when none is typed' {
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath $script:MountPoint) -Confirm:$false 6>$null | Should -BeTrue
+        $script:MountedWith | Should -Be @('vault-secret')
+        Should -Invoke Get-Password -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter { $Username -ceq 'u' }
+    }
+}
+
+Describe 'Connect-YurunaPoolStorage macOS SMB sessions' {
+    BeforeEach {
+        InModuleScope Test.PoolStorage {
+            Set-Variable -Name IsWindows -Value $false -Scope Script
+            Set-Variable -Name IsMacOS -Value $true -Scope Script
+        }
+        $script:MacMountedShares = @{}
+        Mock Test-PoolStorageMountEntry -ModuleName Test.PoolStorage {
+            $script:MacMountedShares.ContainsKey($Config.LocalPath)
+        }
+        Mock Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage {
+            @{ Ok = $script:MacMountedShares.ContainsKey($Path); Error = 'The fixture share is not mounted.' }
+        }
+        Mock Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage {
+            if ($FilePath -ne 'mount_smbfs') { throw "Unexpected fixture command: $FilePath" }
+            $remote = $ArgumentList[-2]
+            if ($ArgumentList -notcontains '-s' -and $remote -like '*/work' -and ($script:MacMountedShares.Values -like '*/work')) {
+                return @{ ExitCode = 64; StdErr = 'mount_smbfs: mount error: File exists' }
+            }
+            $script:MacMountedShares[$ArgumentList[-1]] = $remote
+            return @{ ExitCode = 0; StdErr = '' }
+        }
+    }
+
+    AfterEach {
+        InModuleScope Test.PoolStorage { Remove-Variable -Name IsWindows, IsMacOS -Scope Script }
+    }
+
+    It 'opens separate temporary sessions for both NAS accounts <InitialState>' -ForEach @(
+        @{ InitialState = 'without an existing mapping'; HasExistingShare = $false }
+        @{ InitialState = 'and preserves an existing mapping'; HasExistingShare = $true }
+    ) {
+        $existingPoint = Join-Path $TestDrive 'finder-work'
+        $existingRemote = '//finder-user@nas/work'
+        if ($HasExistingShare) { $script:MacMountedShares[$existingPoint] = $existingRemote }
+        foreach ($kind in 'pool', 'stash') {
+            $config = [pscustomobject]@{
+                NetworkPath = "//y$kind-nas/work"; NetworkUser = "$kind-user"; LocalPath = (Join-Path $TestDrive "$kind-temporary")
+            }
+            $credential = [Net.NetworkCredential]::new('', "$kind-fixture").SecurePassword
+            try {
+                $mounted = Connect-YurunaPoolStorage -Config $config -SecurePassword $credential -Temporary -Confirm:$false 6>$null
+                $mounted | Should -BeTrue -Because (Get-PoolStorageLastMountError)
+                $script:MacMountedShares[$config.LocalPath] | Should -BeExactly "//${kind}-user:${kind}-fixture@y${kind}-nas/work"
+            } finally { $credential.Dispose() }
+        }
+        $script:MacMountedShares.Count | Should -Be (2 + [int]$HasExistingShare)
+        if ($HasExistingShare) { $script:MacMountedShares[$existingPoint] | Should -BeExactly $existingRemote }
+        Should -Invoke Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage -Times 2 -Exactly
+    }
+
+    It 'keeps the configured mount command on the normal SMB session path' {
+        $config = Get-TestPoolConfig -LocalPath (Join-Path $TestDrive 'configured-mount')
+        $credential = [Net.NetworkCredential]::new('', 'fixture').SecurePassword
+        try {
+            $mounted = Connect-YurunaPoolStorage -Config $config -SecurePassword $credential -Confirm:$false 6>$null
+            $mounted | Should -BeTrue -Because (Get-PoolStorageLastMountError)
+        } finally { $credential.Dispose() }
+        Should -Invoke Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $FilePath -eq 'mount_smbfs' -and $ArgumentList.Count -eq 3 -and
+            $ArgumentList[0] -ceq '-N' -and $ArgumentList[1] -ceq '//u:fixture@srv/work' -and
+            $ArgumentList[2] -eq $config.LocalPath
+        }
+    }
+
+    It 'reports a configured mount on the console and a temporary mount only on the verbose stream' {
+        # The configured share is mounted first: the fixture refuses a second
+        # session mount of the same share after it.
+        $configured = Get-TestPoolConfig -LocalPath (Join-Path $TestDrive 'announced-mount')
+        $temporary = Get-TestPoolConfig -LocalPath (Join-Path $TestDrive 'temporary-mount')
+        $credential = [Net.NetworkCredential]::new('', 'fixture').SecurePassword
+        try {
+            Connect-YurunaPoolStorage -Config $configured -SecurePassword $credential -Confirm:$false -InformationVariable told 6>$null | Should -BeTrue
+            $records = @(Connect-YurunaPoolStorage -Config $temporary -SecurePassword $credential -Temporary -Confirm:$false `
+                    -InformationVariable quiet -Verbose 4>&1 6>$null)
+        } finally { $credential.Dispose() }
+        @($told | ForEach-Object { [string]$_.MessageData }) | Should -Be @(
+            Format-YurunaOperatorMessage -Key 'runner.operator_db4097cfaa3c91f0' -Arguments @{ networkPath = '//srv/work'; localPath = $configured.LocalPath })
+        @($quiet) | Should -HaveCount 0
+        @($records | Where-Object { $_ -is [bool] }) | Should -Be @($true)
+        $verbose = Format-YurunaOperatorMessage -Key 'runner.operator_db4097cfaa3c91f0' -Arguments @{ networkPath = '//srv/work'; localPath = $temporary.LocalPath }
+        @($records | Where-Object { $_ -is [Management.Automation.VerboseRecord] -and $_.Message -ceq $verbose }) | Should -HaveCount 1
+    }
+}
+
+Describe 'Connect-YurunaPoolStorage replaces remembered Windows drive mappings' {
+    BeforeAll {
+        # Stand in for the Windows network provider at the native call boundary.
+        # Its remembered profile and visible mappings are separate, as they can
+        # be when setup runs in an elevated Windows logon session.
+        Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+
+namespace Yuruna {
+    public static class PoolStorageNetworkDrive {
+        public static readonly Dictionary<string, string> Remembered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public static readonly Dictionary<string, string> Visible = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public static readonly List<string> Cancellations = new List<string>();
+        public static readonly List<string> Mappings = new List<string>();
+        public static readonly Queue<int> CancelResults = new Queue<int>();
+        public static int CancelError;
+        public static int MountAttempts;
+
+        public static int WNetCancelConnection2W(string drive, uint flags, bool force) {
+            Cancellations.Add($"{drive}|{flags}|{force}");
+            // A queued result answers one call, and 0 releases as usual. Once
+            // the queue is empty, CancelError answers every call.
+            if (CancelResults.Count > 0) {
+                int queued = CancelResults.Dequeue();
+                if (queued != 0) return queued;
+            } else if (CancelError != 0) return CancelError;
+            bool removed = Visible.Remove(drive);
+            if (flags == 1) removed = Remembered.Remove(drive) || removed;
+            return removed ? 0 : 2250;
+        }
+    }
+}
+'@
+        $script:WindowsMappingCommands = [Collections.Generic.Dictionary[string, scriptblock]]::new()
+        $script:WindowsMappingCommands['Get-SmbMapping'] = {
+            [CmdletBinding()]
+            param([string]$LocalPath)
+            # Without -LocalPath it lists every live mapping, as the spare-drive
+            # picker reads them.
+            $visible = [Yuruna.PoolStorageNetworkDrive]::Visible
+            $points = if ($PSBoundParameters.ContainsKey('LocalPath')) { @($LocalPath) } else { @($visible.Keys) }
+            foreach ($point in $points) {
+                if ($visible.ContainsKey($point)) { [pscustomobject]@{ LocalPath = $point; RemotePath = $visible[$point] } }
+            }
+        }
+        $script:WindowsMappingCommands['Remove-SmbMapping'] = {
+            [CmdletBinding()]
+            param([string]$LocalPath, [switch]$Force, [switch]$UpdateProfile)
+            $null = $Force
+            $null = [Yuruna.PoolStorageNetworkDrive]::Visible.Remove($LocalPath)
+            if ($UpdateProfile) { $null = [Yuruna.PoolStorageNetworkDrive]::Remembered.Remove($LocalPath) }
+        }
+        function New-FixtureSmbMapping {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', '', Justification = 'Matches the SMB cmdlet signature using synthetic values.')]
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingUsernameAndPasswordParams', '', Justification = 'Matches the SMB cmdlet signature using synthetic values.')]
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only in-memory fixture mappings.')]
+            [CmdletBinding()]
+            param([string]$LocalPath, [string]$RemotePath, [string]$UserName, [string]$Password, [bool]$Persistent)
+            $null = $UserName, $Password
+            [Yuruna.PoolStorageNetworkDrive]::MountAttempts++
+            [Yuruna.PoolStorageNetworkDrive]::Mappings.Add("$LocalPath=$RemotePath|$Persistent")
+            $rememberedMappings = [Yuruna.PoolStorageNetworkDrive]::Remembered
+            if ($rememberedMappings.ContainsKey($LocalPath) -and $rememberedMappings[$LocalPath] -ne $RemotePath) {
+                throw [ComponentModel.Win32Exception]::new(1202, 'The local device name has a remembered connection to another network resource.')
+            }
+            [Yuruna.PoolStorageNetworkDrive]::Visible[$LocalPath] = $RemotePath
+            if ($Persistent) { $rememberedMappings[$LocalPath] = $RemotePath }
+        }
+        $script:WindowsMappingCommands['New-SmbMapping'] = ${function:New-FixtureSmbMapping}
+        $script:WindowsMappingCommands['Test-Path'] = {
+            param([string]$LiteralPath)
+            if ($LiteralPath -notmatch '^(?<drive>[A-Z]:)[\\/]+yuruna\.pool$' -or [Yuruna.PoolStorageNetworkDrive]::Visible[$Matches.drive] -ne '\\srv\work') {
+                throw "Unexpected path probe '$LiteralPath' without the mounted parent share."
+            }
+            $true
+        }
+        function global:Get-Password { param([string]$Username) $null = $Username; 'vault-secret' }
+    }
+    AfterAll { Remove-Item -LiteralPath function:global:Get-Password -ErrorAction SilentlyContinue }
+    BeforeEach {
+        $script:ActualIsWindows = $IsWindows
+        Set-Variable -Name IsWindows -Value $true -Scope Global -Force
+        [Yuruna.PoolStorageNetworkDrive]::Remembered.Clear()
+        [Yuruna.PoolStorageNetworkDrive]::Visible.Clear()
+        [Yuruna.PoolStorageNetworkDrive]::Cancellations.Clear()
+        [Yuruna.PoolStorageNetworkDrive]::Mappings.Clear()
+        [Yuruna.PoolStorageNetworkDrive]::CancelError = 0
+        [Yuruna.PoolStorageNetworkDrive]::CancelResults.Clear()
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts = 0
+        $script:TypedPassword = [securestring]::new()
+        foreach ($character in 'typed-secret'.ToCharArray()) { $script:TypedPassword.AppendChar($character) }
+        Mock Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage { @{ Ok = $true; Error = '' } }
+        Mock Invoke-PoolStorageBoundedScript -ModuleName Test.PoolStorage {
+            param($ScriptBlock, $ArgumentList)
+            try {
+                $result = @($ScriptBlock.InvokeWithContext($script:WindowsMappingCommands, $null, $ArgumentList))
+                @{ TimedOut = $false; Result = if ($result.Count -eq 1) { $result[0] } else { $result }; Error = $null }
+            } catch {
+                @{ TimedOut = $false; Result = $null; Error = $_.Exception.Message }
+            }
+        }
+    }
+    AfterEach {
+        Set-Variable -Name IsWindows -Value $script:ActualIsWindows -Scope Global -Force
+        $script:TypedPassword.Dispose()
+    }
+    It 'clears only the configured drive from the profile before mounting the NAS' {
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] = '\\old-server\work'
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Z:'] = '\\other-server\data'
+        [Yuruna.PoolStorageNetworkDrive]::Visible['Z:'] = '\\other-server\data'
+        $mounted = Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -SecurePassword $script:TypedPassword -Confirm:$false 6>$null
+        $mounted | Should -BeTrue -Because (Get-PoolStorageLastMountError)
+        [Yuruna.PoolStorageNetworkDrive]::Cancellations | Should -Be @('Y:|1|False')
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] | Should -BeExactly '\\srv\work'
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Z:'] | Should -BeExactly '\\other-server\data'
+        [Yuruna.PoolStorageNetworkDrive]::Visible['Z:'] | Should -BeExactly '\\other-server\data'
+    }
+    It 'binds a fresh drive when Windows reports that it has no connection' {
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -SecurePassword $script:TypedPassword -Confirm:$false 6>$null | Should -BeTrue
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] | Should -BeExactly '\\srv\work'
+    }
+    It 'leaves a healthy matching drive connected' {
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] = '\\srv\work'
+        [Yuruna.PoolStorageNetworkDrive]::Visible['Y:'] = '\\srv\work'
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -SecurePassword $script:TypedPassword -Confirm:$false 6>$null | Should -BeTrue
+        [Yuruna.PoolStorageNetworkDrive]::Cancellations.Count | Should -Be 0
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts | Should -Be 0
+    }
+    It 'keeps the previous mapping when Windows reports open files' {
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] = '\\old-server\work'
+        [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -SecurePassword $script:TypedPassword -Confirm:$false | Should -BeFalse
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts | Should -Be 0
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] | Should -BeExactly '\\old-server\work'
+    }
+    It 'releases the temporary parent mapping before binding the target folder' {
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = '//srv/work/yuruna.pool'
+        $result = Initialize-PoolStorageTargetFolder -Config $config -Confirm:$false 6>$null
+        $result.ok | Should -BeTrue -Because $result.error
+        [Yuruna.PoolStorageNetworkDrive]::Visible.ContainsKey('Y:') | Should -BeFalse
+        [Yuruna.PoolStorageNetworkDrive]::Remembered.ContainsKey('Y:') | Should -BeFalse
+        Connect-YurunaPoolStorage -Config $config -SecurePassword $script:TypedPassword -Confirm:$false 6>$null | Should -BeTrue
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] | Should -BeExactly '\\srv\work\yuruna.pool'
+    }
+    It 'maps the share root only on a spare drive for the session and writes nothing at the root' {
+        # The configured drive is where every later write lands. Mapping the
+        # NAS root there, even briefly, risks files outside the target folder
+        # when the release fails, and a remembered root mapping returns at
+        # the next logon.
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = '//srv/work/yuruna.pool'
+        $result = Initialize-PoolStorageTargetFolder -Config $config -Confirm:$false 6>$null
+        $result.ok | Should -BeTrue -Because $result.error
+        [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @('X:=\\srv\work|False')
+        [Yuruna.PoolStorageNetworkDrive]::Visible.Count | Should -Be 0
+        [Yuruna.PoolStorageNetworkDrive]::Remembered.Count | Should -Be 0
+        Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter { $Exclude -contains 'Y:' }
+        Should -Invoke Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage -Times 0 -Exactly
+    }
+    It 'maps nothing and reports the share when no spare drive is free' {
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { throw 'No spare drive letter is available.' }
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = '//srv/work/yuruna.pool'
+        $result = Initialize-PoolStorageTargetFolder -Config $config -Confirm:$false 6>$null
+        $result.ok | Should -BeFalse
+        $result.error | Should -BeLike "*//srv/work*yuruna.pool*No spare drive letter*"
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts | Should -Be 0
+    }
+    It 'reports a share root mapping it could not release, which no later logon restores' {
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+        [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = '//srv/work/yuruna.pool'
+        $result = Initialize-PoolStorageTargetFolder -Config $config -Confirm:$false 6>$null
+        $result.ok | Should -BeFalse
+        $result.error | Should -BeLike "*'X:'*2401*"
+        [Yuruna.PoolStorageNetworkDrive]::Remembered.Count | Should -Be 0
+        [Yuruna.PoolStorageNetworkDrive]::Visible.ContainsKey('Y:') | Should -BeFalse
+    }
+    It 'writes the probe file only when the caller does not skip it' -ForEach @(
+        @{ Skip = $false; Probes = 1 }
+        @{ Skip = $true; Probes = 0 }
+    ) {
+        $mounted = Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'X:') -SecurePassword $script:TypedPassword -Temporary -SkipWriteProbe:$Skip -Confirm:$false 6>$null
+        $mounted | Should -BeTrue -Because (Get-PoolStorageLastMountError)
+        Should -Invoke Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage -Times $Probes -Exactly
+    }
+
+    It 'reports a configured mount once on the console' {
+        $expected = Format-YurunaOperatorMessage -Key 'runner.operator_db4097cfaa3c91f0' -Arguments @{ networkPath = '//srv/work'; localPath = 'Y:' }
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -SecurePassword $script:TypedPassword -Confirm:$false `
+            -InformationVariable told 6>$null | Should -BeTrue
+        @($told | ForEach-Object { [string]$_.MessageData }) | Should -Be @($expected)
+    }
+    It 'says nothing on the console when the configured drive already holds the share' {
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['Y:'] = '\\srv\work'
+        [Yuruna.PoolStorageNetworkDrive]::Visible['Y:'] = '\\srv\work'
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'y:') -SecurePassword $script:TypedPassword -Confirm:$false `
+            -InformationVariable told 6>$null | Should -BeTrue
+        @($told) | Should -HaveCount 0
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts | Should -Be 0
+    }
+    It 'reports a temporary mount only on the verbose stream' {
+        $expected = Format-YurunaOperatorMessage -Key 'runner.operator_db4097cfaa3c91f0' -Arguments @{ networkPath = '//srv/work'; localPath = 'X:' }
+        $records = @(Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'X:') -SecurePassword $script:TypedPassword -Temporary -SkipWriteProbe `
+                -Confirm:$false -InformationVariable told -Verbose 4>&1 6>$null)
+        @($records | Where-Object { $_ -is [bool] }) | Should -Be @($true)
+        @($told) | Should -HaveCount 0
+        @($records | Where-Object { $_ -is [Management.Automation.VerboseRecord] -and $_.Message -ceq $expected }) | Should -HaveCount 1
+    }
+    It 'warns with the share, the drive and the reason when Windows refuses the mapping' {
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['X:'] = '\\fileserver\home'
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'X:') -SecurePassword $script:TypedPassword -Temporary -Confirm:$false `
+            -WarningVariable warned 3>$null | Should -BeFalse
+        $reason = Get-PoolStorageLastMountError
+        $reason | Should -BeLike '*remembered connection to another network resource*'
+        @($warned | ForEach-Object { "$_" }) | Should -Be @(
+            Format-YurunaOperatorMessage -Key 'runner.operator_e72d4f99a676e7f8' -Arguments @{ networkPath = '//srv/work'; localPath = 'X:'; message = $reason })
+        [Yuruna.PoolStorageNetworkDrive]::Remembered['X:'] | Should -BeExactly '\\fileserver\home'
+    }
+    It 'warns that no password is stored for the account and maps nothing' {
+        Mock Get-Password -ModuleName Test.PoolStorage { '' }
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -Confirm:$false -WarningVariable warned 3>$null | Should -BeFalse
+        @($warned | ForEach-Object { "$_" }) | Should -Be @(Format-YurunaOperatorMessage -Key 'runner.operator_26dda5a61641423a' -Arguments @{ networkUser = 'u' })
+        Get-PoolStorageLastMountError | Should -BeExactly "no password is stored in the vault for 'u'"
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts | Should -Be 0
+    }
+    It 'warns that the share is not writable by the account and leaves the mapping in place' {
+        Mock Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage { @{ Ok = $false; Error = 'Access is denied.' } }
+        Connect-YurunaPoolStorage -Config (Get-TestPoolConfig -LocalPath 'Y:') -SecurePassword $script:TypedPassword -Confirm:$false `
+            -WarningVariable warned 3>$null | Should -BeFalse
+        @($warned | ForEach-Object { "$_" }) | Should -Be @(Format-YurunaOperatorMessage -Key 'runner.operator_9b9e7a8e3088e064' -Arguments @{
+                networkPath = '//srv/work'; localPath = 'Y:'; networkUser = 'u'; error = 'Access is denied.' })
+        [Yuruna.PoolStorageNetworkDrive]::Visible['Y:'] | Should -BeExactly '\\srv\work'
+    }
+    It 'maps the configured share path <Path> without its trailing separator' -ForEach @(
+        @{ Path = '//srv/work/sub/'; Remote = '\\srv\work\sub' }
+        @{ Path = '\\srv\work\sub\'; Remote = '\\srv\work\sub' }
+        @{ Path = '//srv/work/sub//'; Remote = '\\srv\work\sub' }
+        @{ Path = '//srv/work/'; Remote = '\\srv\work' }
+    ) {
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = $Path
+        Connect-YurunaPoolStorage -Config $config -SecurePassword $script:TypedPassword -Confirm:$false 6>$null | Should -BeTrue
+        [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @("Y:=$Remote|True")
+        Test-PoolStorageMountEntry -Config $config | Should -BeTrue
+        # The next start finds the drive it mapped and maps nothing again.
+        Connect-YurunaPoolStorage -Config $config -Confirm:$false 6>$null | Should -BeTrue
+        [Yuruna.PoolStorageNetworkDrive]::MountAttempts | Should -Be 1
+    }
+    It 'maps the configured share path <Path> as written when it has no trailing separator' -ForEach @(
+        @{ Path = '//srv/work'; Remote = '\\srv\work' }
+        @{ Path = '//nas/My Share/lab folder/yuruna.pool'; Remote = '\\nas\My Share\lab folder\yuruna.pool' }
+    ) {
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = $Path
+        Connect-YurunaPoolStorage -Config $config -SecurePassword $script:TypedPassword -Confirm:$false 6>$null | Should -BeTrue
+        [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @("Y:=$Remote|True")
+    }
+    It 'announces the share root mapping only on the verbose stream' {
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = '//srv/work/yuruna.pool'
+        $result = Initialize-PoolStorageTargetFolder -Config $config -Confirm:$false -InformationVariable told 6>$null
+        $result.ok | Should -BeTrue -Because $result.error
+        @($told) | Should -HaveCount 0
+    }
+    It 'reserves the other tier''s drive for the share root mapping' {
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+        $config = Get-TestPoolConfig -LocalPath 'Y:'
+        $config.NetworkPath = '//srv/work/yuruna.pool'
+        $result = Initialize-PoolStorageTargetFolder -Config $config -ReservedLocalPath 'z:' -Confirm:$false 6>$null
+        $result.ok | Should -BeTrue -Because $result.error
+        Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Exclude -contains 'Y:' -and $Exclude -contains 'z:' }
+    }
+    It 'picks a spare drive that is not excluded and holds no live mapping, with <Mapped> mapped and <Excluded> excluded' -ForEach @(
+        @{ Mapped = 'Z:'; Excluded = 'y:' }
+        @{ Mapped = 'y:'; Excluded = 'z:' }
+    ) {
+        [Yuruna.PoolStorageNetworkDrive]::Visible[$Mapped] = '\\srv\work'
+        $taken = @([Environment]::GetLogicalDrives() | ForEach-Object { $_.TrimEnd([char[]]'\/') })
+        $picked = Get-PoolStorageLabMountPoint -Exclude $Excluded
+        $picked | Should -Match '^[D-X]:$'
+        $picked | Should -Not -BeIn $taken
+    }
+    It 'stops when every drive from D: to Z: is taken' {
+        $every = @(68..90 | ForEach-Object { "$([char]$_):".ToLowerInvariant() })
+        { Get-PoolStorageLabMountPoint -Exclude $every } | Should -Throw -ExpectedMessage 'No spare drive letter is available*'
+    }
+
+    Context 'a LabFolder tier prepared on a spare drive' {
+        BeforeEach {
+            # Linux sudo authorization, the directories created on the share
+            # and the pause before a second release attempt stay out of the
+            # fixture; every drive mapping goes through it.
+            Mock Initialize-PoolStorageLabMountAuthorization -ModuleName Test.PoolStorage { }
+            Mock Start-Sleep -ModuleName Test.PoolStorage { }
+            Mock Invoke-PoolStorageBoundedScript -ModuleName Test.PoolStorage { @{ TimedOut = $false; Result = $true; Error = $null } } -ParameterFilter {
+                "$ScriptBlock" -match 'CreateDirectory'
+            }
+            $script:LabTier = Get-TestPoolConfig -LocalPath 'y:'
+            $script:LabTier.NetworkPath = '//srv/work/lab/yuruna.pool'
+        }
+        It 'reserves the other tier''s drive for every temporary mount' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ReservedLocalPath 'z:' `
+                -ProvisionLabFolder -Confirm:$false 6>$null
+            $result.ok | Should -BeTrue -Because $result.error
+            Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+                $Exclude -contains 'y:' -and $Exclude -contains 'z:' }
+            [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @('X:=\\srv\work|False', 'X:=\\srv\work\lab\yuruna.pool|False')
+            [Yuruna.PoolStorageNetworkDrive]::Visible.Count | Should -Be 0
+            [Yuruna.PoolStorageNetworkDrive]::Remembered.Count | Should -Be 0
+        }
+        It 'excludes only its own drive when the caller reserves none' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder -Confirm:$false 6>$null
+            $result.ok | Should -BeTrue -Because $result.error
+            Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+                @($Exclude).Count -eq 1 -and $Exclude[0] -eq 'y:' }
+        }
+        It 'maps no temporary mount on the <Kind> drive or the other tier''s drive' -ForEach @(
+            @{ Kind = 'pool'; Configured = 'y:'; Reserved = 'z:' }
+            @{ Kind = 'stash'; Configured = 'z:'; Reserved = 'y:' }
+        ) {
+            $tier = Get-TestPoolConfig -LocalPath $Configured
+            $tier.NetworkPath = "//srv/work/lab/yuruna.$Kind"
+            $result = Initialize-PoolStorageTargetFolder -Config $tier -SecurePassword $script:TypedPassword -ReservedLocalPath $Reserved `
+                -ProvisionLabFolder -Confirm:$false 6>$null
+            $result.ok | Should -BeTrue -Because $result.error
+            [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -HaveCount 2
+            $drives = @([Yuruna.PoolStorageNetworkDrive]::Mappings | ForEach-Object { $_.Substring(0, 2) } | Select-Object -Unique)
+            $drives | Should -HaveCount 1
+            $drives[0] | Should -Not -BeIn @('Y:', 'Z:')
+            [Yuruna.PoolStorageNetworkDrive]::Visible.Count | Should -Be 0
+        }
+        It 'announces neither temporary mount on the console' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            $records = @(Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder `
+                    -Confirm:$false -InformationVariable told -Verbose 4>&1 6>$null)
+            $result = @($records | Where-Object { $_ -is [hashtable] })
+            $result | Should -HaveCount 1
+            $result[0].ok | Should -BeTrue -Because $result[0].error
+            @($told) | Should -HaveCount 0
+            $said = @($records | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object { $_.Message })
+            foreach ($share in '//srv/work', '//srv/work/lab/yuruna.pool') {
+                $said | Should -Contain (Format-YurunaOperatorMessage -Key 'runner.operator_db4097cfaa3c91f0' -Arguments @{ networkPath = $share; localPath = 'X:' })
+            }
+        }
+        It 'reports a temporary mapping it could not release once, as a release failure, and carries it for a later release' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder -Confirm:$false 6>$null
+            $result.ok | Should -BeFalse
+            $result.created | Should -BeTrue
+            $result.stage | Should -BeExactly 'unmount'
+            [regex]::Matches($result.error, [regex]::Escape("Could not release network drive 'X:'")).Count | Should -Be 1
+            [Yuruna.PoolStorageNetworkDrive]::Cancellations | Should -Be @('X:|1|False', 'X:|1|False')
+            [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @('X:=\\srv\work|False')
+            @($result.unreleased | ForEach-Object { "$($_.LocalPath)=$($_.NetworkPath)" }) | Should -Be @('X:=//srv/work')
+            # Once nothing holds it, the exported release takes the carried mount as it is.
+            [Yuruna.PoolStorageNetworkDrive]::CancelError = 0
+            foreach ($held in $result.unreleased) { Dismount-PoolStorageLabMount -Config $held }
+            [Yuruna.PoolStorageNetworkDrive]::Visible.Count | Should -Be 0
+        }
+        It 'verifies the tier when a second attempt releases the temporary mapping' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            [Yuruna.PoolStorageNetworkDrive]::CancelResults.Enqueue(2401)
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder -Confirm:$false 6>$null
+            $result.ok | Should -BeTrue -Because $result.error
+            $result.error | Should -BeExactly ''
+            $result.stage | Should -BeExactly ''
+            $result.unreleased.Count | Should -Be 0
+            [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @('X:=\\srv\work|False', 'X:=\\srv\work\lab\yuruna.pool|False')
+            [Yuruna.PoolStorageNetworkDrive]::Visible.Count | Should -Be 0
+            Should -Invoke Start-Sleep -ModuleName Test.PoolStorage -Times 1 -Exactly
+        }
+        It 'reports a verified tier whose mapping could not be released as a release failure' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            [Yuruna.PoolStorageNetworkDrive]::CancelResults.Enqueue(0)
+            [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder -Confirm:$false 6>$null
+            $result.ok | Should -BeFalse
+            $result.stage | Should -BeExactly 'unmount'
+            [regex]::Matches($result.error, [regex]::Escape("Could not release network drive 'X:'")).Count | Should -Be 1
+            [Yuruna.PoolStorageNetworkDrive]::Visible['X:'] | Should -BeExactly '\\srv\work\lab\yuruna.pool'
+            @($result.unreleased | ForEach-Object { "$($_.LocalPath)=$($_.NetworkPath)" }) | Should -Be @('X:=//srv/work/lab/yuruna.pool')
+        }
+        It 'keeps a refused share as the failure when its mapping also stays, and carries that mapping' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { 'X:' }
+            Mock Test-PoolStorageWriteProbe -ModuleName Test.PoolStorage { @{ Ok = $false; Error = 'Access is denied.' } }
+            [Yuruna.PoolStorageNetworkDrive]::CancelResults.Enqueue(0)
+            [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -SecurePassword $script:TypedPassword -ProvisionLabFolder -Confirm:$false 3>$null 6>$null
+            $result.ok | Should -BeFalse
+            $result.stage | Should -BeExactly ''
+            $result.error | Should -BeLike "Could not verify the selected share '//srv/work/lab/yuruna.pool'.*Access is denied.*Could not release network drive 'X:'*"
+            [regex]::Matches($result.error, [regex]::Escape("Could not release network drive 'X:'")).Count | Should -Be 1
+            @($result.unreleased | ForEach-Object { "$($_.LocalPath)=$($_.NetworkPath)" }) | Should -Be @('X:=//srv/work/lab/yuruna.pool')
+        }
+        It 'still releases the previous share''s mapping when the share root stays mapped' {
+            # The previous share is read on a second spare drive. A share root
+            # that stays mapped must not keep that drive mapped too.
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { if ($Exclude -contains 'X:') { 'W:' } else { 'X:' } }
+            Mock Confirm-YurunaLabStorageCopy -ModuleName Test.PoolStorage { $false }
+            $previous = Get-TestPoolConfig -LocalPath 'q:'
+            $previous.NetworkPath = '//old/share/yuruna.pool'
+            [Yuruna.PoolStorageNetworkDrive]::CancelResults.Enqueue(2401)
+            [Yuruna.PoolStorageNetworkDrive]::CancelResults.Enqueue(2401)
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -PreviousConfig $previous -SecurePassword $script:TypedPassword `
+                -ProvisionLabFolder -Confirm:$false 3>$null 6>$null
+            $result.ok | Should -BeFalse
+            $result.created | Should -BeTrue
+            $result.stage | Should -BeExactly 'unmount'
+            [regex]::Matches($result.error, [regex]::Escape("Could not release network drive 'X:'")).Count | Should -Be 1
+            [Yuruna.PoolStorageNetworkDrive]::Mappings | Should -Be @('X:=\\srv\work|False', 'W:=\\old\share\yuruna.pool|False')
+            [Yuruna.PoolStorageNetworkDrive]::Cancellations | Should -Be @('X:|1|False', 'X:|1|False', 'W:|1|False')
+            [Yuruna.PoolStorageNetworkDrive]::Visible.Keys | Should -Be @('X:')
+            @($result.unreleased | ForEach-Object { "$($_.LocalPath)=$($_.NetworkPath)" }) | Should -Be @('X:=//srv/work')
+        }
+        It 'carries every temporary mapping it could not release' {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { if ($Exclude -contains 'X:') { 'W:' } else { 'X:' } }
+            Mock Confirm-YurunaLabStorageCopy -ModuleName Test.PoolStorage { $false }
+            $previous = Get-TestPoolConfig -LocalPath 'q:'
+            $previous.NetworkPath = '//old/share/yuruna.pool'
+            [Yuruna.PoolStorageNetworkDrive]::CancelError = 2401
+            $result = Initialize-PoolStorageTargetFolder -Config $script:LabTier -PreviousConfig $previous -SecurePassword $script:TypedPassword `
+                -ProvisionLabFolder -Confirm:$false 3>$null 6>$null
+            $result.ok | Should -BeFalse
+            $result.stage | Should -BeExactly 'unmount'
+            @($result.unreleased | ForEach-Object { "$($_.LocalPath)=$($_.NetworkPath)" }) | Should -Be @('X:=//srv/work', 'W:=//old/share/yuruna.pool')
+            @([Yuruna.PoolStorageNetworkDrive]::Visible.Keys | Sort-Object) | Should -Be @('W:', 'X:')
+        }
+    }
+}
+
+Describe 'the mount messages name no storage tier' {
+    BeforeAll {
+        Import-Module (Join-Path $here 'Test.Catalog.psm1') -DisableNameChecking
+    }
+    # One function mounts the pool and the stash, so its messages fit both.
+    It 'renders <Key> in <Locale> with every argument and without the pool tag' -ForEach @(
+        foreach ($locale in 'en-US', 'pt-BR', 'zh-CN', 'he-IL') {
+            @{ Locale = $locale; Key = 'runner.operator_db4097cfaa3c91f0'; Arguments = @{ networkPath = '//ystash-nas/work/lab/yuruna.stash'; localPath = 'z:' } }
+            @{ Locale = $locale; Key = 'runner.operator_e72d4f99a676e7f8'; Arguments = @{ networkPath = '//ystash-nas/work/lab/yuruna.stash'; localPath = 'z:'; message = 'Access is denied.' } }
+            @{ Locale = $locale; Key = 'runner.operator_26dda5a61641423a'; Arguments = @{ networkUser = 'yuruna-stash' } }
+            @{ Locale = $locale; Key = 'runner.operator_9b9e7a8e3088e064'; Arguments = @{
+                    networkPath = '//ystash-nas/work/lab/yuruna.stash'; localPath = 'z:'; networkUser = 'yuruna-stash'; error = 'Access is denied.' } }
+        }
+    ) {
+        $text = Format-CatalogMessage -Key $Key -Arguments $Arguments -Locale $Locale
+        $text | Should -Not -Match 'poolStorage'
+        foreach ($value in $Arguments.Values) { $text.Contains([string]$value) | Should -BeTrue -Because "the $Locale text names '$value'" }
+    }
+}
+
+Describe 'Initialize-PoolStorageTargetFolder on Linux and macOS' {
+    BeforeEach {
+        # The passwordless mount rule names the configured mount point, so the
+        # share root is mounted there, briefly, and released.
+        $script:ActualIsWindows = $IsWindows
+        Set-Variable -Name IsWindows -Value $false -Scope Global -Force
+        $script:UnixTargetPoint = Join-Path $TestDrive 'ypool-nas'
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { throw 'a spare point was requested' }
+        Mock Connect-YurunaPoolStorage -ModuleName Test.PoolStorage { $true }
+        Mock Dismount-PoolStoragePoint -ModuleName Test.PoolStorage { $true }
+        Mock Invoke-PoolStorageBoundedScript -ModuleName Test.PoolStorage {
+            @{ TimedOut = $false; Result = [pscustomobject]@{ Existed = $false; Present = $true }; Error = $null }
+        }
+    }
+    AfterEach { Set-Variable -Name IsWindows -Value $script:ActualIsWindows -Scope Global -Force }
+    It 'mounts the share root at the configured point without a probe file and releases it' {
+        $config = [pscustomobject]@{ NetworkPath = '//srv/work/yuruna.pool'; NetworkUser = 'u'; LocalPath = $script:UnixTargetPoint }
+        $result = Initialize-PoolStorageTargetFolder -Config $config -Confirm:$false
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.created | Should -BeTrue
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq '//srv/work' -and $Config.LocalPath -eq $script:UnixTargetPoint -and $SkipWriteProbe -and -not $Temporary
+        }
+        Should -Invoke Dismount-PoolStoragePoint -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter { $MountPoint -eq $script:UnixTargetPoint }
+        Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 0 -Exactly
+    }
+}
+
 Describe 'Find-PoolStorageConflictingMount (same share, other point -> macOS "File exists")' {
     It 'flags a stale mount of the same share under a RETIRED host alias' {
         # The real ypsp->ypool-nas case: same share/sub, different (now-dead) host
@@ -352,6 +1011,129 @@ Describe 'Get-YurunaStashStorageConfig (isolated stash storage)' {
     }
 }
 
+Describe 'Test-PoolStorageLabFolderLocation (explicit configuration store inside the LabFolder)' {
+    BeforeAll {
+        $script:LinuxLab = [ordered]@{ networkStorage = [ordered]@{
+            labFolder = 'lab7'
+            poolStorageNetworkPath = '//ypool-nas/work/lab7/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas'
+            stashStorageNetworkPath = '//ystash-nas/work/lab7/yuruna.stash'; stashStorageNetworkUser = 'u'; stashStorageLocalPath = '/mnt/ystash-nas'
+        } }
+        $script:WindowsLab = [ordered]@{ networkStorage = [ordered]@{
+            labFolder = 'lab7'
+            poolStorageNetworkPath = '\\ypool-nas\work\lab7\yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = 'y:'
+            stashStorageNetworkPath = '\\ystash-nas\work\lab7\yuruna.stash'; stashStorageNetworkUser = 'u'; stashStorageLocalPath = 'z:'
+        } }
+        $script:LocalLab = [ordered]@{ networkStorage = [ordered]@{
+            labFolder = 'lab7'; labStorageRoot = '/srv/yuruna'
+            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/192.0.2.5'
+        } }
+        $script:LocalWindowsLab = [ordered]@{ networkStorage = [ordered]@{
+            labFolder = 'lab7'; labStorageRoot = 'D:\Yuruna\'
+            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = 'y:'
+        } }
+        $script:LocalLabNoRoot = [ordered]@{ networkStorage = [ordered]@{
+            labFolder = 'lab7'
+            poolStorageNetworkPath = '//192.0.2.5/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/192.0.2.5'
+        } }
+        $script:NoLabFolder = [ordered]@{ networkStorage = [ordered]@{
+            poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/mnt/ypool-nas'
+        } }
+    }
+
+    It 'accepts the caching proxy route <Location> under any host, with or without a config' -ForEach @(
+        @{ Location = 'http://192.0.2.10/pool-configuration.git' }
+        @{ Location = 'https://cache.example:8443/pool-configuration.git' }
+        @{ Location = 'http://192.0.2.10/pool-intent.git' }
+        @{ Location = 'http://[fd00::5]/pool-configuration.git' }
+    ) {
+        Test-PoolStorageLabFolderLocation -Location $Location -Config $script:LinuxLab | Should -BeTrue
+        Test-PoolStorageLabFolderLocation -Location $Location -Config $null | Should -BeTrue
+    }
+
+    It 'accepts <Location> as inside the LabFolder storage' -ForEach @(
+        @{ Location = '\\YPOOL-NAS\Work\Lab7\yuruna.pool\pool-configuration.git' }
+        @{ Location = 'file://ypool-nas/work/lab7/yuruna.pool/pool-configuration.git' }
+        @{ Location = 'file:////ypool-nas/work/lab7/yuruna.pool/pool-configuration.git' }
+        @{ Location = '//ypool-nas/work/lab7/custom/pool-configuration.git' }
+        @{ Location = '/mnt/ypool-nas/pool-configuration.git' }
+        @{ Location = '/mnt/ypool-nas/pool-configuration.git/' }
+        @{ Location = 'file:///mnt/ypool-nas/pool-configuration.git' }
+        @{ Location = 'file://localhost/mnt/ypool-nas/a.git' }
+        @{ Location = '/mnt/ystash-nas/x.git' }
+        @{ Location = '//ystash-nas/work/lab7/yuruna.stash/x.git' }
+        @{ Location = '/mnt/yuruna-pool/pool-configuration.git' }
+    ) {
+        Test-PoolStorageLabFolderLocation -Location $Location -Config $script:LinuxLab -PosixComparison Ordinal | Should -BeTrue
+    }
+
+    It 'reports <Location> as outside the LabFolder storage' -ForEach @(
+        @{ Location = '//ypool-nas/work/pool-configuration.git' }
+        @{ Location = '//ypool-nas/work/lab6/yuruna.pool/x.git' }
+        @{ Location = '//ypool-nas/work/yuruna.pool/x.git' }
+        @{ Location = '//ypool-nas/work/lab70/x.git' }
+        @{ Location = 'file:///old-pool-config' }
+        @{ Location = '/var/lib/yuruna/pool-configuration.git' }
+        @{ Location = '/mnt/ypool-nas-old/x.git' }
+        @{ Location = '/mnt/ypool-nas/../elsewhere/x.git' }
+        @{ Location = 'file:///mnt/ypool-nas/%2E%2E/x' }
+        @{ Location = 'pool-configuration.git' }
+        @{ Location = 'https://github.com/org/pool-configuration.git' }
+        @{ Location = 'http://192.0.2.10/git/pool-configuration.git' }
+        @{ Location = 'ssh://git@example/pool-configuration.git' }
+        @{ Location = 'git@example:pool-configuration.git' }
+        @{ Location = 'smb://ypool-nas/work/lab7/yuruna.pool/x.git' }
+        @{ Location = '/mnt/yuruna-pool-old/x.git' }
+    ) {
+        Test-PoolStorageLabFolderLocation -Location $Location -Config $script:LinuxLab -PosixComparison Ordinal | Should -BeFalse
+    }
+
+    It 'reports a local path as outside when there is no config to compare with' {
+        Test-PoolStorageLabFolderLocation -Location '/mnt/ypool-nas/a.git' -Config $null | Should -BeFalse
+    }
+
+    It 'compares Windows drive and UNC paths without case' {
+        foreach ($inside in 'Y:\pool-configuration.git', 'y:/pool-configuration.git', 'file:///Y:/pool-configuration.git', 'z:\a.git', '\\ypool-nas\work\lab7\yuruna.pool\a.git') {
+            Test-PoolStorageLabFolderLocation -Location $inside -Config $script:WindowsLab | Should -BeTrue -Because "$inside is inside"
+        }
+        foreach ($outside in 'x:\pool-configuration.git', 'y:pool-configuration.git', '/mnt/ypool-nas/a.git') {
+            Test-PoolStorageLabFolderLocation -Location $outside -Config $script:WindowsLab | Should -BeFalse -Because "$outside is outside"
+        }
+    }
+
+    It 'accepts the local lab storage backing directory of this LabFolder only' {
+        Test-PoolStorageLabFolderLocation -Location '/srv/yuruna/lab7/yuruna.pool/pool-configuration.git' -Config $script:LocalLab -PosixComparison Ordinal | Should -BeTrue
+        Test-PoolStorageLabFolderLocation -Location '/srv/yuruna/lab6/yuruna.pool/pool-configuration.git' -Config $script:LocalLab -PosixComparison Ordinal | Should -BeFalse
+        Test-PoolStorageLabFolderLocation -Location '/srv/yuruna/pool-configuration.git' -Config $script:LocalLab -PosixComparison Ordinal | Should -BeFalse
+        Test-PoolStorageLabFolderLocation -Location 'd:\yuruna\LAB7\yuruna.pool\pool-configuration.git' -Config $script:LocalWindowsLab | Should -BeTrue
+        Test-PoolStorageLabFolderLocation -Location 'file:///D:/Yuruna/lab7/yuruna.pool/pool-configuration.git' -Config $script:LocalWindowsLab | Should -BeTrue
+        Test-PoolStorageLabFolderLocation -Location '/srv/yuruna/lab7/yuruna.pool/pool-configuration.git' -Config $script:LocalLabNoRoot -PosixComparison Ordinal | Should -BeFalse
+    }
+
+    It 'compares host POSIX paths by the requested case rule and the guest mount always by case' {
+        Test-PoolStorageLabFolderLocation -Location '/MNT/YPOOL-NAS/pool-configuration.git' -Config $script:LinuxLab -PosixComparison Ordinal | Should -BeFalse
+        Test-PoolStorageLabFolderLocation -Location '/MNT/YPOOL-NAS/pool-configuration.git' -Config $script:LinuxLab -PosixComparison OrdinalIgnoreCase | Should -BeTrue
+        Test-PoolStorageLabFolderLocation -Location '/MNT/YURUNA-POOL/x.git' -Config $script:LinuxLab -PosixComparison OrdinalIgnoreCase | Should -BeFalse
+    }
+
+    It 'folds the macOS /private prefix and expands a leading ~' {
+        $privateLab = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '/var/root/Shares/ypool-nas' } }
+        Test-PoolStorageLabFolderLocation -Location '/private/var/root/Shares/ypool-nas/a.git' -Config $privateLab -PosixComparison Ordinal | Should -BeTrue
+        $homeLab = [ordered]@{ networkStorage = [ordered]@{ poolStorageNetworkPath = '//ypool-nas/work/yuruna.pool'; poolStorageNetworkUser = 'u'; poolStorageLocalPath = '~/Shares/ypool-nas' } }
+        Test-PoolStorageLabFolderLocation -Location '~/Shares/ypool-nas/pool-configuration.git' -Config $homeLab -PosixComparison Ordinal | Should -BeTrue
+    }
+
+    It 'compares against the configured share when there is no LabFolder' {
+        Test-PoolStorageLabFolderLocation -Location '//ypool-nas/work/yuruna.pool/pool-configuration.git' -Config $script:NoLabFolder | Should -BeTrue
+        Test-PoolStorageLabFolderLocation -Location '//ypool-nas/work/other/x.git' -Config $script:NoLabFolder | Should -BeFalse
+    }
+
+    It 'never reads test.config.yml itself' {
+        Mock Resolve-YurunaConfigDoc -ModuleName Test.PoolStorage { throw 'the helper read the configuration' }
+        Test-PoolStorageLabFolderLocation -Location '/mnt/ypool-nas/a.git' -Config $null | Should -BeFalse
+        Should -Invoke Resolve-YurunaConfigDoc -ModuleName Test.PoolStorage -Times 0 -Exactly
+    }
+}
+
 Describe 'Get-PoolStorageServerName (server extraction)' {
     It 'extracts the host from a Windows UNC path' {
         Assert-Equal -Expected 'srv' -Actual (Get-PoolStorageServerName -NetworkPath '\\srv\work') -Because 'win UNC'
@@ -454,6 +1236,41 @@ Describe 'Get-PoolStorageSudoSpec (shared rule/file spec)' {
         $command.CredentialFile | Should -BeExactly (Get-PoolStorageMountCommand -Config $script:SudoTier[0] -Uid 1 -Gid 1 -RuntimeDirectory '/home/ytest/yuruna/test/status/runtime').CredentialFile -Because 'the file depends on the mount point alone'
     }
 
+    It 'grants the default mount command line from a shell whose effective group is not the primary group' {
+        # sg libvirt: the effective group (135) differs from the account's primary group (1001).
+        $script:PrimaryGroup = '1001'
+        Mock id -ModuleName Test.PoolStorage {
+            switch ($args -join ' ') {
+                '-un' { 'ytest' }
+                '-u' { '1000' }
+                '-u ytest' { '1000' }
+                '-g' { '135' }
+                '-g ytest' { $script:PrimaryGroup }
+                default { throw "Unexpected fixture id arguments: $($args -join ' ')" }
+            }
+        }
+        $defaults = @{} + $script:SudoArgs
+        $defaults.Remove('Uid'); $defaults.Remove('Gid')
+        $spec = Get-PoolStorageSudoSpec @defaults -Tier $script:SudoTier
+        $command = Get-PoolStorageMountCommand -Config $script:SudoTier[0] -RuntimeDirectory $script:SudoArgs.RuntimeDirectory
+        $command.Argument[-1] | Should -Match '(^|,)gid=1001(,|$)'
+        $line = '/usr/bin/mount ' + (($command.Argument | ForEach-Object { $_ -replace '([\\,:=])', '\$1' }) -join ' ')
+        $spec.Rule.Contains($line) | Should -BeTrue -Because 'sudo -n matches the rule word for word'
+    }
+
+    It 'uses the effective group when the account name does not resolve' {
+        Mock id -ModuleName Test.PoolStorage {
+            switch ($args -join ' ') {
+                '-un' { '' }
+                '-u' { '1000' }
+                '-g' { '1001' }
+                default { '' }
+            }
+        }
+        $command = Get-PoolStorageMountCommand -Config $script:SudoTier[0] -RuntimeDirectory $script:SudoArgs.RuntimeDirectory
+        $command.Argument[-1] | Should -Match '(^|,)gid=1001(,|$)'
+    }
+
     It 'proves the rule with a marker that changes with the configuration' {
         $a = Get-PoolStorageSudoSpec @script:SudoArgs -Tier $script:SudoTier
         $b = Get-PoolStorageSudoSpec @script:SudoArgs -Tier $script:SudoTier
@@ -463,6 +1280,14 @@ Describe 'Get-PoolStorageSudoSpec (shared rule/file spec)' {
         ($a.Marker -join ' ') | Should -Not -Be ($c.Marker -join ' ')
         $a.Rule | Should -Match ([regex]::Escape(($a.Marker -join ' ')) + '$')
         @($a.Probe | ForEach-Object { $_ -join ' ' }) | Should -Be @('/usr/bin/mkdir --version', '/usr/bin/mount --version', '/usr/bin/umount --version', ($a.Marker -join ' '))
+    }
+
+    It 'grants both configured tiers when the tiers are read from the configuration' {
+        Mock Get-YurunaPoolStorageConfig -ModuleName Test.PoolStorage { $script:SudoTier[0] }
+        Mock Get-YurunaStashStorageConfig -ModuleName Test.PoolStorage { $script:SudoTier[1] }
+        $read = Get-PoolStorageSudoSpec @script:SudoArgs
+        $read.Rule | Should -BeExactly (Get-PoolStorageSudoSpec @script:SudoArgs -Tier $script:SudoTier).Rule
+        $read.Rule | Should -Match ([regex]::Escape('/usr/bin/umount /mnt/yuruna.stash'))
     }
 
     It 'refuses a path sudoers cannot match exactly' {
@@ -639,6 +1464,17 @@ Describe 'noninteractive pool sudo repair uses existing authorization' -Skip:(-n
         $r.Action | Should -Be 'present'
         Should -Invoke Invoke-PoolStorageProcessResult -ModuleName Test.PoolStorage -Times 0 -Exactly -ParameterFilter { $ArgumentList -notcontains '-k' }
     }
+    It 'writes the rule for the tiers a caller supplies instead of reading the configuration' {
+        $supplied = @(
+            [pscustomobject]@{ NetworkPath = '//nas/lab/yuruna.pool'; LocalPath = '/mnt/supplied-pool' }
+            [pscustomobject]@{ NetworkPath = '//nas/lab/yuruna.stash'; LocalPath = '/mnt/supplied-stash' })
+        $r = Set-PoolStorageSudoers -User fixture -NonInteractive -Confirm:$false -Tier $supplied
+        $r.Action | Should -Be 'installed'
+        Should -Invoke Get-PoolStorageMountTier -ModuleName Test.PoolStorage -Times 0 -Exactly
+        foreach ($point in '/mnt/supplied-pool', '/mnt/supplied-stash') {
+            Should -Invoke Get-PoolStorageMountCommand -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter { $Config.LocalPath -ceq $point }
+        }
+    }
     It 'keeps interactive authentication on the terminal and verifies the installed rule' {
         Mock sudo -ModuleName Test.PoolStorage {
             if ($args[0] -eq 'tee') { $script:PoolSudoInstalled = $true }
@@ -670,6 +1506,300 @@ Describe 'Initialize-PoolStorageTargetFolder (subfolder ensure)' {
         Assert-True (-not $r.ok) 'whatif -> not ok'
         Assert-Equal -Expected 'skipped (WhatIf)' -Actual $r.error -Because 'whatif -> skipped before mount'
         Assert-True (-not (Test-Path -LiteralPath $fake)) 'whatif created nothing on disk'
+    }
+
+    It 'does not mount, verify or copy a lab folder during preview' {
+        $cfg = [pscustomobject]@{ NetworkPath = '//srv/work/syzygy/ubuntu/yuruna.pool'; NetworkUser = 'u'; LocalPath = $TestDrive }
+        Mock Connect-YurunaPoolStorage -ModuleName Test.PoolStorage { throw 'preview reached a mount' }
+        $r = Initialize-PoolStorageTargetFolder -Config $cfg -ProvisionLabFolder -WhatIf
+        $r.ok | Should -BeFalse
+        $r.error | Should -Be 'skipped (WhatIf)'
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 0 -Exactly
+    }
+}
+
+Describe 'LabFolder share provisioning and migration' {
+    BeforeEach {
+        $fixture = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        $script:LabNasFixture = Join-Path $fixture 'nas'
+        $script:LabSetupMount = Join-Path $fixture 'temporary-mount'
+        $script:LabNewShare = '//srv/work/syzygy/ubuntu/yuruna.pool'
+        $script:LabSetupPassword = [securestring]::new()
+        $script:LabSetupPassword.AppendChar([char]'x')
+        $script:LabFinalLogin = $true
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:LabNasFixture 'yuruna.pool'))
+        [IO.File]::WriteAllText((Join-Path $script:LabNasFixture 'yuruna.pool/history.txt'), 'lab data')
+        Mock Initialize-PoolStorageLabMountAuthorization -ModuleName Test.PoolStorage {}
+        Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { $script:LabSetupMount }
+        Mock Test-PoolStorageMountEntry -ModuleName Test.PoolStorage { $false }
+        Mock Test-YurunaCanPrompt -ModuleName Test.PoolStorage { $true }
+        Mock Read-Host -ModuleName Test.PoolStorage { '' }
+        Mock Connect-YurunaPoolStorage -ModuleName Test.PoolStorage {
+            if ($Config.NetworkPath -eq '//srv/work') {
+                [IO.Directory]::Move($script:LabNasFixture, $Config.LocalPath)
+                return $true
+            }
+            if ($Config.NetworkPath -ne $script:LabNewShare) { return $false }
+            $target = Join-Path $script:LabNasFixture 'syzygy/ubuntu/yuruna.pool'
+            return $script:LabFinalLogin -and [IO.Directory]::Exists($target)
+        }
+        Mock Dismount-PoolStorageLabMount -ModuleName Test.PoolStorage {
+            if ($Config.NetworkPath -eq '//srv/work' -and [IO.Directory]::Exists($Config.LocalPath)) {
+                [IO.Directory]::Move($Config.LocalPath, $script:LabNasFixture)
+            }
+        }
+        Mock Get-PoolStorageLastMountError -ModuleName Test.PoolStorage { 'fixture rejected login' }
+    }
+    AfterEach { $script:LabSetupPassword.Dispose() }
+
+    It 'copies the old same-share leaf and verifies the final UNC using the typed credential' {
+        Mock Read-Host -ModuleName Test.PoolStorage { 'yes' }
+        $previous = [pscustomobject]@{ NetworkPath = '//srv/work/yuruna.pool'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.created | Should -BeTrue
+        $result.copied | Should -BeTrue
+        Should -Invoke Read-Host -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Prompt -like '*//srv/work/yuruna.pool*' -and $Prompt -like "*$script:LabNewShare*"
+        }
+        [IO.File]::ReadAllText((Join-Path $script:LabNasFixture 'yuruna.pool/history.txt')) | Should -BeExactly 'lab data'
+        [IO.File]::ReadAllText((Join-Path $script:LabNasFixture 'syzygy/ubuntu/yuruna.pool/history.txt')) | Should -BeExactly 'lab data'
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 2 -Exactly -ParameterFilter {
+            $Temporary -and $Config.LocalPath -eq $script:LabSetupMount -and $SecurePassword -eq $script:LabSetupPassword
+        }
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq $script:LabNewShare
+        }
+        # Only the selected LabFolder share is probed with a write; the NAS
+        # root mounted to create it receives no file.
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq '//srv/work' -and $SkipWriteProbe
+        }
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq $script:LabNewShare -and -not $SkipWriteProbe
+        }
+    }
+
+    It 'creates and verifies a new tier without asking to copy when the previous directory is missing' {
+        $previous = [pscustomobject]@{ NetworkPath = '//srv/work/missing/yuruna.pool'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.created | Should -BeTrue
+        $result.copied | Should -BeFalse
+        Should -Invoke Read-Host -ModuleName Test.PoolStorage -Times 0 -Exactly
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq $script:LabNewShare
+        }
+    }
+
+    It 'creates an empty tier and preserves the previous data when the operator presses Enter' {
+        $previous = [pscustomobject]@{ NetworkPath = '//srv/work/yuruna.pool'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.created | Should -BeTrue
+        $result.copied | Should -BeFalse
+        @(Get-ChildItem -LiteralPath (Join-Path $script:LabNasFixture 'syzygy/ubuntu/yuruna.pool') -Force) | Should -BeNullOrEmpty
+        [IO.File]::ReadAllText((Join-Path $script:LabNasFixture 'yuruna.pool/history.txt')) | Should -BeExactly 'lab data'
+        Should -Invoke Read-Host -ModuleName Test.PoolStorage -Times 1 -Exactly
+    }
+
+    It 'warns and verifies the new tier when the previous share cannot be checked because <Reason>' -ForEach @(
+        @{ Reason = 'its mount fails'; NoFreeMountPoint = $false; Detail = 'fixture rejected login' }
+        @{ Reason = 'no additional mount point is free'; NoFreeMountPoint = $true; Detail = 'no additional mount point' }
+    ) {
+        if ($NoFreeMountPoint) {
+            Mock Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage { throw 'no additional mount point' } -ParameterFilter {
+                $Exclude -contains $script:LabSetupMount
+            }
+        }
+        $previous = [pscustomobject]@{ NetworkPath = '//retired/share/yuruna.pool'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false -WarningVariable warned 3>$null
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.created | Should -BeTrue
+        $result.copied | Should -BeFalse
+        ($warned -join ' ') | Should -BeLike "*//retired/share/yuruna.pool*$Detail*"
+        Should -Invoke Read-Host -ModuleName Test.PoolStorage -Times 0 -Exactly
+        # The previous share is only read from, so no probe file is written there.
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times ([int](-not $NoFreeMountPoint)) -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq '//retired/share/yuruna.pool' -and $SkipWriteProbe
+        }
+    }
+
+    It 'keeps the original data recoverable when the final UNC cannot be mounted' {
+        $script:LabFinalLogin = $false
+        $previous = [pscustomobject]@{ NetworkPath = '//srv/work/yuruna.pool'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeFalse
+        $result.error | Should -BeLike '*Could not verify the selected share*fixture rejected login*'
+        [IO.File]::ReadAllText((Join-Path $script:LabNasFixture 'yuruna.pool/history.txt')) | Should -BeExactly 'lab data'
+        [IO.Directory]::Exists($script:LabSetupMount) | Should -BeFalse
+    }
+
+    It 'refuses to copy into a destination inside the previous bare share' {
+        Mock Read-Host -ModuleName Test.PoolStorage { 'y' }
+        $previous = [pscustomobject]@{ NetworkPath = '//srv/work'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeFalse
+        $result.error | Should -BeLike '*must not contain each other*'
+        [IO.Directory]::Exists((Join-Path $script:LabNasFixture 'syzygy/ubuntu/yuruna.pool')) | Should -BeFalse
+        Should -Invoke Read-Host -ModuleName Test.PoolStorage -Times 1 -Exactly
+    }
+
+    It 'allows fresh setup inside a previously selected bare share' {
+        $previous = [pscustomobject]@{ NetworkPath = '//srv/work'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        Mock Test-PoolStorageMountEntry -ModuleName Test.PoolStorage { $true } -ParameterFilter { $Config.LocalPath -eq 'y:' }
+        Mock Dismount-PoolStorageShare -ModuleName Test.PoolStorage { @{ Ok = $true } }
+        Mock Connect-YurunaPoolStorage -ModuleName Test.PoolStorage { $true } -ParameterFilter {
+            $Config.NetworkPath -eq '//srv/work' -and -not $Temporary
+        }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.created | Should -BeTrue
+        $result.copied | Should -BeFalse
+        Should -Invoke Read-Host -ModuleName Test.PoolStorage -Times 1 -Exactly
+        Should -Invoke Dismount-PoolStorageShare -ModuleName Test.PoolStorage -Times ([int]$IsMacOS) -Exactly
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times ([int]$IsMacOS) -Exactly -ParameterFilter {
+            $Config.NetworkPath -eq '//srv/work' -and -not $Temporary
+        }
+    }
+
+    It 'verifies the tier when the share root is released at the second attempt' {
+        Mock Start-Sleep -ModuleName Test.PoolStorage { }
+        $script:LabReleaseRefusals = 1
+        Mock Dismount-PoolStorageLabMount -ModuleName Test.PoolStorage {
+            if ($Config.NetworkPath -ne '//srv/work') { return }
+            if ($script:LabReleaseRefusals -gt 0) {
+                $script:LabReleaseRefusals--
+                throw "Could not release the temporary lab mount at '$($Config.LocalPath)'. umount: target is busy."
+            }
+            if ([IO.Directory]::Exists($Config.LocalPath)) { [IO.Directory]::Move($Config.LocalPath, $script:LabNasFixture) }
+        }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeTrue -Because $result.error
+        $result.error | Should -BeExactly ''
+        $result.created | Should -BeTrue
+        Should -Invoke Start-Sleep -ModuleName Test.PoolStorage -Times 1 -Exactly
+        Should -Invoke Dismount-PoolStorageLabMount -ModuleName Test.PoolStorage -Times 2 -Exactly -ParameterFilter { $Config.NetworkPath -eq '//srv/work' }
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter { $Config.NetworkPath -eq $script:LabNewShare }
+    }
+
+    It 'reports a share root that stays mounted once, as a release failure, and does not go on to the final share' {
+        Mock Start-Sleep -ModuleName Test.PoolStorage { }
+        Mock Dismount-PoolStorageLabMount -ModuleName Test.PoolStorage {
+            if ($Config.NetworkPath -eq '//srv/work') { throw "Could not release the temporary lab mount at '$($Config.LocalPath)'. umount: target is busy." }
+        }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        $result.ok | Should -BeFalse
+        $result.created | Should -BeTrue
+        $result.stage | Should -BeExactly 'unmount'
+        [regex]::Matches($result.error, [regex]::Escape('umount: target is busy.')).Count | Should -Be 1
+        Should -Invoke Dismount-PoolStorageLabMount -ModuleName Test.PoolStorage -Times 2 -Exactly
+        Should -Invoke Connect-YurunaPoolStorage -ModuleName Test.PoolStorage -Times 0 -Exactly -ParameterFilter { $Config.NetworkPath -eq $script:LabNewShare }
+    }
+
+    It 'leaves the folder of a share root that stays mounted on Linux and macOS to the caller, which releases the mount later' {
+        Mock Start-Sleep -ModuleName Test.PoolStorage { }
+        Mock Dismount-PoolStorageLabMount -ModuleName Test.PoolStorage {
+            if ($Config.NetworkPath -eq '//srv/work') { throw "Could not release the temporary lab mount at '$($Config.LocalPath)'. umount: target is busy." }
+        }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $actualIsWindows = $IsWindows
+        Set-Variable -Name IsWindows -Value $false -Scope Global -Force
+        try {
+            $result = Initialize-PoolStorageTargetFolder -Config $selected -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false
+        } finally { Set-Variable -Name IsWindows -Value $actualIsWindows -Scope Global -Force }
+        $result.ok | Should -BeFalse
+        $result.stage | Should -BeExactly 'unmount'
+        # Removing a folder that still holds a mount cannot succeed, so the
+        # release failure is the whole report.
+        $result.error | Should -BeExactly "Could not release the temporary lab mount at '$script:LabSetupMount'. umount: target is busy."
+        @($result.unreleased | ForEach-Object { "$($_.LocalPath)=$($_.NetworkPath)" }) | Should -Be @("$script:LabSetupMount=//srv/work")
+        [IO.Directory]::Exists($script:LabSetupMount) | Should -BeTrue
+    }
+
+    It 'leaves the reserved mount points free for the previous share''s temporary mount too' {
+        $previous = [pscustomobject]@{ NetworkPath = '//retired/share/yuruna.pool'; NetworkUser = 'u'; LocalPath = 'y:' }
+        $selected = [pscustomobject]@{ NetworkPath = $script:LabNewShare; NetworkUser = 'u'; LocalPath = 'y:' }
+        $result = Initialize-PoolStorageTargetFolder -Config $selected -PreviousConfig $previous -ReservedLocalPath 'z:' `
+            -SecurePassword $script:LabSetupPassword -ProvisionLabFolder -Confirm:$false 3>$null
+        $result.ok | Should -BeTrue -Because $result.error
+        Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 2 -Exactly -ParameterFilter {
+            $Exclude -contains 'y:' -and $Exclude -contains 'z:' }
+        Should -Invoke Get-PoolStorageLabMountPoint -ModuleName Test.PoolStorage -Times 1 -Exactly -ParameterFilter {
+            $Exclude -contains $script:LabSetupMount }
+    }
+}
+
+Describe 'Copy-YurunaLabStorageDirectory' {
+    BeforeEach {
+        $fixture = Join-Path $TestDrive ([Guid]::NewGuid().ToString('N'))
+        $source = Join-Path $fixture 'previous'
+        $script:LabCopyTarget = Join-Path $fixture 'selected'
+        [void][IO.Directory]::CreateDirectory((Join-Path $source 'empty'))
+        [void][IO.Directory]::CreateDirectory((Join-Path $source 'nested'))
+        [IO.File]::WriteAllText((Join-Path $source 'nested/.state'), 'previous lab state')
+    }
+
+    It 'copies nested and hidden data and empty folders while retaining the source' {
+        Copy-YurunaLabStorageDirectory -Source $source -Destination $script:LabCopyTarget -Confirm:$false
+        [IO.File]::ReadAllText((Join-Path $script:LabCopyTarget 'nested/.state')) | Should -BeExactly 'previous lab state'
+        [IO.File]::ReadAllText((Join-Path $source 'nested/.state')) | Should -BeExactly 'previous lab state'
+        [IO.Directory]::Exists((Join-Path $script:LabCopyTarget 'empty')) | Should -BeTrue
+    }
+
+    It 'resumes when existing files match and keeps unrelated data' {
+        Copy-YurunaLabStorageDirectory -Source $source -Destination $script:LabCopyTarget -Confirm:$false
+        [IO.File]::WriteAllText((Join-Path $script:LabCopyTarget 'other-lab.txt'), 'destination only')
+        [IO.File]::WriteAllText((Join-Path $source 'next.txt'), 'new source data')
+        Copy-YurunaLabStorageDirectory -Source $source -Destination $script:LabCopyTarget -Confirm:$false
+        [IO.File]::ReadAllText((Join-Path $script:LabCopyTarget 'other-lab.txt')) | Should -BeExactly 'destination only'
+        [IO.File]::ReadAllText((Join-Path $script:LabCopyTarget 'next.txt')) | Should -BeExactly 'new source data'
+    }
+
+    It 'reports a conflicting file without overwriting either lab' {
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:LabCopyTarget 'nested'))
+        [IO.File]::WriteAllText((Join-Path $script:LabCopyTarget 'nested/.state'), 'different lab state')
+        { Copy-YurunaLabStorageDirectory -Source $source -Destination $script:LabCopyTarget -Confirm:$false } |
+            Should -Throw -ExpectedMessage '*different file already exists*'
+        [IO.File]::ReadAllText((Join-Path $script:LabCopyTarget 'nested/.state')) | Should -BeExactly 'different lab state'
+        [IO.File]::ReadAllText((Join-Path $source 'nested/.state')) | Should -BeExactly 'previous lab state'
+    }
+
+    It 'detects a source file changing while confirming a matching destination' {
+        Copy-YurunaLabStorageDirectory -Source $source -Destination $script:LabCopyTarget -Confirm:$false
+        $script:LabCopyChangingFile = Join-Path $source 'nested/.state'
+        Mock Get-FileHash -ModuleName Test.PoolStorage {
+            if ($LiteralPath -eq $script:LabCopyChangingFile) {
+                [IO.File]::AppendAllText($script:LabCopyChangingFile, ' appended during copy')
+            }
+            return [pscustomobject]@{ Hash = 'matching' }
+        }
+        { Copy-YurunaLabStorageDirectory -Source $source -Destination $script:LabCopyTarget -Confirm:$false } |
+            Should -Throw -ExpectedMessage '*changed during the copy*'
+        [IO.File]::ReadAllText((Join-Path $script:LabCopyTarget 'nested/.state')) | Should -BeExactly 'previous lab state'
+    }
+
+    It 'rejects a nested destination before copying into the source' {
+        $nested = Join-Path $source 'forbidden-target'
+        { Copy-YurunaLabStorageDirectory -Source $source -Destination $nested -Confirm:$false } |
+            Should -Throw -ExpectedMessage '*must not contain each other*'
+        [IO.Directory]::Exists($nested) | Should -BeFalse
     }
 }
 
@@ -894,6 +2024,44 @@ Describe 'Remove-PoolStorageTree (retry-tolerant recursive delete)' {
             $null = New-Item -ItemType Directory -Force -Path $leaf
             Set-Content (Join-Path $leaf 'f.txt') 'x'
             Assert-True (Remove-PoolStorageTree -Path $root -Confirm:$false) 'deep tree deleted'
+            Assert-True (-not (Test-Path -LiteralPath $root)) 'root is gone'
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+    It 'deletes a wide tree without a per-item Remove-Item and leaves linked targets alone' {
+        $root = Join-Path $script:RmTreeBase 'wide'
+        $outside = Join-Path $script:RmTreeBase 'outside'
+        try {
+            foreach ($h in 1..4) {
+                foreach ($c in 1..6) {
+                    $leaf = Join-Path $root "hosts/h$h/cycles/c$c"
+                    $null = New-Item -ItemType Directory -Force -Path $leaf
+                    foreach ($f in 1..3) { Set-Content -LiteralPath (Join-Path $leaf "f$f.txt") -Value 'x' }
+                }
+            }
+            $null = New-Item -ItemType Directory -Force -Path $outside
+            Set-Content -LiteralPath (Join-Path $outside 'keep.txt') -Value 'outside data'
+            $linkType = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+            $null = New-Item -ItemType $linkType -Path (Join-Path $root 'hosts/h1/linked') -Target $outside
+            $null = New-Item -ItemType $linkType -Path (Join-Path $root 'top-link') -Target $outside
+            # Remove-Item spends several round trips per file on a share; the fast pass must not need it.
+            Mock Remove-Item -ModuleName Test.PoolStorage { throw 'per-item Remove-Item used' }
+            Assert-True (Remove-PoolStorageTree -Path $root -Confirm:$false -WarningAction SilentlyContinue) 'wide tree deleted'
+            Assert-True (-not (Test-Path -LiteralPath $root)) 'root is gone'
+            Assert-True (Test-Path -LiteralPath (Join-Path $outside 'keep.txt')) 'a linked target keeps its files'
+            Should -Invoke Remove-Item -ModuleName Test.PoolStorage -Times 0 -Exactly
+        } finally {
+            Remove-YurunaTestTempDir $root
+            Remove-YurunaTestTempDir $outside
+        }
+    }
+    It 'starts the retry budget after the first pass, however long that pass took' {
+        $root = Join-Path $script:RmTreeBase 'slow-first-pass'
+        try {
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $root 'a')
+            Set-Content -LiteralPath (Join-Path $root 'a/f.txt') -Value 'x'
+            # A first pass that outlasts the budget and leaves the tree for the retry.
+            Mock Remove-PoolStorageTreeFast -ModuleName Test.PoolStorage { Start-Sleep -Milliseconds 1500 }
+            Assert-True (Remove-PoolStorageTree -Path $root -BudgetSeconds 1 -DelayMilliseconds 100 -Confirm:$false) 'the retry still runs'
             Assert-True (-not (Test-Path -LiteralPath $root)) 'root is gone'
         } finally { Remove-YurunaTestTempDir $root }
     }

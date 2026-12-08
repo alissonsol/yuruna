@@ -2516,8 +2516,9 @@
       "message": "A gravação do host terminou antes que um instantâneo de convidados sobreposto pudesse ser capturado."
     },
     "automation.operator_df08720fd08e0df4": {
-      "sourceHash": "8c4e7f23d91d62119e526524b71421fbf6999fe90494af662af857ce5812e978",
-      "message": "setup.type deve ser 'standalone' ou 'lab' (tem '{setupType}')."
+      "sourceHash": "fccb1467c5fd8241597028fe8cd6ca23820d11a8200fe99301b3d0c09eba66c1",
+      "origin": "machine",
+      "message": "setup.type deve ser 'standalone', 'lab' ou 'worker' (valor recebido '{setupType}')."
     },
     "automation.operator_dfef811368420551": {
       "sourceHash": "f61c854243ddb85db3cb57faad02ed9f8d5deb7bd535645ef860d81ec0b01341",
@@ -2894,6 +2895,26 @@
     "automation.setup_service_vm_reason_state_unknown": {
       "sourceHash": "60386655fdaedd33959a12c064b745cd8178280a913dd32cff66c5fbbe76cda5",
       "message": "não foi possível confirmar o estado da VM ({reason})"
+    },
+    "automation.setup_worker_unfinished": {
+      "sourceHash": "5b1672c83c22429daf5a620ea63edf4bb8e28dfe6a4776c19cd3b886bcef53b6",
+      "origin": "machine",
+      "message": "A configuração do nó de trabalho Syzygy tem etapas não concluídas."
+    },
+    "automation.setup_worker_unassigned": {
+      "sourceHash": "54c9c77f2f7966e85fa93baeca188492b946f0bb33e3055d484be92036ab58ac",
+      "origin": "machine",
+      "message": "Esta máquina entrou no laboratório Syzygy sem um grupo: o laboratório não tem seu grupo Syzygy nem um grupo 'default'. Execute Start-Syzygy.ps1 no host do laboratório para criar o grupo e execute a configuração novamente."
+    },
+    "automation.setup_worker_complete": {
+      "sourceHash": "0e3dd6b436caf9815c0bae032071f1a7e470fece0f13ee9ecc2dc11c82707b0a",
+      "origin": "machine",
+      "message": "A configuração do nó de trabalho Syzygy foi concluída. Grupo: {poolId}"
+    },
+    "automation.setup_worker_next_runner": {
+      "sourceHash": "1bea8753eee13a7c578f4b3546ea1b86410487bd6efb7997e2368b83e5fa9ab4",
+      "origin": "machine",
+      "message": "  Próxima etapa: pwsh test/Start-TestRunner.ps1"
     },
     "automation.system_diagnostic_registry_zot_compat_repaired": {
       "sourceHash": "136d64e07420391672b287be8b9036b4317ad5f9e3619a0b15b934552e1c7205",

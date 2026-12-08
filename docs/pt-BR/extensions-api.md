@@ -402,7 +402,7 @@ com o daemon que detém o segredo. Um serviço que *possui* o token verifica
 localmente, sem consulta remota.
 
 O token do laboratório é público na LAN por construção -- o agregador o
-publica no `/metrics` aberto e o exibe no bloco do dashboard. É uma proteção
+publica no Prometheus do dashboard, que o exibe no bloco do dashboard. É uma proteção
 contra cliques acidentais, não um segredo, e seu valor está justamente na
 rotação: um código copiado do laboratório deixa de funcionar sozinho.
 
@@ -1258,8 +1258,9 @@ do endereço do proxy reconstruído, não da reconstrução em si:
 
 Os próprios hospedeiros não precisam de nenhuma dessas ações: os consumidores do lado
 do hospedeiro resolvem o proxy novamente a cada execução. A inscrição é separada — um
-proxy reconstruído emite uma nova chave de autenticação interna; assim, cada hospedeiro
-permanece *onsite* até que `Set-LabToken.ps1` o inscreva novamente
+proxy reconstruído mantém a chave de autenticação interna que o cofre de quem o constrói
+contém; só quem constrói com um cofre sem nenhuma emite uma nova e, nesse caso, cada
+outro hospedeiro permanece *onsite* até que `Set-LabToken.ps1` o inscreva novamente
 ([control-routes.md](../control-routes.md#enabling-remote-control-on-a-host)).
 
 <a id="42fffc2c-001d"></a>
@@ -1355,6 +1356,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Voltar a [Yuruna](../../README.md)

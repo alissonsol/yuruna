@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4243f981-9a67-4b29-81f5-966316b4be67
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,15 +67,17 @@ Remove-Variable -Name Suite, Xml
 # folder of its own and removes it after this process ends, killed or not. Run
 # directly, this script does the same for itself: every process the suite
 # starts inherits the folder, so whatever a test or a killed child leaves
-# behind goes with it. See the matching block in Invoke-TestSuite.ps1 for why
-# /tmp and why DOTNET_EnableDiagnostics.
+# behind goes with it. Keep the same short, physical paths and
+# DOTNET_EnableDiagnostics setting as Invoke-TestSuite.ps1.
 $private:ownedTempRoot = $null
 $private:savedTempEnvironment = @{}
 if ([string]::IsNullOrWhiteSpace($env:YURUNA_TEST_TEMP_ROOT)) {
     # The loop temporaries live and die in this child scope.
     $private:ownedTempRoot = & {
         param([hashtable]$Saved)
-        $tempBase = if ($IsWindows) { [IO.Path]::GetTempPath() } else { '/tmp' }
+        $tempBase = if ($IsWindows) { [IO.Path]::GetTempPath() }
+                    elseif ($IsMacOS) { '/private/tmp' }
+                    else { '/tmp' }
         $root = Join-Path $tempBase ('yrn-suite-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         $null = New-Item -ItemType Directory -Force -Path $root
         foreach ($name in 'TMPDIR', 'TMP', 'TEMP', 'YURUNA_TEST_TEMP_ROOT', 'DOTNET_EnableDiagnostics') {

@@ -495,7 +495,19 @@ HTTP.sys hides the real owner from `Get-NetTCPConnection` -- and `lsof`
 on macOS/Linux. It returns empty when the holder belongs to another
 user, because both tools hide those without elevation. Empty means
 "no PID resolvable", not "port free", so it cannot be the source of
-truth on its own.
+truth on its own. `netsh` prints its 'Request queue name:' label in the
+display language of Windows; a listing that names the port without that
+line yields no PID and a diagnostic, because without the queue boundary
+every queue's process IDs would read as holders of the port. The parser
+returns that case as a flag beside the diagnostic, and
+`Resolve-PortOrphan` reads the flag, never the rendered text: it tries no
+takeover, which would read the same listing and stop nothing, and its
+banner says the label could not be read instead of naming another user
+or elevation as the cause. When `netsh` names no holder,
+`Resolve-PortOrphan` also reads the TCP table (`Get-NetTCPConnection`) to
+name a program that listens with a socket of its own; PID 4, the System
+process behind every HTTP.sys listener, is ignored. Such a program is
+named in the conflict banner and never handed to the takeover.
 
 **Can we bind?** `Test-PortListenerFree` attempts `http://*:$Port/` and
 is the OS-agnostic source of truth: a holder owned by another user
@@ -1780,6 +1792,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

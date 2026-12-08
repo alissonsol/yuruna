@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f19503-4d18-8300-0c4e-b20b03572b60
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1418,19 +1418,24 @@
         }
     )
     'exceptions.runner_a4fb11bebe1b1114' = @(
-        'O push de semeadura para '''
+        'o push inicial para '''
         @{
             'arg' = 'path'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' falhou (sair do '
+        ''' falhou (código de saída '
         @{
             'arg' = 'lASTEXITCODE'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ').'
+        '). '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_a6e757fc71fd4874' = @(
         'O Tesseract falhou com o código de saída '
@@ -1550,13 +1555,18 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' (saída '
+        ''' (código de saída '
         @{
             'arg' = 'lASTEXITCODE'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ').'
+        '). '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
     'exceptions.runner_d4288d81f5c5acb3' = @(
         'A ação de sequência '''

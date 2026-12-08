@@ -205,8 +205,11 @@ write_files:
       [Install]
       WantedBy=timers.target
   # A rotated NAS password reaches this guest through this refresh instead of
-  # a rebuild; the script remounts a mounted share in place and never mounts
-  # or unmounts one otherwise.
+  # a rebuild; the script remounts a mounted share in place. A share the
+  # configuration no longer names is released and the refresh fails until the
+  # VM is rebuilt. A share the bring-up configured but could not mount is mounted once it
+  # can be, and the bring-up named last runs again so the service uses it; the
+  # start timeout covers that run, which compiles the daemon.
   - path: /etc/systemd/system/yuruna-nas-credential-refresh.service
     permissions: '0644'
     content: |
@@ -217,9 +220,9 @@ write_files:
       # --- REGION: [Service]
       [Service]
       Type=oneshot
-      TimeoutStartSec=300
+      TimeoutStartSec=1800
       Environment=YURUNA_NAS_CREDENTIAL_ATTEMPTS=2
-      ExecStart=/usr/local/bin/yuruna-nas-credential.sh pool /etc/yuruna/pool-nas.cifs.cred /mnt/yuruna-pool
+      ExecStart=/usr/local/bin/yuruna-nas-credential.sh pool /etc/yuruna/pool-nas.cifs.cred /mnt/yuruna-pool /home/download-agent-service-admin/yuruna/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh
   - path: /etc/systemd/system/yuruna-nas-credential-refresh.timer
     permissions: '0644'
     content: |
@@ -505,7 +508,9 @@ runcmd:
     fi
     SCRIPT=/home/download-agent-service-admin/yuruna/guest/ubuntu.server.26/ubuntu.server.26.download-agent-service.sh
     if [ -f "$SCRIPT" ]; then
-      bash "$SCRIPT" || echo "yuruna download-agent-service: bring-up script exited non-zero; see cloud-init-output.log." >&2
+      # The NAS credential refresh runs this script again under the same lock
+      # after it mounts a share this run could not.
+      flock /run/lock/yuruna-service-bringup.lock bash "$SCRIPT" || echo "yuruna download-agent-service: bring-up script exited non-zero; see cloud-init-output.log." >&2
     else
       echo "yuruna download-agent-service: bring-up script not found at $SCRIPT (framework not fetched?)." >&2
     fi

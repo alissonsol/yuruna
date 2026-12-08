@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42bac1db-129d-4eb2-b959-5f0109738abb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -285,6 +285,243 @@ $script:YurunaGalleryModulePin = @{
     }
 }
 
+Describe 'the -AllUsers switch (Windows installer)' {
+    It 'is a switch of the installer, and every relaunch carries it' {
+        $param = $script:InstallerAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'AllUsers' }
+        Assert-NotNull $param 'the installer takes -AllUsers'
+        Assert-Equal 'switch' ($param.StaticType.Name.ToLowerInvariant() -replace 'switchparameter', 'switch')
+        $text = $script:InstallerAst.Extent.Text
+        # The single-fetch materialization, the UAC relaunch and the PowerShell 7
+        # re-execution each start a new process; the switch reaches the run only
+        # when all three pass it on.
+        Assert-Match ([regex]::Escape("if (`$AllUsers) { `$matArgs += '-AllUsers' }")) $text 'the materialized copy'
+        Assert-Match ([regex]::Escape("if (`$AllUsers) { `$elevatedParameter['AllUsers'] = `$true }")) $text 'the elevated copy'
+        Assert-Match ([regex]::Escape("if (`$AllUsers) { `$argList += '-AllUsers' }")) $text 'the PowerShell 7 re-execution'
+    }
+
+    It 'leaves the unattended protocol to every relaunch (<Name>, <Case>)' -ForEach @(
+        foreach ($builder in @(
+                @{ Name = 'the materialized copy'; Var = 'matArgs'; Empty = '@()' }
+                @{ Name = 'the elevated copy'; Var = 'elevatedParameter'; Empty = '[ordered]@{}' }
+                @{ Name = 'the PowerShell 7 re-execution'; Var = 'argList'; Empty = '@()' })) {
+            @{ Name = $builder.Name; Var = $builder.Var; Empty = $builder.Empty; Case = 'unattended'; Unattended = $true; RequestId = '0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e'; Attempt = 3 }
+            @{ Name = $builder.Name; Var = $builder.Var; Empty = $builder.Empty; Case = 'attended'; Unattended = $false; RequestId = ''; Attempt = 0 }
+        }
+    ) {
+        # A relaunched stage that lost -Unattended would continue as an attended
+        # run, and one that lost the request id would record another request.
+        $forward = @($script:InstallerAst.FindAll({ param($n)
+                    $n -is [Management.Automation.Language.IfStatementAst] -and
+                    $n.Clauses[0].Item1.Extent.Text -in @('$Unattended', '$RequestId', '$Attempt') -and
+                    $n.Clauses[0].Item2.Extent.Text -match ('^\{\s*\$' + $Var + '[\[ ]') }, $true))
+        $script = @(
+            "`$$Var = $Empty; `$Unattended = `$$Unattended; `$RequestId = '$RequestId'; `$Attempt = $Attempt"
+            $forward | ForEach-Object { $_.Extent.Text }
+            "`$$Var"
+        ) -join "`n"
+        $out = & ([scriptblock]::Create($script))
+        if ($Var -eq 'elevatedParameter') {
+            if ($Unattended) {
+                Assert-Equal $true $out['Unattended'] "$Name is unattended"
+                Assert-Equal $RequestId $out['RequestId'] "$Name records the same request"
+                Assert-Equal $Attempt $out['Attempt'] "$Name records the same attempt"
+            } else {
+                Assert-Equal 0 $out.Count "$Name of an attended run gains nothing"
+            }
+        } else {
+            $args1 = @($out | ForEach-Object { "$_" })
+            if ($Unattended) {
+                Assert-True ($args1 -contains '-Unattended') "$Name is unattended"
+                Assert-Equal $RequestId $args1[[array]::IndexOf($args1, '-RequestId') + 1] "$Name records the same request"
+                Assert-Equal "$Attempt" $args1[[array]::IndexOf($args1, '-Attempt') + 1] "$Name records the same attempt"
+            } else {
+                Assert-Equal 0 $args1.Count "$Name of an attended run gains nothing"
+            }
+        }
+    }
+
+    It 'is ignored by an unattended run before any relaunch or step reads it (<Case>)' -ForEach @(
+        @{ Case = 'unattended'; Unattended = $true; WantAllUsers = $false; WantScope = '' }
+        @{ Case = 'attended'; Unattended = $false; WantAllUsers = $true; WantScope = 'machine' }
+    ) {
+        # The macOS and Ubuntu installers clear their all-users switch under an
+        # unattended run; install/README.md says all three do.
+        $end = $script:InstallerAst.EndBlock
+        $clear = @($end.Statements | Where-Object {
+                $_ -is [Management.Automation.Language.IfStatementAst] -and
+                $_.Clauses[0].Item2.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$AllUsers' }, $true) })
+        Assert-Equal 1 $clear.Count 'one top-level statement clears -AllUsers'
+        $clear = $clear[0]
+        $reads = @($end.FindAll({ param($n)
+                    $n -is [Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq 'AllUsers' }, $true) |
+                Where-Object { $_.Extent.StartOffset -lt $clear.Extent.StartOffset -or $_.Extent.StartOffset -ge $clear.Extent.EndOffset })
+        Assert-True ($reads.Count -gt 0) 'the installer reads -AllUsers'
+        foreach ($read in $reads) {
+            Assert-True ($read.Extent.StartOffset -ge $clear.Extent.EndOffset) "line $($read.Extent.StartLineNumber) reads -AllUsers before it is cleared"
+        }
+        $assignment = $script:InstallerAst.Find({ param($n)
+                $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$machineScopeForAllUsers' }, $true)
+        $script = @(
+            "`$Unattended = `$$Unattended; `$AllUsers = `$true"
+            $clear.Extent.Text
+            $assignment.Extent.Text
+            '[pscustomobject]@{ AllUsers = [bool]$AllUsers; Scope = $machineScopeForAllUsers }'
+        ) -join "`n"
+        $out = & ([scriptblock]::Create($script))
+        Assert-Equal $WantAllUsers $out.AllUsers "$Case run with -AllUsers keeps the switch"
+        Assert-Equal $WantScope "$($out.Scope)" "$Case run with -AllUsers installs Git and the GitHub CLI with that scope"
+    }
+
+    It 'leaves an absent windows_exporter to the runner only in an attended run without -AllUsers' -ForEach @(
+        @{ Case = 'attended, absent'; Unattended = $false; AllUsers = $false; Listed = $false; Want = 'LEFT' }
+        @{ Case = 'attended, installed'; Unattended = $false; AllUsers = $false; Listed = $true; Want = 'INSTALL' }
+        @{ Case = 'all users, absent'; Unattended = $false; AllUsers = $true; Listed = $false; Want = 'INSTALL' }
+        @{ Case = 'unattended, absent'; Unattended = $true; AllUsers = $false; Listed = $false; Want = 'INSTALL' }
+    ) {
+        # Both statements sit inside the installer's main try block; each is
+        # found by its condition.
+        $ifs = @($script:InstallerAst.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] }, $true))
+        $guard = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$Unattended -or $AllUsers -or $exporterListed' } | Select-Object -First 1
+        $probe = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '-not ($Unattended -or $AllUsers)' -and $_.Extent.Text -match 'Prometheus\.WindowsExporter' } | Select-Object -First 1
+        Assert-NotNull $guard 'the exporter install is guarded'
+        Assert-NotNull $probe 'the guard reads whether winget lists the exporter'
+        $listed = if ($Listed) { "[pscustomobject]@{ Installed = '0.32.1'; Available = `$null }" } else { '$null' }
+        $script = @(
+            "`$Unattended = `$$Unattended; `$AllUsers = `$$AllUsers; `$exporterListed = `$null"
+            "function Get-WingetPackageVersion { param(`$Id) $listed }"
+            'function Install-WingetPackage { param($Id, $FriendlyName, $Scope) "INSTALL $Id $Scope" }'
+            'function Write-Step { param($m) "LEFT $m" }'
+            $probe.Extent.Text
+            $guard.Extent.Text
+        ) -join "`n"
+        $out = @(& ([scriptblock]::Create($script))) -join "`n"
+        Assert-Match "^$Want" $out "$Case -> $out"
+        if ($Want -eq 'INSTALL') { Assert-Match 'INSTALL Prometheus\.WindowsExporter machine' $out 'a service is installed for the machine' }
+    }
+
+    It 'installs Git and the GitHub CLI for the machine by name only with -AllUsers' -ForEach @(
+        @{ AllUsers = $true; Want = 'machine' }
+        @{ AllUsers = $false; Want = '' }
+    ) {
+        $assignment = $script:InstallerAst.Find({ param($n)
+                $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$machineScopeForAllUsers' }, $true)
+        Assert-NotNull $assignment 'the installer derives the Git and GitHub CLI scope'
+        $scope = & ([scriptblock]::Create("`$AllUsers = `$$AllUsers`n$($assignment.Extent.Text)`n`$machineScopeForAllUsers"))
+        Assert-Equal $Want "$scope"
+        $text = $script:InstallerAst.Extent.Text
+        foreach ($id in 'Git\.Git', 'GitHub\.cli') {
+            Assert-Match "Install-WingetPackage -Id '$id'[^\r\n]*-Scope \`$machineScopeForAllUsers" $text "$id takes that scope"
+        }
+    }
+}
+
+Describe 'Git and the GitHub CLI for the current user (Windows installer)' {
+    BeforeAll {
+        $ifs = @($script:InstallerAst.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] }, $true))
+        $script:FirstStage = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -match 'Test-YurunaCanElevate' } | Select-Object -First 1
+        $script:NoteReader = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$FirstStageNote' } | Select-Object -First 1
+        $script:SidCheck = $ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -match '^\$FirstStageSid -and' } | Select-Object -First 1
+        $script:CanElevate = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Test-YurunaCanElevate'
+
+        # Runs the first-stage block against a winget that lists the given ids
+        # and answers each install with the given exit code; returns the winget
+        # calls and the notes the block hands to the elevated stage.
+        function Invoke-FirstStage {
+            param([bool]$IsAdmin, [bool]$Unattended, [bool]$AllUsers, [bool]$CanElevate, [string[]]$Listed = @(), [int]$InstallExit = 0, [bool]$RunUnelevated = $false)
+            $script:WingetCalls = [System.Collections.Generic.List[string]]::new()
+            $fixture = @(
+                "`$isAdmin = `$$IsAdmin; `$Unattended = `$$Unattended; `$AllUsers = `$$AllUsers; `$script:RunUnelevated = `$$RunUnelevated; `$script:FirstStageNotes = @(); `$script:FirstStageInstalled = @()"
+                "function Test-YurunaCanElevate { `$$CanElevate }"
+                'function Write-Step { param($m) }'
+                "function winget { `$call = `"`$args`"; `$script:WingetCalls.Add(`$call); if (`$args[0] -eq 'list') { @('$($Listed -join "','")') | Where-Object { `$_ -and `$call -match [regex]::Escape(`$_) } } else { `$global:LASTEXITCODE = $InstallExit } }"
+                $script:FirstStage.Extent.Text
+                '[pscustomobject]@{ Notes = @($script:FirstStageNotes); Installed = @($script:FirstStageInstalled) }'
+            ) -join "`n"
+            $state = & ([scriptblock]::Create($fixture))
+            return [pscustomobject]@{ Calls = @($script:WingetCalls); Notes = $state.Notes; Installed = $state.Installed }
+        }
+    }
+
+    It 'installs for this account alone only what winget does not list' {
+        $run = Invoke-FirstStage -IsAdmin $false -Unattended $false -AllUsers $false -CanElevate $true -Listed 'Git.Git'
+        $installs = @($run.Calls | Where-Object { $_ -like 'install *' })
+        Assert-Equal 1 $installs.Count ($run.Calls -join ' | ')
+        Assert-Match '--id GitHub\.cli --exact' $installs[0]
+        Assert-Match '--scope user' $installs[0]
+        Assert-Equal 0 $run.Notes.Count 'a clean install leaves no note'
+        Assert-Equal 'GitHub CLI' ($run.Installed -join ',') 'a dismissed prompt names what stays'
+    }
+
+    It 'names a package winget could not install for the account' {
+        $run = Invoke-FirstStage -IsAdmin $false -Unattended $false -AllUsers $false -CanElevate $true -InstallExit 5
+        Assert-Equal 2 $run.Notes.Count ($run.Notes -join ' | ')
+        Assert-Match 'could not install Git .*exit 5' $run.Notes[0]
+        Assert-Match 'could not install GitHub CLI' $run.Notes[1]
+        Assert-Equal 0 $run.Installed.Count
+    }
+
+    It 'changes nothing before the relaunch when <Case>' -ForEach @(
+        @{ Case = 'already elevated'; IsAdmin = $true; Unattended = $false; AllUsers = $false; CanElevate = $true }
+        @{ Case = 'unattended'; IsAdmin = $false; Unattended = $true; AllUsers = $false; CanElevate = $true }
+        @{ Case = 'run with -AllUsers'; IsAdmin = $false; Unattended = $false; AllUsers = $true; CanElevate = $true }
+        @{ Case = 'the account cannot elevate'; IsAdmin = $false; Unattended = $false; AllUsers = $false; CanElevate = $false }
+    ) {
+        Assert-NotNull $script:FirstStage 'the installer has the first-stage block'
+        $run = Invoke-FirstStage -IsAdmin $IsAdmin -Unattended $Unattended -AllUsers $AllUsers -CanElevate $CanElevate
+        Assert-Equal 0 $run.Calls.Count "$Case -> $($run.Calls -join ' | ')"
+    }
+
+    It 'installs nothing before the relaunch in a run that stays unelevated' {
+        $run = Invoke-FirstStage -IsAdmin $false -Unattended $false -AllUsers $false -CanElevate $true -RunUnelevated $true
+        Assert-Equal 0 $run.Calls.Count ($run.Calls -join ' | ')
+    }
+
+    It 'reads membership of the Administrators group from whoami' -ForEach @(
+        @{ Line = '"BUILTIN\Administrators","Alias","S-1-5-32-544","Group used for deny only"'; Want = $true }
+        @{ Line = '"BUILTIN\Users","Alias","S-1-5-32-545","Mandatory group"'; Want = $false }
+    ) {
+        Assert-NotNull $script:CanElevate 'the installer defines Test-YurunaCanElevate'
+        $answer = & ([scriptblock]::Create("function whoami { '$Line' }`n$($script:CanElevate.Extent.Text)`nTest-YurunaCanElevate"))
+        Assert-Equal $Want $answer
+    }
+
+    It 'hands its notes and its account to every relaunch' {
+        foreach ($name in 'FirstStageNote', 'FirstStageSid') {
+            Assert-NotNull ($script:InstallerAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq $name }) "the installer takes -$name"
+        }
+        $text = $script:InstallerAst.Extent.Text
+        Assert-Match ([regex]::Escape("`$elevatedParameter['FirstStageSid'] =")) $text 'the elevated copy learns the account'
+        Assert-Match ([regex]::Escape("`$elevatedParameter['FirstStageNote'] =")) $text 'the elevated copy learns the notes'
+        Assert-Match ([regex]::Escape("if (`$FirstStageSid) { `$argList += @('-FirstStageSid', `$FirstStageSid) }")) $text 'the PowerShell 7 re-execution keeps the account'
+        Assert-Match ([regex]::Escape("if (`$FirstStageNote) { `$argList += @('-FirstStageNote', `$FirstStageNote) }")) $text 'the PowerShell 7 re-execution keeps the notes'
+    }
+
+    It 'reports the first stage''s notes in the elevated stage, line by line' {
+        Assert-NotNull $script:NoteReader 'the elevated stage reads the notes'
+        $issues = 'winget could not install Git for one (exit 5).', 'winget could not install GitHub CLI for one (exit 7).'
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($issues -join "`n")))
+        $out = @(& ([scriptblock]::Create("`$FirstStageNote = '$encoded'`nfunction Add-InstallIssue { param(`$m) `$m }`n$($script:NoteReader.Extent.Text)")))
+        Assert-Equal 2 $out.Count
+        Assert-Equal $issues[0] $out[0]
+        Assert-Equal $issues[1] $out[1]
+    }
+
+    It 'names a UAC prompt answered by another account, and only then' -ForEach @(
+        @{ Other = $true }
+        @{ Other = $false }
+    ) {
+        Assert-NotNull $script:SidCheck 'the elevated stage compares accounts'
+        $sid = if ($Other) { 'S-1-5-21-1-2-3-1001' } else { '' }
+        $fixture = @(
+            "`$FirstStageSid = '$sid'"
+            'function Add-InstallIssue { param($m) $m }'
+            ($script:SidCheck.Extent.Text -replace '\[Security\.Principal\.WindowsIdentity\]::GetCurrent\(\)\.User\.Value', "'S-1-5-21-1-2-3-1002'")
+        ) -join "`n"
+        $out = @(& ([scriptblock]::Create($fixture)))
+        if ($Other) { Assert-Match 'another account .*S-1-5-21-1-2-3-1001' $out[0] } else { Assert-Equal 0 $out.Count }
+    }
+}
+
 Describe 'powershell-yaml is raised to its pin (Windows installer)' {
     BeforeEach {
         $script:YurunaGalleryModulePin = @{ 'powershell-yaml' = @{ Version = '0.4.12'; Sha512 = 'x' } }
@@ -318,5 +555,228 @@ Describe 'powershell-yaml is raised to its pin (Windows installer)' {
         Install-YurunaYamlModule
         Assert-Match 'the older 0\.4\.7 stays in use' $script:Issue[0]
         Assert-False (($script:Warned -join "`n") -match 'refuse to run') 'the runner still has a powershell-yaml to load'
+    }
+}
+
+Describe 'tools under a Git installed for one account (Windows readers)' {
+    BeforeAll {
+        $common = Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1'
+        $ast = Get-YurunaTestFunctionAst -Path $common -Name 'Get-YurunaGitInstallRoot'
+        if (-not $ast) { throw 'automation/Yuruna.Common.psm1 no longer defines Get-YurunaGitInstallRoot.' }
+        . ([scriptblock]::Create($ast.Extent.Text))
+        $script:GitRootPattern = [regex]::Match($ast.Extent.Text, "-match '(?<p>[^']+)'").Groups['p'].Value
+    }
+
+    It 'finds the install root from <Case>' -ForEach @(
+        @{ Case = 'a per-user cmd\git.exe'; Path = 'C:\Users\one\AppData\Local\Programs\Git\cmd\git.exe'; Want = 'C:\Users\one\AppData\Local\Programs\Git' }
+        @{ Case = 'a machine bin\git.exe'; Path = 'C:\Program Files\Git\bin\git.exe'; Want = 'C:\Program Files\Git' }
+        @{ Case = 'mingw64\bin\git.exe'; Path = 'C:\Program Files\Git\mingw64\bin\git.exe'; Want = 'C:\Program Files\Git' }
+        @{ Case = 'forward slashes'; Path = 'C:/Users/one/AppData/Local/Programs/Git/cmd/git.exe'; Want = 'C:/Users/one/AppData/Local/Programs/Git' }
+    ) {
+        Assert-Equal $Want (Get-YurunaGitInstallRoot -GitPath $Path)
+    }
+
+    It 'answers nothing for <Case>' -ForEach @(
+        @{ Case = 'no git'; Path = '' }
+        @{ Case = 'a git outside a Git for Windows layout'; Path = 'C:\tools\git.exe' }
+        @{ Case = 'another program in cmd'; Path = 'C:\Program Files\Git\cmd\gitk.exe' }
+    ) {
+        Assert-Null (Get-YurunaGitInstallRoot -GitPath $Path)
+    }
+
+    It 'is the same reading in <File>, which runs without the module' -ForEach @(
+        @{ File = 'tools/Update-YurunaReleasePins.ps1' }
+        @{ File = 'test/modules/Test.Transport.Tests.ps1' }
+    ) {
+        Assert-NotNull $script:GitRootPattern 'the module carries the pattern'
+        $text = [IO.File]::ReadAllText((Join-Path $script:RepoRoot $File))
+        Assert-True ($text.Contains("-match '$($script:GitRootPattern)'")) "$File reads the root with the module's pattern"
+    }
+}
+
+Describe 'an unelevated run where every machine-wide step is in place (Windows installer)' {
+    BeforeAll {
+        $ast = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Get-YurunaMachineStepNeed'
+        if (-not $ast) { throw 'install/windows.hyper-v.ps1 no longer defines Get-YurunaMachineStepNeed.' }
+        $script:MachineStepNeedText = $ast.Extent.Text
+        $wingetAst = Get-YurunaTestFunctionAst -Path $script:Installer -Name 'Install-WingetPackage'
+        if (-not $wingetAst) { throw 'install/windows.hyper-v.ps1 no longer defines Install-WingetPackage.' }
+        $script:InstallWingetText = $wingetAst.Extent.Text
+        $script:Ifs = @($script:InstallerAst.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] }, $true))
+
+        # A host: the winget ids it lists, whether vmms and Hyper-V Manager are
+        # there, and the folders a runner left.
+        function New-MachineFixture {
+            param([string[]]$Listed, [bool]$Vmms = $true, [bool]$Console = $true, [string[]]$Left = @(), [string]$Owner = 'S-1-5-21-7-7-7-1001')
+            $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $windows = Join-Path $root 'Windows'
+            $null = New-Item -ItemType Directory -Path (Join-Path $windows 'System32') -Force
+            if ($Console) { $null = New-Item -ItemType File -Path (Join-Path $windows 'System32\virtmgmt.msc') -Force }
+            $checkout = Join-Path $root 'yuruna'
+            # Tracked pages live in test\status on every checkout.
+            $null = New-Item -ItemType File -Path (Join-Path $checkout 'test\status\index.html') -Force
+            $homeDir = Join-Path $root 'home'
+            $null = New-Item -ItemType Directory -Path $homeDir -Force
+            foreach ($path in $Left) { $null = New-Item -ItemType Directory -Path (Join-Path $root $path) -Force }
+            $null = New-Item -ItemType Directory -Path (Join-Path $checkout '.git') -Force
+            $script:FixtureListed = $Listed
+            $script:FixtureVmms = $Vmms
+            $script:FixtureOwner = $Owner
+            return [pscustomobject]@{ Windows = $windows; Checkout = $checkout; Home = $homeDir }
+        }
+
+        function Invoke-MachineStepNeed {
+            param($Fixture)
+            $fixture = @(
+                'function winget { $call = "$args"; @($script:FixtureListed) | Where-Object { $_ -and $call -match [regex]::Escape($_) } }'
+                'function Get-Service { param($Name, $ErrorAction) if ($script:FixtureVmms) { [pscustomobject]@{ Name = $Name } } }'
+                $script:MachineStepNeedText
+                "@(Get-YurunaMachineStepNeed -YurunaDir '$($Fixture.Checkout)' -WindowsDir '$($Fixture.Windows)' -HomeDir '$($Fixture.Home)' -AccountSid 'S-1-5-21-7-7-7-1001' -OwnerOf { param(`$Path) `$script:FixtureOwner })"
+            ) -join "`n"
+            return @(& ([scriptblock]::Create($fixture)))
+        }
+
+        $script:AllMachine = 'Microsoft.PowerShell', 'Microsoft.WindowsADK', 'SoftwareFreedomConservancy.QEMU', 'UB-Mannheim.TesseractOCR'
+    }
+
+    It 'needs nothing on a prepared host whose checkout never hosted a runner' {
+        $need = Invoke-MachineStepNeed (New-MachineFixture -Listed $script:AllMachine)
+        Assert-Equal 0 $need.Count ($need -join ', ')
+    }
+
+    It 'names <Want> when <Case>' -ForEach @(
+        @{ Case = 'the ADK is absent'; Listed = @('Microsoft.PowerShell', 'SoftwareFreedomConservancy.QEMU', 'UB-Mannheim.TesseractOCR'); Vmms = $true; Console = $true; Left = @(); Want = 'Windows ADK' }
+        @{ Case = 'the vmms service is absent'; Listed = $null; Vmms = $false; Console = $true; Left = @(); Want = 'the Hyper-V feature' }
+        @{ Case = 'Hyper-V Manager is absent'; Listed = $null; Vmms = $true; Console = $false; Left = @(); Want = 'the Hyper-V feature' }
+        @{ Case = 'a runner left its runtime folder'; Listed = $null; Vmms = $true; Console = $true; Left = @('yuruna\test\status\runtime'); Want = 'the state a test runner left' }
+        @{ Case = 'host-repair state exists'; Listed = $null; Vmms = $true; Console = $true; Left = @('home\.yuruna\host-repair'); Want = 'the state a test runner left' }
+        @{ Case = 'host-refresh state exists'; Listed = $null; Vmms = $true; Console = $true; Left = @('home\.yuruna\host-refresh'); Want = 'the state a test runner left' }
+        @{ Case = 'an elevated run cloned the checkout'; Listed = $null; Vmms = $true; Console = $true; Left = @(); Owner = 'S-1-5-32-544'; Want = 'a checkout an elevated run created' }
+        @{ Case = 'the owner of the checkout cannot be read'; Listed = $null; Vmms = $true; Console = $true; Left = @(); Owner = ''; Want = 'a checkout an elevated run created' }
+    ) {
+        $packages = if ($null -eq $Listed) { $script:AllMachine } else { $Listed }
+        $ownerArg = if ($null -ne $Owner) { @{ Owner = $Owner } } else { @{} }
+        $need = Invoke-MachineStepNeed (New-MachineFixture -Listed $packages -Vmms $Vmms -Console $Console -Left $Left @ownerArg)
+        Assert-Equal $Want ($need -join ', ')
+    }
+
+    It 'stays unelevated only for an attended run without -AllUsers that needs nothing' -ForEach @(
+        @{ Case = 'attended, prepared'; IsAdmin = $false; Unattended = $false; AllUsers = $false; Need = @(); Want = $true }
+        @{ Case = 'attended, a step needed'; IsAdmin = $false; Unattended = $false; AllUsers = $false; Need = @('QEMU'); Want = $false }
+        @{ Case = 'run with -AllUsers'; IsAdmin = $false; Unattended = $false; AllUsers = $true; Need = @(); Want = $false }
+        @{ Case = 'unattended'; IsAdmin = $false; Unattended = $true; AllUsers = $false; Need = @(); Want = $false }
+        @{ Case = 'already elevated'; IsAdmin = $true; Unattended = $false; AllUsers = $false; Need = @(); Want = $false }
+    ) {
+        $gate = $script:Ifs | Where-Object { $_.Extent.Text -match 'RunUnelevated = \(\$script:MachineStepNeed\.Count -eq 0\)' } | Select-Object -First 1
+        Assert-NotNull $gate 'the installer decides whether the run stays unelevated'
+        $fixture = @(
+            "`$isAdmin = `$$IsAdmin; `$Unattended = `$$Unattended; `$AllUsers = `$$AllUsers; `$YurunaDir = 'C:\yuruna'"
+            '$script:RunUnelevated = $false; $script:MachineStepNeed = @()'
+            'function winget { }'
+            "function Get-YurunaMachineStepNeed { param(`$YurunaDir) @('$($Need -join "','")') | Where-Object { `$_ } }"
+            $gate.Extent.Text
+            '$script:RunUnelevated'
+        ) -join "`n"
+        Assert-Equal $Want (& ([scriptblock]::Create($fixture))) $Case
+        $text = $script:InstallerAst.Extent.Text
+        Assert-Match ([regex]::Escape('if (-not $isAdmin -and -not $script:RunUnelevated) {')) $text 'an unelevated run skips the UAC relaunch'
+    }
+
+    It 'treats a package <Case>' -ForEach @(
+        @{ Case = 'installed for the machine, unelevated, as left at its version'; Unelevated = $true; Listed = $true; UserCopy = $false; Scope = ''; Want = 'LEFT' }
+        @{ Case = 'installed for this account, unelevated, as upgraded there'; Unelevated = $true; Listed = $true; UserCopy = $true; Scope = ''; Want = 'upgrade .*--scope user' }
+        @{ Case = 'that is absent, unelevated, as installed for this account'; Unelevated = $true; Listed = $false; UserCopy = $false; Scope = ''; Want = 'install .*--scope user' }
+        @{ Case = 'that is absent with a machine scope, unelevated, as installed for the machine'; Unelevated = $true; Listed = $false; UserCopy = $false; Scope = 'machine'; Want = 'install .*--scope machine' }
+        @{ Case = 'installed, elevated, as upgraded in the scope it has'; Unelevated = $false; Listed = $true; UserCopy = $false; Scope = ''; Want = 'upgrade (?!.*--scope)' }
+    ) {
+        $script:WingetCalls = [System.Collections.Generic.List[string]]::new()
+        $fixture = @(
+            "`$script:RunUnelevated = `$$Unelevated; `$script:LeftForElevation = @{}"
+            "function winget { `$call = `"`$args`"; `$script:WingetCalls.Add(`$call); `$global:LASTEXITCODE = 0; if (`$args[0] -eq 'list') { if (`$call -match '--scope user') { if (`$$UserCopy) { 'Git Git.Git 2.50.0 winget' } } elseif (`$$Listed) { 'Git Git.Git 2.50.0 winget' } } }"
+            'function Write-Step { param($m) "STEP $m" }'
+            'function Add-InstallIssue { param($m) "ISSUE $m" }'
+            $script:InstallWingetText
+            "Install-WingetPackage -Id 'Git.Git' -FriendlyName 'Git' -Scope '$Scope'"
+        ) -join "`n"
+        $out = @(& ([scriptblock]::Create($fixture))) -join "`n"
+        $changes = @($script:WingetCalls | Where-Object { $_ -notlike 'list *' })
+        if ($Want -eq 'LEFT') {
+            Assert-Equal 0 $changes.Count ($changes -join ' | ')
+            Assert-Match 'left at its version' $out
+        } else {
+            Assert-Equal 1 $changes.Count ($script:WingetCalls -join ' | ')
+            Assert-Match "^$Want" $changes[0]
+        }
+    }
+
+    It 'schedules no PowerShell upgrade, which needs an elevated helper' {
+        $branch = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$script:PwshUpgrade -and $script:RunUnelevated' } | Select-Object -First 1
+        Assert-NotNull $branch 'the PowerShell upgrade plan reads whether the run is elevated'
+        $fixture = @(
+            '$script:RunUnelevated = $true; $Unattended = $false; $pwshListed = $true; $script:LeftForElevation = @{}'
+            "`$script:PwshUpgrade = [pscustomobject]@{ From = '7.6.0'; To = '7.7.0' }"
+            'function Write-Step { param($m) "STEP $m" }'
+            $branch.Extent.Text
+            '"PLAN $([bool]$script:PwshUpgrade)"'
+        ) -join "`n"
+        $out = @(& ([scriptblock]::Create($fixture))) -join "`n"
+        Assert-Match 'left for an elevated run' $out
+        Assert-Match 'PLAN False' $out
+    }
+
+    It 'runs no DISM, no test-VM removal and no Hyper-V Manager' {
+        $feature = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$script:RunUnelevated' -and $_.Extent.Text -match 'Get-FeatureInfo' } | Select-Object -First 1
+        Assert-NotNull $feature 'the Hyper-V feature step reads whether the run is elevated'
+        $out = @(& ([scriptblock]::Create("`$script:RunUnelevated = `$true`nfunction Write-Step { param(`$m) `"STEP `$m`" }`nfunction Write-Die { param(`$m) throw `$m }`n$($feature.Extent.Text)"))) -join "`n"
+        Assert-Match 'already enabled and deployed' $out
+        $cleanup = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$Unattended' -and $_.Extent.Text -match 'Remove-TestVMFiles' } | Select-Object -First 1
+        Assert-NotNull $cleanup 'the test-VM cleanup is found'
+        $fixture = @(
+            "`$Unattended = `$false; `$script:RestartNeeded = `$false; `$script:RunUnelevated = `$true; `$removeTestVMs = '$TestDrive\Remove-TestVMFiles.ps1'"
+            'function Write-Step { param($m) "STEP $m" }'
+            'function Write-Warn { param($m) "WARN $m" }'
+            $cleanup.Extent.Text
+        ) -join "`n"
+        $out = @(& ([scriptblock]::Create($fixture))) -join "`n"
+        Assert-Match '^STEP Leaving test-\* VMs: removing them needs an elevated shell' $out
+        $manager = $script:Ifs | Where-Object { $_.Clauses[0].Item1.Extent.Text -eq '$script:RunUnelevated' -and $_.Extent.Text -match "Start-Process -FilePath 'virtmgmt\.msc'" } | Select-Object -First 1
+        Assert-NotNull $manager 'the Hyper-V Manager launch reads whether the run is elevated'
+        foreach ($unelevated in $true, $false) {
+            $script:Launched = [System.Collections.Generic.List[string]]::new()
+            $fixture = @(
+                "`$script:RunUnelevated = `$$unelevated; `$hypervOpened = `$false"
+                'function Start-Process { param($FilePath) $script:Launched.Add([string]$FilePath) }'
+                'function Write-Step { param($m) "STEP $m" }'
+                'function Write-Warn { param($m) "WARN $m" }'
+                $manager.Extent.Text
+                '"OPENED $hypervOpened"'
+            ) -join "`n"
+            $out = @(& ([scriptblock]::Create($fixture))) -join "`n"
+            if ($unelevated) {
+                Assert-Equal 0 $script:Launched.Count ($script:Launched -join ' | ')
+                Assert-Match 'OPENED False' $out
+            } else {
+                Assert-Equal 'virtmgmt.msc' ($script:Launched -join ' | ') 'an elevated run still opens it'
+            }
+        }
+        $text = $script:InstallerAst.Extent.Text
+        Assert-Match ([regex]::Escape("Run the test harness from an elevated pwsh window")) $text 'the next steps name the elevated shell the runner needs'
+        Assert-Match ([regex]::Escape("from an elevated pwsh window (Run as administrator), in this folder:")) $text 'and the one Enable-TestAutomation.ps1 needs'
+    }
+
+    It 'gives the not-elevated reason in the closing list for what it left' {
+        $text = $script:InstallerAst.Extent.Text
+        Assert-Match ([regex]::Escape("elseif (`$script:LeftForElevation[`$package.Id]) { `$note = 'this run is not elevated; an elevated run or -AllUsers upgrades it' }")) $text
+        $script:WingetCalls = [System.Collections.Generic.List[string]]::new()
+        $fixture = @(
+            '$script:RunUnelevated = $true; $script:LeftForElevation = @{}'
+            "function winget { `$call = `"`$args`"; `$script:WingetCalls.Add(`$call); `$global:LASTEXITCODE = 0; if (`$args[0] -eq 'list' -and `$call -notmatch '--scope user') { 'QEMU SoftwareFreedomConservancy.QEMU 10.0 winget' } }"
+            'function Write-Step { param($m) }'
+            'function Add-InstallIssue { param($m) }'
+            $script:InstallWingetText
+            "Install-WingetPackage -Id 'SoftwareFreedomConservancy.QEMU' -FriendlyName 'QEMU'"
+            '$script:LeftForElevation.Keys'
+        ) -join "`n"
+        Assert-Equal 'SoftwareFreedomConservancy.QEMU' (@(& ([scriptblock]::Create($fixture))) -join ',') 'a machine-wide package left by an unelevated run is recorded'
     }
 }

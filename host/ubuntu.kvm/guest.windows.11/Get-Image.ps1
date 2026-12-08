@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 422c7a57-c395-4a3c-9648-066af9dbee1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,7 +54,7 @@ Import-Module (Join-Path $PSScriptRoot '../../modules/Yuruna.HostProvision.psm1'
 
 # --- REGION: Platform guard
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a96b67d0b8d27088')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a96b67d0b8d27088') -ErrorAction Continue
     exit 1
 }
 
@@ -63,7 +63,7 @@ $arch = (& uname -m).Trim()
 if ($arch -ne 'x86_64') {
     $message = Format-YurunaOperatorMessage -Key 'host.operator_314ad0568cf5e5b2' -Arguments @{ arch = "$arch" }
     Write-YurunaProvisionResult -Kind unsupported -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     exit 1
 }
 
@@ -95,7 +95,7 @@ if (-not (Test-Path -LiteralPath $winIso)) {
         } catch {
             $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$winIso"; message = "$($_.Exception.Message)" }
             Write-YurunaProvisionResult -Kind tool -Message $message
-            Write-Error $message
+            Write-Error $message -ErrorAction Continue
             exit 1
         }
         # Provenance sidecar for Write-BaseImageProvenance (original filename +
@@ -145,7 +145,7 @@ if (-not (Test-Path -LiteralPath $winIso)) {
                 } catch {
                     $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$winIso"; message = "$($_.Exception.Message)" }
                     Write-YurunaProvisionResult -Kind tool -Message $message
-                    Write-Error $message
+                    Write-Error $message -ErrorAction Continue
                     exit 1
                 }
                 if ($keptPrevious) {
@@ -185,7 +185,7 @@ if (-not (Test-Path -LiteralPath $winIso)) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_957da187da3adef7')
     $message = Format-YurunaOperatorMessage -Key 'host.operator_2148bcc575bad4ac' -Arguments @{ winIso = "$winIso" }
     Write-YurunaProvisionResult -Kind unsupported -Message $message
-    Write-Error $message
+    Write-Error $message -ErrorAction Continue
     exit 1
 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_1af721e69b7a4d55' -Arguments @{ winIso = "$winIso" })
@@ -317,7 +317,7 @@ if ($virtioAgentSkipped) {
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
         $message = Format-YurunaOperatorMessage -Key 'host.media_digest_mismatch' -Arguments @{ file = 'virtio-win.iso'; url = "$virtioUrl"; actual = "$virtioActual"; expected = "$virtioSha256" }
         Write-YurunaProvisionResult -Kind integrity -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
     # The sentinel below vouches for the media, so it follows only a swap that
@@ -327,7 +327,7 @@ if ($virtioAgentSkipped) {
     } catch {
         $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$virtioIso"; message = "$($_.Exception.Message)" }
         Write-YurunaProvisionResult -Kind tool -Message $message
-        Write-Error $message
+        Write-Error $message -ErrorAction Continue
         exit 1
     }
     if ($virtioAgentServed) {

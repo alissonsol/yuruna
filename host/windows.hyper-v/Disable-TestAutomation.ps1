@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42639d1d-6649-49d9-82a8-a37f8410ebbc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,7 @@ $InformationPreference = 'Continue'
 
 # --- REGION: Platform guard
 if (-not $IsWindows) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_8c0479442a041d98')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_8c0479442a041d98') -ErrorAction Continue
     exit 1
 }
 

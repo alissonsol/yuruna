@@ -10,8 +10,9 @@ the shape of the thing is enough to predict what it is called.
 ## Components: every long-running network component is a service
 
 The word **server** does not name a Yuruna component. Prose says
-"<name> service" in sentence case; slugs, extension areas, VM names and
-systemd units say `<name>-service`.
+"<name> service" in sentence case; slugs, extension areas, standalone VM
+names and systemd units say `<name>-service`. Syzygy service VMs follow
+[Syzygy names](#syzygy-names).
 
 | Component | Prose | Slug / area / VM |
 | --- | --- | --- |
@@ -118,6 +119,18 @@ which is what both of those read.
 [host/README.md](../../host/README.md) for what a host implementation may
 assume about it.
 
+## Syzygy names
+
+[Start-Syzygy](../../test/lab/Start-Syzygy.ps1) names a lab's service VMs
+`yuruna-<key>-N`, as in `yuruna-caching-proxy-159`, and its pool
+`syzygy-<host type>-N`, as in `syzygy-macos-159`. The key is the service's
+area without `-service`; the host type is `macos`, `windows`, or `ubuntu`,
+the same word as the `LabFolder` Start-Syzygy proposes, `syzygy/<host type>`.
+`N` is the last
+octet of the host's LAN IPv4 address in decimal, or on an IPv6-only host the
+last hextet in lowercase hexadecimal, so every name of one lab carries the
+same suffix. [Test.Syzygy](../../test/modules/Test.Syzygy.psm1) derives them.
+
 ## Host ids: one key, two renderings
 
 The host id is `42` plus 30 hex, and the **undashed 32-hex** form is the only one
@@ -174,6 +187,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 [Architecture](../architecture.md) | [Design overview](README.md)

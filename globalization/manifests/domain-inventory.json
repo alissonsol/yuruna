@@ -7,10 +7,10 @@
   },
   "totals": {
     "domains": 16,
-    "files": 562,
-    "candidates": 10119,
-    "fragments": 2244,
-    "catalogCalls": 5989,
+    "files": 568,
+    "candidates": 10453,
+    "fragments": 2261,
+    "catalogCalls": 6031,
     "pages": 16,
     "markdown": 152,
     "yamlFields": 192
@@ -94,16 +94,16 @@
       "repository": "yuruna",
       "present": true,
       "files": 23,
-      "candidates": 693,
-      "fragments": 284,
-      "catalogCalls": 129,
+      "candidates": 719,
+      "fragments": 283,
+      "catalogCalls": 132,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
       "topFiles": [
         {
           "file": "test/service/Start-CachingProxyServiceVM.ps1",
-          "candidates": 168
+          "candidates": 179
         },
         {
           "file": "test/service/Move-CachingProxyService.ps1",
@@ -111,11 +111,11 @@
         },
         {
           "file": "test/service/Invoke-StatusServiceRuntime.ps1",
-          "candidates": 87
+          "candidates": 95
         },
         {
           "file": "test/service/Start-ExtensionService.stash.ps1",
-          "candidates": 48
+          "candidates": 47
         },
         {
           "file": "test/service/Start-ExtensionService.pool-control.ps1",
@@ -128,7 +128,7 @@
       "repository": "yuruna",
       "present": true,
       "files": 37,
-      "candidates": 1147,
+      "candidates": 1149,
       "fragments": 425,
       "catalogCalls": 199,
       "pages": 6,
@@ -149,7 +149,7 @@
         },
         {
           "file": "test/extension/pool-control-service/server/main.go",
-          "candidates": 35
+          "candidates": 37
         },
         {
           "file": "test/extension/pool-control-service/server/internal/hostctl/hostctl.go",
@@ -232,7 +232,7 @@
       "files": 27,
       "candidates": 157,
       "fragments": 22,
-      "catalogCalls": 43,
+      "catalogCalls": 44,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
@@ -297,10 +297,10 @@
       "domain": "extension-sdk",
       "repository": "yuruna",
       "present": true,
-      "files": 27,
+      "files": 28,
       "candidates": 417,
       "fragments": 125,
-      "catalogCalls": 13,
+      "catalogCalls": 14,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
@@ -349,10 +349,10 @@
       "domain": "runner",
       "repository": "yuruna",
       "present": true,
-      "files": 152,
-      "candidates": 2823,
-      "fragments": 355,
-      "catalogCalls": 2580,
+      "files": 157,
+      "candidates": 3107,
+      "fragments": 366,
+      "catalogCalls": 2608,
       "pages": 0,
       "markdown": 1,
       "yamlFields": 0,
@@ -360,6 +360,10 @@
         {
           "file": "test/modules/Test.Ssh.psm1",
           "candidates": 162
+        },
+        {
+          "file": "test/modules/Test.LabStorageSetup.psm1",
+          "candidates": 156
         },
         {
           "file": "test/modules/Test.SequenceHandler.psm1",
@@ -371,11 +375,7 @@
         },
         {
           "file": "test/modules/Test.CachingProxyService.psm1",
-          "candidates": 106
-        },
-        {
-          "file": "test/modules/Test.HostCondition.Mac.psm1",
-          "candidates": 100
+          "candidates": 107
         }
       ]
     },
@@ -384,9 +384,9 @@
       "repository": "yuruna",
       "present": true,
       "files": 106,
-      "candidates": 994,
+      "candidates": 996,
       "fragments": 136,
-      "catalogCalls": 1985,
+      "catalogCalls": 1988,
       "pages": 0,
       "markdown": 28,
       "yamlFields": 0,
@@ -397,7 +397,7 @@
         },
         {
           "file": "host/macos.utm/modules/Yuruna.Host.psm1",
-          "candidates": 49
+          "candidates": 48
         },
         {
           "file": "host/ubuntu.kvm/modules/Yuruna.Host.psm1",
@@ -409,7 +409,7 @@
         },
         {
           "file": "host/modules/Yuruna.DownloadAgent.psm1",
-          "candidates": 42
+          "candidates": 43
         }
       ]
     },
@@ -452,20 +452,20 @@
       "repository": "yuruna",
       "present": true,
       "files": 5,
-      "candidates": 672,
-      "fragments": 138,
-      "catalogCalls": 84,
+      "candidates": 692,
+      "fragments": 145,
+      "catalogCalls": 90,
       "pages": 0,
       "markdown": 8,
       "yamlFields": 0,
       "topFiles": [
         {
           "file": "install/windows.hyper-v.ps1",
-          "candidates": 342
+          "candidates": 364
         },
         {
           "file": "install/setup.ps1",
-          "candidates": 226
+          "candidates": 222
         },
         {
           "file": "guest/windows.11/windows.11.update.ps1",
@@ -477,7 +477,7 @@
         },
         {
           "file": "guest/windows.11/windows.11.code.ps1",
-          "candidates": 18
+          "candidates": 20
         }
       ]
     },

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 426c2f81-86df-422e-8db7-a94bd7ff61fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -855,10 +855,9 @@ function Test-YurunaServiceVmRunning {
 function Get-ServiceVmRestoreRow {
     <#
     .SYNOPSIS
-        The rows a restore pass works on: the captured identity rows when
-        given, else the manifest roster (the reboot sweep's cheap default),
-        else -- for an observe-only pass -- the identity captured now, so the
-        endpoint it advertises can be checked.
+        The rows a restore pass works on. Use the explicit capture if given.
+        Read deployment identity for a Syzygy VM or when observing advertised
+        endpoints. The manifest roster is the default for standalone restores.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -876,7 +875,7 @@ function Get-ServiceVmRestoreRow {
     if ($IdentityGiven) {
         $source = @($Identity | Where-Object { $null -ne $_ })
         if ($source.Count -eq 1 -and $source[0].PSObject.Properties['Rows'] -and $source[0].PSObject.Properties['RosterDisagreement']) { $source = @($source[0].Rows) }
-    } elseif ($ObserveOnly) {
+    } elseif ($ObserveOnly -or ($Census.Services.Values | Where-Object { Test-YurunaSyzygyServiceVmName -VMName $_.intent.vmName } | Select-Object -First 1)) {
         $source = @((Get-YurunaServiceVmIdentitySet -RuntimeDir $RuntimeDir -Census $Census -StateRoot $StateRoot).Rows)
     } else {
         $source = @(Get-YurunaServiceVmRoster -Key $wanted | ForEach-Object {
@@ -1088,7 +1087,7 @@ function Restore-YurunaServiceVM {
     .PARAMETER Key
         Restrict to these roster keys. Default: every service.
     .PARAMETER Identity
-        Captured identity rows to work on instead of the manifest roster;
+        Captured identity rows to work on instead of discovering the deployment;
         custom VM names are used as captured, never re-resolved by key.
     .PARAMETER StartTimeoutSeconds
         Budget for the VM to reach 'running' after Start-VM.
@@ -1431,6 +1430,14 @@ function Restore-YurunaServiceVM {
                     Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_intended_stopped' -Arguments @{ operation = 'stop' }) }
                 continue
             }
+            if (-not $PSBoundParameters.ContainsKey('Identity') -and $intentNow.VMName -and $intentNow.VMName -cne $row.VMName -and
+                ((Test-YurunaSyzygyServiceVmName -VMName $row.VMName) -or (Test-YurunaSyzygyServiceVmName -VMName $intentNow.VMName))) {
+                # A deployment that changed its name before the lock was taken
+                # makes the earlier state query obsolete.
+                & $emit @{ Outcome = 'state-unknown'; Obligation = 'state-unresolved'; IntentGeneration = [long]$intentNow.Generation
+                    Message = (Format-YurunaOperatorMessage -Key 'runner.service_restore_identity_ambiguous' -Arguments @{ ambiguity = 'conflicting-identity' }) }
+                continue
+            }
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_27431929d461d016' -Arguments @{ displayName = "$($row.DisplayName)"; vMName = "$($row.VMName)"; state = "$stateBefore" }) -InformationAction Continue
 
             $startError = ''
@@ -1558,6 +1565,15 @@ function Invoke-ServiceVmBuilderProcess {
         a prompt fails instead of waiting for an operator who is not there.
         YURUNA_SEED_DEGRADED=<name> lines (Write-SeedDegradation) are
         collected instead of relayed.
+
+        The builder's narration goes to Verbose. On an interactive console,
+        a default run shows the elapsed time and current step in place. Its
+        clock keeps moving while the builder is silent. The builder's warnings
+        and error output are relayed as they arrive. A failed build also shows
+        the latest hidden lines in order to give context to its error output.
+    .PARAMETER Activity
+        What the transient line says the builder is doing, such as "building
+        'yuruna-stash-service'". Defaults to the builder's file name.
     .OUTPUTS
         [hashtable] Native (the Invoke-BoundedNativeCommand result), Degraded
         (string[]).
@@ -1567,17 +1583,68 @@ function Invoke-ServiceVmBuilderProcess {
     param(
         [Parameter(Mandatory)][string]$BuilderPath,
         [Parameter(Mandatory)][string[]]$Argument,
-        [Parameter(Mandatory)][ValidateRange(1, 2147483)][int]$TimeoutSeconds
+        [Parameter(Mandatory)][ValidateRange(1, 2147483)][int]$TimeoutSeconds,
+        [AllowEmptyString()][string]$Activity = ''
     )
     $pending = @{ stdout = [Text.StringBuilder]::new(); stderr = [Text.StringBuilder]::new() }
     $degraded = [Collections.Generic.List[string]]::new()
-    $relay = {
+    if (-not $Activity) { $Activity = "running $([IO.Path]::GetFileName($BuilderPath))" }
+    $quiet = $VerbosePreference -eq 'SilentlyContinue'
+    $liveLine = $quiet -and
+        [bool](Get-Command Write-YurunaWaitProgress -ErrorAction SilentlyContinue) -and (Test-YurunaProgressLineSupported)
+    # Hidden lines are kept, newest last and bounded, for a failed build to show.
+    $quietState = @{ Hidden = [Collections.Generic.Queue[string]]::new(); Dropped = 0; Warning = $null; Step = ''; Started = Get-Date; Drawn = [datetime]::MinValue }
+    $keep = {
         param([string]$Line)
+        $quietState.Hidden.Enqueue($Line)
+        if ($quietState.Hidden.Count -gt 400) { [void]$quietState.Hidden.Dequeue(); $quietState.Dropped++ }
+    }
+    $draw = {
+        $quietState.Drawn = Get-Date
+        $elapsed = [int]($quietState.Drawn - $quietState.Started).TotalSeconds
+        Write-YurunaWaitProgress -Mode inplace -Message ('{0:D2}m{1:D2}s  {2}{3}' -f [int][Math]::Floor($elapsed / 60), ($elapsed % 60), $Activity, $quietState.Step)
+    }
+    # A builder can be silent for minutes, waiting for an address or a
+    # download; the clock still moves, so the wait does not look hung.
+    $idle = { if (((Get-Date) - $quietState.Drawn).TotalSeconds -ge 1) { & $draw } }
+    $flushWarning = {
+        if ($liveLine) { Close-YurunaWaitProgress }
+        Write-Warning ($quietState.Warning -join [Environment]::NewLine)
+        $quietState.Warning = $null
+    }
+    $relay = {
+        param([string]$Line, [string]$Stream)
         if ($Line -match '^YURUNA_SEED_DEGRADED=([A-Za-z]+)\s*$') {
             if (-not $degraded.Contains($Matches[1])) { $degraded.Add($Matches[1]) }
             return
         }
-        Write-Information $Line -InformationAction Continue
+        $plain = $Line -replace "`e\[[0-?]*[ -/]*[@-~]", ''
+        if ($Stream -eq 'stderr') {
+            if ($liveLine) { Close-YurunaWaitProgress }
+            if ($quiet) { & $keep $plain }
+            Write-Information $plain -InformationAction Continue
+            return
+        }
+        # The child colors a warning as one run, from its prefix to a reset at
+        # the end of its last line. Some Windows sessions have no terminal
+        # handle, so plain output identifies only the prefixed line.
+        if ($null -ne $quietState.Warning) {
+            $quietState.Warning.Add($plain)
+            if ($Line.EndsWith("`e[0m")) { & $flushWarning }
+            return
+        }
+        if ($plain.StartsWith('WARNING: ')) {
+            $quietState.Warning = [Collections.Generic.List[string]]::new()
+            $quietState.Warning.Add($plain.Substring(9))
+            if (-not $Line.StartsWith("`e[") -or $Line.EndsWith("`e[0m")) { & $flushWarning }
+            return
+        }
+        if ($quiet) { & $keep $plain }
+        if ($liveLine) {
+            if ($plain.Trim()) { $quietState.Step = " -- $($plain.Trim())" }
+            & $draw
+        }
+        Write-Verbose $plain
     }
     # Chunks arrive as the pipes deliver them, so a line can span two calls;
     # each stream keeps its own unfinished tail.
@@ -1590,14 +1657,32 @@ function Invoke-ServiceVmBuilderProcess {
         if ($cut -lt 0) { return }
         [void]$buffer.Clear().Append($text.Substring($cut + 1))
         # The last LF is outside the slice, leaving its CR behind on Windows.
-        foreach ($line in ($text.Substring(0, $cut) -split "`r?`n")) { & $relay ($line.TrimEnd("`r")) }
+        foreach ($line in ($text.Substring(0, $cut) -split "`r?`n")) { & $relay ($line.TrimEnd("`r")) $Stream }
     }
-    $native = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) `
-        -ArgumentList (@('-NoProfile', '-NonInteractive', '-File', $BuilderPath) + $Argument) `
-        -TimeoutSeconds $TimeoutSeconds -MaxCapturedChars 16777216 -OutputHandler $handler
-    foreach ($stream in 'stdout', 'stderr') {
-        $tail = $pending[$stream].ToString().TrimEnd("`r")
-        if ($tail) { & $relay $tail }
+    $bounded = @{}
+    if ($liveLine) { $bounded.IdleHandler = $idle }
+    # Color is framing on the captured pipes: PowerShell ends a multiline
+    # warning with one reset. The relay strips escapes before writing to the
+    # parent, whose own console preferences still control its rendering.
+    # A build stopped by Ctrl+C or a terminating error still retires the line.
+    try {
+        $native = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) `
+            -ArgumentList (@('-NoProfile', '-NonInteractive', '-File', $BuilderPath) + $Argument) `
+            -Environment @{ TERM = 'xterm' } -RemoveEnvironmentVariable 'NO_COLOR' `
+            -TimeoutSeconds $TimeoutSeconds -MaxCapturedChars 16777216 -OutputHandler $handler @bounded
+        foreach ($stream in 'stdout', 'stderr') {
+            $tail = $pending[$stream].ToString().TrimEnd("`r")
+            if ($tail) { & $relay $tail $stream }
+        }
+    } finally {
+        if ($liveLine) { Close-YurunaWaitProgress }
+    }
+    if ($null -ne $quietState.Warning) { & $flushWarning }
+    if ($quiet) {
+        if (-not $native.Started -or $native.TimedOut -or $native.ExitCode -ne 0) {
+            if ($quietState.Dropped) { Write-Information "($($quietState.Dropped) earlier lines of $([IO.Path]::GetFileName($BuilderPath)) are not shown.)" -InformationAction Continue }
+            foreach ($line in $quietState.Hidden) { Write-Information $line -InformationAction Continue }
+        }
     }
     return @{ Native = $native; Degraded = [string[]]$degraded.ToArray() }
 }
@@ -1621,12 +1706,18 @@ function Test-YurunaServiceVmBuildPlan {
         [switch]$AllowPseudoLocale,
         [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600
     )
+    # A start script's own -Verbose stays in its scope, out of this module's
+    # sight; adopting it keeps every builder line on screen for that run.
+    if (-not $PSBoundParameters.ContainsKey('Verbose')) {
+        $VerbosePreference = $PSCmdlet.SessionState.PSVariable.GetValue('VerbosePreference', $VerbosePreference)
+    }
     if (-not (Test-Path -LiteralPath $BuilderPath)) {
         return @{ Ok = $false; ExitCode = 1; Degraded = @(); Error = (Format-YurunaOperatorMessage -Key 'runner.service_build_plan_refused' -Arguments @{ vmName = $VMName; detail = "builder missing: $BuilderPath" }) }
     }
     $arguments = @('-VMName', $VMName, '-PlanOnly')
     if ($AllowPseudoLocale) { $arguments += '-AllowPseudoLocale' }
-    $run = Invoke-ServiceVmBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds
+    $run = Invoke-ServiceVmBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds `
+        -Activity "checking the build plan of '$VMName'"
     $native = $run.Native
     if ($native.Started -and -not $native.TimedOut -and $native.ExitCode -eq 0) {
         return @{ Ok = $true; ExitCode = 0; Degraded = $run.Degraded; Error = '' }
@@ -1661,10 +1752,15 @@ function Invoke-YurunaServiceVmBuilderRun {
     param([Parameter(Mandatory)][string]$BuilderPath, [Parameter(Mandatory)][string]$VMName,
         [string[]]$BuilderArgument = @(), [switch]$AllowPseudoLocale,
         [ValidateRange(1, 2147483)][int]$TimeoutSeconds = (Get-ServiceVmBuildTimeout))
+    # See Test-YurunaServiceVmBuildPlan: the caller's -Verbose decides the relay.
+    if (-not $PSBoundParameters.ContainsKey('Verbose')) {
+        $VerbosePreference = $PSCmdlet.SessionState.PSVariable.GetValue('VerbosePreference', $VerbosePreference)
+    }
     if (-not (Test-Path -LiteralPath $BuilderPath)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = @(); Error = "VM builder missing: $BuilderPath" } }
     $arguments = @('-VMName', $VMName) + @($BuilderArgument)
     if ($AllowPseudoLocale) { $arguments += '-AllowPseudoLocale' }
-    $run = Invoke-ServiceVmBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds
+    $run = Invoke-ServiceVmBuilderProcess -BuilderPath $BuilderPath -Argument $arguments -TimeoutSeconds $TimeoutSeconds `
+        -Activity "building '$VMName'"
     $native = $run.Native
     if (-not $native.Started) {
         return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = $run.Degraded; Error = "$BuilderPath could not be started: $($native.StartError)" }
@@ -1693,6 +1789,10 @@ function Invoke-YurunaServiceVmBuild {
         [Parameter(Mandatory)][string]$VMName, [Parameter(Mandatory)]$OperationContext,
         [switch]$AllowPseudoLocale,
         [ValidateRange(1, 2147483)][int]$TimeoutSeconds = (Get-ServiceVmBuildTimeout))
+    # See Test-YurunaServiceVmBuildPlan: the caller's -Verbose decides the relay.
+    if (-not $PSBoundParameters.ContainsKey('Verbose')) {
+        $VerbosePreference = $PSCmdlet.SessionState.PSVariable.GetValue('VerbosePreference', $VerbosePreference)
+    }
     if (-not (Test-Path -LiteralPath $BuilderPath)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'build-failed'; Degraded = @(); Error = "VM builder missing: $BuilderPath" } }
     if (-not $PSCmdlet.ShouldProcess($VMName, 'Build and start service VM')) { return @{ Ok = $false; ExitCode = 1; Outcome = 'declined'; Degraded = @(); Error = 'Build declined.' } }
     if (-not (Test-YurunaServiceOperationCurrent -Context $OperationContext)) { return @{ Ok = $false; ExitCode = 1; Outcome = 'declined'; Degraded = @(); Error = 'The service start intent changed before build.' } }
@@ -1890,7 +1990,9 @@ function Invoke-YurunaServiceVmFailureDiagnostic {
         if ($log -and (Get-Command Get-VMScreenshot -ErrorAction SilentlyContinue)) {
             $path = Join-Path $log "${ServiceName}-console_${VMName}.png"
             $captured = Get-VMScreenshot -VMName $VMName -OutFile $path
-            if ($captured -and (Test-Path -LiteralPath $path)) { Write-Verbose "Guest console captured: $path" }
+            # Shown, as this runs only for a start that failed: the capture is
+            # what the operator opens when SSH cannot reach the guest.
+            if ($captured -and (Test-Path -LiteralPath $path)) { Write-Information "Guest console captured: $path" -InformationAction Continue }
             else { Write-Information 'Guest console capture returned no frame.' -InformationAction Continue }
         }
     } catch { Write-Verbose "Console capture: $($_.Exception.Message)" }
@@ -1918,7 +2020,7 @@ function Invoke-YurunaServiceVmFailureDiagnostic {
         if (-not $diagnostic.success) { Write-Verbose "SSH ended with exit=$($diagnostic.exitCode); completed output was retained." }
     } else {
         Write-Information 'Could not reach the VM over SSH; inspect its captured console.' -InformationAction Continue
-        Write-Verbose (Format-GuestSshDiagnosticHint -User $User -Address $Address -VMName $VMName -Command 'sudo tail -n 120 /var/log/cloud-init-output.log')
+        Write-Information (Format-GuestSshDiagnosticHint -User $User -Address $Address -VMName $VMName -Command 'sudo tail -n 120 /var/log/cloud-init-output.log') -InformationAction Continue
     }
     Write-Verbose '========'
 }

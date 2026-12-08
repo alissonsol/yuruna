@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42845e56-1775-4a56-8dcc-254ef57bcd50
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -103,6 +103,25 @@ Describe 'Test.ConfigServiceCA' {
         Assert-True ($null -ne $sanRaw) 'server leaf must carry a SAN extension'
         $sanExt = [System.Security.Cryptography.X509Certificates.X509SubjectAlternativeNameExtension]::new($sanRaw.RawData, $sanRaw.Critical)
         Assert-True (@($sanExt.EnumerateDnsNames()) -contains 'yuruna-host-config') 'server leaf SAN must carry the stable hostname'
+    }
+
+    It 'mints a new server leaf when the CA it was issued by was replaced' {
+        $before = New-YurunaConfigServerCertificate -Confirm:$false
+        $dir = Get-YurunaConfigCaDir
+        # Every CA carries the same subject, so a leaf of the old one would
+        # still look current by its dates and names alone.
+        foreach ($name in @('ca.pfx', 'ca.crt')) { Remove-Item -LiteralPath (Join-Path $dir $name) -Force }
+        $ca = Initialize-YurunaConfigCA -Confirm:$false
+        $after = New-YurunaConfigServerCertificate -Confirm:$false
+        $caPublic = Get-YurunaConfigCaPublicCertificate
+        $again = New-YurunaConfigServerCertificate -Confirm:$false
+        try {
+            $after.Thumbprint | Should -Not -Be $before.Thumbprint
+            Test-YurunaConfigClientCertificate -Certificate $after -CaCertificate $caPublic | Should -BeTrue -Because 'a guest seeded now trusts only the current CA'
+            $again.Thumbprint | Should -Be $after.Thumbprint -Because 'a leaf of the current CA is reused'
+        } finally {
+            foreach ($cert in @($before, $after, $again, $ca, $caPublic)) { $cert.Dispose() }
+        }
     }
 
     It 'issues a per-VM client leaf that validates as chaining to this host CA' {

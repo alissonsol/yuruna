@@ -498,7 +498,7 @@ An always-open read route that answers "can this host be driven remotely, and by
 whose token?" -- the input behind the dashboard's **Control** column:
 
 ```json
-{ "ok": true, "tokenConfigured": true, "tokenTag": "<base64>", "utcNow": "2026-07-29T12:34:56Z",
+{ "ok": true, "hostId": "<32 hex characters>", "tokenConfigured": true, "tokenTag": "<base64>", "utcNow": "2026-07-29T12:34:56Z",
   "repair": { "protocol": 1, "availability": "available", "ceiling": "start-if-stopped",
                "reason": "", "remote": "missing", "state": "idle" },
   "update": { "protocol": 1, "availability": "available", "scopes": "restart",
@@ -517,7 +517,12 @@ Reading the tag does not help forge a proof: every accepted proof signs
 `yuruna-control|proof|v2|<audience>|<expiry>` or
 `yuruna-control|proof|v3|<audience>|<scope>|<expiry>`, and the tag signs a fixed message
 whose label segment is `tag`, so no expiry, audience or scope can produce it. `utcNow`
-lets the aggregator spot the clock skew of item 6 without minting anything. A
+lets the aggregator spot the clock skew of item 6 without minting anything.
+`hostId` is the audience this listener verifies. When a host refuses a proxy
+builder's enrollment write with `proof-invalid` or `proof-expired`, the builder
+reads this route once and compares `tokenTag`, `hostId` and `utcNow` with its own
+key, the inventory row and its clock, so its warning names the cause instead of
+the bare reason. A
 host holding no token answers `tokenConfigured: false` with an empty tag; a runspace that
 cannot load the verifier answers the same way, so a tag is never published by a host that
 would refuse every proof anyway.
@@ -568,7 +573,7 @@ file whose heartbeat is more than 30 seconds old counts as absent.
 Read-only and always open -- deliberately NOT in the CSRF lists
 above: it changes nothing, and the pool-aggregator service must be
 able to ask before it holds anything to authenticate with. Answers
-{ tokenConfigured, tokenTag, verifier, utcNow }: the tag is a
+{ ok, hostId, tokenConfigured, tokenTag, utcNow, repair, update }: the tag is a
 non-secret HMAC naming WHICH internal authentication key this host holds
 (Get-YurunaControlTag), so the aggregator can compare it with the
 token it mints proofs from and tell "enrolled here" from "enrolled
@@ -1168,6 +1173,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

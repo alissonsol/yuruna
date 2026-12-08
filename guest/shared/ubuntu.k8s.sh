@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42e147b6-3807-47cd-b9b8-01e8085703d7
@@ -907,6 +907,7 @@ rm -f "$PFX_DIR/aspnetapp.key" "$PFX_DIR/aspnetapp.crt"
 # Ensure the real user owns the certificate files (not root)
 chown -R "$REAL_USER:$REAL_USER" "$PFX_DIR"
 
+# --- REGION: Finish the single-node cluster
 # Cluster networking starts while the independent tools and certificates install.
 # Keep the readiness gate before the summary and every downstream workload.
 wait_for_kubernetes_network

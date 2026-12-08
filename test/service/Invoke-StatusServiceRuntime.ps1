@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e0b38b-31d7-437e-bc6b-f7a324adb32c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -854,6 +854,7 @@ function Invoke-TestConfigWrite {
     try {
         $parsedDoc = $payload | ConvertFrom-Json -AsHashtable -ErrorAction Stop
     } catch {
+        Write-ServerErr "test-config write refused: the body is not JSON: $($_.Exception.Message)"
         $errMsg = (ConvertTo-JsonEscapedString $_.Exception.Message)
         Send-JsonError -Response $res -StatusCode 400 -Request $req -Key 'status.api_invalid_json_detail_c907dfc3' -Arguments @{ detail = $_.Exception.Message }
         return
@@ -890,6 +891,10 @@ function Invoke-TestConfigWrite {
         }
     }
     if ($cacheIpErr) {
+        # The reply reason stays on this host's log too: a caller that keeps
+        # only the status of a refusal, as a proxy builder enrolling the pool
+        # does, points the operator here.
+        Write-ServerErr "test-config write refused: $cacheIpErr"
         $errMsg = (ConvertTo-JsonEscapedString $cacheIpErr)
         Send-JsonError -Response $res -StatusCode 400 -Json ('{"ok":false,"error":"' + $errMsg + '"}')
         return
@@ -1097,6 +1102,9 @@ function Step-PendingRequestBody {
         if ($bodyStatus -eq 'reading') { continue }
         $pendingBodies.RemoveAt($bodyIndex)
         $pendingContext = $bodyRead.Tag.RequestContext
+        # A configuration save refused here is logged as well (see the
+        # /control/test-config region).
+        $configSave = $bodyRead.Tag.Completion -and [string]$bodyRead.Tag.Completion.Kind -ceq 'test-config'
         try {
             switch ($bodyStatus) {
                 'complete' {
@@ -1114,16 +1122,19 @@ function Step-PendingRequestBody {
                     }
                 }
                 'too_large' {
+                    if ($configSave) { Write-ServerErr "test-config write refused: the body exceeds $([long]$bodyRead.Tag.Completion.MaximumBytes) bytes" }
                     $sizeMessage = if ($bodyRead.Tag.Upload) { [string]$bodyRead.Tag.Upload.SizeMessage } elseif ($bodyRead.Tag.Completion) { [string]$bodyRead.Tag.Completion.SizeMessage } else { 'status.api_payload_too_large_4_kb' }
                     Send-JsonReply -Response $pendingContext.Response -Request $pendingContext.Request -StatusCode 413 -Close `
                         -Body ([ordered]@{ ok = $false; reason = 'payload_too_large' }) -MessageKey $sizeMessage
                 }
                 'timeout' {
+                    if ($configSave) { Write-ServerErr 'test-config write refused: the body did not arrive in time' }
                     Send-JsonReply -Response $pendingContext.Response -Request $pendingContext.Request -StatusCode 408 -Close `
                         -Body ([ordered]@{ ok = $false; reason = 'body_timeout' }) -MessageKey 'status.api_request_body_timeout'
                 }
                 default {
                     if ($bodyRead.Tag.Completion) {
+                        if ($configSave) { Write-ServerErr 'test-config write refused: the body could not be read' }
                         # The configuration save and the checkpoint push always answered
                         # a body they could not read; the reply may still reach a client
                         # that is there.
@@ -1818,7 +1829,10 @@ try {
                                 if ($ctlToken) { break }
                                 $ctlTm = if (Get-Command Get-EffectiveUser -ErrorAction SilentlyContinue) { Get-EffectiveUser -LogicalUser $ctlName } else { $null }
                                 if ($ctlTm -and $ctlTm.vaultKey -and (Get-Command Test-VaultEntry -ErrorAction SilentlyContinue) -and (Test-VaultEntry -VaultKey $ctlTm.vaultKey)) {
-                                    $ctlToken = Get-Password -Username $ctlName
+                                    # Trimmed as Get-InternalAuthKeyValue trims it for the published
+                                    # tag and for the proofs minted here and by the aggregator, so a
+                                    # stored copy with surrounding whitespace verifies those proofs.
+                                    $ctlToken = ([string](Get-Password -Username $ctlName)).Trim()
                                 }
                             }
                         } catch { $ctlToken = '' }
@@ -1858,11 +1872,15 @@ try {
 
             # --- REGION: /control/test-config: read/write test.config.yml from UI
             # See https://yuruna.link/42e5cdfd-0045
+            # Every refusal of this route is logged as well as answered: a proxy
+            # builder enrolling the pool keeps only the HTTP status of a refused
+            # read or save, and its warning sends the operator to this log.
             if ($path -eq 'control/test-config') {
                 $res.ContentType = 'application/json; charset=utf-8'
                 $res.Headers.Add('Cache-Control', 'no-store')
                 if ($req.HttpMethod -eq 'GET' -or $req.HttpMethod -eq 'HEAD') {
                     if (-not (Test-Path -LiteralPath $testConfigFile)) {
+                        Write-ServerErr "test-config read refused: $testConfigFile does not exist"
                         Send-JsonError -Response $res -StatusCode 404 -Request $req -Key 'status.api_test_config_yml_not_found_3b38d785'
                         continue
                     }
@@ -1888,6 +1906,7 @@ try {
                         $json = $view | ConvertTo-Json -Depth 20
                         $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
                     } catch {
+                        Write-ServerErr "test-config read failed: $($_.Exception.Message)"
                         $res.StatusCode = 500
                         $errMsg = (ConvertTo-JsonEscapedString $_.Exception.Message)
                         $bytes = (Get-StatusMessageBytes -Request $req -Response $res -Key 'status.api_yaml_parse_failed_detail_363d5cf4' -Arguments @{ detail = $_.Exception.Message } -Json)
@@ -1902,6 +1921,7 @@ try {
                 if ($req.HttpMethod -eq 'POST' -or $req.HttpMethod -eq 'PUT') {
                     # ContentLength64 == -1 means chunked/unknown; allow those through.
                     if ($req.ContentLength64 -gt 1MB) {
+                        Write-ServerErr "test-config write refused: a body of $($req.ContentLength64) bytes exceeds 1 MB"
                         Send-JsonError -Response $res -StatusCode 413 -Request $req -Key 'status.api_payload_too_large_1_mb_350b49df'
                         continue
                     }

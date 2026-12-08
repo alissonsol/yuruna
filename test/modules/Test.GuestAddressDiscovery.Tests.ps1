@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42fe0370-a18f-43cd-81a7-83529d1edc9d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,21 +18,16 @@
 
 <#
 .SYNOPSIS
-    The macOS/UTM guest-address chain: the order its rungs run in, and that
-    a BRIDGED guest -- invisible to both cheap rungs -- still resolves.
+    The macOS/UTM guest-address chain and its fallback for a bridged guest
+    without a working guest agent.
 .DESCRIPTION
-    WHY THIS EXISTS. A bridged UTM guest is unreachable by either cheap
-    source. `utmctl ip-address` needs qemu-guest-agent, which the seeds do
-    not install; /var/db/dhcpd_leases belongs to the macOS SHARED-NAT DHCP
-    server, and a bridged guest takes its lease from the LAN router and
-    never appears in it. A chain with only those two rungs reports a healthy
-    guest that is serving traffic exactly as it reports a VM that does not
-    exist, and every caller then waits out its whole budget against $null.
-    The third rung -- the bundle's MAC matched in the host ARP table -- is
-    what closes that, and the cases below pin both halves of it: that it
-    answers for the bridged guest, and that it is never reached by a guest
-    the cheap rungs can answer for, because it is the only rung that can
-    cost seconds.
+    `utmctl ip-address` needs qemu-guest-agent, which older bundles and
+    some guests may lack. /var/db/dhcpd_leases belongs to the macOS Shared
+    NAT DHCP server. A bridged guest leases its address from the LAN
+    router, so its address never appears in that file. The third rung
+    checks the bundle's MAC in the host ARP table and can resolve a
+    bridged guest when the LAN exposes that MAC. These cases verify that
+    the ARP sweep is skipped whenever an earlier rung provides an address.
 
     HOW IT IS DRIVEN. Every case is fed pre-captured `utmctl ip-address`
     output, lease-file text and `arp -an` lines through the rungs' test

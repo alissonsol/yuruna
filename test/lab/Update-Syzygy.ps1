@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42e8a9c1-7b3d-4f5a-8e12-9c4b0d6a3e71
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,10 +20,9 @@
 .SYNOPSIS
     Wait for a new upstream commit, pull it, then run Start-Syzygy.ps1.
 .DESCRIPTION
-    Asks first for everything Start-Syzygy.ps1 would ask at its start: the
-    optional GitHub token, and the sudo password on macOS and Linux. Windows
-    has no password to ask for, so an unelevated session stops here. Only then
-    does it watch the upstream of this checkout's current branch, so the wait
+    Before waiting, it requests sudo authorization on macOS and Linux, then
+    reviews or configures the lab settings with the same 30-second choice as
+    Start-Syzygy.ps1. Windows requires an elevated session. The upstream wait
     and the start that follows it need nobody at the keyboard.
 
     The start runs in a new PowerShell process, which loads the pulled scripts
@@ -53,17 +52,14 @@ Initialize-YurunaEntryPointModuleSet -For CachingProxyService -ModulesDir $paths
 if (-not (Assert-Elevation -HostType (Get-HostType))) { exit 1 }
 
 # --- REGION: Take the start's authorization before the wait
-# Each answer below is one Start-Syzygy.ps1 would otherwise ask for when the
-# commit arrives, which can be hours after the operator has left.
-# The token is stored in the authentication vault, where the proxy start reads
-# it. The rebuild a new token calls for needs no forwarding: Start-Syzygy.ps1
-# always rebuilds the proxy.
-$null = Initialize-CachingProxyGitMirrorToken -Confirm:$false
-
-if (-not (Initialize-SudoCache -Reasons @('start the Syzygy service VMs once the repository changes'))) {
+# Resolve authorization and settings before the operator leaves the console.
+# sudo comes first because the settings review can mount a temporary NAS share.
+if (-not (Initialize-SudoCache -Reasons @('mount lab storage and start the Syzygy service VMs once the repository changes'))) {
     Write-Error 'sudo authorization was not granted, so the service VMs could not be started unattended. Nothing was changed.'
     exit 1
 }
+Import-Module (Join-Path $paths.ModulesDir 'Test.LabStorageSetup.psm1') -Global -Force -DisableNameChecking
+$null = Initialize-SyzygyConfiguration -RepoRoot $repoRoot -HostType (Get-HostType) -Confirm:$false
 $refreshSudo = ($IsLinux -or $IsMacOS) -and "$(& /usr/bin/id -u)".Trim() -ne '0'
 
 # --- REGION: Wait for an upstream commit

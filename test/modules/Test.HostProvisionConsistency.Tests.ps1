@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427dc7e5-42e7-4d34-bef6-83be459c7402
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -67,9 +67,10 @@ BeforeAll {
         $body = @'
 param([string]$State, [string]$Probe, [string]$Calls, [string]$CachingProxyServiceUrl)
 $ErrorActionPreference = 'Stop'
+function Get-CachingProxyServiceVmName { return 'yuruna-caching-proxy-42' }
 function Get-VMStateRecord {
     param([string]$VMName)
-    if ($VMName -ne 'yuruna-caching-proxy-service') { throw 'Wrong cache VM' }
+    if ($VMName -cne 'yuruna-caching-proxy-42') { throw 'Wrong cache VM' }
     Add-Content -LiteralPath $Calls -Value 'state'
     if ($State -eq 'exception') { throw 'Fixture state query failed' }
     [pscustomobject]@{ State = $State; Reason = 'fixture-state' }
@@ -773,6 +774,10 @@ Describe 'UTM Ubuntu cache selection' {
         $run.ExitCode | Should -Not -Be 0
         $run.Output | Should -Not -Match 'AFTER_CACHE_GATE'
         $run.Calls[0] | Should -BeExactly 'state'
+        if ($State -eq 'running' -and $Probe -eq 'unreachable') {
+            $run.Output | Should -Match 'yuruna-caching-proxy-42'
+            $run.Output | Should -Not -Match 'yuruna-caching-proxy-service'
+        }
     }
 
     It 'uses a verified endpoint despite <State> provider status' -TestCases @(

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d0dcad-5f1c-4177-8e40-8f43c9920e55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -49,7 +49,7 @@ $InformationPreference = 'Continue'
 
 # --- REGION: Platform guard
 if (-not $IsMacOS) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_bf69280290368131')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_bf69280290368131') -ErrorAction Continue
     exit 1
 }
 
@@ -113,8 +113,8 @@ function Restore-Knob {
 }
 
 # --- REGION: Prime sudo
-# Prime sudo once, before the run, with the reasons visible -- the same posture
-# Enable uses. Under -WhatIf nothing elevated actually runs, so skip the prompt.
+# Prime sudo once, before the run, with the reasons visible. Under -WhatIf
+# nothing elevated actually runs, so skip the prompt.
 # The sudoers entry and a rule a host update left are removed with or without
 # a capture, and the entry does not allow its own removal.
 if (-not $WhatIfPreference) {

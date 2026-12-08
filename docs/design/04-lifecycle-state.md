@@ -75,10 +75,11 @@ stateDiagram-v2
     start_vm --> complete_guest_step_failure: Start failed
     start_guest_os --> complete_guest_step_failure: Sequence failed
     new_vm_resource --> complete_guest_step_failure: Readiness failed
+    complete_guest_step_failure --> new_vm: Wedged kernel, rebuild once
     complete_guest_step_failure --> [*]: Apply failure policy
 ```
 
-The final marker leaves this view for validation or failure policy. Before guest iteration, the cycle resolves configuration and sequences, prepares images, and applies admission, bootstrap, and host-health gates. The iteration removes a same-name remnant and, on hosts with four or fewer logical processors, force-stops other running guests of this cycle; preamble admission has already refused competing VMs. Guests remain serialized.
+The final marker leaves this view for validation or failure policy. Unless `stopOnFailure` is set or another failure of the cycle already stands, a start or workload stage that ended on a wedged guest kernel (`guest_kernel_stalled`) returns to `New-VM` instead, once per guest per cycle: the failure tail saves the evidence, removes the VM and records no failure, and a second failure of the guest is recorded as any other. Before guest iteration, the cycle resolves configuration and sequences, prepares images, and applies admission, bootstrap, and host-health gates. The iteration removes a same-name remnant and, on hosts with four or fewer logical processors, force-stops other running guests of this cycle; preamble admission has already refused competing VMs. Guests remain serialized.
 
 Before resetting the cycle status or building VMs, `Test-RunnerHypervisorControlGate`
 asks a capable host driver to exercise a no-op lifecycle command. The
@@ -145,7 +146,7 @@ The login waits inside such a block end early on a guest livelock instead of spe
 
 ## Validation and cleanup
 
-The inner runs configured screenshot checks and [Test.Start-GuestWorkload.psm1](../../test/modules/Test.Start-GuestWorkload.psm1) sequences. `Complete-GuestStepFailure` records the failed step and preserves evidence before applying `stopOnFailure`.
+The inner runs configured screenshot checks and [Test.Start-GuestWorkload.psm1](../../test/modules/Test.Start-GuestWorkload.psm1) sequences. `Complete-GuestStepFailure` records the failed step and preserves evidence before applying `stopOnFailure`. Unless `stopOnFailure` is set or another failure of the cycle already stands, a stage that ended on a wedged guest kernel has its evidence preserved and its VM removed, nothing is recorded the first time, and the guest starts again at VM provisioning.
 
 ```mermaid
 stateDiagram-v2
@@ -162,6 +163,7 @@ stateDiagram-v2
     start_guest_workload --> complete_guest_step_failure: Final failure
     complete_guest_step_failure --> remove_vm: Continue guests
     complete_guest_step_failure --> [*]: Preserve diagnostic VM
+    remove_vm --> [*]: Wedged kernel, rebuild once
     remove_vm --> [*]: Return guest result
 ```
 
@@ -450,6 +452,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 [Architecture](../architecture.md) | [Design overview](README.md)

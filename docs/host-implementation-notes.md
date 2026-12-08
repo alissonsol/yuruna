@@ -208,13 +208,16 @@ Applies to:
 
 - [host/macos.utm/Enable-TestAutomation.ps1](../host/macos.utm/Enable-TestAutomation.ps1)
 
-Shared bootstrap (Test.HostContract import + sudo prime + powershell-yaml +
-PSScriptAnalyzer install) lives in automation/Yuruna.HostSetup.psm1.
--SudoCacheReason keeps the sudo prompt EARLY (before the two PSGallery
-installs, which on a freshly imaged Mac are a long silent wait) with a visible
-reason banner so the operator knows WHAT will need elevation before they
-consent. Set-MacHostConditionSet primes again below and is idempotent; when
-invoked via install/macos.utm.sh (YURUNA_SUDO_PRIMED=1) both are silent no-ops.
+Shared bootstrap (Test.HostContract import + powershell-yaml +
+PSScriptAnalyzer install) lives in automation/Yuruna.HostSetup.psm1. On
+macOS it primes no sudo prompt: the script passes no -SudoCacheReason, and
+nothing in that step needs root. Root is asked for later, and only where
+something must change. The host update elevation entry asks when its rule is
+not already in force, and Set-MacHostConditionSet asks at the first setting
+it has to write. Either box lists every root write the settings pass may
+make, and a process asks at most once, so a declined prompt is not repeated.
+When invoked via install/macos.utm.sh (YURUNA_SUDO_PRIMED=1), the installer
+has already asked and neither asks again.
 Without an operator there is nobody to consent and no download to wait
 through, so that mode asks for neither: missing modules are reported, not
 installed, and no sudo prompt is primed.
@@ -1215,45 +1218,58 @@ Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-Identify the cache VM by its bundle MAC via ARP -- NOT by DHCP
-hostname. A rebuilt cache reuses the name 'yuruna-caching-proxy-service',
-so /var/db/dhcpd_leases accumulates stale same-named blocks from
-deleted predecessors; a name lookup that runs before THIS VM
-finishes DHCP locks onto a dead predecessor's IP and the forwarders
-then tunnel to an address nothing listens on (guards the stale-
-lease-discovery regression class). The VM is on UTM Shared NAT
-(192.168.64.0/24) with the host as its gateway, so it ARPs the host
-and appears in `arp -an`; Resolve-UtmGuestIpByMac also waits for
-squid on :$httpPort, so the IP it returns is one squid is serving.
+In Bridged mode the cache VM's NIC attaches to the host's LAN interface,
+so the cache takes its address from the LAN's DHCP server. Before waiting,
+the start resolves the host's LAN /24 from its default-route IPv4
+(`Get-BestHostIp`); without one there is no subnet to search, and the start
+stops with an error.
 
-MAC/ARP discovery above can run minutes -- longer than the ~5-min
-sudo timestamp primed in Step 0. Add-PortMap launches the :80
-(sub-1024) forwarder via `sudo -E pwsh`; with a cold timestamp
-that sudo prompts for a password ASYNCHRONOUSLY on the TTY,
-racing this script's output with no context (the operator sees a
-bare "Password:" mid-bring-up). Re-warm sudo now, with a clear
-reason, so the privileged forwarder binds silently. Best-effort:
-a declined prime skips the :80 forwarder (a remote-LAN
+Resolve-UtmGuestIpByMac then polls for up to 15 minutes, every 5 seconds.
+Each round tries, in order:
+
+1. The address the guest agent reports through `utmctl ip-address`, kept
+   only when it is an IPv4 address on the host's LAN /24 other than the
+   host's own. It comes first because a Wi-Fi bridge can present the guest
+   on the LAN with the host's MAC, so the guest's own MAC may never appear
+   in the host's ARP table.
+2. The host's ARP table, matched against the MAC written into the bundle's
+   config.plist: an explicit `-MacAddress` override, or by default a
+   deterministic address derived from the host identity and the VM name.
+3. An ICMP sweep of the /24 to populate the ARP cache, then the same MAC
+   match.
+
+A candidate is accepted only when squid answers on :$httpPort, so the
+address returned is one squid is serving. The guest is never found by DHCP
+hostname or as "the first :3128 on the LAN": either would lock onto a
+deleted predecessor's stale record or onto a peer host's cache that got its
+lease first. This matches the narrow Test-CachingProxyServiceAvailable
+contract: only caches we own.
+
+On timeout the start reports the last candidate's source and TCP outcome,
+or that no address was found, and asks the operator to confirm first that
+the VM is still running (`utmctl status`): a VM stopped or suspended under
+the sweep looks the same as one that never got a lease. The bridged cache
+is reachable directly on the LAN, so this branch starts no host port
+forwarders and needs no sudo; Step 6 removes legacy host-side forwarders.
+
+The Shared-NAT branch, whose discovery and sudo pointers also lead here,
+uses the same helper on the Shared NAT subnet (192.168.64.0/24, with the
+host as the guest's gateway) without the guest agent rung. When ARP has no
+match, it accepts an unexpired lease from /var/db/dhcpd_leases only when
+the lease names the VM and records the bundle's Ethernet MAC, and no
+conflicting neighbor entry claims the address. macOS never prunes lease
+blocks for deleted guests and a rebuilt cache reuses its VM name, so a
+lookup by name alone could return a dead predecessor's address.
+
+After discovery the Shared-NAT branch exposes the cache to the LAN through
+host port forwarders. Add-PortMap launches the :80 (sub-1024) forwarder
+through `sudo -E pwsh`. Discovery can outlast the ~5-minute sudo timestamp
+primed earlier in the run, and with a cold timestamp that sudo would prompt
+ASYNCHRONOUSLY on the TTY, showing a bare "Password:" mid-bring-up. The
+start therefore re-primes sudo first, with a stated reason; a
+non-interactive run without live authorization skips the :80 forwarder
+instead of prompting. Declining costs only that forwarder (a remote-LAN
 CA-cert convenience); everything else still comes up.
-
-`utmctl ip-address` does not work for Apple Virtualization VMs
-("Operation not supported by the backend"). The cache bundle uses the QEMU
-backend; in Bridged mode its NIC attaches to the host's LAN interface.
-We identify OUR VM by the MAC written into config.plist: an explicit
-`-MacAddress` override, or a deterministic address derived from the host identity
-and VM name by default. We look its IP up via the host's ARP table -- never by "first :3128 we find on the
-LAN", which would happily lock onto a peer host's yuruna-caching-
-proxy that DHCP'd before ours did. Matches the narrow
-Test-CachingProxyServiceAvailable contract: only caches we own.
-
-Identify OUR VM by the bundle MAC via ARP (Resolve-UtmGuestIpByMac):
-the bundle is brand new (Step 3 just built it), so its config.plist
-MAC is unambiguously the one the cache VM boots with. The helper
-ICMP-sweeps the /24 to populate the ARP cache, matches our MAC, and
-waits for squid on :$httpPort before returning -- never "first :3128
-we find", which would lock onto a peer host's cache that DHCP'd first.
-Same helper the Shared-NAT branch uses, so both paths share one
-tested implementation.
 
 <a id="42e5cdfd-0039"></a>
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 421fc09f-36ed-4d1d-872e-0167bfb4583f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -363,11 +363,13 @@ function New-LocalLabStorageTier {
         [Parameter(Mandatory)][string]$FolderName,
         [Parameter(Mandatory)][string]$ShareName,
         [Parameter(Mandatory)][ValidateSet('windows', 'macos', 'linux')][string]$Platform,
-        [Parameter()][AllowEmptyString()][string]$DriveLetter = ''
+        [Parameter()][AllowEmptyString()][string]$DriveLetter = '',
+        [string]$LabFolder
     )
     $sep  = if ($Platform -eq 'windows') { '\' } else { '/' }
     $base = $Root.Trim().TrimEnd('\', '/')
-    $folderPath = "$base$sep$FolderName"
+    $storageRoot = if ($LabFolder) { "$base$sep$($LabFolder.Replace('/', $sep))" } else { $Root }
+    $folderPath = "$($storageRoot.Trim().TrimEnd('\', '/'))$sep$FolderName"
 
     $networkPath = if ($Platform -eq 'windows') { "\\$Server\$ShareName" } else { "//$Server/$ShareName" }
 
@@ -388,6 +390,7 @@ function New-LocalLabStorageTier {
         Server       = $Server
         ShareName    = $ShareName
         FolderName   = $FolderName
+        StorageRoot  = $storageRoot
         FolderPath   = $folderPath
         NetworkPath  = $networkPath
         LocalPath    = $localPath
@@ -820,9 +823,14 @@ function Enable-LocalLabStorageServer {
         return 'enabled'
     }
     if ($IsMacOS) {
+        $action = Format-YurunaOperatorMessage -Key 'runner.operator_7f238877be5d182a'
+        if ($WhatIfPreference) {
+            [void]$PSCmdlet.ShouldProcess('com.apple.smbd', $action)
+            return 'whatif'
+        }
         $probe = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('launchctl', 'print', 'system/com.apple.smbd') -AllowFailure
         if ($probe.ExitCode -eq 0) { return 'present' }
-        if (-not $PSCmdlet.ShouldProcess('com.apple.smbd', (Format-YurunaOperatorMessage -Key 'runner.operator_7f238877be5d182a'))) { return 'whatif' }
+        if (-not $PSCmdlet.ShouldProcess('com.apple.smbd', $action)) { return 'whatif' }
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_22b8204649114e79')
         $enable = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('launchctl', 'enable', 'system/com.apple.smbd') -AllowFailure
         $start  = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('launchctl', 'kickstart', '-k', 'system/com.apple.smbd') -AllowFailure
@@ -938,11 +946,25 @@ function New-LocalLabStorageShare {
         Returns a hashtable of share name to 'created', 'present', or 'whatif'.
         Windows and macOS act per share; Ubuntu writes one generated Samba
         configuration for all of them and reloads smbd once.
+    .PARAMETER PreviousPath
+        Maps share names to the backing paths the operator authorized replacing.
+        When supplied, a differently backed share must appear in this mapping.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][object[]]$Tier)
+    param([Parameter(Mandatory)][object[]]$Tier, [hashtable]$PreviousPath = @{})
     $result = @{}
+    if ($PSBoundParameters.ContainsKey('PreviousPath') -and -not $WhatIfPreference) {
+        $platform = Get-LocalLabStoragePlatform
+        $comparison = if ($platform -eq 'windows') { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+        foreach ($t in $Tier) {
+            $current = Get-LocalLabStorageSharePath -ShareName $t.ShareName -Platform $platform
+            if ($current -and -not [string]::Equals($current, $t.FolderPath, $comparison) -and
+                -not [string]::Equals($current, $PreviousPath[$t.ShareName], $comparison)) {
+                throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_9d91512a828389cf' -Arguments @{ shareName = "$($t.ShareName)"; path = "$current"; folderPath = "$($t.FolderPath)" })
+            }
+        }
+    }
 
     if ($IsLinux) {
         $includePath = '/etc/samba/yuruna.conf'
@@ -982,20 +1004,32 @@ function New-LocalLabStorageShare {
         if ($IsWindows) {
             $existing = Get-SmbShare -Name $t.ShareName -ErrorAction SilentlyContinue
             if ($existing) {
-                if ($existing.Path -ne $t.FolderPath) {
+                if ($existing.Path -eq $t.FolderPath) {
+                    if (-not $PSCmdlet.ShouldProcess($t.ShareName, (Format-YurunaOperatorMessage -Key 'runner.operator_68c3f90736a1aa91' -Arguments @{ account = "$($t.Account)" }))) { $result[$t.ShareName] = 'whatif'; continue }
+                    $null = Grant-SmbShareAccess -Name $t.ShareName -AccountName $t.Account -AccessRight Full -Force -ErrorAction SilentlyContinue
+                    $result[$t.ShareName] = 'present'
+                    continue
+                }
+                if ($existing.Path -ne $PreviousPath[$t.ShareName]) {
                     throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_9d91512a828389cf' -Arguments @{ shareName = "$($t.ShareName)"; path = "$($existing.Path)"; folderPath = "$($t.FolderPath)" })
                 }
-                if (-not $PSCmdlet.ShouldProcess($t.ShareName, (Format-YurunaOperatorMessage -Key 'runner.operator_68c3f90736a1aa91' -Arguments @{ account = "$($t.Account)" }))) { $result[$t.ShareName] = 'whatif'; continue }
-                $null = Grant-SmbShareAccess -Name $t.ShareName -AccountName $t.Account -AccessRight Full -Force -ErrorAction SilentlyContinue
-                $result[$t.ShareName] = 'present'
-                continue
             }
             if (-not $PSCmdlet.ShouldProcess($t.ShareName, (Format-YurunaOperatorMessage -Key 'runner.operator_4af540084b24b3eb' -Arguments @{ folderPath = "$($t.FolderPath)" }))) { $result[$t.ShareName] = 'whatif'; continue }
+            if ($existing) { Remove-SmbShare -Name $t.ShareName -Force -Confirm:$false -ErrorAction Stop }
             # -FullAccess names the ONLY principal on the share ACL, so the
             # default Everyone/Read grant a bare New-SmbShare would apply is
             # never created.
-            $null = New-SmbShare -Name $t.ShareName -Path $t.FolderPath -FullAccess $t.Account `
-                -Description "Yuruna $($t.Kind) storage" -ErrorAction Stop
+            $publish = @{ Name = $t.ShareName; FullAccess = $t.Account; Description = "Yuruna $($t.Kind) storage"; ErrorAction = 'Stop' }
+            try {
+                $null = New-SmbShare @publish -Path $t.FolderPath
+            } catch {
+                if ($existing) {
+                    $publish.Description = $existing.Description
+                    try { $null = New-SmbShare @publish -Path $existing.Path }
+                    catch { Write-Warning "Could not restore SMB share '$($t.ShareName)' at '$($existing.Path)': $($_.Exception.Message)" }
+                }
+                throw
+            }
             $result[$t.ShareName] = 'created'
             continue
         }
@@ -1005,8 +1039,10 @@ function New-LocalLabStorageShare {
         # difference between them -- a stale path, a protocol mask that no longer
         # includes SMB, a guest grant -- is invisible from the name alone. The
         # definition is cheap to rebuild and is the only one that is known good.
-        $listed = Get-LocalLabStorageMacShareListing
-        $existed = ($listed.Output -match "(?m)^\s*name:\s*$([regex]::Escape($t.ShareName))\s*$")
+        $existed = if (-not $WhatIfPreference) {
+            $listed = Get-LocalLabStorageMacShareListing
+            $listed.Output -match "(?m)^\s*name:\s*$([regex]::Escape($t.ShareName))\s*$"
+        }
         if (-not $PSCmdlet.ShouldProcess($t.ShareName, (Format-YurunaOperatorMessage -Key 'runner.operator_203f3612d7d51d8c' -Arguments @{ create = "$(if ($existed) { 'Replace' } else { 'Create' })"; folderPath = "$($t.FolderPath)" }))) { $result[$t.ShareName] = 'whatif'; continue }
         if ($existed) {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_ad407a07d1fd523b' -Arguments @{ shareName = "$($t.ShareName)" })
@@ -1016,7 +1052,17 @@ function New-LocalLabStorageShare {
         # access on all three, so the share is reachable only with the tier's
         # credential.
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0fea3eacdce256ad' -Arguments @{ shareName = "$($t.ShareName)" })
-        $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('sharing', '-a', $t.FolderPath, '-S', $t.ShareName, '-n', $t.ShareName, '-s', '001', '-g', '000')
+        $publish = @('-S', $t.ShareName, '-n', $t.ShareName, '-s', '001', '-g', '000')
+        try {
+            $null = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList (@('sharing', '-a', $t.FolderPath) + $publish)
+        } catch {
+            $previous = $PreviousPath[$t.ShareName]
+            if ($existed -and $previous) {
+                $restored = Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList (@('sharing', '-a', $previous) + $publish) -AllowFailure
+                if ($restored.ExitCode -ne 0) { Write-Warning "Could not restore SMB share '$($t.ShareName)' at '$previous': $($restored.Output)" }
+            }
+            throw
+        }
         $result[$t.ShareName] = 'created'
     }
     return $result
@@ -1536,7 +1582,9 @@ function Set-LocalLabStorageConfigValue {
         [Parameter(Mandatory)][object[]]$Tier,
         # Writing the pool paths already turns archiving on; this selects MOVE mode
         # (copy, verify, then delete the local folder) over copy-and-keep.
-        [switch]$MoveLogs
+        [switch]$MoveLogs,
+        [string]$LabFolder,
+        [string]$LabStorageRoot
     )
     if (-not $PSCmdlet.ShouldProcess($ConfigPath, (Format-YurunaOperatorMessage -Key 'runner.operator_e4221568eb65462c'))) { return $false }
     if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue) -or -not (Get-Command ConvertTo-Yaml -ErrorAction SilentlyContinue)) {
@@ -1545,6 +1593,7 @@ function Set-LocalLabStorageConfigValue {
     }
     try {
         Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Global -DisableNameChecking
+        $applyMoveLogs = -not $LabFolder -or $PSBoundParameters.ContainsKey('MoveLogs')
         # Read and write under the config's write lock, so another writer's
         # change cannot land between them and be lost.
         $written = Use-TestConfigLock -Path $ConfigPath -Action {
@@ -1555,13 +1604,33 @@ function Set-LocalLabStorageConfigValue {
             if (-not ($doc -is [System.Collections.IDictionary])) { $doc = [ordered]@{} }
             if (-not ($doc['networkStorage'] -is [System.Collections.IDictionary])) { $doc['networkStorage'] = [ordered]@{} }
             $ns = $doc['networkStorage']
+            $updates = [ordered]@{}
             foreach ($t in $Tier) {
-                $ns["$($t.ConfigPrefix)NetworkPath"] = $t.NetworkPath
-                $ns["$($t.ConfigPrefix)NetworkUser"] = $t.Account
-                $ns["$($t.ConfigPrefix)LocalPath"]   = $t.LocalPath
+                $updates["$($t.ConfigPrefix)NetworkPath"] = $t.NetworkPath
+                $updates["$($t.ConfigPrefix)NetworkUser"] = $t.Account
+                $localPathKey = "$($t.ConfigPrefix)LocalPath"
+                if (-not $LabFolder -or [string]::IsNullOrWhiteSpace([string]$ns[$localPathKey])) {
+                    $updates[$localPathKey] = $t.LocalPath
+                }
             }
-            if (@($Tier | Where-Object { $_.ConfigPrefix -eq 'poolStorage' }).Count -gt 0) {
-                $ns['moveLogsToPoolStorage'] = [bool]$MoveLogs
+            if (($applyMoveLogs -or -not $ns.Contains('moveLogsToPoolStorage')) -and @($Tier | Where-Object { $_.ConfigPrefix -eq 'poolStorage' }).Count -gt 0) {
+                $updates['moveLogsToPoolStorage'] = [bool]$MoveLogs
+            }
+            if ($LabFolder) {
+                $updates['labFolder'] = $LabFolder
+                $updates['labStorageRoot'] = $LabStorageRoot
+            }
+            $replaced = $false
+            foreach ($key in $updates.Keys) {
+                $previous = [string]$ns[$key]
+                if ($previous -and $previous -cne [string]$updates[$key]) {
+                    Write-Information "networkStorage.${key}: $previous -> $($updates[$key])" -InformationAction Continue
+                    $replaced = $true
+                }
+                $ns[$key] = $updates[$key]
+            }
+            if ($replaced) {
+                Write-Information "Previous storage configuration is recoverable at $(Get-TestConfigJournalPath -ConfigPath $ConfigPath)" -InformationAction Continue
             }
             # A leftover deprecated kill switch is dropped as the document is rewritten,
             # so a host configured here does not keep tripping the config-gate advisory.
@@ -1577,9 +1646,37 @@ function Set-LocalLabStorageConfigValue {
     }
 }
 
+function Set-LocalLabStorageVaultPath {
+    <#
+    .SYNOPSIS
+        Record the successfully mounted lab's backing paths in its vault.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Root)
+
+    $vault = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Yaml -Ordered
+    $poolPath = Join-Path $Root 'yuruna.pool'
+    $updates = [ordered]@{
+        poolPath = $poolPath
+        stashPath = Join-Path $Root 'yuruna.stash'
+        configurationGitPath = Join-Path $poolPath 'pool-configuration.git'
+    }
+    $changed = @($updates.Keys | Where-Object { [string]$vault.lab[$_] -cne $updates[$_] })
+    if ($changed.Count -eq 0 -or -not $PSCmdlet.ShouldProcess($Path, 'Record the mounted lab storage paths')) { return }
+    foreach ($key in $changed) {
+        Write-Information "lab.${key}: $($vault.lab[$key]) -> $($updates[$key])" -InformationAction Continue
+        $vault.lab[$key] = $updates[$key]
+    }
+    if (-not (Get-Command Write-YurunaStateFile -ErrorAction SilentlyContinue)) {
+        Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
+    }
+    if (-not (Write-YurunaStateFile -Path $Path -Content ($vault | ConvertTo-Yaml) -Confirm:$false)) {
+        throw "Could not record the lab storage paths in '$Path'. The previous paths are listed above."
+    }
+}
+
 # Reading a lab vault is Test.Lab's job (Get-YurunaLabVaultPassword) -- the lab
-# vault format has one owner, so a reader here could not drift from the writer
-# there.
+# credentials must use the same parser as the local provisioning command.
 
 Export-ModuleMember -Function `
     Get-LocalLabStorageSmbAuthVerdict, Test-LocalLabStorageSmbAuth, `
@@ -1591,7 +1688,7 @@ Export-ModuleMember -Function `
     Add-LocalLabStorageSambaInclude, Merge-LocalLabStorageBackConnectionName, `
     Test-LocalLabStorageAccount, Set-LocalLabStorageAccount, Reset-LocalLabStorageAccount, Enable-LocalLabStorageServer, `
     Set-LocalLabStorageFolderAccess, New-LocalLabStorageShare, Set-LocalLabStorageLoopbackException, `
-    Set-LocalLabStorageLinkedConnection, Set-LocalLabStorageHostAlias, Set-YurunaHostAlias, Wait-YurunaHostAliasResolution, Set-LocalLabStorageConfigValue, `
+    Set-LocalLabStorageLinkedConnection, Set-LocalLabStorageHostAlias, Set-YurunaHostAlias, Wait-YurunaHostAliasResolution, Set-LocalLabStorageConfigValue, Set-LocalLabStorageVaultPath, `
     Remove-LocalLabStorageSambaInclude, Remove-LocalLabStorageBackConnectionName, Remove-LocalLabStorageShare, `
     Remove-LocalLabStorageAccount, Remove-LocalLabStorageLoopbackException, `
     Get-LocalLabStorageFolderReport, Format-LocalLabStorageSize

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42310dac-f28d-47ee-8578-a5ebec4e7d52
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,14 +16,17 @@
 
 #requires -version 7
 
+Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -DisableNameChecking
+
 function New-GitOutageFixture {
     <#
     .SYNOPSIS
         Redirect GitHub Git traffic and direct probes to independent loopback fixtures.
     .DESCRIPTION
         Appends process-local Git settings and restores their original values on
-        disposal. The direct TCP endpoint is bound but never listens, so an
-        accepting HTTP stall cannot accidentally qualify a TCP-connect probe.
+        disposal. The direct TCP endpoint uses a released port so the kernel
+        refuses a connection. macOS drops connections to a port that is
+        still bound without a listener.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Test fixture: owns temporary sockets, a runspace and process-local environment, restored by Remove-GitOutageFixture.')]
@@ -36,7 +39,7 @@ function New-GitOutageFixture {
         throw 'Existing GIT_CONFIG_COUNT is invalid.'
     }
     $fixture = @{
-        PreviousEnvironment = @{}; Listener = $null; ProbeSocket = $null
+        PreviousEnvironment = @{}; Listener = $null
         Worker = $null; Async = $null
         Clients = [Collections.Concurrent.ConcurrentBag[Net.Sockets.TcpClient]]::new()
         PrivateDirectory = Join-Path ([IO.Path]::GetTempPath()) ('git-outage-' + [guid]::NewGuid().ToString('N'))
@@ -44,10 +47,8 @@ function New-GitOutageFixture {
     try {
         $fixture.Listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
         $fixture.Listener.Start()
-        $fixture.ProbeSocket = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
-        $fixture.ProbeSocket.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
         $fixture.GitEndpoint = "http://127.0.0.1:$($fixture.Listener.LocalEndpoint.Port)/"
-        $fixture.ProbeEndpoint = "http://127.0.0.1:$($fixture.ProbeSocket.LocalEndPoint.Port)"
+        $fixture.ProbeEndpoint = "http://127.0.0.1:$(Get-YurunaTestFreePort)"
         $fixture.Worker = [powershell]::Create()
         $null = $fixture.Worker.AddScript({
             param($Listener, $Clients, $Mode)
@@ -122,7 +123,6 @@ function Remove-GitOutageFixture {
     }
     if ($Fixture.Listener) { $Fixture.Listener.Stop() }
     foreach ($client in $Fixture.Clients) { $client.Dispose() }
-    if ($Fixture.ProbeSocket) { $Fixture.ProbeSocket.Dispose() }
     if ($Fixture.Worker) {
         if ($Fixture.Async) {
             try { $null = $Fixture.Worker.EndInvoke($Fixture.Async) } catch { Write-Verbose $_.Exception.Message }

@@ -235,6 +235,12 @@ information that is not also written to the transcript. Set it in your profile,
 or per-invocation. This is independent of the log level; see
 [loglevels.md](loglevels.md) for what the level itself gates.
 
+**Lines rewritten in place.** On a console, a long wait shows one line
+rewritten in place with the elapsed time and the latest step, and so does a
+service VM build. Outcomes, warnings and failures are always lines of their
+own. `-Verbose` adds every step as a line of its own. Redirected output uses
+the verbose stream for progress details.
+
 **The transcript is the accessible record.** Every cycle writes an HTML
 transcript whose step boundaries are exposed as headings, so it can be navigated
 by heading rather than scrolled. Severity is carried by a word (`ERROR`,
@@ -270,8 +276,12 @@ open is a finding. A phone view whose layout viewport is wider than the phone
 (a page without a `width=device-width` viewport meta) is a finding too, in
 Chrome; desktop Firefox ignores the viewport meta. The status overview and the
 performance page are also measured populated, from fixture data the exporter
-writes beside them. The default run measures about 1,500 page-views and takes
-about five minutes; `-Browser`, `-Width`, `-Phone` and `-State` narrow it.
+writes beside them. The default run measures about 1,500 page-views. Chrome and
+each Firefox color scheme and pointer run side by side, each in a process of its
+own, and their lines print in the order of a run that measures one at a time:
+about two minutes on a 32-thread host (`-BrowserThrottleLimit 1` measures one
+browser at a time, about five minutes). `-Browser`, `-Width`, `-Phone` and
+`-State` narrow it.
 
 The gate flags a target only under 24 by 24 CSS px, so a control a stylesheet
 sizes at 24 px passes it. `test/modules/Test.MobileSourceRules.Tests.ps1` holds
@@ -326,6 +336,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42b2a26c-2f83-45a5-9ea1-2968fe3e40d9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -106,6 +106,7 @@ namespace Yuruna.Test {
     # Restrict only the fixture's bind address; the entire authentication and
     # HTTP request path remain the service function's own code.
     $functions = ($definitions -join "`n") -replace '\[System.Net.IPAddress\]::Any', '[System.Net.IPAddress]::Loopback'
+    $script:ServeFunctions = $functions
     $script:Port = Get-YurunaTestFreePort
     $childPath = Join-Path $script:Work 'server.ps1'
     $childText = @'
@@ -175,6 +176,219 @@ Describe 'config service validates its private host CA during the TLS handshake'
         $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($script:Port, $script:CaPath,
             (Join-Path $script:Work 'client.crt'), (Join-Path $script:Work 'client.key'))
         Assert-Match '^HTTP/1.1 200 OK' $response
+    }
+}
+
+Describe 'the config service launcher recognizes only a service a newly seeded guest accepts' {
+    # A service left running from a removed runtime tree keeps the port with
+    # that tree's CA; the launcher must not take it for the service it starts.
+    BeforeEach { $script:SavedEachRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR' }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedEachRuntime }
+
+    It 'recognizes the service that serves a leaf from the current CA' {
+        Assert-True (Test-YurunaConfigServiceIdentity -Port $script:Port) 'the running service was minted from this runtime tree'
+    }
+
+    It 'does not recognize a service whose CA a guest seeded now would not trust' {
+        # The foreign tree has a CA of its own, as a replaced runtime tree does.
+        $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'foreign'
+        Assert-False (Test-YurunaConfigServiceIdentity -Port $script:Port) 'a listener of another CA must not count as up'
+        Assert-False $script:Server.HasExited 'the probe must not disturb the service it checks'
+    }
+
+    It 'answers false for a closed port and for a runtime tree that has no CA, minting none' {
+        Assert-False (Test-YurunaConfigServiceIdentity -Port (Get-YurunaTestFreePort) -TimeoutMilliseconds 1000) 'nothing listens there'
+        $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'no-ca'
+        $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
+        Assert-False (Test-YurunaConfigServiceIdentity -Port $script:Port) 'no CA, no proof'
+        Assert-False (Test-Path -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'host-config-ca/ca.pfx')) 'a probe must not mint a CA'
+    }
+}
+
+Describe 'the config service launcher takes over from a service left by a removed runtime tree' {
+    # The launcher's own regions run here against real serve loops: the one the
+    # suite started (minted from the trusted tree) and an earlier service of the
+    # same tree that no PID file records. The launcher's current tree is the
+    # foreign one, as after the runtime tree was removed and minted again. The
+    # firewall and launch regions are not run, so no host rule is touched.
+    BeforeAll {
+        Import-Module (Join-Path $here 'Test.PortOwner.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $here 'Test.YurunaDir.psm1') -Force -DisableNameChecking
+        $launcherText = Get-Content -Raw -LiteralPath (Join-Path (Get-YurunaTestRepoRoot -SuiteDirectory $here) 'test/service/Start-ConfigService.ps1')
+        $script:LauncherRegion = {
+            param([string]$From, [string]$To)
+            $start = $launcherText.IndexOf($From, [StringComparison]::Ordinal)
+            $end = if ($To) { $launcherText.IndexOf($To, $start, [StringComparison]::Ordinal) } else { $launcherText.Length }
+            if ($start -lt 0 -or $end -le $start) { throw "the launcher no longer has the region '$From'" }
+            $launcherText.Substring($start, $end - $start)
+        }.GetNewClosure()
+        $script:OrphanPath = Join-Path $script:Work 'old-tree/test/service/Start-ConfigService.ps1'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:OrphanPath))
+        [IO.File]::WriteAllText($script:OrphanPath, @'
+param([switch]$Serve, [string]$ModulePath, [int]$ListenPort, [string]$FixtureRoot)
+$null = $Serve
+$ErrorActionPreference = 'Stop'
+Import-Module $ModulePath -Force -DisableNameChecking
+'@ + "`n" + $script:ServeFunctions + "`nInvoke-YurunaConfigServeLoop -ListenPort `$ListenPort -ConfigPath (Join-Path `$FixtureRoot 'unused.yml')`n")
+        # A serve loop of the old tree, with the trusted tree's CA, as a real
+        # launch starts it.
+        function Start-FixtureService {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                Justification = 'Test fixture: starts a disposable serve loop on a free loopback port, stopped by the suite.')]
+            param([Parameter(Mandatory)][int]$ListenPort)
+            $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $script:OrphanPath, '-Serve', '-ModulePath', $script:CaModule,
+                    '-ListenPort', [string]$ListenPort, '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
+            $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
+            $service = [Diagnostics.Process]::Start($psi)
+            $script:FixtureServices.Add($service)
+            $null = $service.StandardOutput.ReadToEndAsync()
+            $null = $service.StandardError.ReadToEndAsync()
+            $deadline = [DateTime]::UtcNow.AddSeconds(20)
+            $listening = $false
+            while (-not $listening -and [DateTime]::UtcNow -lt $deadline -and -not $service.HasExited) {
+                $socket = [Net.Sockets.TcpClient]::new()
+                try { $listening = $socket.ConnectAsync('127.0.0.1', $ListenPort).Wait(250) -and $socket.Connected }
+                catch { $listening = $false }
+                finally { $socket.Dispose() }
+                if (-not $listening) { Start-Sleep -Milliseconds 100 }
+            }
+            Assert-True $listening 'the earlier service must hold its port'
+            return $service
+        }
+        $script:FixtureServices = [Collections.Generic.List[Diagnostics.Process]]::new()
+        $script:OrphanPort = Get-YurunaTestFreePort
+        $script:Orphan = Start-FixtureService -ListenPort $script:OrphanPort
+        $script:CurrentRuntime = Join-Path $script:Work 'foreign'
+    }
+    AfterAll {
+        foreach ($service in $script:FixtureServices) {
+            try { if (-not $service.HasExited) { $service.Kill(); $null = $service.WaitForExit(10000) } }
+            finally { $service.Dispose() }
+        }
+    }
+    BeforeEach { $script:SavedEachRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR' }
+    AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedEachRuntime }
+
+    It 'leaves the config service of another checkout running, and names it' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
+        # Each tree has its own CA, and its service serves its own guests.
+        $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
+        $RuntimeDir = $script:CurrentRuntime
+        $PidFile = Join-Path $RuntimeDir 'config-server.pid'
+        $Port = $script:OrphanPort
+        $Restart = $false
+        $script:Health = $null
+        function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
+        $null = $RuntimeDir, $PidFile, $Port, $Restart # Read by the launcher region.
+        $other = Join-Path $script:Work 'other-tree/test/service/Start-ConfigService.ps1'
+        $region = (& $script:LauncherRegion '# --- REGION: Check for an existing server' '# --- REGION: Mint the CA and the server leaf').Replace('$PSCommandPath', "'$other'")
+        $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
+        Start-Sleep -Milliseconds 500
+        $script:Orphan.HasExited | Should -BeFalse -Because 'a service of another tree is not this tree''s orphan'
+        $output -join "`n" | Should -Match "PID $($script:Orphan.Id), the config service of another checkout or worktree: .*old-tree"
+        $script:Health | Should -BeFalse
+    }
+
+    It 'stops the earlier service that holds the port, so the new one can bind it' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
+        $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
+        $RuntimeDir = $script:CurrentRuntime
+        $PidFile = Join-Path $RuntimeDir 'config-server.pid'
+        $Port = $script:OrphanPort
+        $Restart = $false
+        $script:Health = $null
+        function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
+        $null = $RuntimeDir, $PidFile, $Port, $Restart # Read by the launcher region.
+        # The launcher's own path is the one the earlier service runs from.
+        $region = (& $script:LauncherRegion '# --- REGION: Check for an existing server' '# --- REGION: Mint the CA and the server leaf').Replace('$PSCommandPath', "'$($script:OrphanPath)'")
+        $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
+        $script:Orphan.WaitForExit(10000) | Should -BeTrue -Because "the earlier service holds the port with a CA no new guest trusts: $output"
+        (Resolve-YurunaConfigPortHolder -Port $script:OrphanPort -ScriptPath $script:OrphanPath -Confirm:$false).Status | Should -Be 'Free'
+        $script:Health | Should -BeNullOrEmpty -Because 'the launch continues instead of reporting the service down'
+        $output -join "`n" | Should -Match "Stopped a config service that no PID file recorded on :$($script:OrphanPort) \(PID $($script:Orphan.Id)\)" -Because 'a stale service of this tree is the fault behind a guest without its share'
+    }
+
+    It 'keeps the recorded service while it passes the guests'' handshake' {
+        $env:YURUNA_RUNTIME_DIR = $script:TrustedRuntime
+        $RuntimeDir = Join-Path $script:Work 'recorded-keep'
+        $null = [IO.Directory]::CreateDirectory($RuntimeDir)
+        $PidFile = Join-Path $RuntimeDir 'config-server.pid'
+        [IO.File]::WriteAllText($PidFile, [string]$script:Server.Id)
+        $Port = $script:Port
+        $Restart = $false
+        $script:Health = $null
+        function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
+        $null = $RuntimeDir, $PidFile, $Port, $Restart # Read by the launcher region.
+        $region = (& $script:LauncherRegion '# --- REGION: Check for an existing server' '# --- REGION: Mint the CA and the server leaf').Replace('$PSCommandPath', "'$($script:OrphanPath)'")
+        $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
+        $script:Health | Should -BeTrue
+        @($output) | Should -HaveCount 0 -Because "a healthy service is left alone, quietly: $output"
+        $script:Server.HasExited | Should -BeFalse
+    }
+
+    It 'replaces the recorded service, with a warning, when it fails the guests'' handshake' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
+        # Its CA is the trusted tree's, and the launcher's tree is now the foreign one.
+        $Port = Get-YurunaTestFreePort
+        $stale = Start-FixtureService -ListenPort $Port
+        $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
+        $RuntimeDir = Join-Path $script:Work 'recorded-replace'
+        $null = [IO.Directory]::CreateDirectory($RuntimeDir)
+        $PidFile = Join-Path $RuntimeDir 'config-server.pid'
+        [IO.File]::WriteAllText($PidFile, [string]$stale.Id)
+        $Restart = $false
+        $script:Health = $null
+        function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
+        $null = $RuntimeDir, $PidFile, $Port, $Restart # Read by the launcher region.
+        $region = (& $script:LauncherRegion '# --- REGION: Check for an existing server' '# --- REGION: Mint the CA and the server leaf').Replace('$PSCommandPath', "'$($script:OrphanPath)'")
+        $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
+        $stale.WaitForExit(10000) | Should -BeTrue -Because "a recorded service no new guest can verify is replaced: $output"
+        $output -join "`n" | Should -Match "The config service \(pid $($stale.Id)\) on :$Port does not pass the guests' handshake"
+        Test-Path -LiteralPath $PidFile | Should -BeFalse
+        $script:Health | Should -BeNullOrEmpty -Because 'the launch continues'
+    }
+
+    It 'stops waiting, and says so, when the launched service exits before it serves' {
+        $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
+        $RuntimeDir = $script:CurrentRuntime
+        $Port = Get-YurunaTestFreePort
+        $launchFailedEarly = $false
+        $proc = [Diagnostics.Process]::Start([Environment]::ProcessPath, '-NoProfile -NonInteractive -Command exit 3')
+        $null = $proc.WaitForExit(30000)
+        $bgPidInt = $proc.Id
+        $script:Health = $null
+        function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
+        function Show-YurunaConfigServerLog { param([string]$RuntimeDir) $null = $RuntimeDir }
+        $null = $RuntimeDir, $Port, $launchFailedEarly, $bgPidInt # Read by the launcher region.
+        $region = (& $script:LauncherRegion '# --- REGION: Verify server started' '').Replace('$script:ConfigServiceReadyTimeoutSeconds', '20')
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
+        $clock.Elapsed.TotalSeconds | Should -BeLessThan 10 -Because 'a dead child is not waited for to the 30 s deadline'
+        $output -join "`n" | Should -Match "config service process exited before it served on :$Port"
+        $script:Health | Should -BeFalse
+        $proc.Dispose()
+    }
+
+
+    It 'does not report the service up while the port answers with another CA' {
+        $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
+        $RuntimeDir = $script:CurrentRuntime
+        $Port = $script:Port
+        $launchFailedEarly = $false
+        # The suite's serve loop stands in for the launched child: it is alive,
+        # and it answers on the port with the trusted tree's CA.
+        $bgPidInt = $script:Server.Id
+        $proc = $script:Server
+        $script:Health = $null
+        function Write-YurunaConfigHealth { param([bool]$Up, [int]$HealthPort) $script:Health = $Up; $null = $HealthPort }
+        function Show-YurunaConfigServerLog { param([string]$RuntimeDir) $null = $RuntimeDir }
+        $null = $RuntimeDir, $Port, $launchFailedEarly, $bgPidInt, $proc # Read by the launcher region.
+        $region = (& $script:LauncherRegion '# --- REGION: Verify server started' '').Replace('$script:ConfigServiceReadyTimeoutSeconds', '2')
+        $output = @(& ([scriptblock]::Create($region)) 3>&1 | ForEach-Object { "$_" })
+        $output -join "`n" | Should -Not -Match 'config service up' -Because 'a guest seeded from the current CA could not fetch from it'
+        $script:Health | Should -BeFalse
+        Assert-False $script:Server.HasExited 'the readiness check must not disturb the listener it probes'
     }
 }
 

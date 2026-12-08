@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d72ff5-6cb1-4b14-bcba-89b71d42a68f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,6 +26,11 @@ BeforeAll {
         # Define the provider boundaries without loading an actual provider or
         # touching this checkout's vault. Every test replaces these with mocks.
         function script:Import-Extension { param($Area, [switch]$RequireSingle) $null = $Area, $RequireSingle; throw 'Unexpected authentication import' }
+        function script:Resolve-ExtensionMethod {
+            param($Area, $ExtensionName, $Method)
+            $null = $Area, $ExtensionName, $Method
+            throw 'Optional provider status unavailable'
+        }
         function script:Get-EffectiveUser { param($LogicalUser) $null = $LogicalUser; throw 'Unexpected mapping read' }
         function script:Test-VaultEntry { param($VaultKey) $null = $VaultKey; throw 'Unexpected vault read' }
         function script:Get-Password { param($Username) $null = $Username; throw 'Token generation is forbidden' }
@@ -61,7 +66,8 @@ BeforeAll {
 
     function Invoke-TokenStartFixture {
         [CmdletBinding()]
-        param()
+        param([switch]$SkipGitMirrorTokenPrompt)
+        $null = $SkipGitMirrorTokenPrompt
         if (-not $script:StartDecisions -or -not $script:AdoptCondition) {
             throw 'Start-CachingProxyServiceVM is missing token configuration or its lifecycle decisions.'
         }
@@ -175,6 +181,39 @@ Describe 'optional GitHub mirror token configuration' {
         Assert-False (Initialize-CachingProxyGitMirrorToken -WhatIf)
         Assert-Equal 0 $script:Reads.Count
         Assert-Equal 0 $script:Events.Count
+    }
+    It 'skips the cache prompt when its caller has already reviewed settings' {
+        $script:Reply = 'fixture-unexpected-token'
+        $result = Invoke-TokenStartFixture -SkipGitMirrorTokenPrompt
+        Assert-Equal 0 $script:Reads.Count
+        Assert-Equal 0 $script:Events.Count
+        Assert-Equal 1 $script:RelaunchCalls
+        Assert-False $result.ForceRebuild
+    }
+    It 'reads only PAT metadata from the active authentication provider' {
+        Mock Resolve-ExtensionMethod -ModuleName Test.CachingProxyService {
+            {
+                param($LogicalUser)
+                if ($LogicalUser -cne 'github-mirror-token') { throw 'Unexpected logical user' }
+                @{ Configured = $true; Path = 'fixture/vault.yml' }
+            }
+        }
+        $status = Get-CachingProxyGitMirrorTokenStatus
+        Assert-True $status.Configured
+        Assert-Equal 'fixture/vault.yml' $status.Path
+        Should -Invoke Import-Extension -ModuleName Test.CachingProxyService -Times 1 -Exactly -ParameterFilter {
+            $Area -eq 'authentication' -and $RequireSingle
+        }
+        Should -Invoke Resolve-ExtensionMethod -ModuleName Test.CachingProxyService -Times 1 -Exactly -ParameterFilter {
+            $Area -eq 'authentication' -and $ExtensionName -eq 'default' -and $Method -eq 'GetStoredCredentialStatus'
+        }
+        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
+    }
+    It 'reports unavailable PAT status for a provider without the optional capability' {
+        $status = Get-CachingProxyGitMirrorTokenStatus
+        $status.Configured | Should -BeNullOrEmpty
+        $status.Path | Should -BeExactly ''
+        Should -Invoke Get-Password -ModuleName Test.CachingProxyService -Times 0 -Exactly
     }
     It 'preserves an operator vault mapping and reports masked replacement before writing' {
         $script:Reply = 'fixture-new-token'

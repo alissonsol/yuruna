@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42a11720-948f-47cf-8739-5beedf5f7176
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,8 +56,10 @@ $script:SeverityEnum = @('hard', 'soft', 'unknown')
 # end a failure pause early and retry without an operator (Test.Remediation
 # keeps the reason for each); WarmResume -- a step that failed with it may be
 # resumed in place (Test.WarmResume); TransientNetwork -- a transport-only
-# refusal the network gates treat as recoverable. A class the table does not
-# name has none of them. The reasons per class are in the doc.
+# refusal the network gates treat as recoverable; GuestRebuild -- a guest whose
+# start or workload stage failed with it is removed and built again once in
+# the same cycle (Test.RunnerInnerLoop). A class the table does not name has
+# none of them. The reasons per class are in the doc.
 # See https://yuruna.link/42820e91-0015
 $script:FailureClassRoute = [ordered]@{
     # The transient three: the condition is external and usually gone by the
@@ -75,10 +77,12 @@ $script:FailureClassRoute = [ordered]@{
     'instrumentation_failure' = @{ UnattendedRetry = $true; WarmResume = $true }
     'host_io_blocked'         = @{ UnattendedRetry = $true; WarmResume = $true }
     # A wedged guest kernel cannot finish the step, and the same boot does not
-    # recover: the repair is a new boot, which the next attempt starts. A budget
-    # of its own leaves real step timeouts the minutes they are retried on. No
-    # warm resume: a resume in place would wait again on the same wedged kernel.
-    'guest_kernel_stalled'    = @{ UnattendedRetry = $true; RetryMinutesPerDay = 180 }
+    # recover: the repair is a new boot. The runner gives the guest one in the
+    # same cycle by building it again, and the next attempt starts another when
+    # that build fails too. A budget of its own leaves real step timeouts the
+    # minutes they are retried on. No warm resume: a resume in place would wait
+    # again on the same wedged kernel.
+    'guest_kernel_stalled'    = @{ UnattendedRetry = $true; GuestRebuild = $true; RetryMinutesPerDay = 180 }
     # No source served the script, so the payload never ran: resuming the step
     # is sound. Only the shortage cases reach this class -- a digest mismatch is
     # a refusal and has its own -- and the usual cause, a host that renumbered,
@@ -125,10 +129,10 @@ function Get-SeverityEnum {
 function Get-FailureClassRoute {
     <#
     .SYNOPSIS
-        The routing attributes of one class -- UnattendedRetry, WarmResume and
-        TransientNetwork -- each $false for a class the table does not name,
-        and RetryMinutesPerDay, its runner-minute budget for unattended
-        retries.
+        The routing attributes of one class -- UnattendedRetry, WarmResume,
+        TransientNetwork and GuestRebuild -- each $false for a class the table
+        does not name, and RetryMinutesPerDay, its runner-minute budget for
+        unattended retries.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -137,6 +141,7 @@ function Get-FailureClassRoute {
     return [pscustomobject]@{
         FailureClass = [string]$FailureClass; UnattendedRetry = [bool]$route['UnattendedRetry']
         WarmResume = [bool]$route['WarmResume']; TransientNetwork = [bool]$route['TransientNetwork']
+        GuestRebuild = [bool]$route['GuestRebuild']
         RetryMinutesPerDay = $(if ($null -ne $route['RetryMinutesPerDay']) { [int]$route['RetryMinutesPerDay'] } else { $script:DefaultRetryMinutesPerDay })
     }
 }
@@ -148,7 +153,7 @@ function Get-FailureClassByRoute {
     #>
     [CmdletBinding()]
     [OutputType([string[]])]
-    param([Parameter(Mandatory)][ValidateSet('UnattendedRetry', 'WarmResume', 'TransientNetwork')][string]$Route)
+    param([Parameter(Mandatory)][ValidateSet('UnattendedRetry', 'WarmResume', 'TransientNetwork', 'GuestRebuild')][string]$Route)
     return [string[]]@($script:FailureClassRoute.Keys | Where-Object { [bool]$script:FailureClassRoute[$_][$Route] })
 }
 

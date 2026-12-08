@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42647c3a-19a7-4931-b638-07791d5f0b1b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Brings up the yuruna-caching-proxy-service VM and exposes its ports
-    (80, 3128, 3129, 3000, 9302) on the host. See the operator reference in docs/caching.md
+    (80, 3128, 3129, 3000, 9302) directly on the LAN or through host forwarding. See docs/caching.md
     for remote-client setup, elevation requirements (Windows admin;
     macOS `sudo -E` to bind :80), and the external-cache sources
     (vmStart.cachingProxyIp probed first, YURUNA_CACHING_PROXY_SERVICE_IP as
@@ -29,6 +29,9 @@
     keeps the stored token or anonymous access. Supplying a token saves it in
     the host's authentication vault and selects a full VM rebuild to apply it.
     Captured and noninteractive starts use the existing vault without prompting.
+    Normal output reports and checks the lab dashboard URL.
+    On macOS, an explicit UTM network mode rebuilds a cache on a different
+    network even when its services are healthy.
 
 .PARAMETER VMName
     Name for the cache VM. Default: yuruna-caching-proxy-service.
@@ -51,6 +54,12 @@
     pending hosts without blocking a ready proxy; explicitly supplying this switch
     requires every discovered host to succeed. Explicitly pass
     -RepairPoolCaTrust:$false to retain adopt-if-healthy startup and best-effort enrollment.
+.PARAMETER SkipGitMirrorTokenPrompt
+    Use the stored GitHub credential without offering to replace it.
+    Syzygy uses this after reviewing the lab settings.
+.PARAMETER DashboardLine
+    Optional reference used by Start-Syzygy to display the dashboard line after
+    the remaining services start. The dashboard probe still runs here.
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidDefaultValueSwitchParameter', '', Justification='Recovery is the default; the switch preserves existing explicit opt-in and opt-out calls.')]
@@ -68,12 +77,53 @@ param(
     # See https://yuruna.link/42e220c4-0008
     [switch]$Lab,
     [switch]$AllowPseudoLocale,
-    [switch]$RepairPoolCaTrust = $true
+    [switch]$RepairPoolCaTrust = $true,
+    [switch]$SkipGitMirrorTokenPrompt,
+    [ref]$DashboardLine
 )
 
 # --- REGION: Confirm the service operation
 # See https://yuruna.link/42e220c4-0008
 if (-not $PSCmdlet.ShouldProcess($VMName, 'Start or rebuild the service VM and configure host services')) { return }
+
+$dashboardOutput = @{}
+if ($DashboardLine) { $dashboardOutput.DashboardLine = $DashboardLine }
+
+function Write-CachingProxyLandingPageStatus {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$CacheIp, [string]$LanIp, [ref]$DashboardLine, [switch]$LineOnly)
+
+    $forwarded = $LanIp -and $LanIp -ne $CacheIp
+    $address = if ($LanIp) { $LanIp } else { $CacheIp }
+    $route = if ($forwarded) { 'Forwarded' }
+        elseif ($LanIp) { 'LanDirect' }
+        else { 'CacheAddress' }
+    $uri = [UriBuilder]::new('http', $address, 80, '/').Uri
+    $line = "$(Get-YurunaSyzygyDashboardLabel -Route $route): $($uri.AbsoluteUri)"
+    if ($DashboardLine) { $DashboardLine.Value = $line }
+    else { Write-Output "  $line" }
+    if ($LineOnly) { return }
+
+    $timeout = @{ TimeoutSec = 5 }
+    if ((Get-Command Invoke-WebRequest).Parameters.ContainsKey('OperationTimeoutSeconds')) { $timeout.OperationTimeoutSeconds = 5 }
+    $failure = try {
+        $response = Invoke-WebRequest -Uri $uri -Method Get -NoProxy -MaximumRedirection 0 -SkipHttpErrorCheck `
+            -ErrorAction Stop -Verbose:$false @timeout
+        if ([int]$response.StatusCode -ne 200) {
+            "HTTP $($response.StatusCode)"
+        } else {
+            $content = if ($response.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($response.Content) } else { [string]$response.Content }
+            if ($content -notmatch '<title>\s*Yuruna\s*</title>') { 'HTTP 200 served a different page' }
+        }
+    } catch { $_.Exception.Message }
+    if ($failure) {
+        $guidance = if ($forwarded) {
+            $guestUrl = [UriBuilder]::new('http', $CacheIp, 80, '/').Uri.AbsoluteUri
+            "Check the host's port 80 forwarder and firewall. Test $guestUrl directly from the host."
+        } else { 'Check Apache and the caching proxy service inside the VM.' }
+        Write-Warning "Could not verify the lab dashboard at $($uri.AbsoluteUri) ($failure). $guidance"
+    }
+}
 
 $global:InformationPreference = "Continue"
 $global:ProgressPreference    = "SilentlyContinue"
@@ -86,8 +136,11 @@ $global:ProgressPreference    = "SilentlyContinue"
 Import-Module (Join-Path $PSScriptRoot '../modules/Test.LogLevel.psm1') -Global -Force -DisableNameChecking
 Use-LogLevelFromEnv
 
+# Every refusal below writes its Write-Error with -ErrorAction Continue before
+# it exits: under a caller's ErrorActionPreference Stop a bare Write-Error
+# would end this script before the exit that reports the code.
 if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
-    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed."
+    Write-Error "Invalid VMName '$VMName'. Only alphanumeric, dot, hyphen, and underscore are allowed." -ErrorAction Continue
     exit 1
 }
 
@@ -101,7 +154,7 @@ if ($IsWindows -and -not ([Security.Principal.WindowsPrincipal] [Security.Princi
     Write-Output "  * create and remove the '$VMName' VM and its disk"
     Write-Output "  * set the host proxy (WinINet) and netsh portproxy rules"
     Write-Output "Re-launch PowerShell as Administrator and run this script again."
-    Write-Error "Start-CachingProxyServiceVM requires Administrator on Windows. Nothing was changed."
+    Write-Error "Start-CachingProxyServiceVM requires Administrator on Windows. Nothing was changed." -ErrorAction Continue
     exit 1
 }
 
@@ -144,6 +197,7 @@ $paths      = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfo
 $RepoRoot   = $paths.RepoRoot
 $ModulesDir = $paths.ModulesDir
 Initialize-YurunaEntryPointModuleSet -For CachingProxyService -ModulesDir $ModulesDir
+Import-Module (Join-Path $ModulesDir 'Test.SyzygyDiscovery.psm1') -DisableNameChecking -Verbose:$false
 
 # Normalize + validate the optional stable MAC NOW, before any teardown or
 # download work, so a typo'd value stops the run while nothing has changed.
@@ -153,7 +207,7 @@ if ($MacAddress) {
     Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $MacAddress = ConvertTo-YurunaMacAddress -MacAddress $MacAddress
     if (-not $MacAddress) {
-        Write-Error "Invalid -MacAddress (see warning above). Nothing was changed."
+        Write-Error "Invalid -MacAddress (see warning above). Nothing was changed." -ErrorAction Continue
         exit 1
     }
     Write-Verbose "Cache VM NIC will use stable MAC $MacAddress (set a DHCP reservation for it to pin the cache IP)."
@@ -162,7 +216,7 @@ if ($MacAddress) {
 # --- REGION: Configure optional Git mirror authentication
 # The libvirt relaunch cannot prompt. Persist the answer before it, and carry
 # only the rebuild decision so a healthy VM cannot retain its old credential.
-if (Initialize-CachingProxyGitMirrorToken -Confirm:$false) {
+if (-not $SkipGitMirrorTokenPrompt -and (Initialize-CachingProxyGitMirrorToken -Confirm:$false)) {
     $ForceRebuild = $true
     $PSBoundParameters['ForceRebuild'] = $true
 }
@@ -204,7 +258,7 @@ if ($IsMacOS) {
 } elseif ($IsLinux) {
     $HostType = 'ubuntu.kvm'
 } else {
-    Write-Error "Unsupported host. Start-CachingProxyServiceVM.ps1 runs on macOS (UTM), Windows (Hyper-V), or Linux (KVM/libvirt)."
+    Write-Error "Unsupported host. Start-CachingProxyServiceVM.ps1 runs on macOS (UTM), Windows (Hyper-V), or Linux (KVM/libvirt)." -ErrorAction Continue
     exit 1
 }
 
@@ -219,7 +273,7 @@ Import-Module (Join-Path $RepoRoot 'host/modules/Yuruna.Image.psm1') -Force
 try {
     $ImageFile = (Get-UbuntuExtensionImageInfo -HostType $HostType).BaseImageFile
 } catch {
-    Write-Error $_.Exception.Message
+    Write-Error $_.Exception.Message -ErrorAction Continue
     exit 1
 }
 
@@ -229,7 +283,7 @@ $GetImageScript = Join-Path $HostDir 'Get-Image.ps1'
 $NewVMScript    = Join-Path $HostDir 'New-VM.ps1'
 
 foreach ($p in @($GetImageScript, $NewVMScript)) {
-    if (-not (Test-Path $p)) { Write-Error "Missing required script: $p"; exit 1 }
+    if (-not (Test-Path $p)) { Write-Error "Missing required script: $p" -ErrorAction Continue; exit 1 }
 }
 
 # --- REGION: Preflight
@@ -276,7 +330,7 @@ if ($preflightErrors.Count -gt 0) {
     Write-Verbose ""
     Write-Verbose "  Preflight FAILED -- the run cannot succeed. Nothing was created:"
     foreach ($e in $preflightErrors) { Write-Output "    - $e" }
-    Write-Error "Start-CachingProxyServiceVM preflight failed ($($preflightErrors.Count) blocking issue(s)). Resolve the above and re-run."
+    Write-Error "Start-CachingProxyServiceVM preflight failed ($($preflightErrors.Count) blocking issue(s)). Resolve the above and re-run." -ErrorAction Continue
     exit 1
 }
 
@@ -312,7 +366,7 @@ Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Globalization.psm1') -Glob
 Import-Module (Join-Path $ModulesDir 'Test.ServiceCensus.psm1') -Global -Force -DisableNameChecking
 $serviceOp = Enter-YurunaServiceOperation -Key 'caching-proxy' -VMName $VMName -Operation Start -Script 'Start-CachingProxyServiceVM.ps1' -Confirm:$false
 if (-not $serviceOp.Proceed) {
-    Write-Error $serviceOp.Message
+    Write-Error $serviceOp.Message -ErrorAction Continue
     exit 1
 }
 # Every exit below runs the outer finally at the end of this file, which
@@ -326,7 +380,7 @@ try {
 # See https://yuruna.link/42e220c4-0008
 $cpLock = Enter-CachingProxyServiceLock -RuntimeDir $cpRuntimeDir -Role 'rebuild' -TimeoutSeconds 30
 if (-not $cpLock.Acquired) {
-    Write-Error "Another caching-proxy-service bring-up holds the lock (PID $($cpLock.HolderPid)). Refusing a second concurrent destroy/rebuild -- wait for it to finish (or stop that process), then re-run. Run Stop-CachingProxyServiceVM.ps1 to clear an abandoned lock."
+    Write-Error "Another caching-proxy-service bring-up holds the lock (PID $($cpLock.HolderPid)). Refusing a second concurrent destroy/rebuild -- wait for it to finish (or stop that process), then re-run. Run Stop-CachingProxyServiceVM.ps1 to clear an abandoned lock." -ErrorAction Continue
     exit 1
 }
 
@@ -344,6 +398,14 @@ if (-not $ForceRebuild) {
     [void](Initialize-YurunaHost -RepoRoot (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.CachingProxyService.psm1') -Global -Force -Verbose:$false
     $cpAdopt = Test-CachingProxyServiceAdoptable -VMName $VMName
+    if ($cpAdopt.Adoptable -and $IsMacOS -and $env:YURUNA_UTM_SERVICE_NETWORK_MODE -in 'Bridged', 'Shared') {
+        $installedMode = Get-UtmNetworkModeFromBundle -VMName $VMName
+        $requestedMode = Resolve-UtmNetworkMode
+        if ($installedMode -and $installedMode -ne $requestedMode) {
+            $cpAdopt.Adoptable = $false
+            $cpAdopt.Reason = "UTM network mode $installedMode -> $requestedMode"
+        }
+    }
     if ($cpAdopt.Adoptable) {
         Write-Verbose ""
         Write-Verbose "== Adopting the healthy '$VMName' at $($cpAdopt.Ip) (pass -ForceRebuild to rebuild from scratch) =="
@@ -360,17 +422,21 @@ if (-not $ForceRebuild) {
         # forwarders and no other owner's): LAN-direct
         # (bridged/external) needs no forwarder; a NAT'd cache gets host port maps.
         # Best-effort -- the per-cycle runner re-applies port maps regardless.
+        $adoptLanIp = $null
         try {
             if (Test-CacheVMOnExternalNetwork -VMName $VMName) {
                 Write-Verbose "  Cache VM is LAN-direct (bridged/external) -- no host port-forwarders needed."
                 [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
+                $adoptLanIp = $cpAdopt.Ip
             } else {
                 $adoptHttpPort  = Get-CachingProxyServicePort -Scheme http
                 $adoptHttpsPort = Get-CachingProxyServicePort -Scheme https
-                [void](Add-PortMap -Owner 'caching-proxy-service' -VMIp $cpAdopt.Ip `
+                if (Add-PortMap -Owner 'caching-proxy-service' -VMIp $cpAdopt.Ip `
                         -Port (Get-CachingProxyServiceExposedPort -HttpPort $adoptHttpPort -HttpsPort $adoptHttpsPort) `
-                        -PortRemap @{8022 = 22} -Confirm:$false)
-                Write-Verbose "  Re-applied host port-forwarders to the cache at $($cpAdopt.Ip)."
+                        -PortRemap @{8022 = 22} -Confirm:$false) {
+                    $adoptLanIp = Get-BestHostIp
+                    Write-Verbose "  Re-applied host port-forwarders to the cache at $($cpAdopt.Ip)."
+                } else { Write-Warning "  Cache port forwarding was incomplete. The cache is reachable from this host at $($cpAdopt.Ip). Check the port 80 mapping before using the host address for the lab dashboard." }
             }
         } catch {
             Write-Warning "  Port-map refresh on adopt failed: $($_.Exception.Message). The per-cycle runner re-applies port maps, so this is non-fatal."
@@ -390,11 +456,12 @@ if (-not $ForceRebuild) {
         Write-Verbose "            Pass -ForceRebuild to force a fresh build (e.g. after an image/config change)."
         Write-Verbose "========"
         [void](Exit-CachingProxyServiceLock -Handle $cpLock)
+        Write-CachingProxyLandingPageStatus -CacheIp $cpAdopt.Ip -LanIp $adoptLanIp @dashboardOutput
         $serviceOpResult = 'confirmed'
         exit 0
     }
     Write-Verbose ""
-    Write-Verbose "== No healthy '$VMName' to adopt ($($cpAdopt.Reason)) -- performing a full rebuild. =="
+    Write-Verbose "== Cannot adopt '$VMName' ($($cpAdopt.Reason)) -- performing a full rebuild. =="
 } else {
     Write-Verbose ""
     Write-Verbose "== -ForceRebuild specified -- rebuilding '$VMName' from scratch (adopt fast-path skipped). =="
@@ -546,15 +613,15 @@ $getImageInvokeOk = $?
 # Read the child's exit code after resetting the global, never a local shadow.
 # See https://yuruna.link/42e220c4-0008
 if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) {
-    Write-Error "Get-Image.ps1 failed (exit $LASTEXITCODE)."
+    Write-Error "Get-Image.ps1 failed (exit $LASTEXITCODE)." -ErrorAction Continue
     exit 1
 }
 if (-not $getImageInvokeOk) {
-    Write-Error "Get-Image.ps1 did not run to completion (invocation failed -- e.g. parse error; see the error above)."
+    Write-Error "Get-Image.ps1 did not run to completion (invocation failed -- e.g. parse error; see the error above)." -ErrorAction Continue
     exit 1
 }
 if (-not (Test-Path $ImageFile)) {
-    Write-Error "Get-Image.ps1 exited 0 but '$ImageFile' is still missing."
+    Write-Error "Get-Image.ps1 exited 0 but '$ImageFile' is still missing." -ErrorAction Continue
     exit 1
 }
 
@@ -565,7 +632,7 @@ Write-Verbose "== Step 2.5: host status service (serves the local repo to the ca
 Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -Force
 $cpStatusScript = Join-Path $PSScriptRoot 'Start-StatusService.ps1'
 $cpConfig = Read-TestConfig -Path (Join-Path $PSScriptRoot '../test.config.yml')
-$cpStatusDecision = Start-YurunaStatusServiceIfEnabled -Config $cpConfig -StartScript $cpStatusScript
+$cpStatusDecision = Start-YurunaStatusServiceIfEnabled -Config $cpConfig -StartScript $cpStatusScript -CacheRebuild
 if ($cpStatusDecision.ShouldStart) {
     # "ShouldStart" is a decision, not an outcome: it says the config asked for
     # the service, and stays true whether or not the port ever answered. A
@@ -597,18 +664,20 @@ Write-Verbose "== Step 2.6: config service (serves NAS creds to this host's VMs 
 $cpConfigDecision = Start-YurunaConfigServiceIfEnabled -Config $cpConfig -StartScript (Join-Path $PSScriptRoot 'Start-ConfigService.ps1') -Restart
 if ($cpConfigDecision.ShouldStart) {
     # See https://yuruna.link/42e5cdfd-0036
-    $cpConfigUp = Test-TcpEndpointOpen -Address '127.0.0.1' -Port ([int]$cpConfigDecision.Port) -TimeoutMilliseconds 3000
+    # The seed is baked from the current CA, so only a listener that passes
+    # the guests' own handshake with it counts; an accepting port does not.
+    Import-Module (Join-Path $ModulesDir 'Test.ConfigServiceCA.psm1') -Global -DisableNameChecking -Verbose:$false
+    $cpConfigUp = Test-YurunaConfigServiceIdentity -Port ([int]$cpConfigDecision.Port)
     if ($cpConfigUp) {
-        Write-Verbose "  config service verified accepting on :$($cpConfigDecision.Port) (mTLS; serves NAS creds to this host's VMs)."
+        Write-Verbose "  config service verified on :$($cpConfigDecision.Port): it passes the guests' mTLS handshake with this machine's CA."
     } else {
         # See https://yuruna.link/42e5cdfd-0036
-        Write-Verbose ""
-        Write-Output "  Building the cache VM now would bake EMPTY mTLS materials into its seed: it could not fetch"
-        Write-Verbose "  its ystash-nas/ypool-nas credentials -- so NO password rotation, and an EMPTY 'Extension"
-        Write-Verbose "  Hosts' panel (the stash crawler never appears, since ystash-nas is never mounted)."
-        Write-Verbose "  Fix the config service first (check config-server.err under the runtime dir), then re-run"
-        Write-Verbose "  Start-CachingProxyServiceVM.ps1. To build without it intentionally, set configService.enabled=false."
-        Write-Error "config service is NOT accepting on :$($cpConfigDecision.Port) -- refusing to build the cache VM (configService is enabled)."
+        # A refusal explains itself in full: this is failure guidance, not detail.
+        Write-Information "  A cache VM built now could not fetch its ystash-nas/ypool-nas credentials: no password rotation," -InformationAction Continue
+        Write-Information "  and an empty 'Extension Hosts' panel (the stash crawler never appears, since ystash-nas is never mounted)." -InformationAction Continue
+        Write-Information "  Fix the config service first (its warnings above, and config-server.err under the runtime dir), then run" -InformationAction Continue
+        Write-Information "  Start-CachingProxyServiceVM.ps1 again. To build without it intentionally, set configService.enabled=false." -InformationAction Continue
+        Write-Error "no config service on :$($cpConfigDecision.Port) passes the guests' mTLS handshake with this machine's CA -- refusing to build the cache VM (configService is enabled)." -ErrorAction Continue
         exit 1
     }
 } else {
@@ -652,18 +721,15 @@ $cpBuildDegraded = @($cpBuild.Degraded)
 # --- REGION: Register and start the UTM VM
 # (Hyper-V's New-VM.ps1 already starts the VM and waits for :3128.)
 $cacheIp = $null
-# LAN-reachable address for the cache, and whether host forwarders are in
-# play. $cacheLanIp defaults (later) to the VM's own IP -- correct for
-# macOS bridged / Windows external vSwitch / Linux bridged 'yuruna-
-# external'. On the Linux NAT path it is overridden to the HOST's LAN IP,
-# because that is where the systemd socket forwarders expose the cache.
+# A bridged cache is exposed on the VM address. A NAT cache is exposed on
+# the host's LAN address when forwarding is configured.
 $cacheLanIp     = $null
 $cacheForwarded = $false
 if ($IsMacOS) {
     Write-Verbose ""
     Write-Verbose "== Step 4: register '$VMName' with UTM and start =="
     if (-not (Test-Path $UtmDir)) {
-        Write-Error "Expected bundle '$UtmDir' missing after New-VM.ps1 ran."
+        Write-Error "Expected bundle '$UtmDir' missing after New-VM.ps1 ran." -ErrorAction Continue
         exit 1
     }
     # See https://yuruna.link/42e5cdfd-0037
@@ -677,7 +743,7 @@ if ($IsMacOS) {
     & open -g -a UTM $UtmDir
     if ($LASTEXITCODE -ne 0) {
         Stop-UtmDialogWatchdog
-        Write-Error "'open -g -a UTM $UtmDir' failed (exit $LASTEXITCODE)."
+        Write-Error "'open -g -a UTM $UtmDir' failed (exit $LASTEXITCODE)." -ErrorAction Continue
         exit 1
     }
 
@@ -708,7 +774,7 @@ if ($IsMacOS) {
     }
     if (-not $registered) {
         Stop-UtmDialogWatchdog
-        Write-Error "UTM did not register '$VMName' within 30 s. Open UTM manually to continue."
+        Write-Error "UTM did not register '$VMName' within 30 s. Open UTM manually to continue." -ErrorAction Continue
         exit 1
     }
     # See https://yuruna.link/42e5cdfd-0037
@@ -723,7 +789,7 @@ if ($IsMacOS) {
         $cpStartRc = if (Test-BoundedNativeResultComplete -Result $cpStartCall) { [int]$cpStartCall.ExitCode } else { -1 }
         if ($cpStartRc -ne 0) {
             Stop-UtmDialogWatchdog
-            Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_cachingproxy_utmctl_start_failed' -Arguments @{ vmName = "$VMName"; exitCode = "$cpStartRc" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'runner.service_cachingproxy_utmctl_start_failed' -Arguments @{ vmName = "$VMName"; exitCode = "$cpStartRc" }) -ErrorAction Continue
             exit 1
         }
         # Poll up to 15 s (wall-clock) for the VM to report itself running. Only
@@ -753,7 +819,7 @@ if ($IsMacOS) {
         # See https://yuruna.link/42e5cdfd-0037
         $observed = if ($lastState) { "it reports '$lastState'" } else { 'utmctl never returned a status for it' }
         Write-Error ("UTM did not bring '$VMName' to 'started' after 3 attempts; $observed. " +
-            "Open UTM, bring the VM to a running state, then re-run.")
+            "Open UTM, bring the VM to a running state, then re-run.") -ErrorAction Continue
         exit 1
     }
     # VM is up; the launch-time custom-QEMU-args warning is past. Stop the
@@ -761,29 +827,44 @@ if ($IsMacOS) {
     # 15-min) Step 5 discovery wait and the cache VM's long lifetime.
     Stop-UtmDialogWatchdog
 
-    # Networking mode mirrors what New-VM.ps1 built. On a Wi-Fi default
-    # route bridging can't get the cache VM a LAN lease, so the VM is on
-    # UTM Shared NAT (192.168.64.x): discover it by bundle MAC via ARP
-    # and expose it to the LAN with host port-forwarders. On Ethernet the
-    # VM is bridged (LAN-direct) and discovered by ARP (the else-branch).
-    if (Test-MacUplinkNotBridgeable) {
+    # The installed bundle determines how clients reach this VM, including
+    # when the operator selected bridged networking on Wi-Fi.
+    Import-Module (Join-Path $RepoRoot 'host/macos.utm/modules/Yuruna.Host.psm1') -Global -Force -DisableNameChecking
+    $cacheNetworkMode = Get-UtmNetworkModeFromBundle -VMName $VMName
+    if ($cacheNetworkMode -notin 'Shared', 'Bridged') {
+        Write-Error "Could not identify the Shared or Bridged network mode in the UTM bundle '$UtmDir'." -ErrorAction Continue
+        exit 1
+    }
+    if ($cacheNetworkMode -eq 'Shared') {
         # --- REGION: Configure Shared NAT forwarding
         # See https://yuruna.link/42e220c4-0008
         Write-Verbose ""
-        Write-Verbose "== Step 5: discover Shared-NAT cache VM + expose to LAN (Wi-Fi host) =="
+        Write-Verbose "== Step 5: discover Shared-NAT cache VM + expose to LAN =="
         $httpPort  = Get-CachingProxyServicePort -Scheme http
         $httpsPort = Get-CachingProxyServicePort -Scheme https
-        Import-Module (Join-Path $RepoRoot 'host/macos.utm/modules/Yuruna.Host.psm1') -Global -Force -DisableNameChecking
         # See https://yuruna.link/42e5cdfd-0038
         $sharedGw     = Get-GuestReachableHostIp           # 192.168.64.1
         $sharedPrefix = $sharedGw -replace '\d+$', ''      # 192.168.64.
         Write-Verbose "  Discovering cache VM by bundle MAC on ${sharedPrefix}0/24 + waiting for squid on :${httpPort} (up to 15 min)..."
+        $probeEvidence = $null
         $cacheIp = Resolve-UtmGuestIpByMac -PlistPath (Join-Path $UtmDir 'config.plist') `
-            -SubnetPrefix $sharedPrefix -HostIp $sharedGw -ProbePort $httpPort -TimeoutMinutes 15 -PollSeconds 5
+            -SubnetPrefix $sharedPrefix -HostIp $sharedGw -SharedNatLeaseName $VMName -ProbePort $httpPort `
+            -TimeoutMinutes 15 -PollSeconds 5 -ProbeEvidence ([ref]$probeEvidence)
         if (-not $cacheIp) {
-            Write-Warning "Shared-NAT discovery: our cache VM (by bundle MAC) did not appear on ${sharedPrefix}0/24 with squid on :${httpPort} within 15 min. The VM may still be running cloud-init -- re-run Start-CachingProxyServiceVM.ps1, or open the UTM window to check."
+            if ($probeEvidence) {
+                $probeDetail = Get-TcpOutcomeExplanation -Outcome $probeEvidence.TcpOutcome -Endpoint "$($probeEvidence.Address):$httpPort"
+                $socketError = $probeEvidence.TcpOutcome.SocketErrorCode
+                if ($socketError) { $probeDetail += " (Socket error: $socketError.)" }
+                Write-Warning "Shared-NAT readiness timed out for '$VMName'. The bundle MAC last matched $($probeEvidence.Address) ($($probeEvidence.Source)). $probeDetail"
+            } else {
+                Write-Warning "Shared-NAT discovery timed out for '$VMName'. No ARP entry or current Ethernet DHCP lease matched its bundle MAC on ${sharedPrefix}0/24."
+            }
+            if (-not $probeEvidence -or $probeEvidence.TcpOutcome.Outcome -eq 'unreachable' -or $socketError -eq 'AccessDenied') {
+                Write-Warning "Check the host network and the launching app's access in System Settings > Privacy & Security > Local Network."
+            }
+            Write-Warning "Inspect '$VMName' in UTM before retrying. From its console, run 'cloud-init status --long' and 'sudo journalctl -b -u squid --no-pager'. The default start rebuilds the cache VM."
         } else {
-            Write-Verbose "  Cache VM (Shared NAT) is at $cacheIp (matched by bundle MAC; squid listening)."
+            Write-Verbose "  Cache VM (Shared NAT) is at $cacheIp (bundle MAC matched via $($probeEvidence.Source), squid listening)."
             # Expose to the LAN via host port-forwarders (mirrors the Linux
             # NAT branch). squid's ACL already allows 192.168.0.0/16, which
             # covers the host's gateway forwarder source, so plain forwarding
@@ -817,7 +898,7 @@ if ($IsMacOS) {
                 $cacheLanIp = Get-BestHostIp
                 Write-Verbose "  Cache exposed to the LAN at host $cacheLanIp via pwsh socket forwarders."
             } else {
-                Write-Warning "  Forwarder setup failed -- the cache is reachable from this host and Shared-NAT UTM guests at $cacheIp, but not from other LAN machines."
+                Write-Warning "  Cache port forwarding was incomplete. The cache is reachable from this host and Shared-NAT UTM guests at $cacheIp, but not from other LAN machines. Check the port 80 mapping before using the host address for the lab dashboard."
             }
             # Re-import: Initialize-YurunaHost evicts this script's view of Test.CachingProxyService.
             # See https://yuruna.link/42aaf735-0006
@@ -836,27 +917,28 @@ if ($IsMacOS) {
         $lanPrefix = $matches[1] + '.'
     }
     if (-not $lanPrefix) {
-        Write-Error "Could not resolve host's LAN /24 (no default-route IPv4). The cache VM is bridged to the host's NIC; without a host LAN address we cannot resolve the cache's DHCP-assigned IP. Connect the Mac to a network with a default route and re-run."
+        Write-Error "Could not resolve host's LAN /24 (no default-route IPv4). The cache VM is bridged to the host's NIC; without a host LAN address we cannot resolve the cache's DHCP-assigned IP. Connect the Mac to a network with a default route and re-run." -ErrorAction Continue
         exit 1
     }
 
     # --- REGION: Step 5: macOS bridged -- wait for the cache VM to DHCP and squid to listen
     # See https://yuruna.link/42e5cdfd-0038
     Write-Verbose ""
-    Write-Verbose "== Step 5: wait for our cache VM (by bundle MAC) to DHCP on ${lanPrefix}0/24 and squid to listen on :${httpPort} (up to 15 min) =="
+    Write-Verbose "== Step 5: wait for the bridged cache VM to acquire a LAN IPv4 and for squid on :${httpPort} (up to 15 min) =="
     Write-Verbose "  (first boot = cloud-init installs squid + apache2,"
     Write-Verbose "   then pre-warms by pulling linux-firmware through the proxy)"
-    Write-Verbose "  Cache VM is VZ-bridged to '${hostLanIp}'s NIC; IP is matched"
-    Write-Verbose "  by MAC, so a peer host's cache on the same LAN cannot be"
-    Write-Verbose "  misidentified as ours."
+    Write-Verbose "  Looking for this guest's reported IPv4 or a bundle MAC match on ${lanPrefix}0/24."
+    $probeEvidence = $null
     $cacheIp = Resolve-UtmGuestIpByMac -PlistPath (Join-Path $UtmDir 'config.plist') `
-        -SubnetPrefix $lanPrefix -HostIp $hostLanIp -ProbePort $httpPort -TimeoutMinutes 15 -PollSeconds 5
+        -SubnetPrefix $lanPrefix -HostIp $hostLanIp -GuestAgentVmName $VMName -ProbePort $httpPort `
+        -TimeoutMinutes 15 -PollSeconds 5 -ProbeEvidence ([ref]$probeEvidence)
     if (-not $cacheIp) {
-        Write-Warning "Our cache VM (by bundle MAC) did not appear in the host's ARP table on ${lanPrefix}0/24 with squid on :${httpPort} after 15 min."
-        Write-Warning "Likely causes:"
-        Write-Warning "  * Wi-Fi AP filtering the cache's locally-administered MAC -- switch to Ethernet or allow the new MAC."
-        Write-Warning "  * cloud-init still installing squid (rare on first run; check progress via UTM window)."
-        Write-Warning "  * LAN is not a single /24 (the discovery sweep assumes one)."
+        if ($probeEvidence) {
+            $probeDetail = Get-TcpOutcomeExplanation -Outcome $probeEvidence.TcpOutcome -Endpoint "$($probeEvidence.Address):$httpPort"
+            Write-Warning "Bridged cache readiness timed out for '$VMName'. Last address source: $($probeEvidence.Source). $probeDetail"
+        } else {
+            Write-Warning "No guest agent or bundle MAC address was found on ${lanPrefix}0/24 for '$VMName' within 15 minutes."
+        }
         # Asked for rather than asserted: whether the VM is still running is one
         # of the things that can be wrong here -- a VM
         # stopped or suspended out from under the sweep looks identical to one
@@ -874,6 +956,7 @@ if ($IsMacOS) {
         Write-Verbose ""
         Write-Verbose "== Step 6: tear down any legacy host-side forwarders (bridged cache is LAN-direct) =="
         [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
+        $cacheLanIp = $cacheIp
 
         # See https://yuruna.link/42e5cdfd-0039
         Import-Module (Join-Path $PSScriptRoot '../modules/Test.CachingProxyService.psm1') -Global -Force -Verbose:$false
@@ -920,9 +1003,9 @@ if ($IsMacOS) {
                     -PortRemap @{8022 = 22} -Confirm:$false)
             if ($cacheForwarded) {
                 $cacheLanIp = Get-BestHostIp
-                Write-Verbose "  Cache exposed to the LAN at the host IP ($cacheLanIp) via systemd socket forwarders."
+                Write-Verbose "  Cache exposed to the LAN at host $cacheLanIp via systemd socket forwarders."
             } else {
-                Write-Warning "  Port-forwarder setup failed -- cache is reachable from THIS host only (at $cacheIp)."
+                Write-Warning "  Cache port forwarding was incomplete. The cache is reachable from this host only, at $cacheIp. Check the port 80 mapping before using the host address for the lab dashboard."
             }
             # See https://yuruna.link/42e5cdfd-003a
             Write-Warning ""
@@ -975,15 +1058,23 @@ if ($IsMacOS) {
         if (Test-CacheVMOnExternalNetwork -VMName $VMName) {
             Write-Verbose "  Cache VM is on an External vSwitch (LAN-direct, real client IPs preserved). Skipping host portproxy."
             [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
+            $cacheLanIp = $cacheIp
         } else {
             $hPort  = Get-CachingProxyServicePort -Scheme http
             $hsPort = Get-CachingProxyServicePort -Scheme https
             # 9302: caching-proxy-parser-service endpoint (see
             # test/extension/caching-proxy-parser-service/). Reached directly via
             # netsh portproxy along with squid/Apache/Grafana.
-            [void](Add-PortMap -Owner 'caching-proxy-service' -VMIp $cacheIp `
+            $cacheForwarded = [bool](Add-PortMap -Owner 'caching-proxy-service' -VMIp $cacheIp `
                     -Port (Get-CachingProxyServiceExposedPort -HttpPort $hPort -HttpsPort $hsPort) `
                     -PortRemap @{8022 = 22} -Confirm:$false)
+            if ($cacheForwarded) {
+                try {
+                    $cacheLanIp = Get-BestHostIp
+                    Write-Verbose "  Cache exposed to the LAN at host $cacheLanIp via netsh portproxy."
+                }
+                catch { Write-Verbose "Could not resolve the host LAN address for the cache forwarder. $($_.Exception.Message)" }
+            } else { Write-Warning "  Cache port forwarding was incomplete. The cache is reachable from this host at $cacheIp. Check the port 80 mapping before using the host address for the lab dashboard." }
         }
     }
 }
@@ -1001,23 +1092,40 @@ if (-not (Test-YurunaServiceOperationCurrent -Context $serviceOp)) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.service_start_stop_requested' -Arguments @{ vmName = $VMName; stopScript = 'Stop-CachingProxyServiceVM.ps1' })
     exit 1
 }
+# Start-Syzygy prints this line after the remaining services start. Only the
+# line is published here, so a recovery stop below still leaves the caller a
+# dashboard line to print with its error. The page itself is checked in the
+# summary, after recovery: on UTM the proxy answers before the guest starts the
+# landing daemon, which comes up beside the aggregator recovery waits for.
+if ($DashboardLine) { Write-CachingProxyLandingPageStatus -CacheIp $cacheIp -LanIp $cacheLanIp @dashboardOutput -LineOnly }
+$repair = $null
 try {
     Import-Module (Join-Path $ModulesDir 'Test.CachingProxyService.psm1') -Global -Force -DisableNameChecking
     $repair = Repair-CachingProxyPoolCaTrust -CacheHost $cacheIp @poolRepairArgs -Confirm:$false
-    if (-not $repair.Success) {
-        $pending = @($repair.Hosts | Where-Object { -not $_.Success } | ForEach-Object { "$($_.HostId): $($_.Reason) (HTTP $($_.HttpStatus); $($_.ControlReason))" }) -join '; '
-        if ($RepairPoolCaTrust -and $PSBoundParameters.ContainsKey('RepairPoolCaTrust')) {
-            throw "proxy-ca-pool-repair-incomplete: $pending; see per-host results and retry on this builder"
-        }
-        if (@($repair.Hosts).Count -gt 0) {
-            Write-Warning "Proxy is ready, but pool CA enrollment remains pending: $pending. Keep existing CA pins; restore host control connectivity/authentication and retry on this builder."
-        } else {
-            Write-Information 'Proxy CA enrollment: no pool hosts discovered yet. After hosts register, run Start-Syzygy.ps1 on this builder.' -InformationAction Continue
-        }
-    }
 } catch {
-    if ($RepairPoolCaTrust) { throw }
+    # Each of these stops comes before any pool host is changed, while the
+    # proxy itself answers.
+    if ($RepairPoolCaTrust) {
+        throw (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_recovery_stopped' -Arguments @{ vmName = "$VMName"; cacheIp = "$cacheIp"; detail = "$($_.Exception.Message)" })
+    }
     Write-Warning 'Proxy rebuilt, but its signing key could not be enrolled on pool hosts. Run Start-Syzygy.ps1 on this builder to diagnose and complete recovery.'
+}
+if ($repair -and -not $repair.Success) {
+    $failedHosts = @($repair.Hosts | Where-Object { -not $_.Success })
+    # Only the facts a result holds: an unreachable host has no HTTP status,
+    # and only a control refusal has a reason.
+    $pending = @($failedHosts | ForEach-Object {
+            $facts = @(if ([int]$_.HttpStatus -gt 0) { "HTTP $($_.HttpStatus)" }; if ($_.ControlReason) { [string]$_.ControlReason }; if ($_.Cause) { [string]$_.Cause })
+            if ($facts.Count -gt 0) { "$($_.HostId): $($_.Reason) ($($facts -join '; '))" } else { "$($_.HostId): $($_.Reason)" }
+        }) -join '; '
+    if ($RepairPoolCaTrust -and $PSBoundParameters.ContainsKey('RepairPoolCaTrust')) {
+        throw "proxy-ca-pool-repair-incomplete: $pending; see per-host results and retry on this builder"
+    }
+    if (@($repair.Hosts).Count -gt 0) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_pending' -Arguments @{ count = "$($failedHosts.Count)"; total = "$(@($repair.Hosts).Count)"; pending = $pending })
+    } else {
+        Write-Information 'Proxy CA enrollment: no pool hosts discovered yet. After hosts register, run Start-Syzygy.ps1 on this builder.' -InformationAction Continue
+    }
 }
 $serviceOpResult = 'confirmed'
 
@@ -1042,6 +1150,9 @@ if ($cpBuildDegraded.Count -gt 0) {
 }
 if ($cacheIp) {
     Write-Output "  VM IP:       $cacheIp"
+    # A caller that asked for the dashboard line has it already; this sets the
+    # same line again and checks the page.
+    Write-CachingProxyLandingPageStatus -CacheIp $cacheIp -LanIp $cacheLanIp @dashboardOutput
     $summaryHttpPort  = Get-CachingProxyServicePort -Scheme http
     $summaryHttpsPort = Get-CachingProxyServicePort -Scheme https
     if ($IsMacOS -and -not $cacheForwarded) {
@@ -1091,19 +1202,17 @@ if ($cacheIp) {
     } else {
         # Linux / Windows. $cacheLanIp is the address LAN clients use:
         # the VM's own IP when it is on a bridge / external vSwitch, or
-        # the HOST's LAN IP when the cache is NAT'd and exposed via the
-        # systemd socket forwarders. $cacheForwarded is only ever true on
-        # the Linux NAT path.
+        # the host's LAN IP when host port forwarders expose the NAT VM.
         $lanIp = if ($cacheLanIp) { $cacheLanIp } else { $cacheIp }
-        if ($cacheForwarded -and $cacheLanIp -ne $cacheIp) {
+        if ($cacheForwarded -and $cacheLanIp -and $cacheLanIp -ne $cacheIp) {
             Write-Verbose "  LAN access:  via host $cacheLanIp -- the cache VM is NAT'd at $cacheIp and"
-            Write-Verbose "               the host forwards these ports to it (systemd socket-proxy)."
+            Write-Verbose "               the host forwards these ports to it."
         }
         Write-Verbose "  Proxy URL:   http://${lanIp}:${summaryHttpPort}"
         Write-Verbose "  Grafana:     http://${lanIp}:3000  (anonymous Viewer)"
         Write-Verbose "  Recent 100:  http://${lanIp}:9302/  (in-memory live tail)"
         Write-Verbose "  cachemgr:    ssh to the VM, then 'squidclient mgr:info'  (web UI dropped in Ubuntu 26.04)"
-        if ($cacheForwarded -and $cacheLanIp -ne $cacheIp) {
+        if ($cacheForwarded -and $cacheLanIp -and $cacheLanIp -ne $cacheIp) {
             Write-Verbose ""
             Write-Verbose "  Remote LAN clients (OTHER physical hosts only):"
             Write-Verbose "    export YURUNA_CACHING_PROXY_SERVICE_IP=${lanIp}    # remote host, before Start-TestRunner.ps1"
@@ -1120,7 +1229,7 @@ Write-Verbose "  SSH / console login:"
 Write-Verbose "    user:     caching-proxy-service-admin"
 Write-Verbose "    password: (saved at $PasswordFile)"
 if ($cacheForwarded -and $cacheLanIp -and $cacheLanIp -ne $cacheIp) {
-    # Linux NAT path: SSH reaches the cache via the host's 8022 -> 22
+    # NAT path: SSH reaches the cache via the host's 8022 -> 22
     # forwarder, not the VM's own (host-only) IP.
     Write-Verbose "    direct:   ssh -p 8022 caching-proxy-service-admin@${cacheLanIp}   (host forwards :8022 -> VM :22)"
 } elseif ($cacheIp) {

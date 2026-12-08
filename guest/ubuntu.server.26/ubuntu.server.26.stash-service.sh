@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4269ddd2-50e1-4f8b-a2aa-0cb1d876bac8
@@ -106,7 +106,11 @@ LOCAL_FALLBACK=/var/lib/stash-service/share-local
 if [ -n "$NETWORK_PATH" ] && [ -n "$HOST_ID" ]; then
   SHARE_FOLDER="$MOUNT/stash/$HOST_ID"
   echo "StashFolder (stash share): $SHARE_FOLDER"
-  if ! mountpoint -q "$MOUNT" 2>/dev/null; then
+  if mountpoint -q "$MOUNT" 2>/dev/null; then
+    # The daemon writes only into an existing folder. This script runs again
+    # when the share mounts after first boot, and creates it then.
+    sudo mkdir -p "$SHARE_FOLDER"
+  else
     # The daemon buffers locally until the mount returns; warn but proceed.
     echo "WARNING: $MOUNT is not mounted yet; the daemon will buffer locally until it is."
   fi
@@ -241,7 +245,10 @@ UNIT
 echo ""
 echo -e "\e[1;36m==== stash-service.service start and enable ====\e[0m"
 sudo systemctl daemon-reload
-sudo systemctl enable --now stash-service.service
+# A restart rather than enable --now: when this script runs again, after the
+# stash share mounts late, the running daemon takes the storage paths written above.
+sudo systemctl enable stash-service.service
+sudo systemctl restart stash-service.service
 
 SERVICE_HEALTH_URL=''
 [ -z "$HTTP_ADDR" ] || SERVICE_HEALTH_URL="http://127.0.0.1:${HTTP_ADDR##*:}/healthz"

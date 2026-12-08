@@ -6508,13 +6508,13 @@ const DataenUSrunner = `{
     " files)"
   ],
   "runner.operator_26dda5a61641423a": [
-    "poolStorage: no password available for '",
+    "No password is available for '",
     {
       "arg": "networkUser",
       "type": "detail",
       "trust": "external"
     },
-    "'; cannot mount the share."
+    "'; the share cannot be mounted."
   ],
   "runner.operator_26e46bcd3899a7d0": "  Likely host-side causes (check these FIRST):",
   "runner.operator_26faefb48e0a9157": [
@@ -6680,7 +6680,7 @@ const DataenUSrunner = `{
   "runner.operator_28f2c58cec967f94": "requires both daemon-layout and guest-preservation tests passing on a supported host; not yet qualified",
   "runner.operator_2911629c58691e3f": "  it a cycle would stop mid-run on a password prompt that nobody is",
   "runner.operator_29160309e2dd574e": "/dev/kvm present.",
-  "runner.operator_29205489a1013ab0": "host.windows.hyper-v requires elevation. Re-run Start-TestRunner.ps1 as Administrator.",
+  "runner.operator_29205489a1013ab0": "host.windows.hyper-v requires elevation. Run this command again from a PowerShell window opened with Run as Administrator.",
   "runner.operator_292bf0f1ef450037": "Invoke-HostRepair: hypervisor is responsive; the runner is dead or absent. Rung 1 (reclaim) is not implemented in this slice -- start it by hand: pwsh test/Start-TestRunner.ps1",
   "runner.operator_29607e704f43acdc": [
     "users.yml[",
@@ -11894,7 +11894,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_6872dfb5a82ac8a9": "The canonical dashboard carries no AGGREGATOR_BASE_PLACEHOLDER. It looks like an already-substituted copy, which would bake one lab's aggregator address into another's dashboard.",
   "runner.operator_6887723b4475d137": [
-    "poolStorage: SMB operation exceeded ",
+    "SMB operation exceeded ",
     {
       "arg": "timeoutSeconds",
       "type": "detail",
@@ -15303,7 +15303,6 @@ const DataenUSrunner = `{
   "runner.operator_92f3da73bdbf3747": "Clear the lab hold",
   "runner.operator_92fcfd32f2581e9f": "no subscribers configured",
   "runner.operator_933b194d28de8e2c": [
-    "poolStorage: ",
     {
       "arg": "localPath",
       "type": "detail",
@@ -15912,7 +15911,7 @@ const DataenUSrunner = `{
   "runner.operator_9adf9c3e3080cfe9": "Send a single named keystroke.",
   "runner.operator_9afb7feae8a625ef": "     The account can log in unattended -- no first-login rotation.",
   "runner.operator_9b1a2ac24fe5a57d": [
-    "poolStorage: could not release the dead mount at ",
+    "Could not release the dead mount at ",
     {
       "arg": "localPath",
       "type": "detail",
@@ -15980,19 +15979,18 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_9b9e7a8e3088e064": [
-    "poolStorage: ",
     {
       "arg": "networkPath",
       "type": "detail",
       "trust": "external"
     },
-    " mounted at ",
+    " is mounted at ",
     {
       "arg": "localPath",
       "type": "detail",
       "trust": "external"
     },
-    " but is NOT writable by '",
+    " but is not writable by '",
     {
       "arg": "networkUser",
       "type": "detail",
@@ -20850,7 +20848,7 @@ const DataenUSrunner = `{
     " -> not published here"
   ],
   "runner.operator_db4097cfaa3c91f0": [
-    "poolStorage: mounted ",
+    "Mounted ",
     {
       "arg": "networkPath",
       "type": "detail",
@@ -21904,7 +21902,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_e6d3f6473ab79834": "Validate, atomically update and reload the pool-host Prometheus metric filter",
   "runner.operator_e72d4f99a676e7f8": [
-    "poolStorage: failed to mount ",
+    "Mounting ",
     {
       "arg": "networkPath",
       "type": "detail",
@@ -21916,7 +21914,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    ": ",
+    " failed: ",
     {
       "arg": "message",
       "type": "detail",
@@ -24087,6 +24085,55 @@ const DataenUSrunner = `{
     },
     "). Update this checkout before changing pool configuration."
   ],
+  "runner.pool_configuration_store_git_timed_out": [
+    "git did not finish within ",
+    {
+      "arg": "seconds",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " seconds and was stopped; the share may be unresponsive."
+  ],
+  "runner.pool_configuration_store_step_failed": [
+    "Could not prepare the pool-configuration store '",
+    {
+      "arg": "path",
+      "type": "detail",
+      "trust": "external"
+    },
+    "': git ",
+    {
+      "arg": "step",
+      "type": "detail",
+      "trust": "internal"
+    },
+    " failed (exit ",
+    {
+      "arg": "exitCode",
+      "type": "integer",
+      "trust": "external"
+    },
+    "). ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.pool_configuration_store_unusable": [
+    "The pool-configuration store (",
+    {
+      "arg": "configurationGitUrl",
+      "type": "detail",
+      "trust": "external"
+    },
+    ") exists but could not be prepared: ",
+    {
+      "arg": "reason",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "runner.pool_framework_ring_canary_not_member": [
     "  pools.yml: pool ",
     {
@@ -24151,6 +24198,40 @@ const DataenUSrunner = `{
       "trust": "external"
     },
     "' cannot be written into the sudoers rule exactly (it contains whitespace, a quote or a wildcard character); choose a share and mount point without them."
+  ],
+  "runner.port_netsh_label_unreadable": [
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " prints this port's request queue under a label in the Windows display language that this check cannot read, so the holder was not identified or stopped; elevation does not change that. Run ",
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " to see which process registered the port."
+  ],
+  "runner.port_netsh_queue_unrecognized": [
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " lists :",
+    {
+      "arg": "port",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " without a 'Request queue name:' line, so no process ID was tied to the port; run ",
+    {
+      "arg": "command",
+      "type": "token",
+      "trust": "internal"
+    },
+    " to see which process registered it."
   ],
   "runner.preflight_network_diagnostics": [
     "Network diagnostics: ",
@@ -24249,6 +24330,185 @@ const DataenUSrunner = `{
     },
     "."
   ],
+  "runner.proxy_ca_enrollment_builder_key_refused": "This builder's own internal authentication key was refused because it contains whitespace or a quote character, so this proxy holds no key the other hosts could enroll with. Store a clean copy of the lab's key in this builder's vault, then run the start that built this proxy again.",
+  "runner.proxy_ca_enrollment_clock_skew": [
+    "That host's clock reads ",
+    {
+      "arg": "hostTime",
+      "type": "datetime",
+      "trust": "external"
+    },
+    " while this builder's reads ",
+    {
+      "arg": "builderTime",
+      "type": "datetime",
+      "trust": "internal"
+    },
+    ", too far apart for this builder's control proofs. Set the correct time on whichever of the two is wrong."
+  ],
+  "runner.proxy_ca_enrollment_config_unreadable": "That host's test.config.yml holds a repositories.mirror value this builder cannot read, such as a verification key that is malformed or shorter than 3072 bits. Correct it on that host.",
+  "runner.proxy_ca_enrollment_control_refused": [
+    "This builder could not tell why that host refused its control proof. Check that the host's /control/control-status reply shows hostId ",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ", the tokenTag this builder's own reply shows, and a utcNow close to this builder's clock; correct what differs, then restart that host's status service with pwsh test/service/Start-StatusService.ps1 -Restart."
+  ],
+  "runner.proxy_ca_enrollment_enrolled": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " proxy CA trust enrolled; CA sha256=",
+    {
+      "arg": "caSha256",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "; signing key=",
+    {
+      "arg": "keyId",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "; that host kept its previous file as test.config.yml.backup."
+  ],
+  "runner.proxy_ca_enrollment_identity_mismatch": [
+    "That host's status service answers with host id ",
+    {
+      "arg": "reportedHostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ", not ",
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": the pool inventory row is out of date, or that service still holds an older identity. Restart it on that host with pwsh test/service/Start-StatusService.ps1 -Restart."
+  ],
+  "runner.proxy_ca_enrollment_key_mismatch": [
+    "That host does not hold this builder's internal authentication key. On that host run pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService ",
+    {
+      "arg": "cacheHost",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -BounceStatusService, where <code> is the current Lab token on this proxy's Yuruna hosts dashboard."
+  ],
+  "runner.proxy_ca_enrollment_not_requested": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": no proxy CA trust change was requested at ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); that host's test.config.yml is unchanged."
+  ],
+  "runner.proxy_ca_enrollment_pending": [
+    "The caching proxy is ready, but its CA signing key is not confirmed as enrolled on ",
+    {
+      "arg": "count",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " of ",
+    {
+      "arg": "total",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " pool hosts: ",
+    {
+      "arg": "pending",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". Existing CA pins stay in place; see the warning above for each of those hosts."
+  ],
+  "runner.proxy_ca_enrollment_refused": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " refused the proxy CA trust change at ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); its test.config.yml is unchanged."
+  ],
+  "runner.proxy_ca_enrollment_requested": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " repositories.mirror.verificationPublicKeys: [",
+    {
+      "arg": "previous",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "] -> [",
+    {
+      "arg": "next",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "] (requested at ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    "; that host keeps its previous file as test.config.yml.backup when it accepts the change)"
+  ],
+  "runner.proxy_ca_enrollment_retry": "Then, on this builder, run the start that built this proxy again: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab, and leave out -RepairPoolCaTrust:$false); it rebuilds the proxy and keeps the keys already enrolled.",
+  "runner.proxy_ca_enrollment_service_check": "Check that its status service answers at that address (pwsh test/service/Start-StatusService.ps1 starts it there) and read test/status/runtime/server.err on that host for the reason.",
+  "runner.proxy_ca_enrollment_unconfirmed": [
+    {
+      "arg": "hostId",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": the proxy CA trust change requested at ",
+    {
+      "arg": "baseUrl",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " is unconfirmed (",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "internal"
+    },
+    "); that host's test.config.yml may not hold the new key."
+  ],
   "runner.proxy_ca_pin_mismatch": [
     "The caching proxy at ",
     {
@@ -24269,6 +24529,66 @@ const DataenUSrunner = `{
       "trust": "internal"
     },
     " for it; the trusted CA is kept. Keep the pin. On the proxy builder, run Start-CachingProxyServiceVM.ps1 -ForceRebuild -RepairPoolCaTrust to enroll its verified signing key through authenticated host control. A host without an enrolled key cannot verify a CA rotation."
+  ],
+  "runner.proxy_ca_recovery_counts": [
+    "proxy CA recovery: ",
+    {
+      "arg": "checked",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " checked, ",
+    {
+      "arg": "enrolled",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " enrolled, ",
+    {
+      "arg": "alreadyEnrolled",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " already enrolled, ",
+    {
+      "arg": "otherProxy",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " using another proxy, ",
+    {
+      "arg": "previewed",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " previewed, ",
+    {
+      "arg": "failed",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " failed."
+  ],
+  "runner.proxy_ca_recovery_stopped": [
+    "The caching proxy '",
+    {
+      "arg": "vmName",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "' is running at ",
+    {
+      "arg": "cacheIp",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ", but pool CA trust recovery stopped before it changed any pool host: ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". See https://yuruna.link/42f6b05f-0038 for that stop, then, on this builder, run pwsh test/lab/Start-Syzygy.ps1 again for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab)."
   ],
   "runner.proxy_ca_statement_absent": [
     "The caching proxy at ",

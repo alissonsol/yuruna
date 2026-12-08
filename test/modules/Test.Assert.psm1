@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 423d6743-1531-4ed7-b6b3-7d5bf06035c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -651,23 +651,28 @@ function Restore-YurunaTestEnvironment {
 function New-YurunaTestTcpListener {
     <#
     .SYNOPSIS
-    A TCP listener on the loopback address for one test, started unless -NoStart.
+    A TCP listener for one test, started unless -NoStart.
     .DESCRIPTION
     Port 0 lets the system pick a free port; read it from LocalEndpoint while
     the listener is started, because a stopped listener reports the port it was
     asked for, 0, not the one it held. A test that needs a port nothing listens
-    on takes Get-YurunaTestFreePort. -AnyAddress binds every interface, for a
-    subject that listens or connects there; -NoStart hands back a listener the
-    test starts at a moment of its choosing. The caller stops it in a finally
-    block.
+    on takes Get-YurunaTestFreePort. The default is IPv4 loopback. -AnyAddress
+    binds every IPv4 interface. -Address binds a specific IPv4 or IPv6 address.
+    With -NoStart, the test starts the listener at a moment of its choosing.
+    The caller stops it in a finally block.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Binds a socket for one test case, which the caller stops.')]
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'DefaultAddress')]
     [OutputType([System.Net.Sockets.TcpListener])]
-    param([ValidateRange(0, 65535)][int]$Port = 0, [switch]$AnyAddress, [switch]$NoStart)
-    $address = if ($AnyAddress) { [System.Net.IPAddress]::Any } else { [System.Net.IPAddress]::Loopback }
-    $listener = [System.Net.Sockets.TcpListener]::new($address, $Port)
+    param(
+        [ValidateRange(0, 65535)][int]$Port = 0,
+        [Parameter(ParameterSetName = 'DefaultAddress')][switch]$AnyAddress,
+        [switch]$NoStart,
+        [Parameter(Mandatory, ParameterSetName = 'ExplicitAddress')][System.Net.IPAddress]$Address
+    )
+    $bindAddress = if ($Address) { $Address } elseif ($AnyAddress) { [System.Net.IPAddress]::Any } else { [System.Net.IPAddress]::Loopback }
+    $listener = [System.Net.Sockets.TcpListener]::new($bindAddress, $Port)
     if (-not $NoStart) { $listener.Start() }
     return $listener
 }

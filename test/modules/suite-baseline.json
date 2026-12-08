@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "recordedUtc": "2026-11-16T21:33:49.9854131Z",
+  "recordedUtc": "2026-12-08T04:54:01.1919934Z",
   "pesterVersion": "6.2.0",
   "totals": {
-    "suites": 498,
-    "tests": 14854,
+    "suites": 507,
+    "tests": 17036,
     "failed": 0,
     "skipped": 35
   },
@@ -12,76 +12,79 @@
     "host/modules/Yuruna.GuestBootstrap.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 2.49
+      "seconds": 2.47
     },
     "host/modules/Yuruna.HostConsistency.Tests.ps1": {
       "total": 57,
       "skipped": 0,
-      "seconds": 29.98
+      "seconds": 31.0
     },
     "host/modules/Yuruna.HostReliability.Tests.ps1": {
-      "total": 161,
+      "total": 228,
       "skipped": 0,
-      "seconds": 87.99,
+      "seconds": 91.61,
       "platformSkipped": {
+        "macos": 7,
         "windows": 7
       }
     },
     "host/modules/Yuruna.Image.Tests.ps1": {
       "total": 29,
       "skipped": 0,
-      "seconds": 6.14
+      "seconds": 6.26
     },
     "host/modules/Yuruna.InstallerReliability.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 9.13,
+      "seconds": 8.43,
       "platformSkipped": {
+        "macos": 1,
         "windows": 7
       }
     },
     "host/modules/Yuruna.SeedMedia.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 3.14
+      "seconds": 3.34
     },
     "host/modules/Yuruna.TransferLifetime.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 10.06
+      "seconds": 10.39
     },
     "test/modules/Test.A11yGateProfiles.Tests.ps1": {
-      "total": 11,
+      "total": 16,
       "skipped": 0,
-      "seconds": 26.34,
+      "seconds": 94.03,
       "platformSkipped": {
+        "macos": 1,
         "windows": 3
       }
     },
     "test/modules/Test.AffectedSliceMap.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 32.61
+      "seconds": 35.59
     },
     "test/modules/Test.AmericanSpelling.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 10.18
+      "seconds": 19.62
     },
     "test/modules/Test.AptIndexFreshness.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 2.75
+      "seconds": 2.88
     },
     "test/modules/Test.ArmHyperVProvisioningCpu.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.76
+      "seconds": 1.38
     },
     "test/modules/Test.Assert.Tests.ps1": {
-      "total": 57,
+      "total": 59,
       "skipped": 0,
-      "seconds": 7.06,
+      "seconds": 7.42,
       "platformSkipped": {
         "linux": 4,
         "windows": 0,
@@ -91,32 +94,32 @@
     "test/modules/Test.AuEntry.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 2.38
+      "seconds": 2.4
     },
     "test/modules/Test.AutomationStateSafety.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 5.82
+      "seconds": 6.61
     },
     "test/modules/Test.AutoRemediationPolicy.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.11
+      "seconds": 2.12
     },
     "test/modules/Test.Backoff.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.67
+      "seconds": 2.62
     },
     "test/modules/Test.BaseImagePreamble.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 4.44
+      "seconds": 4.54
     },
     "test/modules/Test.BrowserCatalogKernel.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 40.25,
+      "seconds": 41.34,
       "platformSkipped": {
         "windows": 1
       }
@@ -124,138 +127,138 @@
     "test/modules/Test.BrowserRequestTimeout.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 3.5
+      "seconds": 3.76
     },
     "test/modules/Test.BrowserSurfaces.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 17.01,
+      "seconds": 19.69,
       "timeoutSeconds": 600
     },
     "test/modules/Test.CacheWarmSet.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 3.64
+      "seconds": 3.79
     },
     "test/modules/Test.CachingProxyGalleryPackage.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 2.54
+      "seconds": 2.44
     },
     "test/modules/Test.CachingProxyGitToken.Tests.ps1": {
-      "total": 23,
+      "total": 26,
       "skipped": 0,
-      "seconds": 6.25
+      "seconds": 6.45
     },
     "test/modules/Test.CachingProxyReleaseAsset.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.26
+      "seconds": 2.48
     },
     "test/modules/Test.CachingProxyServiceCaCert.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 5.03
+      "seconds": 5.13
     },
     "test/modules/Test.CachingProxyServiceEndpoint.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 2.56
+      "seconds": 2.64
     },
     "test/modules/Test.CachingProxyServiceLock.Tests.ps1": {
       "total": 22,
       "skipped": 0,
-      "seconds": 5.83
+      "seconds": 5.92
     },
     "test/modules/Test.CachingProxyServicePorts.Tests.ps1": {
-      "total": 4,
+      "total": 5,
       "skipped": 0,
-      "seconds": 2.02
+      "seconds": 2.35
     },
     "test/modules/Test.CachingProxyServiceStart.Tests.ps1": {
-      "total": 54,
+      "total": 125,
       "skipped": 0,
-      "seconds": 11.75
+      "seconds": 21.57
     },
     "test/modules/Test.CachingProxyZotRelease.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 3.04
+      "seconds": 3.1
     },
     "test/modules/Test.CanonicalJson.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 1.81
+      "seconds": 1.91
     },
     "test/modules/Test.Capability.Tests.ps1": {
-      "total": 16,
+      "total": 22,
       "skipped": 0,
-      "seconds": 5.7
+      "seconds": 10.24
     },
     "test/modules/Test.Catalog.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 3.89
+      "seconds": 4.08
     },
     "test/modules/Test.CatalogCompiler.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 58.4
+      "seconds": 56.82
     },
     "test/modules/Test.CatalogCompilerLocale.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 66.78
+      "seconds": 73.42
     },
     "test/modules/Test.CatalogCompilerOutput.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 58.85
+      "seconds": 57.06
     },
     "test/modules/Test.CatalogTriage.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 30.74
+      "seconds": 33.16
     },
     "test/modules/Test.CfgConfig.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 4.53
+      "seconds": 4.76
     },
     "test/modules/Test.CfgSyncState.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 5.61
+      "seconds": 5.31
     },
     "test/modules/Test.ChildTranscript.Tests.ps1": {
       "total": 79,
       "skipped": 0,
-      "seconds": 7.08
+      "seconds": 7.26
     },
     "test/modules/Test.ClearResourceEnumeration.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.65
+      "seconds": 2.72
     },
     "test/modules/Test.CloudApiAllowList.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.75
+      "seconds": 2.9
     },
     "test/modules/Test.CodeRegistry.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 4.17
+      "seconds": 5.9
     },
     "test/modules/Test.CompleteYurunaRun.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 3.24
+      "seconds": 3.29
     },
     "test/modules/Test.ComponentExecution.Tests.ps1": {
       "total": 32,
       "skipped": 0,
-      "seconds": 69.01,
+      "seconds": 69.56,
       "platformSkipped": {
         "windows": 1
       }
@@ -263,83 +266,83 @@
     "test/modules/Test.ConfigGateCauses.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 22.76
+      "seconds": 29.23
     },
     "test/modules/Test.ConfigHash.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.25
+      "seconds": 2.31
     },
     "test/modules/Test.ConfigLocaleSeed.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 11.37
+      "seconds": 11.07
     },
     "test/modules/Test.ConfigNaming.Tests.ps1": {
-      "total": 29,
+      "total": 33,
       "skipped": 0,
-      "seconds": 26.79
+      "seconds": 26.73
     },
     "test/modules/Test.ConfigPreflight.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 10.89
+      "seconds": 9.74
     },
     "test/modules/Test.ConfigServiceCA.Tests.ps1": {
-      "total": 6,
+      "total": 7,
       "skipped": 0,
-      "seconds": 3.12,
+      "seconds": 3.23,
       "platformSkipped": {
         "windows": 1
       }
     },
     "test/modules/Test.ConfigServiceSync.Tests.ps1": {
-      "total": 68,
+      "total": 69,
       "skipped": 0,
-      "seconds": 8.41,
+      "seconds": 8.85,
       "platformTotal": {
         "windows": 62
       }
     },
     "test/modules/Test.ConfigServiceTls.Tests.ps1": {
-      "total": 7,
+      "total": 16,
       "skipped": 0,
-      "seconds": 9.23
+      "seconds": 15.2
     },
     "test/modules/Test.ConfigSnapshotPrivacy.Tests.ps1": {
       "total": 2,
       "skipped": 0,
-      "seconds": 2.67
+      "seconds": 2.63
     },
     "test/modules/Test.ConfigSync.Tests.ps1": {
       "total": 62,
       "skipped": 0,
-      "seconds": 10.95
+      "seconds": 11.54
     },
     "test/modules/Test.ConfigSyncDiff.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 2.36
+      "seconds": 2.16
     },
     "test/modules/Test.ConfigSyncRetiredKey.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 3.07
+      "seconds": 3.29
     },
     "test/modules/Test.ConfigWriteSerialization.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 20.25
+      "seconds": 21.72
     },
     "test/modules/Test.ConsoleSecondOpinion.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 3.24
+      "seconds": 3.51
     },
     "test/modules/Test.ContextCopyPermissions.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 2.59,
+      "seconds": 2.56,
       "platformSkipped": {
         "windows": 3
       }
@@ -347,58 +350,60 @@
     "test/modules/Test.CredentialProvider.Tests.ps1": {
       "total": 44,
       "skipped": 0,
-      "seconds": 18.84
+      "seconds": 20.46
     },
     "test/modules/Test.CriticalRecord.Tests.ps1": {
       "total": 29,
       "skipped": 0,
-      "seconds": 10.66,
+      "seconds": 10.79,
       "platformSkipped": {
+        "macos": 1,
         "windows": 3
       }
     },
     "test/modules/Test.CultureMatrix.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 30.56
+      "seconds": 28.79
     },
     "test/modules/Test.CycleStartProvenance.Tests.ps1": {
-      "total": 7,
+      "total": 10,
       "skipped": 0,
-      "seconds": 2.97
+      "seconds": 5.21
     },
     "test/modules/Test.DashboardAlias.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 2.69
+      "seconds": 2.67
     },
     "test/modules/Test.DashboardBrand.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 6.47
+      "seconds": 6.81
     },
     "test/modules/Test.DashboardHostId.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 2.38
+      "seconds": 2.42
     },
     "test/modules/Test.DeepDiagnostics.Tests.ps1": {
       "total": 48,
       "skipped": 0,
-      "seconds": 22.98,
+      "seconds": 25.66,
       "platformSkipped": {
+        "macos": 2,
         "windows": 11
       }
     },
     "test/modules/Test.DeployPhaseLedger.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 10.67
+      "seconds": 10.74
     },
     "test/modules/Test.DetachedProcess.Tests.ps1": {
-      "total": 21,
+      "total": 23,
       "skipped": 0,
-      "seconds": 14.15,
+      "seconds": 17.24,
       "platformSkipped": {
         "windows": 9
       }
@@ -406,17 +411,17 @@
     "test/modules/Test.DiagnosticClass.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 4.73
+      "seconds": 5.12
     },
     "test/modules/Test.DiagnosticDeadline.Tests.ps1": {
       "total": 40,
       "skipped": 0,
-      "seconds": 31.86
+      "seconds": 30.33
     },
     "test/modules/Test.DiagnosticDockerSnapshots.Tests.ps1": {
       "total": 56,
       "skipped": 0,
-      "seconds": 6.14,
+      "seconds": 6.32,
       "platformSkipped": {
         "windows": 2
       }
@@ -424,30 +429,31 @@
     "test/modules/Test.DiagnosticEchoVerify.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 2.39
+      "seconds": 2.45
     },
     "test/modules/Test.DiagnosticFallback.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 3.0
+      "seconds": 3.02
     },
     "test/modules/Test.DiagnosticJournalNoise.Tests.ps1": {
       "total": 21,
       "skipped": 0,
-      "seconds": 3.43
+      "seconds": 3.73
     },
     "test/modules/Test.DiagnosticPreservation.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 7.88,
+      "seconds": 8.53,
       "platformSkipped": {
+        "macos": 1,
         "windows": 2
       }
     },
     "test/modules/Test.DiagnosticSnapshots.Tests.ps1": {
       "total": 44,
       "skipped": 0,
-      "seconds": 8.96,
+      "seconds": 8.27,
       "platformSkipped": {
         "windows": 4,
         "macos": 4
@@ -456,7 +462,7 @@
     "test/modules/Test.DiagnosticSourceProvenance.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 3.33,
+      "seconds": 4.18,
       "platformSkipped": {
         "windows": 2
       }
@@ -464,172 +470,173 @@
     "test/modules/Test.DiagnosticTtyHygiene.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 11.61
+      "seconds": 11.41
     },
     "test/modules/Test.DigestExtension.Tests.ps1": {
       "total": 43,
       "skipped": 0,
-      "seconds": 3.94
+      "seconds": 4.18
     },
     "test/modules/Test.DisplayScaleIssue.Tests.ps1": {
       "total": 18,
       "skipped": 0,
-      "seconds": 4.08
+      "seconds": 3.98
     },
     "test/modules/Test.DocReachability.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 5.37
+      "seconds": 5.83
     },
     "test/modules/Test.DocTranslationAccept.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 15.45
+      "seconds": 16.45
     },
     "test/modules/Test.DomainInventory.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 15.18
+      "seconds": 16.04
     },
     "test/modules/Test.DownloadAgentService.Tests.ps1": {
-      "total": 42,
+      "total": 43,
       "skipped": 0,
-      "seconds": 16.63
+      "seconds": 17.06
     },
     "test/modules/Test.DownloadAgentServiceStart.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.76
+      "seconds": 2.79
     },
     "test/modules/Test.DownloadAgentTable.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 22.1
+      "seconds": 23.08
     },
     "test/modules/Test.DriverSource.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 22.78
+      "seconds": 23.17
     },
     "test/modules/Test.EksResourceContract.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.98
+      "seconds": 1.9
     },
     "test/modules/Test.EntConfig.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 4.2
+      "seconds": 4.34
     },
     "test/modules/Test.EntRunnerProject.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.5
+      "seconds": 2.58
     },
     "test/modules/Test.EntrypointBugFixes.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.64
+      "seconds": 1.31
     },
     "test/modules/Test.EntryPointContract.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 8.58
+      "seconds": 8.83
     },
     "test/modules/Test.EntSequence.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 1.97
+      "seconds": 1.91
     },
     "test/modules/Test.ExecutionLogAttribution.Tests.ps1": {
-      "total": 59,
+      "total": 65,
       "skipped": 0,
-      "seconds": 5.7
+      "seconds": 6.88
     },
     "test/modules/Test.Extension.Tests.ps1": {
-      "total": 75,
+      "total": 146,
       "skipped": 0,
-      "seconds": 6.8
+      "seconds": 19.8
     },
     "test/modules/Test.ExtensionArea.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 11.69
+      "seconds": 11.06
     },
     "test/modules/Test.ExtensionService.Tests.ps1": {
       "total": 54,
       "skipped": 0,
-      "seconds": 5.32
+      "seconds": 5.54
     },
     "test/modules/Test.ExtensionServiceStart.Tests.ps1": {
-      "total": 37,
+      "total": 74,
       "skipped": 0,
-      "seconds": 4.24
+      "seconds": 15.74
     },
     "test/modules/Test.ExtensionUiChrome.Tests.ps1": {
       "total": 39,
       "skipped": 0,
-      "seconds": 2.51
+      "seconds": 2.6
     },
     "test/modules/Test.ExternalToolOutput.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 4.94,
+      "seconds": 5.3,
       "platformSkipped": {
         "windows": 1
       }
     },
     "test/modules/Test.FailureTaxonomy.Tests.ps1": {
-      "total": 22,
+      "total": 24,
       "skipped": 0,
-      "seconds": 3.72
+      "seconds": 3.69
     },
     "test/modules/Test.FaultInjection.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 4.07
+      "seconds": 4.03
     },
     "test/modules/Test.FetchExecuteFastFail.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 2.75
+      "seconds": 2.62
     },
     "test/modules/Test.FetchExecuteIntegrity.Tests.ps1": {
       "total": 121,
       "skipped": 0,
-      "seconds": 18.89,
-      "timeoutSeconds": 600,
+      "seconds": 26.82,
       "platformSkipped": {
         "windows": 23
-      }
+      },
+      "timeoutSeconds": 600
     },
     "test/modules/Test.FetchExecuteNestedPrune.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 5.19,
+      "seconds": 5.41,
       "platformSkipped": {
+        "macos": 9,
         "windows": 9
       }
     },
     "test/modules/Test.FrameworkArchiveScope.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 3.05
+      "seconds": 3.6
     },
     "test/modules/Test.FrameworkRing.Tests.ps1": {
       "total": 24,
       "skipped": 0,
-      "seconds": 12.7
+      "seconds": 15.07
     },
     "test/modules/Test.GitMirrorConfiguration.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 12.54
+      "seconds": 13.06
     },
     "test/modules/Test.GitMirrorHttpFixture.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 35.92,
+      "seconds": 35.34,
       "platformSkipped": {
         "linux": 0,
         "windows": 11,
@@ -639,12 +646,12 @@
     "test/modules/Test.GitMirrorNativeInstall.Tests.ps1": {
       "total": 26,
       "skipped": 0,
-      "seconds": 42.04
+      "seconds": 42.94
     },
     "test/modules/Test.GitMirrorNativeProvision.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 7.89,
+      "seconds": 8.18,
       "platformSkipped": {
         "linux": 0,
         "windows": 1,
@@ -654,12 +661,12 @@
     "test/modules/Test.GitMirrorNativeRoute.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 19.86
+      "seconds": 22.17
     },
     "test/modules/Test.GitMirrorProvision.Tests.ps1": {
-      "total": 15,
+      "total": 16,
       "skipped": 0,
-      "seconds": 7.86,
+      "seconds": 8.39,
       "platformSkipped": {
         "windows": 1
       }
@@ -667,50 +674,50 @@
     "test/modules/Test.GitMirrorQualification.Tests.ps1": {
       "total": 44,
       "skipped": 0,
-      "seconds": 11.32
+      "seconds": 10.89
     },
     "test/modules/Test.GitOutageRelay.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 4.73
+      "seconds": 4.84
     },
     "test/modules/Test.GlobalizationAuthority.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 23.4
+      "seconds": 25.97
     },
     "test/modules/Test.GlobalizationGates.Tests.ps1": {
-      "total": 72,
+      "total": 75,
       "skipped": 0,
-      "seconds": 145.9,
+      "seconds": 124.09,
       "timeoutSeconds": 1800
     },
     "test/modules/Test.GlobalizationGatesArtifacts.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 111.15,
+      "seconds": 103.95,
       "timeoutSeconds": 1800
     },
     "test/modules/Test.GlobalizationGatesProduct.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 65.05,
+      "seconds": 72.38,
       "timeoutSeconds": 1800
     },
     "test/modules/Test.GuestAddressChurn.Tests.ps1": {
-      "total": 16,
+      "total": 23,
       "skipped": 0,
-      "seconds": 40.46
+      "seconds": 54.91
     },
     "test/modules/Test.GuestAddressDiscovery.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 5.29
+      "seconds": 5.62
     },
     "test/modules/Test.GuestBootstrapPerformance.Tests.ps1": {
       "total": 56,
       "skipped": 0,
-      "seconds": 20.72,
+      "seconds": 22.78,
       "platformSkipped": {
         "windows": 54
       }
@@ -718,67 +725,70 @@
     "test/modules/Test.GuestCacheTopology.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 2.57
+      "seconds": 2.51
     },
     "test/modules/Test.GuestCacheWait.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 3.33,
+      "seconds": 4.04,
       "platformSkipped": {
+        "macos": 9,
         "windows": 9
       }
     },
     "test/modules/Test.GuestCaptureMetadata.Tests.ps1": {
       "total": 22,
       "skipped": 0,
-      "seconds": 17.69,
+      "seconds": 16.01,
       "platformSkipped": {
+        "macos": 22,
         "windows": 22
       }
     },
     "test/modules/Test.GuestClockAccounting.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 33.52,
+      "seconds": 34.01,
       "platformSkipped": {
+        "macos": 2,
         "windows": 2
       }
     },
     "test/modules/Test.GuestCredentialSeed.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 3.93
+      "seconds": 4.23
     },
     "test/modules/Test.GuestDhcpIdentity.Tests.ps1": {
       "total": 21,
       "skipped": 0,
-      "seconds": 3.13
+      "seconds": 3.48
     },
     "test/modules/Test.GuestGitMirror.Tests.ps1": {
       "total": 21,
       "skipped": 0,
-      "seconds": 5.08,
+      "seconds": 5.38,
       "platformSkipped": {
         "windows": 7
       }
     },
     "test/modules/Test.GuestHostname.Tests.ps1": {
-      "total": 124,
+      "total": 128,
       "skipped": 0,
-      "seconds": 7.17
+      "seconds": 7.58
     },
     "test/modules/Test.GuestInstallerOutcome.Tests.ps1": {
-      "total": 156,
+      "total": 168,
       "skipped": 0,
-      "seconds": 59.21,
+      "seconds": 57.15,
       "platformSkipped": {
         "windows": 20
       }
     },
     "test/modules/Test.GuestInstallerPins.Tests.ps1": {
-      "total": 67,
+      "total": 68,
       "skipped": 0,
-      "seconds": 3.28,
+      "seconds": 3.54,
       "platformSkipped": {
         "windows": 19
       }
@@ -786,7 +796,7 @@
     "test/modules/Test.GuestK8sCertificate.Tests.ps1": {
       "total": 47,
       "skipped": 0,
-      "seconds": 13.35,
+      "seconds": 15.15,
       "platformTotal": {
         "linux": 43,
         "macos": 43
@@ -795,22 +805,22 @@
     "test/modules/Test.GuestKernelFault.Tests.ps1": {
       "total": 43,
       "skipped": 0,
-      "seconds": 6.76
+      "seconds": 8.16
     },
     "test/modules/Test.GuestLeaseRelease.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 2.68
+      "seconds": 2.82
     },
     "test/modules/Test.GuestMacAddress.Tests.ps1": {
       "total": 38,
       "skipped": 0,
-      "seconds": 6.98
+      "seconds": 7.54
     },
     "test/modules/Test.GuestMirror.Tests.ps1": {
-      "total": 19,
+      "total": 23,
       "skipped": 0,
-      "seconds": 75.49,
+      "seconds": 75.52,
       "platformSkipped": {
         "windows": 3
       }
@@ -818,17 +828,17 @@
     "test/modules/Test.GuestNetworkCrossCheck.Tests.ps1": {
       "total": 36,
       "skipped": 0,
-      "seconds": 6.1
+      "seconds": 6.23
     },
     "test/modules/Test.GuestNetworkDiag.Tests.ps1": {
       "total": 47,
       "skipped": 0,
-      "seconds": 19.05
+      "seconds": 21.84
     },
     "test/modules/Test.GuestNodeWorkflow.Tests.ps1": {
       "total": 24,
       "skipped": 0,
-      "seconds": 5.42,
+      "seconds": 5.92,
       "platformSkipped": {
         "windows": 24
       }
@@ -836,20 +846,21 @@
     "test/modules/Test.GuestPerformanceEvidence.Tests.ps1": {
       "total": 42,
       "skipped": 0,
-      "seconds": 31.74,
+      "seconds": 30.94,
       "platformSkipped": {
+        "macos": 14,
         "windows": 14
       }
     },
     "test/modules/Test.GuestPkillSelfMatch.Tests.ps1": {
       "total": 1,
       "skipped": 0,
-      "seconds": 1.8
+      "seconds": 1.32
     },
     "test/modules/Test.GuestProjectConsistency.Tests.ps1": {
-      "total": 105,
+      "total": 107,
       "skipped": 0,
-      "seconds": 19.6,
+      "seconds": 36.04,
       "platformSkipped": {
         "windows": 27
       }
@@ -857,17 +868,17 @@
     "test/modules/Test.GuestQuarantine.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 3.49
+      "seconds": 3.86
     },
     "test/modules/Test.GuestRail.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.12
+      "seconds": 1.95
     },
     "test/modules/Test.GuestServiceBootstrap.Tests.ps1": {
-      "total": 120,
+      "total": 125,
       "skipped": 0,
-      "seconds": 27.49,
+      "seconds": 27.04,
       "platformSkipped": {
         "windows": 93
       }
@@ -875,129 +886,129 @@
     "test/modules/Test.GuestSshHostKeys.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 1.92
+      "seconds": 1.88
     },
     "test/modules/Test.GuestStartWait.Tests.ps1": {
-      "total": 5,
+      "total": 7,
       "skipped": 0,
-      "seconds": 4.83
+      "seconds": 6.21
     },
     "test/modules/Test.GuestTransportEvidence.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 8.91
+      "seconds": 9.35
     },
     "test/modules/Test.GuestWebBrowser.Tests.ps1": {
       "total": 34,
       "skipped": 0,
-      "seconds": 10.84,
+      "seconds": 15.37,
       "platformSkipped": {
         "windows": 31,
         "macos": 31
       }
     },
     "test/modules/Test.GuiFetchStaging.Tests.ps1": {
-      "total": 104,
+      "total": 113,
       "skipped": 0,
-      "seconds": 9.69
+      "seconds": 10.92
     },
     "test/modules/Test.HaCaVmutil.Tests.ps1": {
       "total": 9,
       "skipped": 6,
-      "seconds": 2.19
+      "seconds": 2.02
     },
     "test/modules/Test.HaIdentityBootstrap.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 2.56
+      "seconds": 2.62
     },
     "test/modules/Test.HandoffBootRecovery.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 10.54
+      "seconds": 11.02
     },
     "test/modules/Test.HaStartGuest.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 8.5
+      "seconds": 12.72
     },
     "test/modules/Test.HostAddressBeaconCache.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 2.98
+      "seconds": 2.97
     },
     "test/modules/Test.HostAddressChurn.Tests.ps1": {
       "total": 49,
       "skipped": 0,
-      "seconds": 5.53
+      "seconds": 5.67
     },
     "test/modules/Test.HostAddressMobility.Tests.ps1": {
-      "total": 29,
+      "total": 30,
       "skipped": 0,
-      "seconds": 52.68,
+      "seconds": 53.32,
       "platformSkipped": {
         "windows": 8
       }
     },
     "test/modules/Test.HostAutomationState.Tests.ps1": {
-      "total": 39,
+      "total": 45,
       "skipped": 0,
-      "seconds": 7.67
+      "seconds": 8.52
     },
     "test/modules/Test.HostBootstrap.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 4.47
+      "seconds": 4.52
     },
     "test/modules/Test.HostClockSkew.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 4.62
+      "seconds": 4.83
     },
     "test/modules/Test.HostConditionMacPmset.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 2.54
+      "seconds": 2.55
     },
     "test/modules/Test.HostConditionRegistry.Tests.ps1": {
       "total": 22,
       "skipped": 0,
-      "seconds": 4.11
+      "seconds": 4.17
     },
     "test/modules/Test.HostConditionVerdict.Tests.ps1": {
       "total": 55,
       "skipped": 0,
-      "seconds": 8.84
+      "seconds": 14.61
     },
     "test/modules/Test.HostConditionVhdxFilter.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 2.64
+      "seconds": 2.91
     },
     "test/modules/Test.HostContract.Tests.ps1": {
       "total": 96,
       "skipped": 0,
-      "seconds": 2.68
+      "seconds": 2.86
     },
     "test/modules/Test.HostControllerRegistration.Tests.ps1": {
-      "total": 22,
+      "total": 67,
       "skipped": 0,
-      "seconds": 31.39
+      "seconds": 121.56
     },
     "test/modules/Test.HostDiagnosticWorker.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 46.64
+      "seconds": 47.18
     },
     "test/modules/Test.HostDriverContractParity.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 7.33
+      "seconds": 8.07
     },
     "test/modules/Test.HostFacts.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 2.56,
+      "seconds": 2.52,
       "platformSkipped": {
         "windows": 9
       }
@@ -1005,22 +1016,22 @@
     "test/modules/Test.HostGitAuth.Tests.ps1": {
       "total": 40,
       "skipped": 0,
-      "seconds": 5.1
+      "seconds": 4.99
     },
     "test/modules/Test.HostGitInstall.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 6.72
+      "seconds": 6.92
     },
     "test/modules/Test.HostGitMirror.Tests.ps1": {
       "total": 62,
       "skipped": 0,
-      "seconds": 23.96
+      "seconds": 26.71
     },
     "test/modules/Test.HostGitProjectSwap.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 8.82,
+      "seconds": 9.85,
       "platformSkipped": {
         "linux": 3,
         "windows": 0,
@@ -1030,65 +1041,65 @@
     "test/modules/Test.HostGitRepoAccess.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 3.13
+      "seconds": 3.02
     },
     "test/modules/Test.HostGitUpdate.Tests.ps1": {
       "total": 29,
       "skipped": 0,
-      "seconds": 15.52
+      "seconds": 16.75
     },
     "test/modules/Test.HostGitWebUrl.Tests.ps1": {
       "total": 36,
       "skipped": 0,
-      "seconds": 2.72
+      "seconds": 3.06
     },
     "test/modules/Test.HostIdentity.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 3.98
+      "seconds": 4.17
     },
     "test/modules/Test.HostIdentitySeed.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.05
+      "seconds": 1.85
     },
     "test/modules/Test.HostIO.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 3.18
+      "seconds": 3.11
     },
     "test/modules/Test.HostMemoryMetrics.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 2.83
+      "seconds": 2.72
     },
     "test/modules/Test.HostMemoryPreflight.Tests.ps1": {
       "total": 44,
       "skipped": 0,
-      "seconds": 4.94
+      "seconds": 5.21
     },
     "test/modules/Test.HostMetricsExporter.Tests.ps1": {
       "total": 86,
       "skipped": 0,
-      "seconds": 12.16
+      "seconds": 14.8
     },
     "test/modules/Test.HostMetricsSync.Tests.ps1": {
       "total": 2,
       "skipped": 0,
-      "seconds": 3.51,
+      "seconds": 3.71,
       "platformSkipped": {
         "windows": 1
       }
     },
     "test/modules/Test.HostOperationJournal.Tests.ps1": {
-      "total": 38,
+      "total": 39,
       "skipped": 0,
-      "seconds": 36.4
+      "seconds": 40.74
     },
     "test/modules/Test.HostProvisionConsistency.Tests.ps1": {
       "total": 71,
       "skipped": 0,
-      "seconds": 60.42,
+      "seconds": 56.99,
       "platformSkipped": {
         "windows": 2
       }
@@ -1096,17 +1107,17 @@
     "test/modules/Test.HostRedirect.Tests.ps1": {
       "total": 17,
       "skipped": 1,
-      "seconds": 4.79
+      "seconds": 4.85
     },
     "test/modules/Test.HostRepair.Tests.ps1": {
-      "total": 71,
+      "total": 72,
       "skipped": 0,
-      "seconds": 22.95
+      "seconds": 26.67
     },
     "test/modules/Test.HostRepairAuth.Tests.ps1": {
-      "total": 106,
+      "total": 180,
       "skipped": 0,
-      "seconds": 30.93,
+      "seconds": 45.69,
       "platformSkipped": {
         "linux": 2,
         "windows": 4,
@@ -1114,22 +1125,23 @@
       }
     },
     "test/modules/Test.HostRepairEntryPoint.Tests.ps1": {
-      "total": 14,
+      "total": 15,
       "skipped": 0,
-      "seconds": 101.96,
+      "seconds": 113.92,
       "platformSkipped": {
+        "macos": 1,
         "windows": 14
       }
     },
     "test/modules/Test.HostRepairProgress.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 30.36
+      "seconds": 29.74
     },
     "test/modules/Test.HostRepairTrigger.Tests.ps1": {
-      "total": 127,
+      "total": 128,
       "skipped": 0,
-      "seconds": 23.53,
+      "seconds": 25.36,
       "platformSkipped": {
         "windows": 1
       }
@@ -1137,111 +1149,117 @@
     "test/modules/Test.HostRepairWindowsNative.Tests.ps1": {
       "total": 6,
       "skipped": 6,
-      "seconds": 1.3
+      "seconds": 1.18
     },
     "test/modules/Test.HostRepairWorker.Tests.ps1": {
       "total": 45,
       "skipped": 0,
-      "seconds": 47.17
+      "seconds": 52.67
     },
     "test/modules/Test.HostRuntimeSafety.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 4.11
+      "seconds": 4.31
     },
     "test/modules/Test.HostSampling.Tests.ps1": {
       "total": 65,
       "skipped": 0,
-      "seconds": 8.16
+      "seconds": 8.76
     },
     "test/modules/Test.HostSamplingCadence.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 11.88
+      "seconds": 11.66
     },
     "test/modules/Test.HostServiceLifecycle.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 3.01
+      "seconds": 3.06
     },
     "test/modules/Test.HostSettingsNoPrompt.Tests.ps1": {
-      "total": 18,
+      "total": 42,
       "skipped": 0,
-      "seconds": 7.67
+      "seconds": 25.02,
+      "platformSkipped": {
+        "macos": 1
+      }
     },
     "test/modules/Test.HostUpdateController.Tests.ps1": {
-      "total": 89,
+      "total": 215,
       "skipped": 0,
-      "seconds": 60.32,
+      "seconds": 272.51,
       "platformSkipped": {
-        "linux": 4
+        "linux": 4,
+        "macos": 21
       }
     },
     "test/modules/Test.HostUpdateEntryPoint.Tests.ps1": {
-      "total": 17,
+      "total": 27,
       "skipped": 0,
-      "seconds": 28.55,
+      "seconds": 118.5,
       "platformSkipped": {
-        "linux": 1
+        "linux": 1,
+        "macos": 1
       }
     },
     "test/modules/Test.HostUpdateJournal.Tests.ps1": {
-      "total": 60,
+      "total": 72,
       "skipped": 0,
-      "seconds": 10.07
+      "seconds": 29.7
     },
     "test/modules/Test.HostUpdateShim.Tests.ps1": {
-      "total": 12,
+      "total": 29,
       "skipped": 0,
-      "seconds": 3.9
+      "seconds": 26.51
     },
     "test/modules/Test.HostUpdateStep.Tests.ps1": {
-      "total": 42,
+      "total": 110,
       "skipped": 0,
-      "seconds": 25.69,
+      "seconds": 53.73,
       "platformSkipped": {
-        "linux": 3
+        "linux": 3,
+        "macos": 22
       }
     },
     "test/modules/Test.HttpHeadAndVersionGate.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.26
+      "seconds": 2.12
     },
     "test/modules/Test.HyperVDhcpCapture.Tests.ps1": {
       "total": 64,
       "skipped": 0,
-      "seconds": 83.35
+      "seconds": 83.94
     },
     "test/modules/Test.HyperVGracefulStop.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 3.19
+      "seconds": 3.32
     },
     "test/modules/Test.HyperVHostSeedIp.Tests.ps1": {
       "total": 18,
       "skipped": 0,
-      "seconds": 6.6
+      "seconds": 6.84
     },
     "test/modules/Test.HypervisorControlGate.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 4.05
+      "seconds": 4.18
     },
     "test/modules/Test.HyperVSwitchHealth.Tests.ps1": {
       "total": 38,
       "skipped": 0,
-      "seconds": 4.93
+      "seconds": 5.26
     },
     "test/modules/Test.HyperVThumbnailCapture.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.37
+      "seconds": 2.44
     },
     "test/modules/Test.HyperVVirtualizationResponsive.Tests.ps1": {
       "total": 138,
       "skipped": 0,
-      "seconds": 13.96,
+      "seconds": 16.97,
       "platformSkipped": {
         "windows": 1
       }
@@ -1249,27 +1267,27 @@
     "test/modules/Test.HyperVWiFiNat.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 3.24
+      "seconds": 2.93
     },
     "test/modules/Test.ImportYaml.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 3.08
+      "seconds": 3.51
     },
     "test/modules/Test.InnerRunnerPrelude.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 2.05
+      "seconds": 1.95
     },
     "test/modules/Test.InstallCheckoutProbe.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 3.15
+      "seconds": 3.42
     },
     "test/modules/Test.InstallerCheckoutRepair.Tests.ps1": {
-      "total": 23,
+      "total": 48,
       "skipped": 0,
-      "seconds": 5.75,
+      "seconds": 9.87,
       "platformSkipped": {
         "windows": 5
       }
@@ -1277,42 +1295,45 @@
     "test/modules/Test.InstallerState.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 10.92
+      "seconds": 10.46
     },
     "test/modules/Test.InstallManifest.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 2.71
+      "seconds": 2.78
     },
     "test/modules/Test.InstallSystemRequirement.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 3.89
+      "seconds": 4.21
     },
     "test/modules/Test.InstallTestModule.Tests.ps1": {
-      "total": 36,
+      "total": 41,
       "skipped": 0,
-      "seconds": 6.25
+      "seconds": 10.59
     },
     "test/modules/Test.InstallUnattended.Tests.ps1": {
-      "total": 18,
+      "total": 37,
       "skipped": 0,
-      "seconds": 5.1
+      "seconds": 15.02,
+      "platformSkipped": {
+        "macos": 13
+      }
     },
     "test/modules/Test.JsonSchemaError.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 2.03
+      "seconds": 1.93
     },
     "test/modules/Test.JsSuites.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 11.57
+      "seconds": 10.69
     },
     "test/modules/Test.K8sBootstrapOverlap.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 2.17,
+      "seconds": 2.09,
       "platformSkipped": {
         "windows": 6
       }
@@ -1320,17 +1341,17 @@
     "test/modules/Test.KeyCodeRegistry.Tests.ps1": {
       "total": 42,
       "skipped": 0,
-      "seconds": 2.4
+      "seconds": 2.41
     },
     "test/modules/Test.KvmBridgeBackend.Tests.ps1": {
       "total": 28,
       "skipped": 0,
-      "seconds": 3.12
+      "seconds": 3.47
     },
     "test/modules/Test.KvmDhcpCapture.Tests.ps1": {
       "total": 27,
       "skipped": 0,
-      "seconds": 5.89,
+      "seconds": 6.37,
       "platformSkipped": {
         "windows": 2,
         "macos": 2
@@ -1339,20 +1360,20 @@
     "test/modules/Test.KvmGuestAddressDiscovery.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 21.0
+      "seconds": 23.61
     },
     "test/modules/Test.KvmPointer.Tests.ps1": {
       "total": 47,
       "skipped": 0,
-      "seconds": 6.12,
+      "seconds": 10.31,
       "platformSkipped": {
         "windows": 2
       }
     },
     "test/modules/Test.KvmScreenshot.Tests.ps1": {
-      "total": 15,
+      "total": 34,
       "skipped": 0,
-      "seconds": 6.34,
+      "seconds": 7.7,
       "platformSkipped": {
         "windows": 1
       }
@@ -1360,104 +1381,121 @@
     "test/modules/Test.KvmStartIfStopped.Tests.ps1": {
       "total": 100,
       "skipped": 0,
-      "seconds": 10.41
+      "seconds": 11.24
     },
     "test/modules/Test.KvmText.Tests.ps1": {
       "total": 33,
       "skipped": 0,
-      "seconds": 9.77,
+      "seconds": 10.22,
       "platformSkipped": {
+        "macos": 1,
         "windows": 23
       }
     },
     "test/modules/Test.KvmVirtualizationResponsive.Tests.ps1": {
       "total": 57,
       "skipped": 0,
-      "seconds": 18.11,
+      "seconds": 19.09,
       "platformSkipped": {
+        "macos": 3,
         "windows": 43
       }
     },
     "test/modules/Test.Lab.Tests.ps1": {
-      "total": 39,
+      "total": 40,
       "skipped": 0,
-      "seconds": 7.38
+      "seconds": 12.35
     },
     "test/modules/Test.LabHealth.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 9.75
+      "seconds": 12.35
+    },
+    "test/modules/Test.LabStorageSetup.Tests.ps1": {
+      "total": 148,
+      "skipped": 0,
+      "seconds": 28.16,
+      "platformSkipped": {
+        "macos": 4
+      }
     },
     "test/modules/Test.LeadingTab.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 2.73
+      "seconds": 2.72
     },
     "test/modules/Test.LeaseDiscovery.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 2.21
+      "seconds": 2.32
     },
     "test/modules/Test.LibvirtGroupReExec.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 11.37,
+      "seconds": 11.32,
       "platformSkipped": {
+        "macos": 1,
         "windows": 3
       }
     },
     "test/modules/Test.Locale.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 6.18
+      "seconds": 6.08
     },
     "test/modules/Test.LocalizationRowModel.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 5.35
+      "seconds": 5.52
     },
     "test/modules/Test.LocalLabRuntime.Tests.ps1": {
-      "total": 27,
+      "total": 28,
       "skipped": 0,
       "seconds": 10.63,
       "platformSkipped": {
+        "macos": 3,
         "windows": 6
       }
     },
     "test/modules/Test.LocalLabStorage.Tests.ps1": {
-      "total": 45,
+      "total": 59,
       "skipped": 0,
-      "seconds": 2.5
+      "seconds": 4.79
     },
     "test/modules/Test.LocalReviewRegression.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 7.26
+      "seconds": 8.6
     },
     "test/modules/Test.Log.Tests.ps1": {
       "total": 53,
       "skipped": 0,
-      "seconds": 6.63
+      "seconds": 7.86
     },
     "test/modules/Test.LogCore.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.93
+      "seconds": 3.33
     },
     "test/modules/Test.LogEventDelivery.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 4.1
+      "seconds": 4.33
     },
     "test/modules/Test.LogPendingEvent.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 7.81
+      "seconds": 8.58
+    },
+    "test/modules/Test.MacInstallRequiredSteps.Tests.ps1": {
+      "total": 14,
+      "skipped": 0,
+      "seconds": 3.94
     },
     "test/modules/Test.MacInstallVersionFloor.Tests.ps1": {
-      "total": 32,
+      "total": 40,
       "skipped": 0,
-      "seconds": 7.6,
+      "seconds": 8.8,
       "platformSkipped": {
         "windows": 19
       }
@@ -1471,39 +1509,41 @@
       }
     },
     "test/modules/Test.MacRepairDispatch.Tests.ps1": {
-      "total": 68,
+      "total": 71,
       "skipped": 0,
-      "seconds": 10.04,
+      "seconds": 12.13,
       "platformSkipped": {
         "linux": 2,
+        "macos": 4,
         "windows": 51
       }
     },
     "test/modules/Test.MacScreenLockPassword.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 11.7
+      "seconds": 12.65
     },
     "test/modules/Test.MacUtmBoundedNative.Tests.ps1": {
-      "total": 63,
+      "total": 81,
       "skipped": 0,
-      "seconds": 22.58,
+      "seconds": 24.15,
       "platformSkipped": {
         "windows": 32
       }
     },
     "test/modules/Test.MacUtmctlLink.Tests.ps1": {
-      "total": 16,
+      "total": 23,
       "skipped": 0,
-      "seconds": 6.73,
+      "seconds": 7.59,
       "platformSkipped": {
+        "macos": 1,
         "windows": 2
       }
     },
     "test/modules/Test.MacUtmLifecycle.Tests.ps1": {
-      "total": 88,
+      "total": 92,
       "skipped": 0,
-      "seconds": 93.57,
+      "seconds": 95.69,
       "platformSkipped": {
         "windows": 82
       }
@@ -1511,7 +1551,7 @@
     "test/modules/Test.MacVirtualizationResponsive.Tests.ps1": {
       "total": 64,
       "skipped": 0,
-      "seconds": 23.77,
+      "seconds": 27.08,
       "platformSkipped": {
         "windows": 50
       }
@@ -1519,150 +1559,151 @@
     "test/modules/Test.ManagedSnapshot.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 3.0
+      "seconds": 3.13
     },
     "test/modules/Test.MarkdownLocalAnchors.Tests.ps1": {
       "total": 59,
       "skipped": 0,
-      "seconds": 2.43
+      "seconds": 2.66
     },
     "test/modules/Test.McpServer.Tests.ps1": {
       "total": 36,
       "skipped": 0,
-      "seconds": 12.86
+      "seconds": 12.4
     },
     "test/modules/Test.Message.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 2.72
+      "seconds": 2.69
     },
     "test/modules/Test.MessageHttpMigration.Tests.ps1": {
       "total": 1,
       "skipped": 0,
-      "seconds": 3.14
+      "seconds": 3.39
     },
     "test/modules/Test.MobileSourceRules.Tests.ps1": {
-      "total": 33,
+      "total": 39,
       "skipped": 0,
-      "seconds": 2.67
+      "seconds": 2.82
     },
     "test/modules/Test.ModuleImportScope.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 12.52
+      "seconds": 15.09
     },
     "test/modules/Test.NasCredential.Tests.ps1": {
-      "total": 34,
+      "total": 55,
       "skipped": 0,
-      "seconds": 6.21,
+      "seconds": 9.61,
       "platformSkipped": {
-        "windows": 20
+        "macos": 1,
+        "windows": 40
       }
     },
     "test/modules/Test.NetconsoleReceiver.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 10.34
+      "seconds": 10.13
     },
     "test/modules/Test.NonzeroExitSentinel.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 1.77
+      "seconds": 1.85
     },
     "test/modules/Test.NotificationConfig.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 2.5
+      "seconds": 2.49
     },
     "test/modules/Test.Notify.Tests.ps1": {
       "total": 41,
       "skipped": 0,
-      "seconds": 12.06
+      "seconds": 11.95
     },
     "test/modules/Test.NoUngatedPrompt.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 26.13
+      "seconds": 27.33
     },
     "test/modules/Test.OcrEngine.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 2.42
+      "seconds": 2.77
     },
     "test/modules/Test.OcrEngineEvent.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.86
+      "seconds": 1.95
     },
     "test/modules/Test.OcrKnownAnswer.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 3.87
+      "seconds": 4.06
     },
     "test/modules/Test.OcrMatch.Tests.ps1": {
       "total": 122,
       "skipped": 0,
-      "seconds": 7.48
+      "seconds": 7.58
     },
     "test/modules/Test.OcrPath.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 2.36
+      "seconds": 2.45
     },
     "test/modules/Test.OcrResultCache.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 2.27
+      "seconds": 2.44
     },
     "test/modules/Test.OrchestratorHostAction.Tests.ps1": {
-      "total": 31,
+      "total": 34,
       "skipped": 0,
-      "seconds": 7.9
+      "seconds": 8.75
     },
     "test/modules/Test.OrchestratorWarmResume.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 9.19
+      "seconds": 12.97
     },
     "test/modules/Test.OuterLog.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 6.0
+      "seconds": 6.1
     },
     "test/modules/Test.Output.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 2.68
+      "seconds": 2.65
     },
     "test/modules/Test.PerfPhase.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 6.13
+      "seconds": 5.91
     },
     "test/modules/Test.PerfRecord.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 4.05
+      "seconds": 4.58
     },
     "test/modules/Test.PerGuestNewVm.Tests.ps1": {
       "total": 35,
       "skipped": 0,
-      "seconds": 14.08
+      "seconds": 14.7
     },
     "test/modules/Test.PidFileIdentity.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 3.13
+      "seconds": 3.21
     },
     "test/modules/Test.PoolAdmin.Tests.ps1": {
-      "total": 21,
+      "total": 50,
       "skipped": 0,
-      "seconds": 4.0
+      "seconds": 27.36
     },
     "test/modules/Test.PoolAdminGate.Tests.ps1": {
-      "total": 24,
+      "total": 30,
       "skipped": 0,
-      "seconds": 17.45,
+      "seconds": 17.82,
       "platformSkipped": {
         "windows": 1
       }
@@ -1670,17 +1711,17 @@
     "test/modules/Test.PoolAggregatorServiceSeedUrl.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 3.82
+      "seconds": 4.29
     },
     "test/modules/Test.PoolAutoEnrollmentExclusion.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 13.1
+      "seconds": 13.19
     },
     "test/modules/Test.PoolConfigurationAliasSync.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 5.0,
+      "seconds": 5.35,
       "platformSkipped": {
         "windows": 5
       }
@@ -1688,12 +1729,12 @@
     "test/modules/Test.PoolConfigurationSeedUrl.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 2.58
+      "seconds": 2.74
     },
     "test/modules/Test.PoolControlServiceLocaleLaunch.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 3.51,
+      "seconds": 3.61,
       "platformSkipped": {
         "windows": 6
       }
@@ -1701,22 +1742,22 @@
     "test/modules/Test.PoolControlTables.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 1.67
+      "seconds": 1.81
     },
     "test/modules/Test.PoolExtensionLookup.Tests.ps1": {
-      "total": 18,
+      "total": 19,
       "skipped": 0,
-      "seconds": 3.94
+      "seconds": 4.35
     },
     "test/modules/Test.PoolGlobalizationSlice.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 41.03
+      "seconds": 43.62
     },
     "test/modules/Test.PoolNotifier.Tests.ps1": {
-      "total": 29,
+      "total": 34,
       "skipped": 0,
-      "seconds": 5.95,
+      "seconds": 6.22,
       "platformSkipped": {
         "windows": 1
       }
@@ -1724,121 +1765,127 @@
     "test/modules/Test.PoolPlanner.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 7.94
+      "seconds": 10.03
     },
     "test/modules/Test.PoolPush.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 5.06
+      "seconds": 5.0
     },
     "test/modules/Test.PoolRepository.Tests.ps1": {
       "total": 36,
       "skipped": 0,
-      "seconds": 61.03
+      "seconds": 59.61
     },
     "test/modules/Test.PoolStorage.Tests.ps1": {
-      "total": 134,
+      "total": 259,
       "skipped": 2,
-      "seconds": 13.99,
+      "seconds": 25.69,
       "platformSkipped": {
         "linux": 2,
-        "macos": 12,
+        "macos": 16,
         "windows": 12
       }
     },
     "test/modules/Test.PoolStorageBareShare.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 1.71
+      "seconds": 1.77
     },
     "test/modules/Test.PoolStorageLocalPath.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.02
+      "seconds": 1.94
     },
     "test/modules/Test.PoolStorageMountParse.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 1.42
+      "seconds": 1.22
     },
     "test/modules/Test.PoolStorageMove.Tests.ps1": {
       "total": 27,
       "skipped": 0,
-      "seconds": 7.16
+      "seconds": 8.54
     },
     "test/modules/Test.PoolSync.Tests.ps1": {
-      "total": 23,
+      "total": 40,
       "skipped": 0,
-      "seconds": 4.13
+      "seconds": 5.69
     },
     "test/modules/Test.PoolSyncMembership.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 4.96
+      "seconds": 4.99
     },
     "test/modules/Test.PoolWorker.Tests.ps1": {
       "total": 51,
       "skipped": 0,
-      "seconds": 2.95
+      "seconds": 3.48
     },
     "test/modules/Test.PortOwner.Tests.ps1": {
-      "total": 8,
+      "total": 50,
       "skipped": 2,
-      "seconds": 12.58
+      "seconds": 19.8
     },
     "test/modules/Test.PortOwnerPerf.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 5.15
+      "seconds": 5.2
     },
     "test/modules/Test.PostStallEvidence.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 13.93,
+      "seconds": 15.09,
       "platformSkipped": {
+        "macos": 13,
         "windows": 13
       }
     },
     "test/modules/Test.PreambleStallRecovery.Tests.ps1": {
-      "total": 34,
+      "total": 37,
       "skipped": 0,
-      "seconds": 16.64
+      "seconds": 19.92,
+      "platformSkipped": {
+        "macos": 1,
+        "windows": 1
+      }
     },
     "test/modules/Test.PreCommitHook.Tests.ps1": {
-      "total": 55,
+      "total": 58,
       "skipped": 0,
-      "seconds": 57.59
+      "seconds": 59.92
     },
     "test/modules/Test.PreflightExitCode.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 5.7
+      "seconds": 5.68
     },
     "test/modules/Test.Prelude.Tests.ps1": {
-      "total": 31,
+      "total": 32,
       "skipped": 0,
-      "seconds": 11.25
+      "seconds": 10.49
     },
     "test/modules/Test.PrivateStateRepair.Tests.ps1": {
       "total": 59,
       "skipped": 0,
-      "seconds": 8.24,
+      "seconds": 8.43,
       "platformSkipped": {
         "windows": 5
       }
     },
     "test/modules/Test.PrivateStateRoot.Tests.ps1": {
-      "total": 40,
+      "total": 52,
       "skipped": 0,
-      "seconds": 5.45,
+      "seconds": 18.06,
       "platformSkipped": {
+        "macos": 2,
         "windows": 17
       }
     },
     "test/modules/Test.ProjectBuildProcess.Tests.ps1": {
       "total": 26,
       "skipped": 0,
-      "seconds": 13.33,
+      "seconds": 12.16,
       "platformSkipped": {
         "linux": 3,
         "windows": 0,
@@ -1848,7 +1895,7 @@
     "test/modules/Test.ProjectFetchFallback.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 5.58,
+      "seconds": 5.45,
       "platformSkipped": {
         "windows": 5
       }
@@ -1856,32 +1903,32 @@
     "test/modules/Test.ProjectHostStorage.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 2.77
+      "seconds": 2.9
     },
     "test/modules/Test.ProjectLocaleMap.Tests.ps1": {
       "total": 35,
       "skipped": 0,
-      "seconds": 43.16
+      "seconds": 44.1
     },
     "test/modules/Test.ProjectSourceSelection.Tests.ps1": {
-      "total": 5,
+      "total": 7,
       "skipped": 0,
-      "seconds": 9.05
+      "seconds": 10.81
     },
     "test/modules/Test.ProjectTextEncoding.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 6.2
+      "seconds": 6.45
     },
     "test/modules/Test.Provenance.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 2.61
+      "seconds": 2.65
     },
     "test/modules/Test.QemuImgResolution.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 3.88,
+      "seconds": 4.29,
       "platformSkipped": {
         "windows": 20
       }
@@ -1889,12 +1936,12 @@
     "test/modules/Test.Recovery.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 3.69
+      "seconds": 3.72
     },
     "test/modules/Test.RecoveryActions.Tests.ps1": {
       "total": 118,
       "skipped": 0,
-      "seconds": 15.37,
+      "seconds": 23.38,
       "platformSkipped": {
         "linux": 3,
         "windows": 0,
@@ -1904,100 +1951,106 @@
     "test/modules/Test.RecoveryAdoption.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 3.22
+      "seconds": 3.51
     },
     "test/modules/Test.RecoveryContract.Tests.ps1": {
       "total": 139,
       "skipped": 0,
-      "seconds": 5.81
+      "seconds": 6.75
     },
     "test/modules/Test.RecoveryHostRestart.Tests.ps1": {
       "total": 47,
       "skipped": 0,
-      "seconds": 10.07,
+      "seconds": 12.17,
       "platformSkipped": {
+        "macos": 1,
         "windows": 2
       }
     },
     "test/modules/Test.RecoveryLedger.Tests.ps1": {
       "total": 104,
       "skipped": 0,
-      "seconds": 11.89
+      "seconds": 14.41
     },
     "test/modules/Test.RecoveryOuterLoop.Tests.ps1": {
       "total": 35,
       "skipped": 0,
-      "seconds": 23.64
+      "seconds": 27.0
     },
     "test/modules/Test.RecoveryProbe.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 6.58
+      "seconds": 6.94
     },
     "test/modules/Test.ReferenceFixture.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 25.26
+      "seconds": 27.79
     },
     "test/modules/Test.ReferenceSliceMatrix.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 31.58
+      "seconds": 34.79
     },
     "test/modules/Test.RegionAnchors.Tests.ps1": {
       "total": 102,
       "skipped": 0,
-      "seconds": 106.64
+      "seconds": 114.12
     },
     "test/modules/Test.Registry.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.54
+      "seconds": 2.59
     },
     "test/modules/Test.Remediation.Tests.ps1": {
-      "total": 44,
+      "total": 48,
       "skipped": 0,
-      "seconds": 4.99
+      "seconds": 5.96
     },
     "test/modules/Test.RemovePoolHost.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 22.0
+      "seconds": 22.88
+    },
+    "test/modules/Test.RemoveSyzygy.Tests.ps1": {
+      "total": 32,
+      "skipped": 0,
+      "seconds": 16.37
     },
     "test/modules/Test.ResolveRunnerProcessTarget.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 2.38
+      "seconds": 2.48
     },
     "test/modules/Test.Result.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 2.25
+      "seconds": 1.94
     },
     "test/modules/Test.RetryClassifier.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 3.08
+      "seconds": 2.95
     },
     "test/modules/Test.RetryDiagnosticLog.Tests.ps1": {
       "total": 45,
       "skipped": 0,
-      "seconds": 4.41
+      "seconds": 4.64
     },
     "test/modules/Test.RetryPredicate.Tests.ps1": {
       "total": 18,
       "skipped": 0,
-      "seconds": 10.33
+      "seconds": 10.5
     },
     "test/modules/Test.RetryTelemetry.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 10.35
+      "seconds": 10.32
     },
     "test/modules/Test.RootArtifact.Tests.ps1": {
       "total": 17,
       "skipped": 1,
-      "seconds": 4.13,
+      "seconds": 4.25,
       "platformTotal": {
         "windows": 16
       }
@@ -2005,84 +2058,86 @@
     "test/modules/Test.RunnerAttemptHistory.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 2.91
+      "seconds": 3.27
     },
     "test/modules/Test.RunnerConfigResync.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 5.62
+      "seconds": 5.88
     },
     "test/modules/Test.RunnerCycleName.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.66
+      "seconds": 2.68
     },
     "test/modules/Test.RunnerCycleOptionForwarding.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 6.39
+      "seconds": 6.31
     },
     "test/modules/Test.RunnerCycleSplit.Tests.ps1": {
       "total": 24,
       "skipped": 2,
-      "seconds": 10.57
+      "seconds": 10.41
     },
     "test/modules/Test.RunnerEntryPointContract.Tests.ps1": {
-      "total": 38,
+      "total": 39,
       "skipped": 0,
-      "seconds": 12.89
+      "seconds": 27.92
     },
     "test/modules/Test.RunnerHandoff.Tests.ps1": {
-      "total": 51,
+      "total": 63,
       "skipped": 0,
-      "seconds": 32.15,
+      "seconds": 35.25,
       "platformSkipped": {
+        "macos": 1,
         "windows": 3
       }
     },
     "test/modules/Test.RunnerHeartbeat.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 5.57
+      "seconds": 5.76
     },
     "test/modules/Test.RunnerInnerLoop.Tests.ps1": {
-      "total": 133,
+      "total": 159,
       "skipped": 0,
-      "seconds": 25.45
+      "seconds": 34.5
     },
     "test/modules/Test.RunnerOutcomeRecord.Tests.ps1": {
       "total": 56,
       "skipped": 0,
-      "seconds": 7.23
+      "seconds": 7.87
     },
     "test/modules/Test.RunnerOuterLoop.Tests.ps1": {
       "total": 72,
       "skipped": 0,
-      "seconds": 21.0
+      "seconds": 24.28
     },
     "test/modules/Test.RunnerOuterLoopCleanup.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 4.2
+      "seconds": 4.59
     },
     "test/modules/Test.RunnerOuterLoopFaultEvent.Tests.ps1": {
       "total": 22,
       "skipped": 0,
-      "seconds": 8.63
+      "seconds": 11.34
     },
     "test/modules/Test.RunnerReclaim.Tests.ps1": {
-      "total": 45,
+      "total": 46,
       "skipped": 0,
-      "seconds": 16.95,
+      "seconds": 19.1,
       "platformSkipped": {
         "linux": 1,
+        "macos": 3,
         "windows": 15
       }
     },
     "test/modules/Test.RunnerSelfRescue.Tests.ps1": {
       "total": 48,
       "skipped": 0,
-      "seconds": 40.91,
+      "seconds": 42.16,
       "platformSkipped": {
         "windows": 11
       }
@@ -2090,12 +2145,12 @@
     "test/modules/Test.RunnerState.Tests.ps1": {
       "total": 46,
       "skipped": 0,
-      "seconds": 4.28
+      "seconds": 4.9
     },
     "test/modules/Test.RunnerTakeover.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 10.1,
+      "seconds": 10.28,
       "platformSkipped": {
         "windows": 4
       }
@@ -2103,25 +2158,26 @@
     "test/modules/Test.RunnerThreeProcess.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 176.19,
+      "seconds": 185.4,
       "platformSkipped": {
+        "macos": 12,
         "windows": 12
       }
     },
     "test/modules/Test.RunnerWatchdogIdentity.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 5.45
+      "seconds": 5.36
     },
     "test/modules/Test.RuntimeCapability.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 2.25
+      "seconds": 2.31
     },
     "test/modules/Test.RuntimeInfrastructureSafety.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 8.53,
+      "seconds": 8.37,
       "platformSkipped": {
         "windows": 1
       }
@@ -2129,12 +2185,12 @@
     "test/modules/Test.RuntimeToolingSafety.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 12.92
+      "seconds": 14.09
     },
     "test/modules/Test.ScriptGuid.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 2.99,
+      "seconds": 3.31,
       "platformSkipped": {
         "linux": 2,
         "windows": 0,
@@ -2144,130 +2200,130 @@
     "test/modules/Test.SecretRedaction.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 3.61
+      "seconds": 3.49
     },
     "test/modules/Test.SequenceActionFailureLabel.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 3.23
+      "seconds": 3.75
     },
     "test/modules/Test.SequenceCatalogParity.Tests.ps1": {
-      "total": 21,
+      "total": 23,
       "skipped": 0,
-      "seconds": 3.81
+      "seconds": 10.52
     },
     "test/modules/Test.SequenceEngine.Tests.ps1": {
-      "total": 59,
+      "total": 62,
       "skipped": 0,
-      "seconds": 12.34
+      "seconds": 14.35
     },
     "test/modules/Test.SequenceEngineConsoleVerdict.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 70.88
+      "seconds": 73.23
     },
     "test/modules/Test.SequenceEngineDisplayFeed.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 55.64
+      "seconds": 56.89
     },
     "test/modules/Test.SequenceEngineFlags.Tests.ps1": {
-      "total": 45,
+      "total": 59,
       "skipped": 0,
-      "seconds": 4.23
+      "seconds": 5.45
     },
     "test/modules/Test.SequenceEngineStepStart.Tests.ps1": {
-      "total": 18,
-      "skipped": 0,
-      "seconds": 37.21
-    },
-    "test/modules/Test.SequenceExecutionSafety.Tests.ps1": {
       "total": 26,
       "skipped": 0,
-      "seconds": 19.48
+      "seconds": 56.64
+    },
+    "test/modules/Test.SequenceExecutionSafety.Tests.ps1": {
+      "total": 37,
+      "skipped": 0,
+      "seconds": 26.78
     },
     "test/modules/Test.SequenceFailureState.Tests.ps1": {
-      "total": 153,
+      "total": 186,
       "skipped": 0,
-      "seconds": 8.08
+      "seconds": 11.69
     },
     "test/modules/Test.SequenceHandler.Tests.ps1": {
-      "total": 140,
+      "total": 176,
       "skipped": 0,
-      "seconds": 28.31
+      "seconds": 40.49
     },
     "test/modules/Test.SequenceHandlerBlindAnswer.Tests.ps1": {
       "total": 32,
       "skipped": 0,
-      "seconds": 4.08
+      "seconds": 4.27
     },
     "test/modules/Test.SequenceHandlerTab.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 1.34
+      "seconds": 1.38
     },
     "test/modules/Test.SequencePlannerCascade.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 1.36
+      "seconds": 1.53
     },
     "test/modules/Test.SequenceResolve.Tests.ps1": {
-      "total": 30,
+      "total": 64,
       "skipped": 0,
-      "seconds": 3.87
+      "seconds": 10.99
     },
     "test/modules/Test.SequenceRunner.Tests.ps1": {
-      "total": 15,
+      "total": 21,
       "skipped": 0,
-      "seconds": 2.91
+      "seconds": 3.38
     },
     "test/modules/Test.SequenceRuntimeSafety.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 6.56
+      "seconds": 8.45
     },
     "test/modules/Test.SequenceSearchList.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.71
+      "seconds": 1.38
     },
     "test/modules/Test.SequenceSecret.Tests.ps1": {
       "total": 18,
       "skipped": 0,
-      "seconds": 3.7
+      "seconds": 11.1
     },
     "test/modules/Test.SequenceVarPlaceholder.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.69
+      "seconds": 1.83
     },
     "test/modules/Test.ServiceCensus.Tests.ps1": {
       "total": 55,
       "skipped": 0,
-      "seconds": 40.17,
+      "seconds": 38.58,
       "platformSkipped": {
         "windows": 3
       }
     },
     "test/modules/Test.ServiceMiscScripts.Tests.ps1": {
-      "total": 38,
+      "total": 79,
       "skipped": 0,
-      "seconds": 5.76
+      "seconds": 12.33
     },
     "test/modules/Test.ServiceVm.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 4.74
+      "seconds": 5.06
     },
     "test/modules/Test.ServiceVmBuildPlan.Tests.ps1": {
-      "total": 146,
+      "total": 156,
       "skipped": 0,
-      "seconds": 45.08
+      "seconds": 45.4
     },
     "test/modules/Test.ServiceVmIntegrity.Tests.ps1": {
-      "total": 109,
+      "total": 164,
       "skipped": 0,
-      "seconds": 27.74,
+      "seconds": 33.33,
       "platformSkipped": {
         "windows": 7
       }
@@ -2275,7 +2331,7 @@
     "test/modules/Test.ServiceVmPolicy.Tests.ps1": {
       "total": 41,
       "skipped": 0,
-      "seconds": 18.85,
+      "seconds": 20.51,
       "platformSkipped": {
         "windows": 20
       }
@@ -2283,40 +2339,45 @@
     "test/modules/Test.ServiceVmReadiness.Tests.ps1": {
       "total": 35,
       "skipped": 0,
-      "seconds": 11.17
+      "seconds": 11.51
     },
     "test/modules/Test.ServiceVmUnknownState.Tests.ps1": {
-      "total": 39,
+      "total": 41,
       "skipped": 0,
-      "seconds": 12.79,
+      "seconds": 13.32,
       "platformSkipped": {
         "windows": 1
       }
     },
     "test/modules/Test.SetupAnswerFile.Tests.ps1": {
-      "total": 18,
+      "total": 22,
       "skipped": 0,
-      "seconds": 8.76
+      "seconds": 9.07
+    },
+    "test/modules/Test.SetupDiskHeadroom.Tests.ps1": {
+      "total": 9,
+      "skipped": 0,
+      "seconds": 3.44
     },
     "test/modules/Test.SetupLogLevel.Tests.ps1": {
       "total": 6,
       "skipped": 0,
-      "seconds": 2.33
+      "seconds": 2.09
     },
     "test/modules/Test.SetupPrompt.Tests.ps1": {
-      "total": 15,
-      "skipped": 0,
-      "seconds": 3.51
-    },
-    "test/modules/Test.SetupServiceAdopt.Tests.ps1": {
-      "total": 13,
-      "skipped": 0,
-      "seconds": 2.83
-    },
-    "test/modules/Test.SetupStorage.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 9.14,
+      "seconds": 4.27
+    },
+    "test/modules/Test.SetupServiceAdopt.Tests.ps1": {
+      "total": 18,
+      "skipped": 0,
+      "seconds": 5.22
+    },
+    "test/modules/Test.SetupStorage.Tests.ps1": {
+      "total": 30,
+      "skipped": 0,
+      "seconds": 10.84,
       "platformSkipped": {
         "linux": 0,
         "macos": 1,
@@ -2326,119 +2387,121 @@
     "test/modules/Test.ShellCheck.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 11.09
+      "seconds": 10.48
     },
     "test/modules/Test.ShellScriptExecBit.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 4.72
+      "seconds": 4.95
     },
     "test/modules/Test.SiblingScriptPath.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 1.45
+      "seconds": 1.5
     },
     "test/modules/Test.SignedInstallSnippet.Tests.ps1": {
       "total": 31,
       "skipped": 0,
-      "seconds": 7.7
+      "seconds": 8.57
     },
     "test/modules/Test.SilentCatchRule.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 18.81
+      "seconds": 21.83
     },
     "test/modules/Test.SingleFlightLock.Tests.ps1": {
       "total": 39,
       "skipped": 0,
-      "seconds": 25.05,
+      "seconds": 26.85,
       "platformSkipped": {
         "linux": 2,
+        "macos": 1,
         "windows": 5
       }
     },
     "test/modules/Test.SingleInstance.Tests.ps1": {
       "total": 54,
       "skipped": 0,
-      "seconds": 20.95,
+      "seconds": 22.63,
       "platformSkipped": {
+        "macos": 1,
         "windows": 4
       }
     },
     "test/modules/Test.SnapshotManifest.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 2.77
+      "seconds": 2.98
     },
     "test/modules/Test.SourceConsistency.Tests.ps1": {
-      "total": 217,
+      "total": 273,
       "skipped": 0,
-      "seconds": 16.76
+      "seconds": 46.89
     },
     "test/modules/Test.SourceMetadata.Tests.ps1": {
       "total": 82,
       "skipped": 0,
-      "seconds": 39.76
+      "seconds": 39.85
     },
     "test/modules/Test.SourceSelection.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 5.68
+      "seconds": 5.77
     },
     "test/modules/Test.Ssh.Tests.ps1": {
-      "total": 71,
+      "total": 100,
       "skipped": 0,
-      "seconds": 5.89
+      "seconds": 38.89
     },
     "test/modules/Test.SshBoundedNative.Tests.ps1": {
-      "total": 29,
+      "total": 31,
       "skipped": 1,
-      "seconds": 27.28
+      "seconds": 31.23
     },
     "test/modules/Test.StartCycleWorker.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 95.47
+      "seconds": 99.35
     },
     "test/modules/Test.StartVmMemoryPreflight.Tests.ps1": {
       "total": 50,
       "skipped": 1,
-      "seconds": 7.75
+      "seconds": 8.21
     },
     "test/modules/Test.StashAddressResolution.Tests.ps1": {
-      "total": 22,
+      "total": 26,
       "skipped": 0,
-      "seconds": 9.03
+      "seconds": 9.7
     },
     "test/modules/Test.Status.Tests.ps1": {
-      "total": 22,
+      "total": 27,
       "skipped": 0,
-      "seconds": 6.9
+      "seconds": 7.74
     },
     "test/modules/Test.StatusArchiveProvenance.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 7.38
+      "seconds": 9.0
     },
     "test/modules/Test.StatusAtomicWrite.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 6.29
+      "seconds": 6.37
     },
     "test/modules/Test.StatusControlRoute.Tests.ps1": {
-      "total": 92,
+      "total": 168,
       "skipped": 0,
-      "seconds": 14.95
+      "seconds": 20.11
     },
     "test/modules/Test.StatusCycleArchive.Tests.ps1": {
       "total": 20,
       "skipped": 0,
-      "seconds": 2.28
+      "seconds": 2.36
     },
     "test/modules/Test.StatusFirewall.Tests.ps1": {
-      "total": 34,
+      "total": 58,
       "skipped": 0,
-      "seconds": 16.39,
+      "seconds": 27.05,
       "platformTotal": {
         "macos": 6,
         "windows": 11
@@ -2447,143 +2510,148 @@
     "test/modules/Test.StatusPagePolish.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 1.81
+      "seconds": 1.84
     },
     "test/modules/Test.StatusPauseSlice.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 19.54
+      "seconds": 21.8
     },
     "test/modules/Test.StatusServiceCycleRefresh.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 2.34
+      "seconds": 2.42
     },
     "test/modules/Test.StatusServiceErrorLog.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 2.54
+      "seconds": 2.65
     },
     "test/modules/Test.StatusServiceLocale.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 11.22
+      "seconds": 14.13
     },
     "test/modules/Test.StatusServiceNonDestructive.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 63.09
+      "seconds": 60.49
     },
     "test/modules/Test.StatusServicePrivateState.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 4.09
+      "seconds": 4.36
     },
     "test/modules/Test.StatusServiceResponsiveness.Tests.ps1": {
-      "total": 29,
+      "total": 31,
       "skipped": 0,
-      "seconds": 62.04
+      "seconds": 66.93
     },
     "test/modules/Test.StatusServiceSecurity.Tests.ps1": {
-      "total": 139,
+      "total": 167,
       "skipped": 0,
-      "seconds": 9.22
+      "seconds": 9.94
     },
     "test/modules/Test.StatusServiceSeed.Tests.ps1": {
       "total": 10,
       "skipped": 0,
-      "seconds": 3.12
+      "seconds": 3.07
     },
     "test/modules/Test.StatusUploadAllowlist.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 1.74,
+      "seconds": 1.85,
       "platformSkipped": {
         "windows": 1
       }
     },
     "test/modules/Test.StepPhrase.Tests.ps1": {
-      "total": 115,
+      "total": 128,
       "skipped": 0,
-      "seconds": 2.77
+      "seconds": 8.22
     },
     "test/modules/Test.StorageTransition.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 2.97
+      "seconds": 3.18
     },
     "test/modules/Test.SudoDiscipline.Tests.ps1": {
       "total": 9,
       "skipped": 0,
-      "seconds": 7.29
+      "seconds": 7.91
     },
     "test/modules/Test.SuiteBaseline.Tests.ps1": {
       "total": 32,
       "skipped": 0,
-      "seconds": 45.81
+      "seconds": 44.76
     },
     "test/modules/Test.SuiteHelperAdoption.Tests.ps1": {
-      "total": 23,
+      "total": 27,
       "skipped": 0,
-      "seconds": 59.58
+      "seconds": 81.26
     },
     "test/modules/Test.SuiteImpact.Tests.ps1": {
       "total": 16,
       "skipped": 0,
-      "seconds": 60.4
+      "seconds": 59.28
     },
     "test/modules/Test.SuiteRunnerBaselineRow.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 60.87
+      "seconds": 60.2
     },
     "test/modules/Test.SuiteRunnerContainment.Tests.ps1": {
-      "total": 10,
+      "total": 14,
       "skipped": 0,
-      "seconds": 62.72
+      "seconds": 66.16,
+      "platformSkipped": {
+        "linux": 1,
+        "windows": 1
+      }
     },
     "test/modules/Test.SuiteRunnerDiscovery.Tests.ps1": {
       "total": 35,
       "skipped": 0,
-      "seconds": 105.22
+      "seconds": 108.98
     },
     "test/modules/Test.SuiteRunnerVerdict.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 56.09
+      "seconds": 54.19
     },
     "test/modules/Test.SvcStatus.Tests.ps1": {
       "total": 2,
       "skipped": 0,
-      "seconds": 2.59
+      "seconds": 2.56
     },
     "test/modules/Test.SymbolReference.Tests.ps1": {
       "total": 5,
       "skipped": 0,
-      "seconds": 28.86
+      "seconds": 31.7
     },
     "test/modules/Test.SystemDiagnosticBios.Tests.ps1": {
       "total": 25,
       "skipped": 0,
-      "seconds": 4.69
+      "seconds": 5.04
     },
     "test/modules/Test.SystemDiagnosticCommitCharge.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.66
+      "seconds": 2.86
     },
     "test/modules/Test.SystemDiagnosticLinuxEvidence.Tests.ps1": {
       "total": 62,
       "skipped": 0,
-      "seconds": 53.03,
+      "seconds": 54.39,
       "platformSkipped": {
+        "macos": 19,
         "windows": 18
       }
     },
     "test/modules/Test.SystemDiagnosticSelfContained.Tests.ps1": {
       "total": 54,
       "skipped": 0,
-      "seconds": 44.12,
+      "seconds": 41.67,
       "platformSkipped": {
         "windows": 1
       }
@@ -2591,22 +2659,42 @@
     "test/modules/Test.SystemDiagnosticWindowsRestart.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 4.03
+      "seconds": 4.04
+    },
+    "test/modules/Test.Syzygy.Tests.ps1": {
+      "total": 81,
+      "skipped": 0,
+      "seconds": 31.04
+    },
+    "test/modules/Test.SyzygyDiscovery.Tests.ps1": {
+      "total": 25,
+      "skipped": 0,
+      "seconds": 3.51
+    },
+    "test/modules/Test.SyzygyMembership.Tests.ps1": {
+      "total": 12,
+      "skipped": 0,
+      "seconds": 3.26
+    },
+    "test/modules/Test.SyzygyWorker.Tests.ps1": {
+      "total": 8,
+      "skipped": 0,
+      "seconds": 5.81
     },
     "test/modules/Test.TapOn.Tests.ps1": {
       "total": 83,
       "skipped": 0,
-      "seconds": 5.17
+      "seconds": 13.98
     },
     "test/modules/Test.TcpOutcome.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 10.14
+      "seconds": 10.33
     },
     "test/modules/Test.TempHousekeeping.Tests.ps1": {
       "total": 69,
       "skipped": 0,
-      "seconds": 9.18,
+      "seconds": 9.68,
       "platformSkipped": {
         "windows": 13
       }
@@ -2614,63 +2702,68 @@
     "test/modules/Test.Terminology.Tests.ps1": {
       "total": 27,
       "skipped": 0,
-      "seconds": 14.37
+      "seconds": 14.33
     },
     "test/modules/Test.Tesseract.Tests.ps1": {
-      "total": 26,
+      "total": 28,
       "skipped": 0,
-      "seconds": 6.06
+      "seconds": 6.24
     },
     "test/modules/Test.TestPrograms.Tests.ps1": {
-      "total": 15,
+      "total": 17,
       "skipped": 0,
-      "seconds": 36.66,
+      "seconds": 44.05,
       "timeoutSeconds": 600
     },
     "test/modules/Test.ToolCallDeadline.Tests.ps1": {
       "total": 18,
       "skipped": 0,
-      "seconds": 28.01
+      "seconds": 28.84
     },
     "test/modules/Test.TranscriptStructure.Tests.ps1": {
       "total": 11,
       "skipped": 0,
-      "seconds": 4.04
+      "seconds": 4.36
     },
     "test/modules/Test.Transport.Tests.ps1": {
-      "total": 40,
+      "total": 45,
       "skipped": 0,
-      "seconds": 5.28
+      "seconds": 6.52
     },
     "test/modules/Test.UbuntuInstallNewerVersions.Tests.ps1": {
       "total": 28,
       "skipped": 0,
-      "seconds": 4.91
+      "seconds": 5.28
     },
     "test/modules/Test.UbuntuInstallPowerShellFloor.Tests.ps1": {
       "total": 95,
       "skipped": 0,
-      "seconds": 13.33
+      "seconds": 13.72
+    },
+    "test/modules/Test.UbuntuInstallRequiredSteps.Tests.ps1": {
+      "total": 31,
+      "skipped": 0,
+      "seconds": 5.95
     },
     "test/modules/Test.UbuntuInstallRyzenAiPlatform.Tests.ps1": {
-      "total": 32,
+      "total": 33,
       "skipped": 0,
-      "seconds": 6.87
+      "seconds": 9.04
     },
     "test/modules/Test.UbuntuYamlModuleReuse.Tests.ps1": {
       "total": 17,
       "skipped": 0,
-      "seconds": 11.35
+      "seconds": 11.61
     },
     "test/modules/Test.UnreachableDependencyGuard.Tests.ps1": {
       "total": 3,
       "skipped": 0,
-      "seconds": 2.39
+      "seconds": 2.28
     },
     "test/modules/Test.UtmctlOutsideDriver.Tests.ps1": {
       "total": 38,
       "skipped": 0,
-      "seconds": 28.87,
+      "seconds": 30.47,
       "platformSkipped": {
         "windows": 35
       }
@@ -2678,7 +2771,7 @@
     "test/modules/Test.UtmGhostRegistration.Tests.ps1": {
       "total": 15,
       "skipped": 0,
-      "seconds": 7.36,
+      "seconds": 8.27,
       "platformSkipped": {
         "windows": 12
       }
@@ -2686,7 +2779,7 @@
     "test/modules/Test.UtmSerialConsole.Tests.ps1": {
       "total": 40,
       "skipped": 0,
-      "seconds": 105.38,
+      "seconds": 106.71,
       "platformSkipped": {
         "windows": 26
       }
@@ -2694,57 +2787,57 @@
     "test/modules/Test.UtmServiceVmSuspend.Tests.ps1": {
       "total": 23,
       "skipped": 0,
-      "seconds": 6.15
+      "seconds": 7.0
     },
     "test/modules/Test.VmAdmission.Tests.ps1": {
-      "total": 28,
+      "total": 30,
       "skipped": 0,
-      "seconds": 4.7
+      "seconds": 5.65
     },
     "test/modules/Test.VMConnectSettle.Tests.ps1": {
       "total": 2,
       "skipped": 0,
-      "seconds": 2.51
+      "seconds": 2.61
     },
     "test/modules/Test.VmNameSweep.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 5.6
+      "seconds": 5.53
     },
     "test/modules/Test.VmSizing.Tests.ps1": {
       "total": 37,
       "skipped": 0,
-      "seconds": 4.56
+      "seconds": 4.83
     },
     "test/modules/Test.VMStorageReference.Tests.ps1": {
       "total": 26,
       "skipped": 0,
-      "seconds": 7.91
+      "seconds": 7.51
     },
     "test/modules/Test.VncDisplay.Tests.ps1": {
       "total": 14,
       "skipped": 6,
-      "seconds": 3.12
+      "seconds": 3.43
     },
     "test/modules/Test.WarmResume.Tests.ps1": {
-      "total": 84,
+      "total": 100,
       "skipped": 0,
-      "seconds": 5.24
+      "seconds": 6.25
     },
     "test/modules/Test.WatchdogCycleHistory.Tests.ps1": {
       "total": 30,
       "skipped": 0,
-      "seconds": 6.25
+      "seconds": 6.78
     },
     "test/modules/Test.WebBrowserContract.Tests.ps1": {
       "total": 64,
       "skipped": 0,
-      "seconds": 102.83
+      "seconds": 108.57
     },
     "test/modules/Test.WebSession.Tests.ps1": {
       "total": 257,
       "skipped": 0,
-      "seconds": 15.91,
+      "seconds": 32.68,
       "platformSkipped": {
         "windows": 14
       }
@@ -2752,12 +2845,12 @@
     "test/modules/Test.WindowsInstallerStart.Tests.ps1": {
       "total": 21,
       "skipped": 0,
-      "seconds": 10.01
+      "seconds": 10.81
     },
     "test/modules/Test.WindowsInstallUpgrade.Tests.ps1": {
-      "total": 25,
+      "total": 84,
       "skipped": 0,
-      "seconds": 8.6,
+      "seconds": 10.07,
       "platformSkipped": {
         "windows": 3
       }
@@ -2765,62 +2858,62 @@
     "test/modules/Test.WindowsRunnerProtocol.Tests.ps1": {
       "total": 7,
       "skipped": 7,
-      "seconds": 1.25
+      "seconds": 1.18
     },
     "test/modules/Test.WorkloadMcpProcess.Tests.ps1": {
       "total": 13,
       "skipped": 0,
-      "seconds": 17.9
+      "seconds": 24.6
     },
     "test/modules/Test.WorkloadMcpServer.Tests.ps1": {
       "total": 71,
       "skipped": 0,
-      "seconds": 4.27
+      "seconds": 8.59
     },
     "test/modules/Test.WorkloadProtocol.Tests.ps1": {
-      "total": 15,
+      "total": 18,
       "skipped": 0,
-      "seconds": 2.12
+      "seconds": 5.24
     },
     "test/modules/Test.WorkloadSequenceFile.Tests.ps1": {
       "total": 36,
       "skipped": 0,
-      "seconds": 11.03
+      "seconds": 27.33
     },
     "test/modules/Test.WorkloadSession.Tests.ps1": {
-      "total": 177,
+      "total": 210,
       "skipped": 0,
-      "seconds": 96.69
+      "seconds": 169.32
     },
     "test/modules/Test.WorkloadToolLog.Tests.ps1": {
       "total": 36,
       "skipped": 0,
-      "seconds": 10.19
+      "seconds": 10.61
     },
     "test/modules/Test.YurunaDeadline.Tests.ps1": {
       "total": 22,
       "skipped": 0,
-      "seconds": 3.98
+      "seconds": 4.28
     },
     "test/modules/Test.YurunaDir.Tests.ps1": {
       "total": 12,
       "skipped": 0,
-      "seconds": 5.35
+      "seconds": 5.04
     },
     "test/modules/Test.YurunaLog.Tests.ps1": {
       "total": 14,
       "skipped": 0,
-      "seconds": 2.89
+      "seconds": 2.85
     },
     "test/modules/Test.YurunaLogLevel.Tests.ps1": {
       "total": 8,
       "skipped": 0,
-      "seconds": 2.48
+      "seconds": 2.6
     },
     "test/modules/Test.YurunaRetryLib.Tests.ps1": {
       "total": 19,
       "skipped": 0,
-      "seconds": 4.19
+      "seconds": 4.91
     },
     "test/modules/Test.YurunaRootSet.Tests.ps1": {
       "total": 3,
@@ -2830,136 +2923,20 @@
     "test/modules/Test.YurunaRunReplay.Tests.ps1": {
       "total": 7,
       "skipped": 0,
-      "seconds": 6.31
+      "seconds": 6.42
     },
     "test/modules/Test.ZotQualification.Tests.ps1": {
       "total": 4,
       "skipped": 0,
-      "seconds": 2.02
+      "seconds": 1.92
     },
     "test/modules/Test.ZotSyncContract.Tests.ps1": {
       "total": 29,
       "skipped": 0,
-      "seconds": 22.71,
+      "seconds": 24.66,
       "platformSkipped": {
         "windows": 26
       }
     }
-  },
-  "registrations": [
-    {
-      "registeredUtc": "2026-11-18T02:25:58.608993Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.SequenceCatalogParity.Tests.ps1"
-      ],
-      "tests": 21,
-      "sourceSha256": {
-        "test/modules/Test.SequenceCatalogParity.Tests.ps1": "F9155643F2D51689D9B1DB0C370FA18440DC0084926E5CCC6C508D63D72B36D2"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-18T16:29:38.0803113Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.StepPhrase.Tests.ps1",
-        "test/modules/Test.TapOn.Tests.ps1"
-      ],
-      "tests": 198,
-      "sourceSha256": {
-        "test/modules/Test.StepPhrase.Tests.ps1": "046B09647F27B5B4C9F1F6E7642C4234031D60615E71E42254AA83F97C6BAC4D",
-        "test/modules/Test.TapOn.Tests.ps1": "12ABCD423BEDC431412D9EC0CDE7073490DF876C1AA2E6AAEA65AA7D755EA987"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-18T18:08:32.5715321Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.KvmPointer.Tests.ps1"
-      ],
-      "tests": 47,
-      "sourceSha256": {
-        "test/modules/Test.KvmPointer.Tests.ps1": "FC81DFBB6DD53B00C60C2A131A6F7FD0753F38C8AC7187E944BF4196A6E6A0F2"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-18T22:31:14.7165693Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.SequenceSecret.Tests.ps1",
-        "test/modules/Test.WorkloadMcpProcess.Tests.ps1",
-        "test/modules/Test.WorkloadMcpServer.Tests.ps1",
-        "test/modules/Test.WorkloadProtocol.Tests.ps1",
-        "test/modules/Test.WorkloadSequenceFile.Tests.ps1",
-        "test/modules/Test.WorkloadSession.Tests.ps1"
-      ],
-      "tests": 330,
-      "sourceSha256": {
-        "test/modules/Test.SequenceSecret.Tests.ps1": "1BD4653D16D555D1BD5933AAD1294788E2044F63094236903C8D1CCD7A725505",
-        "test/modules/Test.WorkloadMcpProcess.Tests.ps1": "9DE20C980560474FA2B259B0182E9D522CFC3DD5D136386EB90643AD291A07AB",
-        "test/modules/Test.WorkloadMcpServer.Tests.ps1": "4FBAD1D23F403EA9229144310FC1A6F936480A012572E060F3AEC8B53544156D",
-        "test/modules/Test.WorkloadProtocol.Tests.ps1": "2F4C95542866C66F8077F3E5F945B55FB699B13420D564EC358C7F9EEB8D0D64",
-        "test/modules/Test.WorkloadSequenceFile.Tests.ps1": "0811047E4B80E97DB7E3D108D3EA2B350CFABB144AB54DB8B2ABDAB59AD32290",
-        "test/modules/Test.WorkloadSession.Tests.ps1": "DA3702D18BD925647F83C15C94FF86B120D50D94DB2259950AC57AC8C8267B08"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-19T05:37:25.1587434Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.GuestWebBrowser.Tests.ps1",
-        "test/modules/Test.WebBrowserContract.Tests.ps1",
-        "test/modules/Test.WebSession.Tests.ps1"
-      ],
-      "tests": 355,
-      "sourceSha256": {
-        "test/modules/Test.GuestWebBrowser.Tests.ps1": "28F29F8D003A5D063FD9DBC70AF9E50A3BE53FD0DDE2FE9730C8A091F5E8186B",
-        "test/modules/Test.WebBrowserContract.Tests.ps1": "870742F0F43707E173751751C62D63FF435D8F17BE3241BE3487B072F4A732C5",
-        "test/modules/Test.WebSession.Tests.ps1": "CA2835AD3AE7F5361437C30D41A64C33518F921ED841F3D2DDD32254AE7F616F"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-20T06:17:11.2625447Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.HostControllerRegistration.Tests.ps1",
-        "test/modules/Test.HostUpdateController.Tests.ps1",
-        "test/modules/Test.HostUpdateEntryPoint.Tests.ps1",
-        "test/modules/Test.HostUpdateJournal.Tests.ps1",
-        "test/modules/Test.HostUpdateShim.Tests.ps1",
-        "test/modules/Test.HostUpdateStep.Tests.ps1"
-      ],
-      "tests": 242,
-      "sourceSha256": {
-        "test/modules/Test.HostControllerRegistration.Tests.ps1": "FA9F7F4F1C98A95A6B6ADBEC60009B715EE07AF9B7EE12356D12C2488746D006",
-        "test/modules/Test.HostUpdateController.Tests.ps1": "B5370B132CCCFE0AADAC42FE32A3BF815D0F5AC2C4A2399499FBBA6BB99D4F83",
-        "test/modules/Test.HostUpdateEntryPoint.Tests.ps1": "DE2BF6692A80BB13E2D3AF426544763DEF3F8BF662F213F0C1F01D926FB7923A",
-        "test/modules/Test.HostUpdateJournal.Tests.ps1": "C142EEF9EE32B0D6C52D14E439B732D188237D414A579EE57E7E326F50E7F26C",
-        "test/modules/Test.HostUpdateShim.Tests.ps1": "A2A93C6B130389802301E99A285E2F8F11DB5C993A3CE3209307EF8A54FD030F",
-        "test/modules/Test.HostUpdateStep.Tests.ps1": "71183B2EEE0F04B29C275DD98D299A79C2FDDD52764B2E41DBFC2AB58CC7D004"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-23T07:51:20.9781629Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.InstallUnattended.Tests.ps1"
-      ],
-      "tests": 18,
-      "sourceSha256": {
-        "test/modules/Test.InstallUnattended.Tests.ps1": "6D819D462223AF2226B2F3B4390805030661FB9655F58008E29BDB95AB45481D"
-      }
-    },
-    {
-      "registeredUtc": "2026-11-23T17:36:43.3079430Z",
-      "pesterVersion": "6.2.0",
-      "suites": [
-        "test/modules/Test.AmericanSpelling.Tests.ps1"
-      ],
-      "tests": 16,
-      "sourceSha256": {
-        "test/modules/Test.AmericanSpelling.Tests.ps1": "F0F10EE782A470D35534B3E2D5AE8ACDE86CDD8DE072B66FA33A5F9AE5DBE671"
-      }
-    }
-  ]
+  }
 }

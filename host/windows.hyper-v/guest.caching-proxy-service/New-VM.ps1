@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4242f187-1ce6-46a5-a5a4-7c2435ed1ac1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -102,7 +102,7 @@ Import-Module -Name $commonModulePath -Force
 
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
 if ($hostCores -lt 4) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
     exit 1
 }
 
@@ -112,13 +112,13 @@ if ($hostCores -lt 4) {
 if ($MacAddress) {
     $MacAddress = ConvertTo-YurunaMacAddress -MacAddress $MacAddress
     if (-not $MacAddress) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a147a3482612cdd')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_5a147a3482612cdd') -ErrorAction Continue
         exit 1
     }
 }
 
-Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     exit 1
 }
@@ -139,7 +139,7 @@ $TestSshModule = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -
 Import-Module $TestSshModule -Force
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $SshAuthorizedKey = Get-YurunaSshPublicKey -ReadOnly:$PlanOnly
-if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+if (-not $SshAuthorizedKey -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
 # --- REGION: Vault admin password
 # See https://yuruna.link/42f6b05f-0041
@@ -162,7 +162,7 @@ if ($PlanOnly) {
     if ($persisted) { $passwordArguments.ProposedSecret = $persisted }
 } elseif ($persisted) { Set-Password -Username 'caching-proxy-service-admin' -NewPassword $persisted }
 $AdminPassword = Get-Password @passwordArguments
-if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_47959938846e1bd4'); exit 1 }
+if (-not $AdminPassword -and -not $PlanOnly) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_47959938846e1bd4') -ErrorAction Continue; exit 1 }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 if (-not $PlanOnly) { [void](Save-CachingProxyServiceState -Secret $AdminPassword -Confirm:$false) }
@@ -173,7 +173,7 @@ foreach ($f in @((Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-servic
         (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.hyperv.overlay.yml'),
         (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.meta-data'))) {
     if (-not (Test-Path -LiteralPath $f)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
         exit 1
     }
 }
@@ -197,13 +197,13 @@ $serviceLanguage = Resolve-SeedLanguageTag -Config $tc
 # A zot release this host's test.config.yml names in place of the seed's pin,
 # for when the pinned release cannot sync the lab's images.
 try { $zotOverride = Resolve-CachingProxyZotOverride -Config $tc }
-catch { Write-Error $_.Exception.Message; exit 1 }
+catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 # The names the VM answers to besides its addresses, from the same file. Read in
 # the plan, while the working proxy is still in place, because a malformed
 # vmStart.serviceHostNames entry refuses the build.
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.ExtensionService.psm1') -DisableNameChecking -Verbose:$false
 try { $serviceHostNames = Get-ExtensionServiceHostNameSeed -Config $tc }
-catch { Write-Error $_.Exception.Message; exit 1 }
+catch { Write-Error $_.Exception.Message -ErrorAction Continue; exit 1 }
 $allowPseudoLocaleValue = if ($AllowPseudoLocale) { 'true' } else { 'false' }
 
 # --- REGION: Report seed values baked empty
@@ -293,8 +293,14 @@ if ($internalAuthKey -match '[\s''"]') {
 if ([string]::IsNullOrEmpty($internalAuthKey) -and -not $keyReadFailed) {
     $internalAuthKey = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
     Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.ConfigServiceSync.psm1') -Global -Force -DisableNameChecking
-    $keyProvision = Set-InternalAuthKey -Token $internalAuthKey
-    if ($keyProvision.ok) {
+    # The vault throws when it cannot replace its file; the build then goes on with an
+    # EMPTY key, as it does for a store that did not verify, and the warning says why.
+    $keyProvision = $null
+    try { $keyProvision = Set-InternalAuthKey -Token $internalAuthKey }
+    catch { Write-Warning ((Format-YurunaOperatorMessage -Key 'host.proxy_builder_key_store_failed' -Arguments @{ message = "$($_.Exception.Message)" })) }
+    if ($null -eq $keyProvision) {
+        $internalAuthKey = ''
+    } elseif ($keyProvision.ok) {
         # A warning, not a status line: this mint sets the key for the WHOLE lab, and
         # it is silent from every other host's point of view. A pool that was already
         # enrolled against an earlier proxy keeps the old key and reads as
@@ -388,7 +394,7 @@ if (-not $bumpCa) { throw 'bump-ca-unavailable: existing proxy preserved' }
 # The proxy bumps HTTPS with a CA this host keeps across rebuilds, so the
 # fingerprint every guest and host pins stays the same; see Get-YurunaBumpCa.
 Import-Module (Join-Path $PSScriptRoot '../../../test/modules/Test.CachingProxyService.psm1') -Global -Force
-if (-not $bumpCa) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.bump_ca_unavailable'); exit 1 }
+if (-not $bumpCa) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.bump_ca_unavailable') -ErrorAction Continue; exit 1 }
 $bumpCaCertB64 = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCa.CertPem))
 $bumpCaKeyB64  = [Convert]::ToBase64String([System.Text.UTF8Encoding]::new($false).GetBytes($bumpCa.KeyPem))
 
@@ -422,6 +428,7 @@ $UserData = New-CloudInitUserData `
     -BasePath    (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.base.user-data') `
     -OverlayPath (Join-Path $_repoRootForExt 'host/vmconfig/caching-proxy-service.hyperv.overlay.yml') `
     -RepoRoot    $_repoRootForExt `
+    -ServiceVMName $VMName `
     -Replacement @{
         YURUNA_LANGUAGE_PLACEHOLDER = $serviceLanguage
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
@@ -489,7 +496,7 @@ Copy-Item -Path $baseImageFile -Destination $vhdxFile -Force
 # See https://yuruna.link/42e220c4-0004
 # Keep enough virtual capacity for the Squid cache and OS/log headroom.
 if (-not (Expand-ExtensionVmDisk -Path $vhdxFile -SizeBytes 512GB -Format 'vhdx')) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_af869066056e98b8' -Arguments @{ vhdxFile = "$vhdxFile" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_af869066056e98b8' -Arguments @{ vhdxFile = "$vhdxFile" }) -ErrorAction Continue
     exit 1
 }
 
@@ -504,8 +511,9 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $SeedDir = $seedWorkspace.Source
 
-    # meta-data is shared under host/vmconfig/ (byte-identical across all 3 host platforms).
-    Copy-Item -Path (Join-Path $hostVmConfigDir 'caching-proxy-service.meta-data') -Destination "$SeedDir/meta-data"
+    $metaDataTemplate = Join-Path $hostVmConfigDir 'caching-proxy-service.meta-data'
+    $metaData = ConvertTo-CloudInitServiceSeed -TemplateContent (Get-Content -Raw -LiteralPath $metaDataTemplate) -VMName $VMName
+    Set-Content -LiteralPath (Join-Path $SeedDir 'meta-data') -Value $metaData -NoNewline
 
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b
@@ -701,7 +709,9 @@ for ($i = 0; $i -lt $portMaxIterations; $i++) {
         # guest. The cache tests its own release; this waits for that verdict.
         Write-Output ''
         $zotCheck = Wait-CachingProxyZotSelfTest -CacheIp $cacheIp -InformationAction Continue
-        foreach ($line in $zotCheck.Lines) { Write-Output $line }
+        # A verdict other than PASS is a warning, so it stays on screen when the
+        # start hides this builder's narration.
+        foreach ($line in $zotCheck.Lines) { if ($zotCheck.Level -eq 'PASS') { Write-Output $line } else { Write-Warning $line } }
         exit $zotCheck.ExitCode
     }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42c1f5b8-9a37-4e02-b6d4-5081e7c3a9f6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,26 +54,29 @@
 .PARAMETER EvidencePath
     Optional no-BOM JSON report containing both tree hashes and every row.
 .PARAMETER GateThrottleLimit
-    Maximum gates running at once. Every gate runs in a process of its own:
-    the four project and amisad.dev stages one after another, then every other
-    gate, focused Pester slices included, from one pool. Default: half the
+    Maximum gates running at once. Every gate runs in a process of its own,
+    and all of them, the four project and amisad.dev stages and the focused
+    Pester slices included, run from one pool; in release mode the staged-tree
+    hashes come first. The longest gates start first. Default: half the
     logical processors, at least 2 and at most 12; use 1 for serial execution.
 .PARAMETER StageTimeoutSeconds
     The ceiling of every stage. A stage still running after this many seconds
     is stopped together with every process it started, and its row fails with
     a detail that says so. Default 1800. The longest healthy stage is the
-    accessibility check: about 280 s of a five-minute full gate on a 32-thread
-    host, where it loads 16 pages at once. It loads half as many pages at once
-    for every halving of the logical processors, so an 8-thread host needs
-    about 1100 s; 1800 s covers that with room and still turns a wedged
-    browser, interpreter or suite into a failed row within half an hour.
-    Raise it on a host where a healthy stage needs longer.
-.PARAMETER SerialStage
-    Internal: run one of the four serial stages (project-lint,
+    accessibility check: about two minutes on a 32-thread host, where it
+    measures its five browser instances side by side and loads 16 pages at
+    once in each. It loads fewer pages and runs fewer browsers at once on a
+    host with fewer logical processors: on 8 threads, two browsers at a time
+    with 4 pages each. One browser at a time there takes about 1100 s; 1800 s
+    covers that with room and still turns a wedged browser, interpreter or
+    suite into a failed row within half an hour. Raise it on a host where a
+    healthy stage needs longer.
+.PARAMETER Stage
+    Internal: run one of the four project and amisad.dev stages (project-lint,
     project-shellcheck, project-tests, amisad-tests) in this process and print
     its rows on one YURUNA_GATE_STAGE line. The gate starts itself this way
-    for each of them, so the ceiling can stop a stage with everything it
-    started.
+    for each of them from its pool, so the ceiling can stop a stage with
+    everything it started.
 .PARAMETER Quiet
     Print only the summary and any findings.
 .EXAMPLE
@@ -94,7 +97,7 @@ param(
     [ValidateRange(1, 64)][int]$GateThrottleLimit = [Math]::Clamp([int][Math]::Floor([Environment]::ProcessorCount / 2), 2, 12),
     [ValidateRange(1, 86400)][int]$StageTimeoutSeconds = 1800,
     [Parameter(DontShow)][ValidateSet('project-lint', 'project-shellcheck', 'project-tests', 'amisad-tests')]
-    [string]$SerialStage,
+    [string]$Stage,
     [switch]$Quiet
 )
 
@@ -461,6 +464,12 @@ function Invoke-ToolGateBatch {
             }
             foreach ($argument in [string[]]$item.Arguments) { $start.ArgumentList.Add($argument) }
             $start.UseShellExecute = $false
+            # Tools started together would otherwise play and record one
+            # shared .NET startup profile, which can crash a starting process
+            # (exit 134 or 139; https://github.com/dotnet/runtime/issues/121977).
+            # The setting reaches every process a tool starts and leaves this
+            # process's environment unchanged.
+            $start.Environment['DOTNET_MultiCoreJitProfile'] = '(D)'
             $start.WorkingDirectory = $using:location
             $start.RedirectStandardOutput = $true
             $start.RedirectStandardError = $true
@@ -529,39 +538,49 @@ function Add-Row {
         })
 }
 
-function Add-SerialStageRow {
+function Get-GateStartOrder {
     <#
     .SYNOPSIS
-        Run one serial stage in a process of its own and record the rows it reports.
+        Put the named gates first and keep every other gate in its order.
+    .DESCRIPTION
+        The pool ends with its longest gate, so the longest ones start first: a
+        long gate queued behind quick ones adds its wait to the whole run. Rows
+        are read back by name and put in planned order, so the start order
+        shows nowhere else.
+    .PARAMETER Work
+        The pool items, each with a Name.
+    .PARAMETER First
+        Names to start first, in this order. A name with no item is skipped.
+    #>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param(
+        [Parameter(Mandatory)][object[]]$Work,
+        [Parameter(Mandatory)][string[]]$First
+    )
+    $leading = @(foreach ($name in $First) { $Work | Where-Object Name -CEQ $name })
+    return , [object[]]($leading + @($Work | Where-Object Name -CNotIn $First))
+}
+
+function Add-StageRow {
+    <#
+    .SYNOPSIS
+        Record the rows one project or amisad.dev stage reported.
     .DESCRIPTION
         The stage process prints its rows on one YURUNA_GATE_STAGE line. A stage
-        stopped at the ceiling, or one that ends without that line, still
-        leaves a failing row under its own name, so a stage cannot drop out of
-        the gate's census.
+        that ends without that line still leaves a failing row under its own
+        name, so a stage cannot drop out of the gate's census. A stage stopped
+        at the ceiling is recorded by the pool like any other tool.
     .PARAMETER Name
         The stage, which names its row when the stage reports none.
-    .PARAMETER Arguments
-        What the gate's pwsh runs for the stage.
-    .PARAMETER TimeoutSeconds
-        The ceiling of the stage.
+    .PARAMETER Result
+        The stage's batch result: Code, Output and Seconds.
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Name,
-        [Parameter(Mandatory)][string[]]$Arguments,
-        [Parameter(Mandatory)][ValidateRange(1, 86400)][int]$TimeoutSeconds
+        [Parameter(Mandatory)][object]$Result
     )
-    $outcome = @(Invoke-ToolGateBatch -Work @([pscustomobject]@{ Name = $Name; Arguments = $Arguments }) `
-            -ThrottleLimit 1 -TimeoutSeconds $TimeoutSeconds -ResultOnly)
-    if ($outcome.Count -ne 1) {
-        Add-Row -Gate $Name -State 'cannot-run' -Detail 'the stage worker did not return exactly one result'
-        return
-    }
-    $result = $outcome[0]
-    if ($result.TimedOut) {
-        Add-Row -Gate $Name -State 'fail' -Detail $result.Output -Seconds $result.Seconds -TimedOut
-        return
-    }
     $marker = 'YURUNA_GATE_STAGE '
     $line = @(([string]$result.Output) -split "`r?`n" | Where-Object { $_.StartsWith($marker) }) | Select-Object -Last 1
     $reported = @()
@@ -995,20 +1014,20 @@ if ($runFramework) {
     $plannedStages.AddRange([string[]]@($frameworkGates | ForEach-Object { $_.Name }))
     $plannedStages.AddRange([string[]]@($focusedGates | ForEach-Object { $_.Gate }))
 }
-# Progress counts what runs one after another: the four serial stages, the
-# release tree hashes, and the pool as one stage.
-$script:StageTotal = 5 + [int]$isRelease
+# Progress counts what runs one after another: the release tree hashes and
+# the pool as one stage.
+$script:StageTotal = 1 + [int]$isRelease
 
 # --- REGION: Cross-repository gates
 # Every gate below reads the trees and writes nothing another gate reads, so
-# after the four serial stages and the release tree hashes they all run in one
-# pool of processes: the slow browser and Go checks beside the quick ones, and
-# each focused Pester slice in a process of its own. Their rows are put back in
+# after the release tree hashes they all run in one pool of processes: the
+# project and amisad.dev stages, the slow browser and Go checks beside the
+# quick ones, and each focused Pester slice in a process of its own. Their rows are put back in
 # the planned order before anything reads them.
 $pool = [Collections.Generic.List[object]]::new()
 
 # --- REGION: Project script validation
-if ($SerialStage -eq 'project-lint') {
+if ($Stage -eq 'project-lint') {
     $settings = Join-Path $ProjectRoot 'PSScriptAnalyzerSettings.psd1'
     $scripts = @()
     $scriptDiscoveryFailed = $false
@@ -1041,7 +1060,7 @@ if ($SerialStage -eq 'project-lint') {
 }
 
 # Shell scripts the project ships into guests.
-if ($SerialStage -eq 'project-shellcheck') {
+if ($Stage -eq 'project-shellcheck') {
     $shell = @()
     $shellDiscoveryFailed = $false
     try { $shell = @(Get-GitCandidatePath -Root $ProjectRoot -Include @('*.sh')) }
@@ -1068,7 +1087,7 @@ if ($SerialStage -eq 'project-shellcheck') {
 # The project's tests are Python and Node programs that no runner of the
 # project starts, so they run here beside its other checks, each from its own
 # folder as its author runs it.
-if ($SerialStage -eq 'project-tests') {
+if ($Stage -eq 'project-tests') {
     $testPrograms = @()
     $testDiscoveryFailed = $false
     try { $testPrograms = @(Get-GitCandidatePath -Root $ProjectRoot -Include @('test_*.py', '*/test_*.py', '*_contracts.py', '*.test.cjs', '*.test.js')) }
@@ -1110,7 +1129,7 @@ if ($SerialStage -eq 'project-tests') {
 # amisad.dev is deployed by this framework and tested by its own Pester suite,
 # which its hook does not run; where its checkout sits beside this one, it runs
 # here through the same suite shim as every framework suite.
-if ($SerialStage -eq 'amisad-tests') {
+if ($Stage -eq 'amisad-tests') {
     $amisadRoot = Join-Path (Split-Path -Parent $RepoRoot) 'amisad.dev'
     $amisadSuite = Join-Path $amisadRoot 'test/AmisAd.Regression.Tests.ps1'
     if (-not (Test-Path -LiteralPath $amisadSuite -PathType Leaf)) {
@@ -1143,21 +1162,20 @@ if ($SerialStage -eq 'amisad-tests') {
     }
 }
 
-# --- REGION: Serial stages
-# The four stages above run one after another, each in a process of its own:
-# this script started again with -SerialStage. A check run inside this process
-# could not be stopped at the ceiling, and the analyzer, interpreters and suite
-# those stages start can hang. The stage process prints its rows on one line
-# and ends there; the gate reads that line back into its own rows.
-if ($SerialStage) {
+# --- REGION: Project and amisad.dev stages
+# The four stages above run from the pool, each in a process of its own: this
+# script started again with -Stage. A check run inside this process could not
+# be stopped at the ceiling, and the analyzer, interpreters and suite those
+# stages start can hang. The stage process prints its rows on one line and
+# ends there; the gate reads that line back into its own rows.
+if ($Stage) {
     Write-Output ('YURUNA_GATE_STAGE ' + (ConvertTo-Json -Compress -Depth 3 -InputObject @($rows | ForEach-Object {
                     [ordered]@{ gate = $_.Gate; state = $_.State; detail = $_.Detail } })))
     exit 0
 }
-foreach ($serialStage in @('project-lint', 'project-shellcheck', 'project-tests', 'amisad-tests')) {
-    Write-GateProgress -Stage $serialStage
-    Add-SerialStageRow -Name $serialStage -TimeoutSeconds $StageTimeoutSeconds `
-        -Arguments @('-NoProfile', '-File', $PSCommandPath, '-ProjectRoot', $ProjectRoot, '-SerialStage', $serialStage)
+foreach ($stageName in @('project-lint', 'project-shellcheck', 'project-tests', 'amisad-tests')) {
+    $pool.Add([pscustomobject]@{ Name = $stageName; Stage = $true
+            Arguments = @('-NoProfile', '-File', $PSCommandPath, '-ProjectRoot', $ProjectRoot, '-Stage', $stageName) })
 }
 
 # The private-stripped trees are a distinct release artifact. Run the cheap
@@ -1291,7 +1309,8 @@ if ($executeFramework) {
 }
 
 Write-GateProgress -Stage "$($pool.Count) gates in parallel, at most $GateThrottleLimit at once"
-$poolResults = @(Invoke-ToolGateBatch -Work $pool.ToArray() -ThrottleLimit $GateThrottleLimit `
+$poolResults = @(Invoke-ToolGateBatch -ThrottleLimit $GateThrottleLimit `
+        -Work (Get-GateStartOrder -Work $pool.ToArray() -First @('accessibility', 'framework-lint', 'amisad-tests')) `
         -TimeoutSeconds $StageTimeoutSeconds -ResultOnly)
 foreach ($item in $pool) {
     $result = @($poolResults | Where-Object Name -CEQ $item.Name)
@@ -1302,6 +1321,8 @@ foreach ($item in $pool) {
     $outcome = $result[0]
     if ($outcome.TimedOut) {
         Add-Row -Gate $item.Name -State 'fail' -Detail $outcome.Output -Seconds $outcome.Seconds -TimedOut
+    } elseif ($item.PSObject.Properties['Stage']) {
+        Add-StageRow -Name $item.Name -Result $outcome
     } elseif ($item.PSObject.Properties['Focused']) {
         Add-FocusedPesterRow -Gate $item.Name -RelativePath $item.Focused -Code $outcome.Code -Output $outcome.Output
     } else {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42363f75-1d59-4ac0-a62f-c6d723656b28
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,15 +95,14 @@ Write-Output ""
 Write-Output ">>> Checking for PowerShell 7..."
 $pwshPath = Get-Command pwsh -ErrorAction SilentlyContinue
 if (-not $pwshPath) {
-    Write-Output ""
-    Write-Output "========"
-    Write-Output "|  PowerShell 7 is required but not installed.              |"
-    Write-Output "|  Run windows.11.update.ps1 first to install it.           |"
-    Write-Output "========"
-    Write-Output ""
-    throw 'PowerShell 7 is required; run windows.11.update.ps1 first.'
+    Write-Output "PowerShell 7 not found. Installing..."
+    Invoke-GuestWingetInstall -PackageId 'Microsoft.PowerShell'
+    # Refresh PATH so the newly installed pwsh is discoverable
+    $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+    Write-Output "<<< PowerShell 7 installation complete."
+} else {
+    Write-Output "PowerShell 7 found at $($pwshPath.Source)"
 }
-Write-Output "PowerShell 7 found at $($pwshPath.Source)"
 
 # --- REGION: Install powershell-yaml module
 # See https://yuruna.link/42d69dfa-0038

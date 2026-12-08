@@ -15,8 +15,9 @@ never run a cycle looks like.
 **Where this starts.** The machine has a fresh, activated, updated OS
 ([operator.md B.1-B.2](operator.md#b1-operating-system-baseline-assumed))
 and you have run the host installer one-liner on it once from your own
-account ([operator.md A.1](operator.md#a1-install-the-framework)),
-rebooting if it asked. Everything below happens on that machine.
+administrator account with the all-users switch
+([operator.md A.1](operator.md#a1-install-the-framework)), rebooting if
+it asked. Everything below happens on that machine.
 
 **What the lab must already have.** A caching-proxy service with the
 Grafana "Yuruna hosts" dashboard, a pool-control service, and at least
@@ -115,7 +116,9 @@ git config --get remote.origin.url
 The clone is per user, so the test account needs its own. Run the
 one-liner for this host OS again
 ([operator.md A.1](operator.md#a1-install-the-framework)) in the test
-account's session.
+account's session, **without** the all-users switch: your first run
+prepared the host for every account, and this one installs what this
+account needs for itself.
 
 **On Windows, run it from PowerShell 7 (`pwsh`), not from Windows
 PowerShell.** Started under 5.1 the installer has to bootstrap
@@ -126,9 +129,14 @@ runs in.
 
 This second run is quick: the dependencies are already in place, so it
 clones the framework into this account's profile and seeds
-`test/test.config.yml` from the template. It is also where a private
+`test/test.config.yml` from the template. It asks for administrator
+rights only for what belongs to this account: on Ubuntu its group
+membership and the bridge DHCP-identity grant, on macOS the host
+settings. It is also where a private
 repository prompts for the credential from step 3. On Windows it
-finishes by opening Hyper-V Manager, a `pwsh` prompt in `test/`, and
+finishes by opening Hyper-V Manager (only when the run is elevated: a
+run whose machine-wide steps are all in place stays unelevated), a
+`pwsh` prompt in `test/`, and
 notepad on `test.config.yml` -- the last only while that file is still
 identical to the template. On a machine joining a lab you can close
 notepad without editing anything: the next step replaces the file with
@@ -266,6 +274,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

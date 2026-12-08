@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42479415-ffbe-4fef-9daa-15edda547208
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1845,7 +1845,7 @@ function Invoke-CycleCachingProxyGate {
                 $portMapIp = Get-CachingProxyServiceVmIp
                 if (-not $portMapIp) { $portMapIp = $vmIp }
 
-                $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork)
+                $cacheOnExternalSwitch = [bool](Test-CacheVMOnExternalNetwork -VMName (Get-CachingProxyServiceVmName))
                 if ($cacheOnExternalSwitch) {
                     [void](Remove-PortMap -Owner 'caching-proxy-service' -Confirm:$false)
                     $mapOk  = $true
@@ -4233,26 +4233,37 @@ do {
             FailedStep     = $FailedStep
             FailureMessage = $FailureMessage
             Control        = 'proceed'
+            # Rebuilds this guest may still ask for: one per guest per cycle.
+            # Complete-GuestStepFailure spends it, and an iteration bag without
+            # the key never asks for one.
+            RebuildsLeft   = 1
         }
-        try {
-            Invoke-GuestProvisionIteration -GuestKey $GuestKey -IterState $guestIterState `
-                -VMNames $VMNames -RepoRoot $RepoRoot -HostType $HostType -ModulesDir $ModulesDir `
-                -LogFile $LogFile -SequencesDir $SequencesDir -ScreenshotsDir $ScreenshotsDir `
-                -hasScreenshots $hasScreenshots -hasExtensions $hasExtensions `
-                -cachingProxyUrl $cachingProxyUrl -cfg $cfg -ConfigPath $ConfigPath `
-                -FailedGuests $FailedGuests -ShutdownState $ShutdownState
-        } finally {
-            # Carry cycle state back to caller scope on EVERY path (normal return AND a
-            # mid-iteration throw): the four failure fields from $guestIterState, and the
-            # config mirrors re-read from the shared reload bag $cfg (mutated in place by
-            # the per-step Sync inside the iteration). Complete-CycleRun and the outer
-            # catch read these caller-local values.
-            $OverallPassed = $guestIterState.OverallPassed
-            $FailedGuest = $guestIterState.FailedGuest
-            $FailedStep = $guestIterState.FailedStep
-            $FailureMessage = $guestIterState.FailureMessage
-            $Config = $cfg.Config; $StopOnFailure = $cfg.StopOnFailure; $GetImageRefreshSeconds = $cfg.GetImageRefreshSeconds; $CycleDelaySeconds = $cfg.CycleDelaySeconds
-        }
+        # The iteration asks for one more run of itself ('rebuild') when the guest's
+        # build ended on a failure only a new boot repairs; it has then kept the
+        # evidence, removed the VM and recorded no failure. Only the iteration
+        # repeats: the quarantine gate above and the fold below see the guest once
+        # per cycle, with its final outcome.
+        do {
+            try {
+                Invoke-GuestProvisionIteration -GuestKey $GuestKey -IterState $guestIterState `
+                    -VMNames $VMNames -RepoRoot $RepoRoot -HostType $HostType -ModulesDir $ModulesDir `
+                    -LogFile $LogFile -SequencesDir $SequencesDir -ScreenshotsDir $ScreenshotsDir `
+                    -hasScreenshots $hasScreenshots -hasExtensions $hasExtensions `
+                    -cachingProxyUrl $cachingProxyUrl -cfg $cfg -ConfigPath $ConfigPath `
+                    -FailedGuests $FailedGuests -ShutdownState $ShutdownState
+            } finally {
+                # Carry cycle state back to caller scope on EVERY path (normal return AND a
+                # mid-iteration throw): the four failure fields from $guestIterState, and the
+                # config mirrors re-read from the shared reload bag $cfg (mutated in place by
+                # the per-step Sync inside the iteration). Complete-CycleRun and the outer
+                # catch read these caller-local values.
+                $OverallPassed = $guestIterState.OverallPassed
+                $FailedGuest = $guestIterState.FailedGuest
+                $FailedStep = $guestIterState.FailedStep
+                $FailureMessage = $guestIterState.FailureMessage
+                $Config = $cfg.Config; $StopOnFailure = $cfg.StopOnFailure; $GetImageRefreshSeconds = $cfg.GetImageRefreshSeconds; $CycleDelaySeconds = $cfg.CycleDelaySeconds
+            }
+        } while ($guestIterState.Control -eq 'rebuild')
         # Fold this guest's outcome into the quarantine circuit breaker. A failed
         # guest sets $guestIterState.FailedGuest to its own key (a pass leaves it
         # unchanged and keys are unique this cycle, so equality is a reliable
@@ -4697,19 +4708,34 @@ do {
 function Complete-GuestStepFailure {
     <#
     .SYNOPSIS
-        Record a failed step, preserve its evidence, and choose the iteration exit.
+        Record a failed step, or defer it to one rebuild of the guest; preserve
+        its evidence and choose the iteration exit.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][hashtable]$IterState, [string]$GuestKey, [string]$VMName,
         [string]$StepName, [string]$ErrorMessage, [string]$HostType, [string]$RepoRoot,
         [string]$ModulesDir, [string]$LogFile, [switch]$StopOnFailure, [string]$FailureClass,
         [AllowNull()]$HostMemory, [AllowNull()]$HostStorage, [switch]$PublishSummary)
-    Set-StepStatus -GuestKey $GuestKey -StepName $StepName -Status 'fail' -ErrorMessage $ErrorMessage
-    Set-GuestStatus -GuestKey $GuestKey -Status 'fail'
-    $IterState.OverallPassed = $false
-    $IterState.FailedGuest = $GuestKey
-    $IterState.FailedStep = $StepName
-    $IterState.FailureMessage = $ErrorMessage
+    # A class routed GuestRebuild defers the failure to one rebuild of the
+    # guest when the dispatcher granted one (the conditions are in the linked
+    # section). Decided before the first status write, because a step's error
+    # message and the cycle's last-failure summary cannot be withdrawn. Only
+    # this build's own record, written since this iteration began, decides: a
+    # sequence that renamed its VM files its record under the new name, and a
+    # rebuild under the old one would start a second VM beside the running one.
+    # See https://yuruna.link/42820e91-0015
+    $ownFolder = if ($PublishSummary -and -not $StopOnFailure -and $IterState.OverallPassed -and $IterState['RebuildsLeft'] -gt 0 -and
+        (Get-Command Read-WarmResumeCheckpoint -ErrorAction SilentlyContinue) -and (Get-Command Get-FailureClassRoute -ErrorAction SilentlyContinue)) { Get-CycleGuestDataFolder -VMName $VMName }
+    $wedge = if ($ownFolder) { Read-WarmResumeCheckpoint -LogDir $ownFolder -NotBeforeUtc $script:GuestIterationStartedUtc }
+    $rebuild = $wedge -and (Get-FailureClassRoute -FailureClass $wedge.FailureClass).GuestRebuild
+    if (-not $rebuild) {
+        Set-StepStatus -GuestKey $GuestKey -StepName $StepName -Status 'fail' -ErrorMessage $ErrorMessage
+        Set-GuestStatus -GuestKey $GuestKey -Status 'fail'
+        $IterState.OverallPassed = $false
+        $IterState.FailedGuest = $GuestKey
+        $IterState.FailedStep = $StepName
+        $IterState.FailureMessage = $ErrorMessage
+    }
     if ($StopOnFailure) {
         $script:DiagnosticPreservedVMName = $VMName
         $null = Set-DiagnosticVmPreservation -VMName $VMName -GuestKey $GuestKey -StepName $StepName -Confirm:$false
@@ -4717,7 +4743,7 @@ function Complete-GuestStepFailure {
     if ($FailureClass) {
         Write-CycleInfraFailure -Stage $StepName -FailureClass $FailureClass -GuestKey $GuestKey -VMName $VMName -ErrorMessage $ErrorMessage -HostType $HostType -HostMemory $HostMemory -HostStorage $HostStorage
     }
-    if ($PublishSummary) {
+    if ($PublishSummary -and -not $rebuild) {
         if ((Get-Command Get-FailureEventData -ErrorAction SilentlyContinue) -and (Get-Command Set-LastFailureSummary -ErrorAction SilentlyContinue)) {
             try {
                 $fe = Get-FailureEventData -HostType $HostType -Hostname (hostname) -GuestKey $GuestKey -VMName $VMName -StepName $StepName -ErrorMessage $ErrorMessage
@@ -4751,6 +4777,30 @@ function Complete-GuestStepFailure {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_8780a25c77eaf89d' -Arguments @{ vMName = "$VMName" }) -InformationAction Continue
     Remove-GuestVMQuietly -VMName $VMName -GuestKey $GuestKey
     $IterState.Control = 'continue'
+    if ($rebuild) {
+        # The VM built next carries this one's name, so forget what this process
+        # and cycle kept about the removed one: its address reading (which would
+        # fail a passing cycle), keyboard device, proven SSH address, console
+        # frames and failure records. No other failure of the cycle stands here,
+        # so the failure index goes whole; the step_failure event keeps the wedge.
+        # See https://yuruna.link/42820e91-0015
+        Set-StepStatus -GuestKey $GuestKey -StepName $StepName -Status "skipped" -Skipped $true
+        if (Get-Command Reset-GuestAddressFootprintTally -ErrorAction SilentlyContinue) { Reset-GuestAddressFootprintTally -Confirm:$false }
+        if (Get-Command Clear-HyperVKeyboard -ErrorAction SilentlyContinue) { Clear-HyperVKeyboard }
+        if (Get-Command Clear-ProvenGuestAddress -ErrorAction SilentlyContinue) { Clear-ProvenGuestAddress -VMName $VMName -Confirm:$false }
+        Remove-Item -LiteralPath (Get-CycleScreenDir -VMName $VMName -WhatIf:$false) -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath (Join-Path $ownFolder 'last_failure.json'),
+            (Join-Path (Split-Path -Parent $ownFolder) 'last_failure.json'),
+            (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json'), (Join-Path $env:YURUNA_LOG_DIR 'cycle_failures.json')
+        # Said in the event stream and on the console, so a pass that needed a
+        # second build is not read as a clean one.
+        if (Get-Command Send-YurunaDegradation -ErrorAction SilentlyContinue) {
+            Send-YurunaDegradation -Dependency 'guest-kernel' -Primary 'first-build' -Fallback 'guest-rebuild' -VMName $VMName -InformationAction Continue `
+                -Reason "$($wedge.FailureClass) in $StepName at $($wedge.SequenceName) step $($wedge.ResumeFromStep)"
+        }
+        $IterState.RebuildsLeft = 0
+        $IterState.Control = 'rebuild'
+    }
 }
 
 function Invoke-GuestProvisionIteration {

@@ -96,7 +96,7 @@ This idiom keeps each
 
 **Load only when absent, never `-Force`.** Some of these scripts are
 run IN-PROCESS by their caller (`Start-CachingProxyServiceVM.ps1`
-calls `Get-Image.ps1` and `New-VM.ps1` with the call operator), and a
+calls `Get-Image.ps1` with the call operator), and a
 forced re-import there tears down and rebuilds the module instance the
 caller is already using -- taking whatever that instance keeps in module
 scope with it, and narrating a dozen import lines into the transcript at
@@ -136,6 +136,13 @@ script scope it re-reads that variable from the global the cascade
 writes. A script-scoped assignment shadows the global for the rest of
 the file, so without the re-read `-logLevel Error` would quiet every
 child but not the lines of the script that set it.
+
+Service VM builders relay routine detail through Verbose, including when
+output is redirected or the console has color disabled. An interactive
+console shows the elapsed time and current step on one line that clears
+when the builder finishes. Warnings and errors appear as they arrive. If
+the build fails, the start also prints up to 400 of the most recent hidden
+lines to give context for the failure.
 
 <a id="42162449-0006"></a>
 
@@ -180,6 +187,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

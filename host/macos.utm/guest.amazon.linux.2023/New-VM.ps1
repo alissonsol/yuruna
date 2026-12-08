@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f81a2e-d65b-4d01-a8b1-3eb5638207d8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,7 +76,7 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 Write-Verbose "Creating VM '$VMName' using image: $baseImageFile"
 Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
     exit 1
 }
 # --- REGION: Create copies and files for VM
@@ -89,7 +89,7 @@ $DiskImage = "$DataDir/disk.qcow2"
 Write-Verbose "Copying base qcow2 disk image..."
 Copy-Item -Path $baseImageFile -Destination $DiskImage
 if (-not (Test-Path $DiskImage)) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_e543f3b62fe834ce' -Arguments @{ diskImage = "$DiskImage" })
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_e543f3b62fe834ce' -Arguments @{ diskImage = "$DiskImage" }) -ErrorAction Continue
     exit 1
 }
 
@@ -98,7 +98,7 @@ if (-not (Test-Path $DiskImage)) {
 Write-Verbose "Resizing disk image to 128GB..."
 & qemu-img resize -f qcow2 "$DiskImage" 128G 2>&1 | ForEach-Object { Write-Verbose $_ }
 if ($LASTEXITCODE -ne 0) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_d077adca37bbf33b')
+    Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_d077adca37bbf33b') -ErrorAction Continue
     exit 1
 }
 
@@ -125,7 +125,7 @@ try {
     $MetaDataTemplate = Join-Path $hostVmConfigDir 'amazon.linux.2023.meta-data'
     foreach ($f in @($baseUserData, $overlayUserData, $MetaDataTemplate)) {
         if (-not (Test-Path -LiteralPath $f)) {
-            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" })
+            Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9a1ef2a7551102d0' -Arguments @{ f = "$f" }) -ErrorAction Continue
             exit 1
         }
     }
@@ -141,7 +141,7 @@ try {
     $TestSshModule = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) "test/modules/Test.Ssh.psm1"
     Import-Module $TestSshModule -Force
     $SshAuthorizedKey = Get-YurunaSshPublicKey
-    if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }); exit 1 }
+    if (-not $SshAuthorizedKey) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
     # --- REGION: Vault user password
     # See https://yuruna.link/42e220c4-0004
@@ -150,7 +150,7 @@ try {
     Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Extension.psm1') -Global -Force -Verbose:$false
     $_authActiveName = @(Import-Extension -Area 'authentication' -RequireSingle)[0]
     $Password = Get-LocalOsPassword -Username $Username
-    if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }); exit 1 }
+    if (-not $Password) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a8c8c2c47e517a44' -Arguments @{ username = "$Username" }) -ErrorAction Continue; exit 1 }
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_762658980a25b8fb' -Arguments @{ authActiveName = "$_authActiveName" })
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_c427eb2402415f42' -Arguments @{ authentication = "$(Resolve-ExtensionAreaDir -Area 'authentication')" })
 
@@ -189,7 +189,7 @@ try {
     Write-Verbose "Generating seed.iso with cloud-init configuration..."
     & hdiutil makehybrid -o "$($seedWorkspace.Image)" -joliet -iso -default-volume-name cidata "$SeedDir" 2>&1 | ForEach-Object { Write-Verbose $_ }
     if ($LASTEXITCODE -ne 0) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88')
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fea701fd46026b88') -ErrorAction Continue
         exit 1
     }
     Publish-SeedMediaImage -Workspace $seedWorkspace -Path $SeedIso -Confirm:$false
@@ -198,7 +198,7 @@ try {
     # config.plist selects the QEMU backend.
     $TemplatePath = Join-Path $ScriptDir "config.plist.template"
     if (-not (Test-Path $TemplatePath)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_603b5ff75924a72c' -Arguments @{ templatePath = "$TemplatePath" }) -ErrorAction Continue
         exit 1
     }
 
@@ -218,7 +218,7 @@ try {
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $hostCores = [int](& /usr/sbin/sysctl -n hw.physicalcpu)
     if ($hostCores -lt 4) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" })
+        Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
         exit 1
     }
     $vmCores = [math]::Max(4, [math]::Floor($hostCores / 2))

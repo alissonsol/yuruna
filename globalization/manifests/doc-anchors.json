@@ -3938,8 +3938,8 @@
         },
         {
           "id": "4213a0b3-01a6",
-          "heading": "install/setup.ps1: The default pool is derived, not asked",
-          "slug": "installsetupps1-the-default-pool-is-derived-not-asked"
+          "heading": "install/setup.ps1: The lab pool is derived, not asked",
+          "slug": "installsetupps1-the-lab-pool-is-derived-not-asked"
         },
         {
           "id": "4213a0b3-01a7",
@@ -5303,6 +5303,11 @@
           "id": "429fb30b-002d",
           "heading": "Ubuntu KVM/libvirt",
           "slug": "ubuntu-kvmlibvirt"
+        },
+        {
+          "id": "429fb30b-003d",
+          "heading": "sudo only for the steps that need it",
+          "slug": "sudo-only-for-the-steps-that-need-it"
         },
         {
           "id": "429fb30b-002e",
@@ -9526,6 +9531,11 @@
           "slug": "running-the-suites"
         },
         {
+          "id": "42d38664-0026",
+          "heading": "Why suite temp folders have this shape",
+          "slug": "why-suite-temp-folders-have-this-shape"
+        },
+        {
           "id": "42d38664-000c",
           "heading": "One assertion vocabulary",
           "slug": "one-assertion-vocabulary"
@@ -11000,6 +11010,11 @@
           "id": "420f54a5-0005",
           "heading": "Pin to a release (disable auto-update)",
           "slug": "pin-to-a-release-disable-auto-update"
+        },
+        {
+          "id": "420f54a5-0009",
+          "heading": "Install for all users",
+          "slug": "install-for-all-users"
         },
         {
           "id": "420f54a5-0006",

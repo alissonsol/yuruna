@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4292f906-bf44-485f-9134-f35f5dced880
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -466,15 +466,81 @@ function ConvertFrom-YurunaPowerSettingIndex {
     The final two hexadecimal fields are the AC and DC values. Labels are
     translated by Windows; numeric field order is fixed. Missing fields remain
     unknown rather than claiming the setting is disabled.
+.PARAMETER SettingGuid
+    In a multi-setting query, select this setting's block before reading its indexes.
 #>
     [CmdletBinding()]
     [OutputType([Nullable[long]])]
-    param([AllowEmptyCollection()][string[]]$Output, [ValidateSet('AC','DC')][string]$Scheme = 'AC')
+    param(
+        [AllowEmptyCollection()][string[]]$Output,
+        [ValidateSet('AC','DC')][string]$Scheme = 'AC',
+        [guid]$SettingGuid = [guid]::Empty
+    )
+    if ($SettingGuid -ne [guid]::Empty) {
+        $found = $false
+        $Output = @(foreach ($line in $Output) {
+            if ($line -match '^[^:]+:\s*(?<guid>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\s|$)') {
+                if ($found) { break }
+                $found = [guid]$Matches['guid'] -eq $SettingGuid
+            } elseif ($found) {
+                $line
+            }
+        })
+    }
     $values = @(foreach ($line in $Output) {
         if ($line -match ':\s*0x([0-9a-fA-F]+)\s*$') { [Convert]::ToInt64($Matches[1], 16) }
     })
     if ($values.Count -lt 2) { return $null }
     return $values[$values.Count - $(if ($Scheme -eq 'AC') { 2 } else { 1 })]
+}
+
+function Read-WindowsResumeLockSetting {
+<#
+.SYNOPSIS
+    Read the active scheme's resume lock indexes, retrying a temporary power service failure.
+.DESCRIPTION
+    CONSOLELOCK is hidden. A normal query can omit it even when it is set.
+    Use the hidden settings query and match its GUID so indexes from a different
+    setting, or a localized label, cannot change the result.
+.OUTPUTS
+    [pscustomobject] Ac and Dc (nullable indexes), and Detail when either is unknown.
+#>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param()
+
+    if (-not (Get-Command Invoke-BoundedNativeCommand -ErrorAction SilentlyContinue)) {
+        Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
+    }
+    $result = [pscustomobject]@{ Ac = $null; Dc = $null; Detail = '' }
+    # Win32 errors for a temporarily unavailable or busy device or RPC service.
+    $transientExitCodes = @(21, 32, 33, 170, 1237, 1460, 1722, 1723, 1726, 1727)
+    $attemptLimit = 3
+    for ($attempt = 1; $attempt -le $attemptLimit; $attempt++) {
+        $query = Invoke-BoundedNativeCommand -FilePath 'powercfg' -ArgumentList '/qh' -TimeoutSeconds 5
+        if ((Test-BoundedNativeResultComplete -Result $query) -and $query['ExitCode'] -eq 0) {
+            $lines = "$($query['StdOut'])" -split '\r?\n'
+            $setting = [guid]'0e796bdb-100d-47d6-a2d5-f7d2daa51f51'
+            $result.Ac = ConvertFrom-YurunaPowerSettingIndex -Output $lines -Scheme AC -SettingGuid $setting
+            $result.Dc = ConvertFrom-YurunaPowerSettingIndex -Output $lines -Scheme DC -SettingGuid $setting
+            if ($null -eq $result.Ac -or $null -eq $result.Dc) { $result.Detail = 'The hidden settings query did not report both AC and DC indexes.' }
+            return $result
+        }
+        $message = if ($query['StdErr']) { [string]$query['StdErr'] } else { [string]$query['StdOut'] }
+        $firstLine = ($message.Trim() -split '\r?\n', 2)[0].Trim()
+        # The tool can report a bare system error without a specific Win32 code.
+        $genericError = $query['ExitCode'] -eq 1 -and (-not $firstLine -or $firstLine -match '^System error\.?$')
+        $retryable = $query['Started'] -and -not $query['KillFailed'] -and
+            ($query['TimedOut'] -or $query['DrainTimedOut'] -or $query['ExitCode'] -in $transientExitCodes -or $genericError)
+        if (-not $retryable -or $attempt -eq $attemptLimit) { break }
+        Write-Verbose "Retrying the powercfg resume lock query (attempt $($attempt + 1) of $attemptLimit)."
+        Start-Sleep -Milliseconds (250 * $attempt)
+    }
+    $result.Detail = if (-not $query['Started']) { "Powercfg did not start. $($query['StartError'])".Trim() }
+        elseif ($query['TimedOut']) { "Powercfg timed out after $attempt attempt(s)." }
+        elseif ($query['DrainTimedOut'] -or $query['OutputTruncated']) { 'Powercfg returned incomplete output.' }
+        else { "Powercfg exited $($query['ExitCode']). $firstLine".Trim() }
+    return $result
 }
 
 function Get-WindowsPreAutomationState {
@@ -504,17 +570,14 @@ function Get-WindowsPreAutomationState {
         }.GetNewClosure()
     }
 
-    # AC and DC separately: Set-WindowsHostConditionSet writes BOTH to 0 but only
-    # reads AC to decide, so restoring the AC value to both would leave the host
-    # in a state it was never in.
+    # Capture AC and DC separately so a restore can put back different values.
+    $resumeLock = Invoke-CaptureRead -Name 'powercfg CONSOLELOCK' -Reader { Read-WindowsResumeLockSetting }
+    $resumeValues = $resumeLock['value']
+    $note = if ($resumeValues) { $resumeValues.Detail } else { $resumeLock['note'] }
     foreach ($scheme in @('AC', 'DC')) {
-        $knobs["powercfg/CONSOLELOCK-$scheme"] = Invoke-CaptureRead -Name "powercfg CONSOLELOCK ($scheme)" -Reader {
-            $out = & powercfg /query SCHEME_CURRENT SUB_NONE CONSOLELOCK 2>$null
-            if ($LASTEXITCODE -ne 0) { return $null }
-            $value = ConvertFrom-YurunaPowerSettingIndex -Output $out -Scheme $scheme
-            if ($null -ne $value) { return [string]$value }
-            return $null
-        }.GetNewClosure()
+        $value = if ($resumeValues) { $resumeValues.$scheme }
+        $knobs["powercfg/CONSOLELOCK-$scheme"] = New-HostAutomationKnob -Name "powercfg CONSOLELOCK ($scheme)" `
+            -Present ($null -ne $value) -Value $(if ($null -ne $value) { [string]$value }) -Note $note
     }
 
     $knobs['policy/InactivityTimeoutSecs'] = Invoke-CaptureRead -Name 'InactivityTimeoutSecs' -Reader {
@@ -1092,7 +1155,7 @@ function Write-DisableCommonEpilogue {
     }
 }
 
-Export-ModuleMember -Function ConvertFrom-YurunaPowerSettingIndex, Get-HostAutomationStatePath, Get-HostAutomationStateSchemaVersion,
+Export-ModuleMember -Function ConvertFrom-YurunaPowerSettingIndex, Read-WindowsResumeLockSetting, Get-HostAutomationStatePath, Get-HostAutomationStateSchemaVersion,
     Test-HostRestorePreviewOnly, Read-HostAutomationState, Save-HostAutomationState,
     Get-HostOsVersionStamp, Get-HostAutomationOsDrift,
     Get-LinuxPreAutomationState, Get-MacPreAutomationState, Get-WindowsPreAutomationState,

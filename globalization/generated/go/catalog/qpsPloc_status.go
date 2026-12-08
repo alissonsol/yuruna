@@ -782,6 +782,15 @@ const DataqpsPlocstatus = `{
   "status.git_source_mirror_stale": "[ɱířřóř šţáļé ~~~~~]",
   "status.git_source_not_applicable": "[ñóţ áƥƥļíçáƀļé ~~~~~~]",
   "status.git_source_origin_direct": "[řéɱóţé ~~~]",
+  "status.guest_name_suffix_value1": [
+    "[: ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    },
+    " ~~~~]"
+  ],
   "status.guest_not_found": [
     "[",
     {

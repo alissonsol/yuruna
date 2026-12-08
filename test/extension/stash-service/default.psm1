@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 424f40c7-7c46-41e1-bd5e-d9b72a02a026
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -15,6 +15,9 @@
 #>
 
 #requires -version 7
+
+$serviceModule = Join-Path $PSScriptRoot '../../modules/Test.ExtensionService.psm1'
+if (Test-Path -LiteralPath $serviceModule) { Import-Module $serviceModule -DisableNameChecking }
 
 # --- REGION: Stash discovery
 # See https://yuruna.link/42e220c4-0013
@@ -273,14 +276,16 @@ function Resolve-Host {
         keeps a degraded-mode default (STASH_HOST="${STASH_HOST:-...}"), so an
         empty expansion falls back rather than failing the step.
     .PARAMETER VMName
-        Stash VM name. Defaults to 'yuruna-stash-service' (the name
-        Start-StashServiceVM.ps1 creates).
+        Stash VM name. Defaults to the recorded Syzygy name or 'yuruna-stash-service'.
     .OUTPUTS
         [string] address, or '' when it cannot be resolved.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param([string]$VMName = 'yuruna-stash-service')
+    if (-not $PSBoundParameters.ContainsKey('VMName') -and (Get-Command Get-ExtensionServiceLocalVmName -ErrorAction SilentlyContinue)) {
+        $VMName = Get-ExtensionServiceLocalVmName -Area 'stash-service'
+    }
     $ip = ''
     if (Get-Command Get-VMIp -ErrorAction SilentlyContinue) {
         try { $ip = [string](Get-VMIp -VMName $VMName) } catch {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427c26ad-413b-4523-82d5-2c48297ba74d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -173,7 +173,7 @@ Write-Output '<<< .NET SDK installation complete.'
     # --- REGION: Invoke-WingetOutcomeFixture
     function Invoke-WingetOutcomeFixture {
         <# Executes the shared native gate and a shipped package phase with isolated commands. #>
-        param([string]$Package, [long]$Code = 0, [string]$Mode = 'healthy', [string]$Workflow = 'code')
+        param([string]$Package, [long]$Code = 0, [string]$Mode = 'healthy', [string]$Workflow = 'code', [string]$Region, [switch]$PwshPresent)
         $source = Get-Content (Join-Path $script:RepoRoot "guest/windows.11/windows.11.$Workflow.ps1") -Raw
         $sourceAst = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
         $helperAst = $sourceAst.Find({ param($node)
@@ -187,7 +187,13 @@ Write-Output '<<< .NET SDK installation complete.'
             'Microsoft.PowerShell' = @('Ensure PowerShell is installed', 'Install GitHub CLI')
             'GitHub.cli' = @('Install GitHub CLI', 'Refresh PATH')
         }
-        if ($Workflow -eq 'code') {
+        if ($Region) {
+            # The whole named region runs, its presence checks included.
+            $start = $source.IndexOf('# --- REGION: ' + $Region)
+            $end = $source.IndexOf('# --- REGION: ', $start + 1)
+            if ($start -lt 0 -or $end -lt 0) { throw "Region $Region was not found in $Workflow" }
+            $phase = $source.Substring($start, $end - $start)
+        } elseif ($Workflow -eq 'code') {
             $start = $source.IndexOf('# --- REGION: ' + $boundaries[$Package][0])
             $end = $source.IndexOf('# --- REGION: ' + $boundaries[$Package][1], $start)
             if ($start -lt 0 -or $end -lt 0) { throw 'Package installer phase was not found' }
@@ -215,6 +221,9 @@ Write-Output '<<< .NET SDK installation complete.'
         $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $fixture
         $prefix = @'
+# The search path holds pwsh only when the fixture asks for it, so a phase
+# that looks for PowerShell sees the state under test, not the test host.
+$env:PATH = $env:YURUNA_WINGET_SEARCH_PATH
 $ErrorActionPreference = if ($env:YURUNA_WINGET_MODE -eq 'native-promotion') { 'Stop' } else { 'Continue' }
 $PSNativeCommandUseErrorActionPreference = $true
 $global:LASTEXITCODE = 73
@@ -243,13 +252,14 @@ Write-Output 'would-install-next-package'
 '@
         $entry = Join-Path $fixture 'fixture.ps1'
         $callsPath = Join-Path $fixture 'calls.json'
+        $searchPath = if ($PwshPresent) { Split-Path -Parent $script:Pwsh } else { $fixture }
         Set-Content -LiteralPath $entry -Value ($prefix + "`n" + $helper + "`ntry {`n" + $phase + "`n" + $suffix) -Encoding utf8NoBOM
         # NO_COLOR: a child that believes it writes to a terminal colors its
         # error view, and the escape sequences sit before the gutter that the
         # strip below removes, then break the NUnit writer when they reach a
         # failure message.
         $result = Invoke-BoundedNativeCommand -FilePath $script:Pwsh -ArgumentList @('-NoProfile', '-File', $entry) -TimeoutSeconds 15 `
-            -Environment @{ YURUNA_WINGET_MODE=$Mode; YURUNA_WINGET_CODE=[string]$Code; YURUNA_WINGET_RESULT=$callsPath; YURUNA_WINGET_PWSH=$script:Pwsh; NO_COLOR='1' }
+            -Environment @{ YURUNA_WINGET_MODE=$Mode; YURUNA_WINGET_CODE=[string]$Code; YURUNA_WINGET_RESULT=$callsPath; YURUNA_WINGET_PWSH=$script:Pwsh; YURUNA_WINGET_SEARCH_PATH=$searchPath; NO_COLOR='1' }
         [pscustomobject]@{
             Process=$result
             Calls=(Get-Content -LiteralPath $callsPath -Raw | ConvertFrom-Json)
@@ -516,7 +526,7 @@ Describe 'Windows prerequisite winget phases share documented install outcomes' 
 
 Describe 'Windows guest prerequisite outcome parity' {
     It 'keeps the standalone native gate identical in <Workflow>' -ForEach @(
-        @{ Workflow='k8s'; Packages=11 }, @{ Workflow='update'; Packages=2 }
+        @{ Workflow='k8s'; Packages=12 }, @{ Workflow='update'; Packages=2 }
     ) {
         $definitions = foreach ($entry in 'code', $Workflow) {
             $path = Join-Path $script:RepoRoot "guest/windows.11/windows.11.$entry.ps1"
@@ -553,6 +563,7 @@ Describe 'Windows <Workflow> prerequisite <Package> follows the shared native ou
     @{ Workflow='k8s'; Package='Graphviz.Graphviz' },
     @{ Workflow='k8s'; Package='GitHub.cli' },
     @{ Workflow='k8s'; Package='FiloSottile.mkcert' },
+    @{ Workflow='k8s'; Package='Microsoft.PowerShell' },
     @{ Workflow='update'; Package='Microsoft.PowerShell' },
     @{ Workflow='update'; Package='Git.Git' }
 ) {
@@ -580,6 +591,39 @@ Describe 'Windows <Workflow> prerequisite <Package> follows the shared native ou
         $result.ErrorText | Should -Match 'without a valid native exit code'
         $result.Calls.priorExitCode | Should -BeNullOrEmpty
         $result.Process.StdOut | Should -Not -Match 'installation complete|would-install-next-package'
+    }
+}
+
+Describe 'Windows <Workflow> installs PowerShell only when it is absent' -ForEach @(
+    @{ Workflow='update' }, @{ Workflow='code' }, @{ Workflow='k8s' }
+) {
+    It 'installs PowerShell when no pwsh is on the search path' {
+        $result = Invoke-WingetOutcomeFixture -Workflow $Workflow -Package 'Microsoft.PowerShell' -Region 'Ensure PowerShell is installed'
+        $result.Process.ExitCode | Should -Be 0
+        $result.Process.StdOut | Should -Match 'PowerShell 7 not found\. Installing\.\.\.'
+        $result.Process.StdOut | Should -Match 'PowerShell 7 installation complete'
+        $result.Process.StdOut | Should -Match 'would-install-next-package'
+        ($result.Calls.arguments -join '|') | Should -BeExactly 'install|--id|Microsoft.PowerShell|--accept-source-agreements|--accept-package-agreements|--silent'
+    }
+
+    It 'keeps the pwsh it finds without running winget' {
+        $result = Invoke-WingetOutcomeFixture -Workflow $Workflow -Package 'Microsoft.PowerShell' -Region 'Ensure PowerShell is installed' -PwshPresent
+        $result.Process.ExitCode | Should -Be 0
+        $result.Process.StdOut | Should -Match 'PowerShell 7 found at'
+        $result.Process.StdOut | Should -Not -Match 'fixture native package output|installation complete'
+        $result.Process.StdOut | Should -Match 'would-install-next-package'
+        @($result.Calls.arguments).Count | Should -Be 0
+    }
+
+    It 'matches the update workflow statement for statement' {
+        $regions = foreach ($entry in 'update', $Workflow) {
+            $source = Get-Content (Join-Path $script:RepoRoot "guest/windows.11/windows.11.$entry.ps1") -Raw
+            $start = $source.IndexOf('# --- REGION: Ensure PowerShell is installed')
+            $end = $source.IndexOf('# --- REGION: ', $start + 1)
+            # Pointer lines name the documentation of each script's own reason.
+            ($source.Substring($start, $end - $start) -split '\r?\n' | Where-Object { $_ -notmatch '^\s*# See ' }) -join "`n"
+        }
+        $regions[1] | Should -BeExactly $regions[0]
     }
 }
 

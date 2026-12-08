@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d9232d-ca85-4467-9819-14ed428ab4b9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -194,6 +194,35 @@ Describe 'New-Lab writes a usable lab vault' {
         $updated.lab.Contains('intentGitPath') | Should -BeFalse
         ($updated.users | ConvertTo-Json -Depth 10 -Compress) | Should -Be $passwords
         (& git -C $canonical rev-parse HEAD) | Should -Be $head
+    }
+
+    It 'copies data before seeding and preserves credentials when provisioning records the mounted paths' {
+        $prior = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
+        $passwords = $prior.users | ConvertTo-Json -Depth 10 -Compress
+        $pool = [string]$prior.lab.poolPath
+        $stash = [string]$prior.lab.stashPath
+        $head = & git -C $prior.lab.configurationGitPath rev-parse HEAD
+        Set-Content -LiteralPath (Join-Path $stash 'prior-attachment.txt') 'preserved attachment'
+        $next = Join-Path $workRoot 'syzygy/selected'
+
+        $result = & pwsh -NoProfile -File $labScript -Name $labName -Root $next -User $u1 `
+            -CopyPoolFrom $pool -CopyStashFrom $stash 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+        $copied = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
+        $copied.lab.poolPath | Should -BeExactly $pool
+
+        Import-Module (Join-Path $PSScriptRoot 'Test.LocalLabStorage.psm1') -Force -DisableNameChecking
+        $messages = @()
+        Set-LocalLabStorageVaultPath -Path $vault -Root $next -Confirm:$false -InformationVariable messages 6>$null
+
+        $updated = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
+        $updated.lab.poolPath | Should -BeExactly (Join-Path $next 'yuruna.pool')
+        $updated.lab.stashPath | Should -BeExactly (Join-Path $next 'yuruna.stash')
+        (& git -C $updated.lab.configurationGitPath rev-parse HEAD) | Should -BeExactly $head
+        (Get-Content -LiteralPath (Join-Path $updated.lab.stashPath 'prior-attachment.txt')) | Should -BeExactly 'preserved attachment'
+        (Get-Content -LiteralPath (Join-Path $stash 'prior-attachment.txt')) | Should -BeExactly 'preserved attachment'
+        ($updated.users | ConvertTo-Json -Depth 10 -Compress) | Should -BeExactly $passwords
+        ($messages -join "`n") | Should -Match ([regex]::Escape("lab.poolPath: $pool -> $($updated.lab.poolPath)"))
     }
 
     AfterAll {

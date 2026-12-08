@@ -1721,13 +1721,20 @@ timestamp may have expired during a long step, a brew cask post-install
 may have run `sudo -k`, or an /etc/sudoers.d rule may grant the write
 with no timestamp involved at all.
 
-Initialize-SudoCache still runs first so an operator at a terminal is
-asked once, visibly, with the reasons on screen, instead of meeting a
-bare password prompt in the middle of a block. It declines silently when
-nobody is there to ask, and the probes below then route each block to its
-warn-with-the-exact-command arm. Skipped entirely without GUI disruption:
-the prime can raise a password prompt, and the per-block probes already
-cover a host where root is not reachable.
+The credential is asked for only where a write is needed. Each block
+reads its setting first and calls Request-MacSudo only when that setting
+has to change, so a host whose settings are in place asks for nothing.
+The first such call that finds no credential asks once, through
+Initialize-SudoCache with every root write the pass may make on screen,
+instead of meeting a bare password prompt in the middle of a block; a
+refused or declined prompt is not repeated, and every later block
+reports its manual command. Initialize-SudoCache declines silently when
+nobody is there to ask, and the probes then route each block to its
+warn-with-the-exact-command arm. On a credential the process already
+holds, the first call shows the same list once, without a prompt, so no
+root write runs unannounced. The advisory clock sync uses only a held
+credential. Without GUI disruption nothing asks: the per-block probes
+already cover a host where root is not reachable.
 
 <a id="4213a0b3-006b"></a>
 
@@ -2690,7 +2697,9 @@ routinely gone by the time a cycle ends.
 
 A cycle that recovered -- a warm resume re-ran the failed sequence
 and it passed -- reaches a pass outcome with the first attempt's
-mirrors still in the folder. A record anywhere under the cycle
+mirrors still in the folder. A guest built again after its kernel
+wedged leaves none: the rebuild removes that build's copies and the
+failure index when it removes the VM. A record anywhere under the cycle
 folder means "this cycle failed", and the manifest catalogs it as
 such, so a pass clears every copy, the per-guest ones included; the
 step_failure event keeps the recovered attempt observable in the
@@ -4225,7 +4234,11 @@ One guest's full lifecycle: cleanup -> New-VM -> Start-VM -> Start-GuestOS ->
 New-VM.Resource -> screenshots -> workload -> stop. Lifted out of the cycle's
 guest foreach so it is unit-testable. The caller foreach dispatches on
 $IterState.Control: 'break' ends the guest sweep, 'continue' skips to the next
-guest, 'proceed' falls through. Mutable cycle state carries back two ways -- the
+guest, 'proceed' falls through, and 'rebuild' runs the same guest's iteration
+once more. Only Complete-GuestStepFailure asks for 'rebuild', at most once per
+guest per cycle, after it saved the evidence and removed the VM of a guest
+whose kernel wedged; the iteration bag is created once per guest and outlives
+both runs. Mutable cycle state carries back two ways -- the
 four failure fields through $IterState, and the reloadable config through the
 shared bag $cfg (mutated in place by the per-step Sync; the caller re-reads the
 mirrors it needs from $cfg after the call). This helper re-reads only the knobs
@@ -5512,7 +5525,7 @@ benefit from one.
 
 A wait that ended with the console overwriting itself did not fail the
 way ocr_timeout describes. ocr_timeout's recoveries assume the pattern
-never printed -- so they restart the guest and try again, which reruns
+never printed -- so they restart the guest and try again, which re-runs
 the flood. The owner here is whatever is filling the console, and the
 answer is to read it, so the class and the recovery both change. Ranked
 below a matched failure pattern: that is the guest announcing its own
@@ -7018,22 +7031,26 @@ arbitrary.
 
 <a id="4213a0b3-01a6"></a>
 
-## install/setup.ps1: The default pool is derived, not asked
+## install/setup.ps1: The lab pool is derived, not asked
 
-The 'default' pool is NOT asked about and has no answer-file key. A lab with no
+The lab's pool is NOT asked about and has no answer-file key. A lab with no
 pool is a lab no host can be enrolled into, so "no" only ever produced a beacon
 that looked finished and enrolled nobody. The pool is DERIVED at the end of the
 run from the storage this run configured: whatever pool folder ended up in
-test.config.yml is inspected, and a 'default' pool is created there when the
-configuration store carries none. An existing pool of that name is left exactly as it
-is (New-Pool -IfMissing), so an operator who paused or renamed theirs keeps it
-across every re-run.
+test.config.yml is inspected, and the Syzygy's pool is created there when the
+configuration store does not carry it. Its name, syzygy-<host type>-<suffix>,
+comes from Get-SyzygyName, with the address suffix the service VM names use, so
+setup, Start-Syzygy.ps1 and the pool-control seed agree on it. An existing pool
+of that name is left exactly as it is (New-Pool -IfMissing), so an operator who
+paused theirs keeps it across every re-run. A 'default' pool from a lab set up
+before Syzygy pools stays beside it, and a joining worker falls back to it
+only when the Syzygy's pool is missing.
 
 An older answer file may still carry lab.createDefaultPool. It is deliberately
 not read: honoring 'false' would produce that same half-set-up lab, and
 silently ignoring a key the operator wrote is worse than saying so.
 
-The step that ensures the lab's 'default' pool exists is always run, and
+The step that ensures the lab's Syzygy pool exists is always run, and
 derived rather than asked: the configuration store lives on whatever pool storage
 this run actually ended up with, so it is read back out of test.config.yml
 instead of being predicted from the questionnaire. A run that fell back from

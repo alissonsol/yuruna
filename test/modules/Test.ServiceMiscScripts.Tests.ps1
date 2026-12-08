@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 424533be-1c51-4584-9728-27ea5064d2b7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,8 +27,9 @@
     here; the tests parse each file and assert the required SHAPE via AST nodes
     (loop conditions, method invocations, string literals, variable references)
     rather than raw source text, so a code comment cannot satisfy a guard. The
-    one execution is the caching-proxy stop, in a separate runspace with every
-    host effect stubbed.
+    executions are the service stops: in a separate runspace with every host
+    effect stubbed, and, for their refusals, as the -File target of a process
+    of their own beside stand-in modules.
 
     Pinned invariants:
       * Every service Start/Stop script records its intent and takes the
@@ -40,6 +41,14 @@
         outside it. Start scripts recheck the intent before building the VM.
       * The caching-proxy stop confirms the stop only from a final state of
         absent read after the removal, and reports anything else as failed.
+        On Windows it leaves the VM's disk directory to the host contract's
+        Remove-VM, which it calls for an absent VM too, and never deletes a
+        disk directory itself.
+      * Every Write-Error in a service script passes -ErrorAction Continue.
+        Start-Syzygy runs these scripts under ErrorActionPreference Stop,
+        where a bare Write-Error is a terminating error that ends the script
+        before its exit; the stops are run that way to prove the caller
+        reads the refusal from the exit code and goes on.
       * The caching-proxy start makes no bare utmctl call: status and start go
         through the macOS driver's bounded wrappers, or the shared bounded
         runner when the driver is not loaded.
@@ -371,13 +380,23 @@ function Get-NamedArgumentText {
 # Runs the real Stop-CachingProxyServiceVM.ps1 in a separate runspace with
 # every host effect stubbed, so its platform branches and preferences stay
 # isolated. RemovalSticks decides whether Get-VMState reads absent once
-# Remove-VM has run; Refuse makes the intent step refuse.
+# Remove-VM has run, and StateBefore what it reads until then; Refuse makes
+# the intent step refuse. DiskDirectory gives the VM a disk directory, which
+# the Remove-VM stand-in deletes, as the host contract does, once the VM reads
+# absent; DirectoryInUse has another registered VM use a disk in it, so the
+# stand-in keeps it with the contract's warning. The Order records each
+# Remove-VM call with the state it found, the stand-in's decision on the
+# directory, and any deletion the stop makes itself, which the Remove-Item
+# stand-in also refuses. CallerStops runs the script the way Start-Syzygy
+# does, from a session whose ErrorActionPreference is Stop, and records
+# whether the statement after the call ran.
 function Invoke-CachingProxyStopFixture {
-    param([string]$Platform, [bool]$RemovalSticks, [switch]$Refuse)
+    param([string]$Platform, [bool]$RemovalSticks, [switch]$Refuse, [string]$VMName = '', [string]$StateBefore = 'running',
+        [switch]$DiskDirectory, [switch]$DirectoryInUse, [switch]$CallerStops)
     $driver = {
-        param($Path, $Platform, $RemovalSticks, $Refuse)
+        param($Path, $Platform, $RemovalSticks, $Refuse, $VMName, $StateBefore, $DiskDirectory, $DirectoryInUse, $CallerStops)
         # Read by the stand-ins below; bound here so the use is visible.
-        $null = $RemovalSticks, $Refuse
+        $null = $RemovalSticks, $Refuse, $StateBefore, $DiskDirectory, $DirectoryInUse
         Set-Variable IsWindows -Value ($Platform -eq 'Windows') -Force
         Set-Variable IsMacOS -Value ($Platform -eq 'MacOS') -Force
         Set-Variable IsLinux -Value ($Platform -eq 'Linux') -Force
@@ -386,6 +405,7 @@ function Invoke-CachingProxyStopFixture {
             AddressAtRemoval = $null
             ClearCount = 0
             Removed = $false
+            DirectoryDeleted = $false
             Order = [System.Collections.Generic.List[string]]::new()
             ExitCall = ''
         }
@@ -430,35 +450,59 @@ function Invoke-CachingProxyStopFixture {
             $fixture.Order.Add("portmap:$Owner")
             $true
         }
+        # The host the stop sees: Hyper-V keeps VM disks under this root, and
+        # the VM's directory there exists while DiskDirectory gives it one and
+        # the Remove-VM stand-in has not deleted it; no other path the stop
+        # reads exists. A stop that looked for the directory itself would
+        # find it, and the Remove-Item stand-in below would catch the delete.
+        function Get-VMHost { @{ VirtualHardDiskPath = '/unused/disks' } }
         function Test-Path {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
-                Justification = 'Isolated test stub blocks real module loading and filesystem access.')]
-            param()
-            $false
+                Justification = 'Isolated test stub blocks real filesystem access.')]
+            param([Parameter(Position = 0)][string]$Path, [string]$LiteralPath)
+            # Join-Path turns the root's separators into the host's own.
+            ("$Path$LiteralPath" -replace '\\', '/').StartsWith('/unused/disks/', [StringComparison]::Ordinal) -and $DiskDirectory -and -not $fixture.DirectoryDeleted
         }
-        function Get-VMHost { @{ VirtualHardDiskPath = '/unused/disks' } }
-        function Get-VMState { if ($fixture.Removed -and $RemovalSticks) { 'absent' } else { 'running' } }
+        function Get-VMState { if ($fixture.Removed -and $RemovalSticks) { 'absent' } else { $StateBefore } }
         function Stop-VM {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Isolated host-operation stub has no external effects.')]
             param()
             $true
         }
+        # The host contract's Remove-VM, which owns the disk directory: it
+        # removes the registration, and then the directory -- an absent VM's
+        # leftover included -- only once the VM reads absent and no other
+        # registered VM uses a disk in it. A directory it keeps is a warning.
         function Remove-VM {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Records fixture state without touching a VM.')]
             param()
+            $fixture.Order.Add("remove-vm:$(Get-VMState)")
             $fixture.AddressAtRemoval = $fixture.CacheState.ipAddress
             $fixture.Removed = $true
+            if ((Get-VMState) -ne 'absent') { return $false }
+            if ($DiskDirectory -and -not $fixture.DirectoryDeleted) {
+                if ($DirectoryInUse) {
+                    $fixture.Order.Add('keep-dir')
+                    Write-Warning 'host.vm_storage_delete_refused'
+                } else {
+                    $fixture.Order.Add('remove-dir')
+                    $fixture.DirectoryDeleted = $true
+                }
+            }
             $true
         }
+        # The stop never deletes a disk directory itself: only the contract
+        # checks that no other registered VM still uses a disk in it.
         function Remove-Item {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-                Justification = 'A rejecting fixture prevents every attempted deletion.')]
+                Justification = 'Records the deletion instead of making it.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
                 Justification = 'The isolated test must never delete real files.')]
             param()
-            throw 'The stop fixture must never delete files'
+            $fixture.Order.Add('script-remove-item')
+            throw 'The stop deleted a path itself instead of leaving the disk directory to the host contract''s Remove-VM'
         }
         function Get-UbuntuExtensionImageInfo { @{ BaseImageFile = '/unused/base-image' } }
         function Save-CachingProxyServiceState {
@@ -467,8 +511,19 @@ function Invoke-CachingProxyStopFixture {
             $fixture.ClearCount++
             $true
         }
+        $arguments = @{ Confirm = $false }
+        if ($VMName) { $arguments.VMName = $VMName }
         $warned = $null
-        & $Path -Confirm:$false -WarningVariable warned -WarningAction SilentlyContinue 1>$null 4>$null 5>$null 6>$null
+        $records = @()
+        $succeeded = $null
+        $afterCall = $false
+        $threw = ''
+        if ($CallerStops) { $ErrorActionPreference = 'Stop' }
+        try {
+            $records = @(& $Path @arguments -WarningVariable warned -WarningAction SilentlyContinue 2>&1 4>$null 5>$null 6>$null)
+            $succeeded = $?
+            $afterCall = $true
+        } catch { $threw = $_.Exception.Message }
         $code = $LASTEXITCODE
         $warnings = @($warned | ForEach-Object { "$_" })
         [pscustomobject]@{
@@ -480,17 +535,26 @@ function Invoke-CachingProxyStopFixture {
             ExitCode = $code
             Warnings = $warnings.Count
             WarningText = ($warnings -join "`n")
+            Output = [string[]]@($records | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+            ErrorMessages = [string[]]@($records | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+            Succeeded = $succeeded
+            AfterCall = $afterCall
+            Threw = $threw
         }
     }
     $shell = [PowerShell]::Create()
     try {
-        [void]$shell.AddScript($driver.ToString()).AddArgument($script:stopCpPath).AddArgument($Platform).AddArgument($RemovalSticks).AddArgument([bool]$Refuse)
+        [void]$shell.AddScript($driver.ToString()).AddArgument($script:stopCpPath).AddArgument($Platform).AddArgument($RemovalSticks).AddArgument([bool]$Refuse).
+            AddArgument($VMName).AddArgument($StateBefore).AddArgument([bool]$DiskDirectory).AddArgument([bool]$DirectoryInUse).AddArgument([bool]$CallerStops)
         $out = @($shell.Invoke())
         $row = $out | Select-Object -Last 1
         [pscustomobject]@{
-            Errors = $shell.Streams.Error.Count; Returned = $out.Count
+            # The script's own error records are captured beside its output;
+            # the runspace's error stream holds any the fixture itself raised.
+            Errors = $shell.Streams.Error.Count + @($row.ErrorMessages).Count; Returned = $out.Count
             AddressAtRemoval = $row.AddressAtRemoval; Password = $row.Password; ClearCount = $row.ClearCount
             Order = $row.Order; ExitCall = $row.ExitCall; ExitCode = $row.ExitCode; Warnings = $row.Warnings; WarningText = $row.WarningText
+            Output = $row.Output; ErrorMessages = $row.ErrorMessages; Succeeded = $row.Succeeded; AfterCall = $row.AfterCall; Threw = $row.Threw
         }
     } finally {
         $shell.Dispose()
@@ -500,13 +564,17 @@ function Invoke-CachingProxyStopFixture {
 # Runs the real Stop-PoolControlServiceVM.ps1 in a separate runspace with every
 # host effect stubbed. HostProcess decides what the marker's pid turns out to
 # be: a verified host-side daemon, a live process that cannot be verified as
-# one, a process that is gone, or no pid at all (a VM deployment).
+# one, a process that is gone, or no pid at all (a VM deployment). Refuse
+# makes the intent step refuse. CallerStops runs the entry script the way
+# Start-Syzygy's retire step does, from a session whose ErrorActionPreference
+# is Stop, and records whether the statement after the call ran.
 function Invoke-PoolControlStopFixture {
-    param([ValidateSet('verified', 'unverified', 'exited', 'none')][string]$HostProcess)
+    param([ValidateSet('verified', 'unverified', 'exited', 'none')][string]$HostProcess, [string]$VMName = 'fixture-vm', [switch]$Refuse,
+        [switch]$CallerStops)
     $driver = {
-        param($Path, $ProcessCase, $StopFunction)
+        param($Path, $ProcessCase, $StopFunction, $WrapperPath, $VMName, $Refuse, $CallerStops)
         # Read by the stand-ins below; bound here so the use is visible.
-        $null = $ProcessCase
+        $null = $ProcessCase, $Refuse
         $fixture = @{ Order = [System.Collections.Generic.List[string]]::new(); ExitCall = ''; StoppedPid = 0 }
         function Import-Module {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
@@ -530,7 +598,7 @@ function Invoke-PoolControlStopFixture {
                 Justification = 'Isolated stub records the call without touching any state.')]
             param()
             $fixture.Order.Add('enter')
-            [pscustomobject]@{ Proceed = $true; Reason = 'ok'; Message = '' }
+            [pscustomobject]@{ Proceed = -not $Refuse; Reason = if ($Refuse) { 'operation-busy' } else { 'ok' }; Message = if ($Refuse) { 'refused by fixture' } else { '' } }
         }
         function Exit-YurunaServiceOperation {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -597,7 +665,22 @@ function Invoke-PoolControlStopFixture {
         # drives the stand-ins above exactly as the script's call does.
         . ([scriptblock]::Create($StopFunction))
         $warned = $null
-        & $Path -VMName 'fixture-vm' -ServiceKey 'pool-control' -Area 'pool-control-service' -ServiceName 'PoolControl' -CallerScript 'Stop-PoolControlServiceVM.ps1' -Confirm:$false -WarningVariable warned -WarningAction SilentlyContinue 1>$null 4>$null 5>$null 6>$null
+        $records = @()
+        $succeeded = $null
+        $afterCall = $false
+        $threw = ''
+        if ($CallerStops) {
+            # The entry script Start-Syzygy's retire step runs, which hands
+            # the name to the shared stop.
+            $ErrorActionPreference = 'Stop'
+            try {
+                $records = @(& $WrapperPath -VMName $VMName -Confirm:$false -WarningVariable warned -WarningAction SilentlyContinue 2>&1 4>$null 5>$null 6>$null)
+                $succeeded = $?
+                $afterCall = $true
+            } catch { $threw = $_.Exception.Message }
+        } else {
+            & $Path -VMName $VMName -ServiceKey 'pool-control' -Area 'pool-control-service' -ServiceName 'PoolControl' -CallerScript 'Stop-PoolControlServiceVM.ps1' -Confirm:$false -WarningVariable warned -WarningAction SilentlyContinue 1>$null 4>$null 5>$null 6>$null
+        }
         $code = $LASTEXITCODE
         [pscustomobject]@{
             Order = [string[]]$fixture.Order.ToArray()
@@ -605,22 +688,126 @@ function Invoke-PoolControlStopFixture {
             ExitCode = $code
             StoppedPid = $fixture.StoppedPid
             Warnings = [string[]]@($warned | ForEach-Object { "$_" })
+            CapturedErrors = [string[]]@($records | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+            Succeeded = $succeeded
+            AfterCall = $afterCall
+            Threw = $threw
         }
     }
     $shell = [PowerShell]::Create()
     try {
         $moduleAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Test.ExtensionService.psm1'), [ref]$null, [ref]$null)
         $stopFunction = $moduleAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Stop-ExtensionServiceHostProcess' }, $true).Extent.Text
-        [void]$shell.AddScript($driver.ToString()).AddArgument((Join-Path $script:serviceDir 'Stop-ExtensionService.ps1')).AddArgument($HostProcess).AddArgument($stopFunction)
+        [void]$shell.AddScript($driver.ToString()).AddArgument((Join-Path $script:serviceDir 'Stop-ExtensionService.ps1')).AddArgument($HostProcess).AddArgument($stopFunction).
+            AddArgument((Join-Path $script:serviceDir 'Stop-PoolControlServiceVM.ps1')).AddArgument($VMName).AddArgument([bool]$Refuse).AddArgument([bool]$CallerStops)
         $out = @($shell.Invoke())
         $row = $out | Select-Object -Last 1
         [pscustomobject]@{
-            Errors = $shell.Streams.Error.Count
-            ErrorMessages = [string[]]@($shell.Streams.Error | ForEach-Object { "$_" })
+            Errors = $shell.Streams.Error.Count + @($row.CapturedErrors).Count
+            ErrorMessages = [string[]](@($shell.Streams.Error | ForEach-Object { "$_" }) + @($row.CapturedErrors))
             Order = $row.Order; ExitCall = $row.ExitCall; ExitCode = $row.ExitCode; StoppedPid = $row.StoppedPid; Warnings = $row.Warnings
+            Succeeded = $row.Succeeded; AfterCall = $row.AfterCall; Threw = $row.Threw
         }
     } finally {
         $shell.Dispose()
+    }
+}
+
+# The Write-Error commands that do not pass -ErrorAction Continue. Start-Syzygy
+# runs the service scripts in its own session under ErrorActionPreference
+# Stop, where a bare Write-Error is a terminating error: a refusal never
+# reaches its exit, and a report followed by other work ends the script there.
+# Every Write-Error is judged, wherever it sits: the exit a refusal ends in
+# need not follow it in its own block, but can come after a loop, an
+# assignment, the usage text or the try whose catch reported it.
+function Get-UncontinuedWriteError {
+    param($Ast)
+    foreach ($command in @(Get-CommandCallAst -Ast $Ast -Name 'Write-Error')) {
+        $action = @(foreach ($name in 'ErrorAction', 'EA') { Get-NamedArgumentText -CommandAst $command -ParameterName $name })
+        if (@($action | Where-Object { $_ -and $_.Trim('''"') -eq 'Continue' }).Count -eq 0) { $command }
+    }
+}
+
+# A copy of the service stop scripts beside stand-in modules under the given
+# root, so each one runs as the -File target of a process of its own. The
+# stand-ins read the case from $global:FixtureCase, which the launcher sets.
+# A refused operation's message spans two lines, as a catalog message can,
+# so a refusal that reaches stderr reflowed is told from one shown as written.
+function New-StopScriptTree {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Creates only disposable test fixtures under TestDrive.')]
+    param([string]$Root)
+    $modules = Join-Path $Root 'test/modules'
+    $service = Join-Path $Root 'test/service'
+    $null = New-Item -ItemType Directory -Force -Path $modules, $service, (Join-Path $Root 'automation')
+    foreach ($name in 'Stop-CachingProxyServiceVM.ps1', 'Stop-StashServiceVM.ps1', 'Stop-ExtensionService.ps1') {
+        Copy-Item -LiteralPath (Join-Path $script:serviceDir $name) -Destination (Join-Path $service $name)
+    }
+    Set-Content -LiteralPath (Join-Path $Root 'automation/Yuruna.Globalization.psm1') -Value 'function Format-YurunaOperatorMessage { param([string]$Key, [hashtable]$Arguments) $null = $Arguments; $Key }'
+    $standIn = [ordered]@{
+        'Test.LogLevel.psm1'          = 'function Use-LogLevelFromEnv {}'
+        'Test.Prelude.psm1'           = @'
+function Initialize-YurunaEntryPoint {
+    param([string]$ScriptRoot, [switch]$InsideSubfolder)
+    $null = $InsideSubfolder
+    $testRoot = Split-Path -Parent $ScriptRoot
+    @{ RepoRoot = (Split-Path -Parent $testRoot); ModulesDir = (Join-Path $testRoot 'modules') }
+}
+function Get-EntryPointExitCode { param([string]$Outcome) if ($Outcome -eq 'Ok') { 0 } else { 1 } }
+function Initialize-YurunaEntryPointModuleSet {
+    param([string]$For, [string]$ModulesDir)
+    $null = $For
+    Import-Module (Join-Path $ModulesDir 'Test.HostContract.psm1') -Global -Force
+}
+function Initialize-SudoCache { $true }
+'@
+        'Test.HostContract.psm1'      = @'
+function Invoke-LibvirtGroupReExecIfNeeded {}
+function Get-HostType { 'host.fixture' }
+function Initialize-YurunaHost { $true }
+function Remove-HostProxy { $true }
+'@
+        'Test.ServiceCensus.psm1'     = @'
+function Enter-YurunaServiceOperation {
+    [pscustomobject]@{ Proceed = ($global:FixtureCase -ne 'refused'); Reason = 'operation-busy'; Message = "refused by fixture`nwhile another operation holds the lock" }
+}
+function Exit-YurunaServiceOperation {}
+'@
+        'Test.YurunaDir.psm1'         = "function Initialize-YurunaRuntimeDir { Join-Path `$PSScriptRoot '../runtime' }"
+        'Test.ExtensionService.psm1'  = "function Get-ExtensionServiceDeploymentIdentity { [pscustomobject]@{ HostingMode = 'vm'; Pid = `$null } }"
+        'Test.CachingProxyService.psm1' = 'function Save-CachingProxyServiceState { $true }'
+    }
+    foreach ($name in $standIn.Keys) { Set-Content -LiteralPath (Join-Path $modules $name) -Value $standIn[$name] }
+    return $Root
+}
+
+# Runs one script of a stand-in tree as the -File target of a new pwsh, from a
+# launcher that names the case for the stand-ins and, with -CallerStops, sets
+# ErrorActionPreference Stop first: the preference Start-Syzygy runs its
+# service scripts under, global here as it is when Start-Syzygy is itself a
+# -File launch. The launcher prints whether the statement after the call ran.
+# -NoPlatform clears the three platform flags, for a host none of the
+# scripts' branches serves.
+function Invoke-ServiceScriptProcess {
+    param([string]$Root, [string]$Script, [string]$Arguments = '', [string]$Case = '', [switch]$NoPlatform, [switch]$CallerStops)
+    $launcher = Join-Path $Root 'launch.ps1'
+    $target = (Join-Path $Root "test/service/$Script") -replace "'", "''"
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add('$PSStyle.OutputRendering = ''PlainText''')
+    # ConciseView joins and wraps a message at the inherited console width; NormalView writes it as given.
+    $lines.Add('$ErrorView = ''NormalView''')
+    $lines.Add("`$global:FixtureCase = '$Case'")
+    if ($NoPlatform) { foreach ($flag in 'IsWindows', 'IsLinux', 'IsMacOS') { $lines.Add("Set-Variable -Name $flag -Value `$false -Force") } }
+    if ($CallerStops) { $lines.Add('$ErrorActionPreference = ''Stop''') }
+    $lines.Add("& '$target' $Arguments")
+    $lines.Add('"after-call:ok=$?;code=$LASTEXITCODE"')
+    $lines.Add('exit $LASTEXITCODE')
+    Set-Content -LiteralPath $launcher -Value $lines
+    $all = @(& ([Environment]::ProcessPath) -NoProfile -NonInteractive -File $launcher 2>&1)
+    [pscustomobject]@{
+        ExitCode = $LASTEXITCODE
+        Output   = [string[]]@($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+        Error    = (@($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" }) -join "`n")
     }
 }
 
@@ -758,5 +945,153 @@ Describe 'Test-WinRtOcr.ps1 uses a unique temp script name' {
         Assert-True ((Get-InvokedMember -Ast $ast) -contains 'NewGuid') 'the temp script name includes a NewGuid'
         $fixed = @(Get-StringLiteralExtent -Ast $ast | Where-Object { $_ -eq "'Test-WinRtOcr-run.ps1'" })
         Assert-True ($fixed.Count -eq 0) 'the fixed shared temp name is gone'
+    }
+}
+
+Describe 'service scripts report a refusal without ending a caller that stops on errors' {
+    It 'finds a Write-Error without -ErrorAction Continue in every form the gate below judges' {
+        # A detector that reports nothing reads exactly like scripts with
+        # nothing to report, so it is shown each form before its verdict on
+        # the scripts is trusted. The exit a refusal ends in need not follow
+        # it in its own block: it can come after a loop, after an assignment
+        # or the usage text, or after the try whose catch reported it.
+        $sample = @'
+if ($a) { Write-Error 'bare'; exit 1 }
+if ($b) { Write-Error 'continued' -ErrorAction Continue; exit 1 }
+if ($c) { Write-Error 'colon' -ErrorAction:Continue; exit 1 }
+if ($d) { Write-Error 'alias' -EA Continue; exit 1 }
+if ($e) { Write-Error 'hidden' -ErrorAction SilentlyContinue; exit 1 }
+if ($f) {
+    Write-Error 'first of two'
+    Write-Output 'detail'
+    exit 1
+}
+try { Get-Thing } catch { Write-Error $_; exit 2 }
+Write-Error @"
+here-string
+"@ -ErrorAction Continue
+exit 1
+Write-Error 'followed by other work'
+$next = 1
+exit 0
+if ($g) {
+    foreach ($usageError in $usageErrors) { Write-Error "usage: $usageError" }
+    @('Usage:') | Write-Output
+    exit 1
+}
+if ($h) { Write-Error 'before the result'; $serviceOpResult = 'failed'; exit 1 }
+try { Get-Thing } catch { Write-Error "aborted: $_"; $failed = $true }
+if ($failed) { exit 1 }
+foreach ($usageError in $usageErrors) { Write-Error "usage: $usageError" -ErrorAction Continue }
+'@
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($sample, [ref]$null, [ref]$null)
+        Assert-StringEqual '1,5,7,11,16,20,24,25' (@(Get-UncontinuedWriteError -Ast $ast | ForEach-Object { $_.Extent.StartLineNumber }) -join ',') `
+            'a bare or SilentlyContinue Write-Error is reported wherever it sits: before an exit, after other report lines, before other work, in a loop, before an assignment, and in a catch, with or without the exit in it; Continue in any spelling, a here-string with Continue and a loop that passes Continue are not'
+    }
+
+    It '<Name> passes -ErrorAction Continue to every Write-Error' -ForEach @(
+        Get-ChildItem -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'service') -Filter '*.ps1' -File |
+            Sort-Object Name | ForEach-Object { @{ Name = $_.Name; Path = $_.FullName } }
+    ) {
+        $found = @(Get-UncontinuedWriteError -Ast (Get-ScriptAst $Path) | ForEach-Object { "line $($_.Extent.StartLineNumber): $(@($_.Extent.Text -split "`r?`n")[0])" })
+        Assert-NoFinding -Finding $found -Because "$Name has a Write-Error that lacks -ErrorAction Continue; under a caller's ErrorActionPreference Stop each one is a terminating error that ends the script there, before an exit can report the code"
+    }
+}
+
+Describe 'service stops refuse without ending a caller that stops on errors' {
+    BeforeAll {
+        $script:StopTree = New-StopScriptTree -Root (Join-Path $TestDrive 'stop-tree')
+    }
+
+    It 'Stop-CachingProxyServiceVM.ps1 refuses <Case> with exit 1, and the caller that stops on errors goes on' -ForEach @(
+        @{ Case = 'an invalid VM name'; Platform = 'Linux'; VMName = 'bad name!'; Refuse = $false; Message = "Invalid VMName 'bad name!'"; ExitCall = '' }
+        @{ Case = 'a stop it cannot record'; Platform = 'Linux'; VMName = ''; Refuse = $true; Message = 'refused by fixture'; ExitCall = '' }
+        @{ Case = 'a host it has no branch for'; Platform = 'Other'; VMName = ''; Refuse = $false; Message = 'Unsupported host.'; ExitCall = 'failed|unknown' }
+    ) {
+        $result = Invoke-CachingProxyStopFixture -Platform $Platform -RemovalSticks $true -VMName $VMName -Refuse:$Refuse -CallerStops
+        Assert-StringEqual -Expected '' -Actual $result.Threw -Because 'the refusal is a non-terminating error, so it does not end the caller'
+        Assert-True $result.AfterCall 'the statement after the call runs'
+        Assert-False $result.Succeeded 'the caller reads the failure from $?'
+        Assert-Equal -Expected 1 -Actual $result.ExitCode
+        Assert-Equal -Expected 1 -Actual $result.Errors -Because ($result.ErrorMessages -join ' | ')
+        Assert-True (@($result.ErrorMessages | Where-Object { $_.Contains($Message) }).Count -eq 1) "the refusal names its reason: $($result.ErrorMessages -join ' | ')"
+        Assert-StringEqual -Expected $ExitCall -Actual $result.ExitCall -Because 'only a stop that recorded its intent closes it'
+    }
+
+    It 'Stop-PoolControlServiceVM.ps1 refuses <Case> through the shared stop with exit 1, and the caller that stops on errors goes on' -ForEach @(
+        @{ Case = 'an invalid VM name'; VMName = 'bad name!'; Refuse = $false; Message = "Invalid VMName 'bad name!'"; Order = '' }
+        @{ Case = 'a stop it cannot record'; VMName = 'fixture-vm'; Refuse = $true; Message = 'refused by fixture'; Order = 'enter' }
+    ) {
+        $result = Invoke-PoolControlStopFixture -HostProcess 'none' -VMName $VMName -Refuse:$Refuse -CallerStops
+        Assert-StringEqual -Expected '' -Actual $result.Threw -Because 'the refusal is a non-terminating error, so it does not end the caller'
+        Assert-True $result.AfterCall 'the statement after the call runs'
+        Assert-False $result.Succeeded 'the caller reads the failure from $?'
+        Assert-Equal -Expected 1 -Actual $result.ExitCode -Because 'the entry script exits with the code of the shared stop'
+        Assert-Equal -Expected 1 -Actual $result.Errors -Because ($result.ErrorMessages -join ' | ')
+        Assert-True (@($result.ErrorMessages | Where-Object { $_.Contains($Message) }).Count -eq 1) "the refusal names its reason: $($result.ErrorMessages -join ' | ')"
+        Assert-StringEqual -Expected $Order -Actual ($result.Order -join ',') -Because 'a refusal changes nothing'
+        Assert-StringEqual -Expected '' -Actual $result.ExitCall -Because 'a refused operation has nothing to close'
+    }
+
+    It '<Script> refuses <Case> in a process of its own with exit 1, whatever the preference of its caller' -ForEach @(
+        @{ Script = 'Stop-CachingProxyServiceVM.ps1'; Case = 'an invalid VM name'; Arguments = '-VMName ''bad name!'' -Confirm:$false'; FixtureCase = ''; NoPlatform = $false; Message = "Invalid VMName 'bad name!'" }
+        @{ Script = 'Stop-CachingProxyServiceVM.ps1'; Case = 'a stop it cannot record'; Arguments = '-Confirm:$false'; FixtureCase = 'refused'; NoPlatform = $false; Message = "refused by fixture`nwhile another operation holds the lock" }
+        @{ Script = 'Stop-CachingProxyServiceVM.ps1'; Case = 'a host it has no branch for'; Arguments = '-Confirm:$false'; FixtureCase = ''; NoPlatform = $true; Message = 'Unsupported host.' }
+        @{ Script = 'Stop-StashServiceVM.ps1'; Case = 'an invalid VM name'; Arguments = '-VMName ''bad name!'' -Confirm:$false'; FixtureCase = ''; NoPlatform = $false; Message = "Invalid VMName 'bad name!'" }
+        @{ Script = 'Stop-StashServiceVM.ps1'; Case = 'a stop it cannot record'; Arguments = '-Confirm:$false'; FixtureCase = 'refused'; NoPlatform = $false; Message = "refused by fixture`nwhile another operation holds the lock" }
+    ) {
+        foreach ($callerStops in $false, $true) {
+            $caller = if ($callerStops) { 'a caller that stops on errors' } else { 'a caller with the default preference' }
+            $run = Invoke-ServiceScriptProcess -Root $script:StopTree -Script $Script -Arguments $Arguments -Case $FixtureCase -NoPlatform:$NoPlatform -CallerStops:$callerStops
+            $seen = "output: $($run.Output -join ' | '); error: $($run.Error)"
+            Assert-Equal -Expected 1 -Actual $run.ExitCode -Because "under $caller; $seen"
+            Assert-True ($run.Error.Contains($Message)) "the refusal reaches stderr as written, line breaks included, under $caller; $seen"
+            Assert-True ($run.Output -contains 'after-call:ok=False;code=1') "under $caller the statement after the call runs and reads the failure; $seen"
+        }
+    }
+}
+
+Describe 'the Windows cache stop leaves the disk directory to the host contract' {
+    # A directory named after the cache VM is no proof that its disks are
+    # abandoned: a Hyper-V Manager rename leaves the renamed VM's disks in the
+    # old name's folder. Only the contract's Remove-VM checks that no other
+    # registered VM uses a disk there before it deletes the directory.
+    It 'hands <Case> to the contract''s Remove-VM and never deletes a disk directory itself' -ForEach @(
+        @{ Case = 'a running VM and its directory'; StateBefore = 'running'; InUse = $false; Expected = 'remove-vm:running,remove-dir' }
+        @{ Case = 'the leftover directory of a VM that is already absent'; StateBefore = 'absent'; InUse = $false; Expected = 'remove-vm:absent,remove-dir' }
+        @{ Case = 'a directory another registered VM still uses'; StateBefore = 'running'; InUse = $true; Expected = 'remove-vm:running,keep-dir' }
+        @{ Case = 'an absent VM''s directory another registered VM still uses'; StateBefore = 'absent'; InUse = $true; Expected = 'remove-vm:absent,keep-dir' }
+    ) {
+        $result = Invoke-CachingProxyStopFixture -Platform 'Windows' -RemovalSticks $true -StateBefore $StateBefore -DiskDirectory -DirectoryInUse:$InUse
+        Assert-StringEqual -Expected '' -Actual $result.Threw -Because 'the stop never deletes a disk directory itself'
+        Assert-StringEqual -Expected $Expected -Actual (@($result.Order | Where-Object { $_ -match '^(remove-vm|remove-dir|keep-dir|script-remove-item)' }) -join ',') `
+            -Because 'the contract''s Remove-VM runs once, for an absent VM too, and its decision on the directory is the only one'
+        Assert-StringEqual -Expected 'confirmed|absent' -Actual $result.ExitCall
+        Assert-Equal -Expected 0 -Actual $result.ExitCode
+        Assert-Equal -Expected 0 -Actual $result.Errors -Because ($result.ErrorMessages -join ' | ')
+        Assert-Equal -Expected ([int]$InUse) -Actual $result.Warnings -Because "a directory the contract keeps is its warning, not an error; warnings: $($result.WarningText)"
+    }
+
+    It 'keeps the disk directory of a VM <Case>, and reports the stop as failed' -ForEach @(
+        @{ Case = 'the removal leaves registered'; StateBefore = 'running' }
+        @{ Case = 'whose state cannot be read'; StateBefore = 'unknown' }
+    ) {
+        $result = Invoke-CachingProxyStopFixture -Platform 'Windows' -RemovalSticks $false -StateBefore $StateBefore -DiskDirectory
+        Assert-StringEqual -Expected '' -Actual $result.Threw -Because 'the stop never deletes a disk directory itself'
+        Assert-StringEqual -Expected "remove-vm:$StateBefore" -Actual (@($result.Order | Where-Object { $_ -match '^(remove-vm|remove-dir|keep-dir|script-remove-item)' }) -join ',') `
+            -Because 'disks deleted from under a VM that does not read absent leave a VM that can never boot'
+        Assert-StringEqual -Expected "failed|$StateBefore" -Actual $result.ExitCall
+        Assert-Equal -Expected 1 -Actual $result.ExitCode
+        Assert-Match 'runner\.service_stop_final_state_unexpected' $result.WarningText
+    }
+
+    It 'goes on past a disk directory the contract keeps, under a caller that stops on errors' {
+        $result = Invoke-CachingProxyStopFixture -Platform 'Windows' -RemovalSticks $true -StateBefore 'absent' -DiskDirectory -DirectoryInUse -CallerStops
+        Assert-StringEqual -Expected '' -Actual $result.Threw -Because 'a directory the contract keeps is a warning, which the caller''s Stop preference does not turn into a terminating error'
+        Assert-True $result.AfterCall 'the statement after the call runs'
+        Assert-True $result.Succeeded 'the VM is retired, so the caller reads a completed stop from $?'
+        Assert-StringEqual -Expected 'confirmed|absent' -Actual $result.ExitCall
+        Assert-Equal -Expected 0 -Actual $result.ExitCode
+        Assert-Match 'host\.vm_storage_delete_refused' $result.WarningText
     }
 }

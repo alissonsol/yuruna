@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 427d85b1-fda1-4ae0-9a2f-5a950d4da265
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,7 +43,7 @@ $InformationPreference = 'Continue'
 
 # --- REGION: Platform guard
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_56dd0a83b1740c20')
+    Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_56dd0a83b1740c20') -ErrorAction Continue
     exit 1
 }
 
@@ -186,7 +186,7 @@ if ([System.IO.File]::Exists($controllerUnitPath) -and
 # one: no update is claimed and no controller runs, so none is using it. rm -f
 # also succeeds when there is none, which a test account cannot see in
 # /etc/sudoers.d.
-if ($controllerGone -and -not $keepController -and -not $WhatIfPreference -and -not (Remove-HostUpdateSudoRule -Confirm:$false)) {
+if ($controllerGone -and -not $keepController -and -not $WhatIfPreference -and -not (Remove-HostUpdateSudoRule -HostType 'host.ubuntu.kvm' -Confirm:$false)) {
     $skipped.Add((Format-YurunaOperatorMessage -Key 'host.host_update_rule_not_removed'))
 }
 if (-not $keepController -and $controllerRoot -and [System.IO.Directory]::Exists($controllerRoot) -and

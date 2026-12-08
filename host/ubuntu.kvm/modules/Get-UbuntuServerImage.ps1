@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42f8ff71-cc4f-4733-9053-e7da990ffeb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLeve
 
 # --- REGION: Platform guard
 if (-not $IsLinux) {
-    Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey)
+    Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey) -ErrorAction Continue
     exit 1
 }
 
@@ -48,7 +48,7 @@ $arch = (& uname -m).Trim()
 switch ($arch) {
     'x86_64'  { $hostArch = 'amd64' }
     'aarch64' { $hostArch = 'arm64' }
-    default   { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }); exit 1 }
+    default   { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }) -ErrorAction Continue; exit 1 }
 }
 
 # --- REGION: Configuration
@@ -70,7 +70,7 @@ try {
         -PreferDaily:$daily `
         -EmitProxyDiagnosticOnFailure
 } catch {
-    Write-Error $_.Exception.Message
+    Write-Error $_.Exception.Message -ErrorAction Continue
     exit 1
 }
 

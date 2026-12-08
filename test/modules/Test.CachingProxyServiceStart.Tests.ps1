@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4264d5c7-e082-4c67-a5f9-915f2f84141e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -156,7 +156,75 @@ function Get-HookCapture {
 
 }
 
+Describe 'macOS cache adoption with an explicit UTM network mode' {
+    It '<Case> selects <Expected> for a healthy cache' -ForEach @(
+        @{ Case = 'Shared to Bridged'; Requested = 'Bridged'; Installed = 'Shared'; MacHost = $true; Expected = 'rebuild' }
+        @{ Case = 'Bridged to Shared'; Requested = 'Shared'; Installed = 'Bridged'; MacHost = $true; Expected = 'rebuild' }
+        @{ Case = 'matching mode'; Requested = 'Bridged'; Installed = 'Bridged'; MacHost = $true; Expected = 'adopt' }
+        @{ Case = 'unknown installed mode'; Requested = 'Bridged'; Installed = ''; MacHost = $true; Expected = 'adopt' }
+        @{ Case = 'automatic mode'; Requested = $null; Installed = 'Shared'; MacHost = $true; Expected = 'adopt' }
+        @{ Case = 'non-UTM host'; Requested = 'Bridged'; Installed = 'Shared'; MacHost = $false; Expected = 'adopt' }
+    ) {
+        $ast = Get-Ast $script:startCp
+        $adoption = $ast.Find({ param($n)
+            $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '-not $ForceRebuild'
+        }, $true)
+        $adoptBody = $adoption.Find({ param($n)
+            $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '$cpAdopt.Adoptable'
+        }, $true).Clauses[0].Item2.Extent
+        $offset = $adoptBody.StartOffset - $adoption.Extent.StartOffset
+        # Execute the production decision and replace only the side effects of adoption.
+        $decision = $adoption.Extent.Text.Remove($offset, $adoptBody.EndOffset - $adoptBody.StartOffset).Insert($offset, '{ return "adopt" }')
+        $fixture = [scriptblock]::Create('param([bool]$FixtureMacOS, [string]$FixtureScriptRoot); $ForceRebuild = $false; $VMName = "fixture-cache"' + "`n" +
+            $decision.Replace('$IsMacOS', '$FixtureMacOS').Replace('$PSScriptRoot', '$FixtureScriptRoot') + "`n" + '"rebuild"')
+        function Initialize-YurunaHost { param($RepoRoot) $null = $RepoRoot }
+        function Test-CachingProxyServiceAdoptable { param($VMName) @{ Adoptable = $VMName -eq 'fixture-cache'; Reason = 'healthy' } }
+        function Resolve-UtmNetworkMode { $env:YURUNA_UTM_SERVICE_NETWORK_MODE }
+        function Get-UtmNetworkModeFromBundle {
+            param($VMName)
+            if (-not $MacHost -or -not $Requested -or $VMName -ne 'fixture-cache') { throw 'Unexpected UTM bundle read.' }
+            $Installed
+        }
+        Mock Import-Module { }
+        $savedMode = Save-YurunaTestEnvironment -Name 'YURUNA_UTM_SERVICE_NETWORK_MODE'
+        try {
+            $env:YURUNA_UTM_SERVICE_NETWORK_MODE = $Requested
+            & $fixture -FixtureMacOS:$MacHost -FixtureScriptRoot (Split-Path -Parent $script:startCp) | Should -BeExactly $Expected
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $savedMode
+        }
+    }
+}
+
 Describe 'proxy CA preparation and recovery entry points' {
+    BeforeAll {
+        # The readiness region reports through catalog messages; the operator
+        # locale is pinned so they read in the en-US text these tests match.
+        $script:OperatorModule = Import-Module (Join-Path $script:repoRoot 'automation/Yuruna.Globalization.psm1') -Global -PassThru -DisableNameChecking
+        $script:PreviousOperatorContext = & $script:OperatorModule { $script:OperatorContext }
+        $null = Get-YurunaOperatorLocale
+        & $script:OperatorModule { $script:OperatorContext = New-LocaleContext -ConfigLanguage 'en-US' -ProcessCulture 'en-US' }
+        # The readiness region as its own block: the proxy answered at
+        # 192.0.2.42 and no stop was requested. The dashboard stand-in sets the
+        # line and records each page check (a call without -LineOnly) in
+        # $landing when the caller defines it; -LandingFunction replaces it,
+        # and -After runs statements of the script after the region.
+        function Get-ReadinessRegionBlock {
+            param([string]$ParamBlock = 'param([switch]$RepairPoolCaTrust = $true, [ref]$DashboardLine)',
+                [string]$LandingFunction = 'function Write-CachingProxyLandingPageStatus { param([string]$CacheIp, [string]$LanIp, [ref]$DashboardLine, [switch]$LineOnly) $null = $LanIp; if ($DashboardLine) { $DashboardLine.Value = "Lab dashboard (fixture): http://$CacheIp/" }; if (-not $LineOnly -and $null -ne $landing) { $landing.Add($CacheIp) } }',
+                [string]$After = '')
+            $source = Get-Content -LiteralPath $script:startCp -Raw
+            $begin = $source.IndexOf('# --- REGION: Confirm caching proxy readiness')
+            $end = $source.IndexOf("`$serviceOpResult = 'confirmed'", $begin)
+            [scriptblock]::Create($ParamBlock + "`n" +
+                '$cacheIp = "192.0.2.42"; $cacheLanIp = $null; $VMName = "fixture-proxy"; $ModulesDir = "fixture"; $poolRepairArgs = @{}; $serviceOp = $null' + "`n" +
+                '$dashboardOutput = @{}; if ($DashboardLine) { $dashboardOutput.DashboardLine = $DashboardLine }' + "`n" +
+                'function Test-YurunaServiceOperationCurrent { param($Context) $null = $Context; $true }' + "`n" +
+                $LandingFunction + "`n" +
+                $source.Substring($begin, $end - $begin) + "`n" + $After)
+        }
+    }
+    AfterAll { & $script:OperatorModule { param($Previous) $script:OperatorContext = $Previous } $script:PreviousOperatorContext }
     It 'enables recovery and selects a rebuild without any recovery argument' {
         $ast = Get-Ast $script:startCp
         $decision = @($ast.EndBlock.Statements | Where-Object {
@@ -323,6 +391,323 @@ Describe 'proxy CA preparation and recovery entry points' {
         $poolRepairArgs.HostRecord[0].hostId | Should -BeExactly ('a'*32)
         $script:SnapshotUrl | Should -BeExactly $Url
     }
+    It 'warns once for pending hosts, naming each once with the facts its result holds' {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { @{Success=$false;Hosts=@(
+            @{HostId=('1'*32);Success=$true;Reason='enrolled'}
+            @{HostId=('2'*32);Success=$false;Reason='host-config-write';HttpStatus=403;ControlReason='proof-invalid';Cause='key-mismatch'}
+            @{HostId=('3'*32);Success=$false;Reason='host-config-write';HttpStatus=403;ControlReason='proof-invalid';Cause='key-mismatch'})} }
+        Mock Import-Module { }
+        $script:Warned = [Collections.Generic.List[string]]::new()
+        Mock Write-Warning { $script:Warned.Add($Message) }
+        & $complete
+        $script:Warned | Should -HaveCount 1
+        $script:Warned[0] | Should -Match 'not confirmed as enrolled on 2 of 3 pool hosts'
+        $script:Warned[0] | Should -Match ([regex]::Escape(('2'*32) + ': host-config-write (HTTP 403; proof-invalid; key-mismatch)'))
+        ([regex]::Matches($script:Warned[0], '3{32}')).Count | Should -Be 1
+        $script:Warned[0] | Should -Not -Match '1{32}'
+        $script:Warned[0] | Should -Not -Match 'retry on this builder|restore host control'
+    }
+    It 'names a pending host without an HTTP status or reason with no empty parts' {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { @{Success=$false;Hosts=@(@{HostId=('a'*32);Success=$false;Reason='host-config-read';HttpStatus=0;ControlReason=''})} }
+        Mock Import-Module { }
+        $script:Warned = [Collections.Generic.List[string]]::new()
+        Mock Write-Warning { $script:Warned.Add($Message) }
+        & $complete
+        $script:Warned[0] | Should -Match ([regex]::Escape(('a'*32) + ': host-config-read.'))
+        $script:Warned[0] | Should -Not -Match 'HTTP 0|\(\)|; \)'
+    }
+    It 'names a pending host by its cause when its result holds no HTTP status' {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { @{Success=$false;Hosts=@(@{HostId=('a'*32);Success=$false;Reason='host-config-check';HttpStatus=0;ControlReason='';Cause='config-unreadable'})} }
+        Mock Import-Module { }
+        $script:Warned = [Collections.Generic.List[string]]::new()
+        Mock Write-Warning { $script:Warned.Add($Message) }
+        & $complete
+        $script:Warned | Should -HaveCount 1
+        $script:Warned[0] | Should -Match 'not confirmed as enrolled on 1 of 1 pool hosts'
+        $script:Warned[0] | Should -Match ([regex]::Escape(('a'*32) + ': host-config-check (config-unreadable).'))
+        $script:Warned[0] | Should -Not -Match 'HTTP 0|; \)|\(;'
+    }
+    # An inventory row this builder cannot use gets no next step, and a write
+    # without a clear answer may have landed, so the summary claims neither
+    # that the key is missing nor that each warning names a step.
+    It 'claims only what the results hold for an unusable inventory row and an unconfirmed write' {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { @{Success=$false;Hosts=@(
+            @{HostId=('1'*32);Success=$true;Reason='enrolled'}
+            @{HostId='not-a-host-id';Success=$false;Reason='host-record';HttpStatus=0;ControlReason='';Cause='record-invalid'}
+            @{HostId=('3'*32);Success=$false;Reason='host-config-verification';HttpStatus=0;ControlReason='';Cause='unconfirmed'})} }
+        Mock Import-Module { }
+        $script:Warned = [Collections.Generic.List[string]]::new()
+        Mock Write-Warning { $script:Warned.Add($Message) }
+        & $complete
+        $script:Warned | Should -HaveCount 1
+        $script:Warned[0] | Should -Match 'not confirmed as enrolled on 2 of 3 pool hosts'
+        $script:Warned[0] | Should -Match ([regex]::Escape('not-a-host-id: host-record (record-invalid)'))
+        $script:Warned[0] | Should -Match ([regex]::Escape(('3'*32) + ': host-config-verification (unconfirmed)'))
+        $script:Warned[0] | Should -Not -Match 'not enrolled on|what to do next'
+    }
+    It 'keeps the code of an explicitly requested recovery that stays incomplete' {
+        $complete = Get-ReadinessRegionBlock -ParamBlock 'param([bool]$RepairPoolCaTrust, [ref]$DashboardLine)'
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { @{Success=$false;Hosts=@(@{HostId=('a'*32);Success=$false;Reason='host-config-read';HttpStatus=0;ControlReason=''})} }
+        Mock Import-Module { }
+        Mock Write-Warning { }
+        { & $complete -RepairPoolCaTrust $true } | Should -Throw -ExpectedMessage ('proxy-ca-pool-repair-incomplete: ' + ('a'*32) + ': host-config-read; see per-host results and retry on this builder')
+    }
+    It 'names the running proxy and keeps the code when recovery stops before any host, bound=<Bound>' -ForEach @(@{ Bound = $false }, @{ Bound = $true }) {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { throw 'proxy-ca-repair-aggregator-unavailable: no hosts changed' }
+        Mock Import-Module { }
+        Mock Write-Warning { }
+        $thrown = ''
+        try { if ($Bound) { & $complete -RepairPoolCaTrust } else { & $complete } } catch { $thrown = $_.Exception.Message }
+        $thrown | Should -Match "'fixture-proxy' is running at 192\.0\.2\.42"
+        $thrown | Should -Match ([regex]::Escape('proxy-ca-repair-aggregator-unavailable: no hosts changed'))
+        # Each command rebuilds the proxy and repeats recovery; a setup re-run
+        # adopts the healthy proxy instead.
+        $thrown | Should -Match ([regex]::Escape('pwsh test/lab/Start-Syzygy.ps1'))
+        $thrown | Should -Match ([regex]::Escape('pwsh test/service/Start-CachingProxyServiceVM.ps1'))
+        Should -Invoke Write-Warning -Times 0 -Exactly
+    }
+    It 'publishes the dashboard line before a recovery stop' {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { throw 'proxy-ca-repair-statement-invalid: no hosts changed' }
+        Mock Import-Module { }
+        $line = [ref]''
+        { & $complete -DashboardLine $line } | Should -Throw
+        $line.Value | Should -BeExactly 'Lab dashboard (fixture): http://192.0.2.42/'
+    }
+    It 'publishes the line during the readiness check for a caller that asked, and checks the page there for neither (<Case>)' -ForEach @(
+        @{ Case = 'asked'; Asked = $true; Expected = 'Lab dashboard (fixture): http://192.0.2.42/' }
+        @{ Case = 'not asked'; Asked = $false; Expected = '' }
+    ) {
+        $complete = Get-ReadinessRegionBlock
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        Mock Repair-CachingProxyPoolCaTrust { @{Success=$true;Hosts=@(@{Success=$true;Reason='enrolled'})} }
+        Mock Import-Module { }
+        $landing = [Collections.Generic.List[string]]::new()
+        $line = [ref]''
+        if ($Asked) { & $complete -DashboardLine $line } else { & $complete }
+        $landing.Count | Should -Be 0
+        $line.Value | Should -BeExactly $Expected
+    }
+    It 'publishes only the line before recovery and checks the page after it for every caller' {
+        $ast = Get-Ast $script:startCp
+        $calls = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Write-CachingProxyLandingPageStatus' }, $true) |
+            Where-Object { $_.Extent.Text -match '-CacheIp \$cacheIp ' })
+        $repair = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Repair-CachingProxyPoolCaTrust' }, $true))[0]
+        $lineOnly = { param($Call) @($Call.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'LineOnly' }).Count -gt 0 }
+        $early = @($calls | Where-Object { & $lineOnly $_ })
+        $checks = @($calls | Where-Object { -not (& $lineOnly $_) })
+        $early | Should -HaveCount 1
+        $checks | Should -HaveCount 1
+        $early[0].Extent.EndOffset | Should -BeLessThan $repair.Extent.StartOffset
+        $node = $early[0].Parent
+        while ($node -and $node -isnot [Management.Automation.Language.IfStatementAst]) { $node = $node.Parent }
+        $node.Clauses[0].Item1.Extent.Text | Should -BeExactly '$DashboardLine'
+        $checks[0].Extent.StartOffset | Should -BeGreaterThan $repair.Extent.EndOffset
+        $guards = for ($node = $checks[0].Parent; $node; $node = $node.Parent) {
+            if ($node -is [Management.Automation.Language.IfStatementAst]) { $node.Clauses[0].Item1.Extent.Text }
+        }
+        @($guards | Where-Object { $_ -match 'DashboardLine' }) | Should -HaveCount 0 -Because 'a caller that asked for the line gets the page check too'
+    }
+    # On UTM the proxy answers before the guest starts the landing daemon,
+    # which comes up beside the aggregator recovery waits for. The script's own
+    # dashboard function and summary statement run here against a page that
+    # answers 503 until recovery has run.
+    It 'checks the page only after recovery, so a page that comes up beside the aggregator is not reported (<Case>)' -ForEach @(
+        @{ Case = 'asked for the line'; Asked = $true }
+        @{ Case = 'not asked'; Asked = $false }
+    ) {
+        $ast = Get-Ast $script:startCp
+        $landingFunction = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Write-CachingProxyLandingPageStatus' }, $true)
+        $summary = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Write-CachingProxyLandingPageStatus' }, $true))[-1]
+        while ($summary.Parent -and -not ($summary.Parent -is [Management.Automation.Language.StatementBlockAst] -and
+                $summary.Parent.Parent -is [Management.Automation.Language.IfStatementAst] -and $summary.Parent.Parent.Clauses[0].Item1.Extent.Text -ceq '$cacheIp')) {
+            $summary = $summary.Parent
+        }
+        $summary.Parent | Should -Not -BeNullOrEmpty -Because 'the summary checks the page inside its if ($cacheIp) block'
+        $complete = Get-ReadinessRegionBlock -LandingFunction $landingFunction.Extent.Text -After $summary.Extent.Text
+        function Repair-CachingProxyPoolCaTrust { [CmdletBinding(SupportsShouldProcess)] param([string]$CacheHost) $null = $CacheHost }
+        function Get-YurunaSyzygyDashboardLabel { param([string]$Route) "Lab dashboard ($Route)" }
+        $script:Steps = [Collections.Generic.List[string]]::new()
+        Mock Repair-CachingProxyPoolCaTrust { $script:Steps.Add('recovery'); @{Success=$true;Hosts=@(@{Success=$true;Reason='enrolled'})} }
+        Mock Invoke-WebRequest {
+            $script:Steps.Add('page')
+            if ($script:Steps.Contains('recovery')) { [pscustomobject]@{ StatusCode = 200; Content = '<html><head><title>Yuruna</title></head></html>' } }
+            else { [pscustomobject]@{ StatusCode = 503; Content = '' } }
+        }
+        Mock Import-Module { }
+        $script:Warned = [Collections.Generic.List[string]]::new()
+        Mock Write-Warning { $script:Warned.Add($Message) }
+        $line = [ref]''
+        $printed = @(if ($Asked) { & $complete -DashboardLine $line } else { & $complete })
+        $script:Warned | Should -HaveCount 0
+        @($script:Steps) | Should -Be @('recovery', 'page')
+        if ($Asked) {
+            $line.Value | Should -BeExactly 'Lab dashboard (CacheAddress): http://192.0.2.42/'
+            $printed.Count | Should -Be 0
+        } else {
+            $printed | Should -Be @('  Lab dashboard (CacheAddress): http://192.0.2.42/')
+        }
+    }
+}
+
+# Start-Syzygy runs this script in its own session with ErrorActionPreference
+# Stop. A refusal reported with a plain Write-Error would then throw past the
+# exit that carries its code.
+Describe 'Start-CachingProxyServiceVM.ps1 refuses with its exit code under a caller that stops on errors' {
+    It 'refuses an invalid VM name with exit 1 and a non-terminating error' {
+        $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_LEVEL', 'YURUNA_CHILD_TRANSCRIPT_DIR'
+        $savedInformation = $global:InformationPreference
+        $savedProgress = $global:ProgressPreference
+        try {
+            Remove-Item -LiteralPath Env:YURUNA_LOG_LEVEL, Env:YURUNA_CHILD_TRANSCRIPT_DIR -ErrorAction SilentlyContinue
+            $outcome = & {
+                $ErrorActionPreference = 'Stop'
+                $records = & $script:startCp -VMName 'bad name!' 2>&1
+                [pscustomobject]@{ Ran = $?; Exit = $LASTEXITCODE; Records = @($records) }
+            }
+            $outcome.Ran | Should -BeFalse
+            $outcome.Exit | Should -Be 1
+            $errors = @($outcome.Records | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
+            $errors | Should -HaveCount 1
+            "$($errors[0])" | Should -Match ([regex]::Escape("Invalid VMName 'bad name!'"))
+        } finally {
+            $global:InformationPreference = $savedInformation
+            $global:ProgressPreference = $savedProgress
+            Restore-YurunaTestEnvironment -Saved $savedEnvironment
+        }
+    }
+    It 'reports <Case> with exit 1' -ForEach @(
+        @{ Case = 'a base image fetch that failed'; Body = 'exit 3'; Message = 'Get-Image.ps1 failed (exit 3).' }
+        @{ Case = 'a base image fetch that left no image'; Body = 'exit 0'; Message = "Get-Image.ps1 exited 0 but '" }
+    ) {
+        $source = Get-Content -LiteralPath $script:startCp -Raw
+        $begin = $source.IndexOf('# --- REGION: Acquire the base image')
+        $end = $source.IndexOf('# --- REGION: Start the host status service', $begin)
+        $region = Join-Path $TestDrive 'acquire-base-image.ps1'
+        Set-Content -LiteralPath $region -Value ('param([string]$GetImageScript, [string]$ImageFile)' + "`n" + $source.Substring($begin, $end - $begin))
+        $fetch = Join-Path $TestDrive 'Get-Image.ps1'
+        Set-Content -LiteralPath $fetch -Value $Body
+        $savedExit = $global:LASTEXITCODE
+        try {
+            $outcome = & {
+                $ErrorActionPreference = 'Stop'
+                $records = & $region -GetImageScript $fetch -ImageFile (Join-Path $TestDrive 'absent.img') 2>&1
+                [pscustomobject]@{ Ran = $?; Exit = $LASTEXITCODE; Records = @($records) }
+            }
+        } finally { $global:LASTEXITCODE = $savedExit }
+        $outcome.Ran | Should -BeFalse
+        $outcome.Exit | Should -Be 1
+        (@($outcome.Records | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) -join ' ') | Should -Match ([regex]::Escape($Message))
+    }
+    # Each refusal runs on its own, from the script's own text, with only the
+    # values its condition reads.
+    It 'refuses <Case> with exit 1 and a non-terminating error' -ForEach @(
+        @{ Case = 'a failed preflight'; Condition = '$preflightErrors.Count -gt 0'; Setup = '$preflightErrors = @("fixture blocking issue")'; Message = 'preflight failed (1 blocking issue(s))' }
+        @{ Case = 'a start the service census refused'; Condition = '-not $serviceOp.Proceed'; Setup = '$serviceOp = [pscustomobject]@{ Proceed = $false; Message = "refused by fixture" }'; Message = 'refused by fixture' }
+        @{ Case = 'a lifecycle lock another bring-up holds'; Condition = '-not $cpLock.Acquired'; Setup = '$cpLock = [pscustomobject]@{ Acquired = $false; HolderPid = 4242 }'; Message = 'holds the lock (PID 4242)' }
+        @{ Case = 'an invalid MAC address'; Condition = '-not $MacAddress'; Setup = '$MacAddress = $null'; Message = 'Invalid -MacAddress' }
+        @{ Case = 'a UTM bundle without a network mode'; Condition = "`$cacheNetworkMode -notin 'Shared', 'Bridged'"; Setup = '$cacheNetworkMode = ""; $UtmDir = "fixture.utm"'; Message = "network mode in the UTM bundle 'fixture.utm'" }
+        @{ Case = 'a UTM registration that never came'; Condition = '-not $registered'; Setup = '$registered = $false; $VMName = "fixture-vm"; function Stop-UtmDialogWatchdog { }'; Message = "UTM did not register 'fixture-vm' within 30 s" }
+    ) {
+        $wanted = $Condition
+        $refusal = @((Get-Ast $script:startCp).FindAll({ param($n)
+            $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -ceq $wanted
+        }.GetNewClosure(), $true))
+        $refusal | Should -HaveCount 1
+        $refusalScript = Join-Path $TestDrive 'refusal.ps1'
+        Set-Content -LiteralPath $refusalScript -Value ($Setup + "`n" + $refusal[0].Extent.Text)
+        $savedExit = $global:LASTEXITCODE
+        try {
+            $outcome = & {
+                $ErrorActionPreference = 'Stop'
+                $records = & $refusalScript 2>&1
+                [pscustomobject]@{ Ran = $?; Exit = $LASTEXITCODE; Records = @($records) }
+            }
+        } finally { $global:LASTEXITCODE = $savedExit }
+        $outcome.Ran | Should -BeFalse
+        $outcome.Exit | Should -Be 1
+        $errors = @($outcome.Records | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
+        $errors | Should -HaveCount 1
+        "$($errors[0])" | Should -Match ([regex]::Escape($Message))
+    }
+}
+
+Describe 'Start-CachingProxyServiceVM.ps1 reports the lab dashboard endpoint' {
+    BeforeAll {
+        Import-Module (Join-Path $script:repoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
+        Import-Module (Join-Path $PSScriptRoot 'Test.SyzygyDiscovery.psm1') -DisableNameChecking
+        $script:LandingHasOperationTimeout = (Get-Command Invoke-WebRequest).Parameters.ContainsKey('OperationTimeoutSeconds')
+        $definition = (Get-Ast $script:startCp).Find({ param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Write-CachingProxyLandingPageStatus'
+        }, $true)
+        if ($definition) { . ([scriptblock]::Create($definition.Extent.Text)) }
+    }
+
+    It 'prints the dashboard URL for <Route>' -ForEach @(
+        @{ Route = 'a direct cache VM'; LanIp = '192.0.2.170'; Address = '192.0.2.170'; Label = 'LAN-direct cache VM' }
+        @{ Route = 'a forwarded cache VM'; LanIp = '192.0.2.159'; Address = '192.0.2.159'; Label = 'via the host port forwarder' }
+        @{ Route = 'a cache VM without a LAN address'; LanIp = ''; Address = '192.0.2.170'; Label = 'cache VM address' }
+    ) {
+        Mock Invoke-WebRequest { @{ StatusCode = 200; Content = '<html><head><title>Yuruna</title></head></html>' } }
+        $records = @(Write-CachingProxyLandingPageStatus -CacheIp '192.0.2.170' -LanIp $LanIp 3>&1)
+        $url = "http://$Address/"
+        ($records -join ' ') | Should -Match "Lab dashboard.*$([regex]::Escape($url))"
+        ($records -join ' ') | Should -Match ([regex]::Escape($Label))
+        @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] }) | Should -HaveCount 0
+        Should -Invoke Invoke-WebRequest -Times 1 -Exactly -ParameterFilter {
+            $connectTimeout = if ($script:LandingHasOperationTimeout) { $ConnectionTimeoutSeconds } else { $TimeoutSec }
+            [string]$Uri -eq $url -and $NoProxy -and $MaximumRedirection -eq 0 -and $connectTimeout -gt 0 -and $connectTimeout -le 10 -and
+                (-not $script:LandingHasOperationTimeout -or ($OperationTimeoutSeconds -gt 0 -and $OperationTimeoutSeconds -le 10))
+        }
+    }
+
+    It 'uses the shared dashboard label when publishing the final line' {
+        function Get-YurunaSyzygyDashboardLabel {
+            param([string]$Route)
+            return "Fixture dashboard ($Route)"
+        }
+        Mock Invoke-WebRequest { @{ StatusCode = 200; Content = '<title>Yuruna</title>' } }
+        $dashboardLine = ''
+        Write-CachingProxyLandingPageStatus -CacheIp '192.0.2.170' -LanIp '192.0.2.170' -DashboardLine ([ref]$dashboardLine)
+        $dashboardLine | Should -BeExactly 'Fixture dashboard (LanDirect): http://192.0.2.170/'
+    }
+
+    It 'reports <Failure> as a warning without failing VM startup' -ForEach @(
+        @{ Failure = 'an unrelated HTTP page'; StatusCode = 200; Content = '<html><head><title>Apache2 Default Page</title></head><body>Yuruna</body></html>'; Reason = '200 served a different page' }
+        @{ Failure = 'an HTTP error'; StatusCode = 503; Content = 'Service Unavailable'; Reason = '503' }
+    ) {
+        Mock Invoke-WebRequest { @{ StatusCode = $StatusCode; Content = $Content } }
+        $records = @(Write-CachingProxyLandingPageStatus -CacheIp '192.0.2.170' -LanIp '192.0.2.159' 3>&1)
+        $warnings = @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] })
+        $warnings | Should -HaveCount 1
+        [string]$warnings[0] | Should -Match 'http://192\.0\.2\.159/'
+        [string]$warnings[0] | Should -Match $Reason
+        [string]$warnings[0] | Should -Match 'http://192\.0\.2\.170/'
+        @($records | Where-Object { $_ -is [Management.Automation.ErrorRecord] }) | Should -HaveCount 0
+    }
+
+    It 'defers the dashboard line without deferring its reachability warning' {
+        Mock Invoke-WebRequest { @{ StatusCode = 503; Content = 'Service Unavailable' } }
+        $dashboardLine = ''
+        $records = @(Write-CachingProxyLandingPageStatus -CacheIp '192.0.2.170' -LanIp '192.0.2.170' -DashboardLine ([ref]$dashboardLine) 3>&1)
+        $dashboardLine | Should -BeExactly 'Lab dashboard (LAN-direct cache VM): http://192.0.2.170/'
+        $records | Should -HaveCount 1
+        $records[0] | Should -BeOfType ([Management.Automation.WarningRecord])
+        [string]$records[0] | Should -Match 'HTTP 503'
+        Should -Invoke Invoke-WebRequest -Times 1 -Exactly
+    }
 }
 
 # A proxy URL can carry a user and password, and the runtime directory is
@@ -352,6 +737,52 @@ Describe 'Start-CachingProxyServiceVM.ps1 clears the inherited proxy environment
             $verbose | Should -Not -Match 'fixture-secret'
         } finally {
             Restore-YurunaTestEnvironment -Saved $priorEnvironment
+        }
+    }
+}
+
+# The cache VM's seed is baked from the current CA, so a listener that only
+# accepts, such as a service left from a removed runtime tree, must not pass.
+Describe 'Start-CachingProxyServiceVM.ps1 builds only against a config service a new guest can verify' {
+    It '<Case>' -ForEach @(
+        @{ Case = 'refuses, with the whole explanation, when no service passes the handshake'; Verified = $false }
+        @{ Case = 'goes on when the service passes the handshake'; Verified = $true }
+    ) {
+        $source = Get-Content -LiteralPath $script:startCp -Raw
+        $begin = $source.IndexOf('# --- REGION: Start the host config service')
+        $end = $source.IndexOf('# --- REGION: Create the VM', $begin)
+        $begin | Should -BeGreaterOrEqual 0
+        $end | Should -BeGreaterThan $begin
+        # exit would end the test host; the region reports it as a value instead.
+        $text = $source.Substring($begin, $end - $begin).Replace('exit 1', "return 'exit 1'")
+        # The region resolves the launcher from the script's own folder.
+        $text = '$PSScriptRoot = ''' + ((Split-Path -Parent $script:startCp) -replace "'", "''") + "'`n" + $text
+        $script:Probed = @()
+        $script:Verified = $Verified
+        function Start-YurunaConfigServiceIfEnabled {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                Justification = 'The fixture returns the configured port without starting a service.')]
+            param($Config, $StartScript, [switch]$Restart)
+            $null = $Config, $StartScript, $Restart
+            @{ ShouldStart = $true; Port = 8443 }
+        }
+        Mock Import-Module { }
+        function Test-YurunaConfigServiceIdentity { param([int]$Port) $script:Probed += $Port; $script:Verified }
+        $ModulesDir = $TestDrive
+        $cpConfig = @{}
+        $null = $ModulesDir, $cpConfig # Read by the region.
+        $region = [scriptblock]::Create($text)
+        $record = @(& { $ErrorActionPreference = 'Continue'; & $region } 2>&1 6>&1)
+        $script:Probed | Should -Be @(8443) -Because 'the gate is the guests'' own handshake, not a TCP accept'
+        $errors = @($record | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+        $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { "$($_.MessageData)" })
+        if ($Verified) {
+            $record | Should -Not -Contain 'exit 1'
+            $errors | Should -HaveCount 0
+        } else {
+            $record | Should -Contain 'exit 1'
+            $errors | Should -Be @("no config service on :8443 passes the guests' mTLS handshake with this machine's CA -- refusing to build the cache VM (configService is enabled).")
+            $shown -join ' ' | Should -Match 'config-server\.err under the runtime dir' -Because 'the fix is shown, not only the refusal'
         }
     }
 }
@@ -533,27 +964,258 @@ Describe 'the cache VM RAM and squid cache_mem are chosen as one pair' {
 }
 
 
+Describe 'Syzygy reviews complete settings before asking for credentials' {
+    BeforeAll {
+        $modules = Join-Path $script:repoRoot 'test/modules'
+        Import-Module (Join-Path $script:repoRoot 'automation/Yuruna.Common.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $modules 'Test.Config.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $modules 'Test.CachingProxyService.psm1') -Global -DisableNameChecking
+        Import-Module (Join-Path $modules 'Test.LabStorageSetup.psm1') -Force -DisableNameChecking
+        $script:reviewVault = Join-Path $TestDrive 'vault.yml'
+    }
+    It 'uses the expected settings path for <Case>' -ForEach @(
+        @{ Case = 'keeping settings'; Configured = $true; CanPrompt = $true; ContinueSettings = $true; PatConfigured = $true; Preview = $false; Kept = $true; Prompts = 1; Reconfigure = $false; TokenPrompts = 0 }
+        @{ Case = 'explicit redefinition'; Configured = $true; CanPrompt = $true; ContinueSettings = $false; PatConfigured = $true; Preview = $false; Kept = $false; Prompts = 1; Reconfigure = $true; TokenPrompts = 1 }
+        @{ Case = 'an unattended restart'; Configured = $true; CanPrompt = $false; ContinueSettings = $false; PatConfigured = $false; Preview = $false; Kept = $true; Prompts = 0; Reconfigure = $false; TokenPrompts = 0 }
+        @{ Case = 'initial setup'; Configured = $false; CanPrompt = $true; ContinueSettings = $false; PatConfigured = $false; Preview = $false; Kept = $false; Prompts = 0; Reconfigure = $false; TokenPrompts = 1 }
+        @{ Case = 'a preview'; Configured = $true; CanPrompt = $true; ContinueSettings = $false; PatConfigured = $true; Preview = $true; Kept = $false; Prompts = 0; Reconfigure = $false; TokenPrompts = 0 }
+    ) {
+        Mock -ModuleName Test.LabStorageSetup Import-LabStorageDependency { }
+        Mock -ModuleName Test.LabStorageSetup Get-LabStorageGap { if (-not $Configured) { 'missing settings' } }
+        Mock -ModuleName Test.LabStorageSetup Read-TestConfig {
+            @{ networkStorage = @{
+                labFolder = 'syzygy/ubuntu'
+                poolStorageNetworkPath = '//fixture/work/pool'
+                poolStorageNetworkUser = 'custom-pool-account'
+                stashStorageNetworkPath = '//fixture/work/stash'
+                stashStorageNetworkUser = 'custom-stash-account'
+            } }
+        }
+        Mock -ModuleName Test.LabStorageSetup Test-YurunaCanPrompt { $CanPrompt }
+        Mock -ModuleName Test.LabStorageSetup Read-SyzygyContinueChoice { $ContinueSettings }
+        Mock -ModuleName Test.LabStorageSetup Get-CachingProxyGitMirrorTokenStatus { @{ Configured = $PatConfigured; Path = $script:reviewVault } }
+        Mock -ModuleName Test.LabStorageSetup Initialize-CachingProxyGitMirrorToken { $false }
+        Mock -ModuleName Test.LabStorageSetup Initialize-LabStorage { $true }
+
+        $messages = @(Initialize-SyzygyConfiguration -RepoRoot $script:repoRoot -HostType 'host.ubuntu.kvm' -WhatIf:$Preview -Confirm:$false 6>&1)
+        $messages[-1] | Should -Be $Kept
+        $information = @($messages | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object MessageData)
+        if ($Configured -and -not $Preview) {
+            $information | Should -Contain 'LabFolder: syzygy/ubuntu'
+            $information | Should -Contain 'Pool share: //fixture/work/pool'
+            $information | Should -Contain 'Pool share account: custom-pool-account'
+            $information | Should -Contain 'Stash share: //fixture/work/stash'
+            $information | Should -Contain 'Stash share account: custom-stash-account'
+            $expectedPat = if ($PatConfigured) { "GitHub PAT: configured at $script:reviewVault" } else { 'GitHub PAT: not configured' }
+            $information | Should -Contain $expectedPat
+        } else { $information | Should -HaveCount 0 }
+        Should -Invoke -ModuleName Test.LabStorageSetup Read-SyzygyContinueChoice -Times $Prompts -Exactly
+        Should -Invoke -ModuleName Test.LabStorageSetup Initialize-LabStorage -Times 1 -Exactly -ParameterFilter { [bool]$Redefine -eq $Reconfigure }
+        Should -Invoke -ModuleName Test.LabStorageSetup Initialize-CachingProxyGitMirrorToken -Times $TokenPrompts -Exactly
+    }
+}
+
 Describe 'Syzygy uses proxy recovery defaults and reports its failures' {
     BeforeAll {
         function New-SyzygyFixture {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification='Creates only disposable test fixtures under TestDrive.')]
             [CmdletBinding()]
             [OutputType([string])]
-            param()
-            $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-            $null = New-Item -ItemType Directory -Path (Join-Path $root 'lab'), (Join-Path $root 'service')
+            param([string]$HostType = 'host.ubuntu.kvm', [bool]$Administrator = $true, [switch]$PublishDashboard)
+            $repo = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $root = Join-Path $repo 'test'
+            $automation = Join-Path $repo 'automation'
+            $null = New-Item -ItemType Directory -Path (Join-Path $root 'lab'), (Join-Path $root 'service'), (Join-Path $root 'modules'), (Join-Path $root 'pool'), $automation
+            $roleResult = if ($Administrator) { '$true' } else { '$false' }
+            Set-Content -LiteralPath (Join-Path $automation 'Yuruna.Common.psm1') -Value "function Test-IsAdministrator { $roleResult }"
             Copy-Item (Join-Path $script:repoRoot 'test/lab/Start-Syzygy.ps1') (Join-Path $root 'lab/Start-Syzygy.ps1')
+            Copy-Item (Join-Path $script:repoRoot 'test/lab/Stop-Syzygy.ps1') (Join-Path $root 'lab/Stop-Syzygy.ps1')
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.Syzygy.psm1') -Value @'
+function Get-SyzygyServiceVmName {
+    param([string]$RepoRoot, [string]$HostType)
+    @{
+        'caching-proxy' = 'yuruna-caching-proxy-42'
+        'stash' = 'yuruna-stash-42'
+        'pool-control' = 'yuruna-pool-control-42'
+        'download-agent' = 'yuruna-download-agent-42'
+    }
+}
+function Get-SyzygyName {
+    param([string]$RepoRoot, [string]$HostType)
+    'syzygy-ubuntu-42'
+}
+function Test-YurunaCanPrompt {
+    Test-Path -LiteralPath (Join-Path $PSScriptRoot '../can-prompt')
+}
+function Initialize-SudoCache {
+    param([string[]]$Reasons)
+    $row = @{ Name = 'Initialize-SudoCache'; Reasons = @($Reasons) }
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
+    -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../sudo-refused'))
+}
+function Get-SyzygyStorageBinding {
+    param([string]$RepoRoot)
+    $configured = Join-Path $RepoRoot 'test/storage-configured'
+    if (Test-Path -LiteralPath $configured) {
+        $record = Join-Path $RepoRoot 'test/storage-applied'
+        [pscustomobject]@{
+            Fingerprint = [IO.File]::ReadAllText($configured)
+            Rebuild = -not (Test-Path -LiteralPath $record) -or ([IO.File]::ReadAllText($record) -ne [IO.File]::ReadAllText($configured))
+        }
+    }
+}
+function Save-SyzygyStorageBinding {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$RepoRoot, [pscustomobject]$Binding)
+    [IO.File]::WriteAllText((Join-Path $RepoRoot 'test/storage-applied'), $Binding.Fingerprint)
+}
+function Get-SyzygyServiceVmStopTarget {
+    param([string]$RepoRoot)
+    foreach ($role in 'DownloadAgent', 'PoolControl', 'Stash', 'CachingProxy') {
+        $key = ($role -creplace '(?<=\w)([A-Z])', '-$1').ToLowerInvariant()
+        $oldDeployment = Test-Path -LiteralPath (Join-Path $PSScriptRoot '../previous-address')
+        [pscustomobject]@{
+            Key = $key
+            StopScript = "Stop-${role}ServiceVM.ps1"
+            VMName = if ($oldDeployment) { "yuruna-$key-159" } else { '' }
+        }
+    }
+}
+function Get-SyzygyActiveServiceVm {
+    param([string]$RepoRoot, [string]$HostType)
+    if (Test-Path -LiteralPath (Join-Path $RepoRoot 'test/live-stash')) {
+        [pscustomobject]@{ Key = 'stash'; StopScript = 'Stop-StashServiceVM.ps1'; VMName = 'yuruna-stash-42' }
+    }
+}
+function Invoke-SyzygyServiceVmStop {
+    param([string]$RepoRoot, [object[]]$Target, [hashtable]$StopParameters)
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../vm-stop-failed')) { throw 'fixture VM stop failed' }
+    foreach ($deployment in $Target) {
+        $parameters = @{} + $StopParameters
+        if ($deployment.VMName) { $parameters.VMName = $deployment.VMName }
+        & (Join-Path $RepoRoot 'test/service' $deployment.StopScript) @parameters
+    }
+}
+function Stop-SyzygyHostService {
+    param([string]$RepoRoot, [hashtable]$StopParameters)
+    $row = @{ Name = 'Stop-SyzygyHostService'; Preview = [bool]$StopParameters['WhatIf']; ConfirmBound = $StopParameters.ContainsKey('Confirm') }
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
+}
+'@
+            # Stand-ins for the storage checks, which record that they ran and
+            # refuse when the fixture names missing storage or shares.
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.HostDetection.psm1') -Value @(
+                "function Get-HostType { '$HostType' }",
+                'function Invoke-LibvirtGroupReExecIfNeeded {}'
+            )
+            $storage = @'
+function Initialize-SyzygyConfiguration {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$RepoRoot, [string]$HostType, [string]$LabFolder)
+    $row = @{Name='Initialize-SyzygyConfiguration';Preview=[bool]$WhatIfPreference;ConfirmBound=$PSBoundParameters.ContainsKey('Confirm');LabFolder=$LabFolder}
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../storage-missing')) { throw 'fixture-storage-missing' }
+    $true
+}
+function Confirm-LabServiceStorage {
+    [CmdletBinding()]
+    param([string]$RepoRoot, [string]$HostType, [switch]$SkipCredentialPrompt)
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), (@{Name='Confirm-LabServiceStorage';HostType=$HostType;SkipCredentialPrompt=[bool]$SkipCredentialPrompt} | ConvertTo-Json -Compress) + "`n")
+    -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../shares-missing'))
+}
+'@
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.LabStorageSetup.psm1') -Value $storage
+            # The Syzygy pool step: pool storage with a local path, and a pool
+            # that already exists. Test.Syzygy.Tests.ps1 covers that step.
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.Config.psm1') -Value 'function Read-TestConfig { param([string]$Path, [switch]$NoCache) @{} }'
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.PoolStorage.psm1') -Value @'
+function Get-YurunaPoolStorageConfig {
+    [CmdletBinding()]
+    param($Config)
+    [pscustomobject]@{ LocalPath = (Join-Path $PSScriptRoot '../pool-storage') }
+}
+function Connect-YurunaPoolStorage {
+    [CmdletBinding(SupportsShouldProcess)]
+    param($Config)
+    $true
+}
+'@
+            Set-Content -LiteralPath (Join-Path $root 'pool/New-Pool.ps1') -Value 'param([string]$PoolId, [switch]$IfMissing, [string]$ConfigurationGitUrl)'
+            $status = @'
+[CmdletBinding()]
+param([switch]$PublishHostIdentity)
+$row = @{Name='Start-StatusService.ps1';PublishHostIdentity=[bool]$PublishHostIdentity}
+[IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
+if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../status-failed')) { exit 7 }
+'@
+            Set-Content -LiteralPath (Join-Path $root 'service/Start-StatusService.ps1') -Value $status
             $child = @'
 [CmdletBinding(SupportsShouldProcess)]
-param([string]$MacAddress, [switch]$AllowPseudoLocale, [switch]$RepairPoolCaTrust = $true)
-$row = @{Name=[IO.Path]::GetFileName($PSCommandPath);Mac=$MacAddress;Pseudo=[bool]$AllowPseudoLocale;Repair=[bool]$RepairPoolCaTrust;RepairBound=$PSBoundParameters.ContainsKey('RepairPoolCaTrust');Preview=[bool]$PSBoundParameters['WhatIf'];ConfirmBound=$PSBoundParameters.ContainsKey('Confirm')}
+param([string]$VMName, [string]$MacAddress, [switch]$AllowPseudoLocale, [switch]$RepairPoolCaTrust = $true, [ref]$DashboardLine, [switch]$SkipGitMirrorTokenPrompt, [switch]$ForceRebuild)
+$row = @{Name=[IO.Path]::GetFileName($PSCommandPath);VMName=$VMName;Mac=$MacAddress;MacBound=$PSBoundParameters.ContainsKey('MacAddress');Pseudo=[bool]$AllowPseudoLocale;Repair=[bool]$RepairPoolCaTrust;RepairBound=$PSBoundParameters.ContainsKey('RepairPoolCaTrust');Preview=[bool]$PSBoundParameters['WhatIf'];ConfirmBound=$PSBoundParameters.ContainsKey('Confirm');SkipGitMirrorTokenPrompt=[bool]$SkipGitMirrorTokenPrompt;ForceRebuild=[bool]$ForceRebuild}
 [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
+if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference -and
+    (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../publish-dashboard'))) {
+    $line = 'Lab dashboard (LAN-direct cache VM): http://192.0.2.170/'
+    if ($null -ne $DashboardLine) { $DashboardLine.Value = $line }
+    else { Write-Output $line }
+}
 '@
             foreach ($name in 'CachingProxy', 'Stash', 'PoolControl', 'DownloadAgent') {
                 Set-Content -LiteralPath (Join-Path $root "service/Start-${name}ServiceVM.ps1") -Value $child
+                Set-Content -LiteralPath (Join-Path $root "service/Stop-${name}ServiceVM.ps1") -Value $child
             }
+            if ($PublishDashboard) { [IO.File]::WriteAllText((Join-Path $root 'publish-dashboard'), '') }
             return $root
         }
+    }
+    It 'passes LabFolder only to storage setup' {
+        $root = New-SyzygyFixture
+        & (Join-Path $root 'lab/Start-Syzygy.ps1') -LabFolder 'syzygy/custom' -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        $rows[0].LabFolder | Should -BeExactly 'syzygy/custom'
+        @($rows | Where-Object Name -like 'Start-*ServiceVM.ps1').Count | Should -Be 4
+    }
+    It 'requests sudo before settings review and continues if authorization is refused' -Skip:$IsWindows -ForEach @(
+        @{ Refused = $false }
+        @{ Refused = $true }
+    ) {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'can-prompt') -Value ''
+        if ($Refused) { Set-Content -LiteralPath (Join-Path $root 'sudo-refused') -Value '' }
+        & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        $rows[0].Name | Should -BeExactly 'Initialize-SudoCache'
+        $rows[0].Reasons | Should -Contain 'mount lab storage and start the Syzygy service VMs'
+        $rows[1].Name | Should -BeExactly 'Initialize-SyzygyConfiguration'
+        @($rows | Where-Object Name -like 'Start-*ServiceVM.ps1').Count | Should -Be 4
+    }
+    It 'does not request sudo for a preview or when no operator can answer' -Skip:$IsWindows -ForEach @(
+        @{ Preview = $true; Promptable = $true }
+        @{ Preview = $false; Promptable = $false }
+    ) {
+        $root = New-SyzygyFixture
+        if ($Promptable) { Set-Content -LiteralPath (Join-Path $root 'can-prompt') -Value '' }
+        & (Join-Path $root 'lab/Start-Syzygy.ps1') -WhatIf:$Preview -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        $rows[0].Name | Should -BeExactly 'Initialize-SyzygyConfiguration'
+        @($rows | Where-Object Name -eq 'Initialize-SudoCache').Count | Should -Be 0
+    }
+    It 'forces every guest to use the new storage until a successful start records it' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'storage-configured') -NoNewline -Value 'new-folder'
+        Set-Content -LiteralPath (Join-Path $root 'storage-applied') -NoNewline -Value 'old-folder'
+        Set-Content -LiteralPath (Join-Path $root 'shares-missing') -Value ''
+        $start = Join-Path $root 'lab/Start-Syzygy.ps1'
+        { & $start -Confirm:$false } | Should -Throw '*could not verify all service NAS mounts*'
+        Get-Content -LiteralPath (Join-Path $root 'storage-applied') | Should -BeExactly 'old-folder'
+        Remove-Item -LiteralPath (Join-Path $root 'shares-missing')
+        & $start -Confirm:$false
+        Get-Content -LiteralPath (Join-Path $root 'storage-applied') | Should -BeExactly 'new-folder'
+        & $start -Confirm:$false
+        $starts = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json | Where-Object Name -like 'Start-*ServiceVM.ps1')
+        @($starts | Where-Object ForceRebuild).Count | Should -Be 8
+        @($starts | Where-Object { -not $_.ForceRebuild }).Count | Should -Be 4
     }
     It 'uses recovery defaults with preview=<Preview> and confirmation=<Confirmation>' -ForEach @(
         @{Preview=$false;Confirmation=$false}
@@ -564,16 +1226,201 @@ $row = @{Name=[IO.Path]::GetFileName($PSCommandPath);Mac=$MacAddress;Pseudo=[boo
         $root = New-SyzygyFixture
         & (Join-Path $root 'lab/Start-Syzygy.ps1') -WhatIf:$Preview -Confirm:$Confirmation
         $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
-        @($rows.Name) -join ',' | Should -BeExactly 'Start-CachingProxyServiceVM.ps1,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1'
-        $rows[0].Mac | Should -BeExactly '42:42:42:42:42:42'
-        $rows[0].Repair | Should -BeTrue
-        $rows[0].RepairBound | Should -BeFalse
-        foreach ($row in $rows) {
+        # A preview starts no host listener and builds no VM with a share to check.
+        $statusStart = if ($Preview) { '' } else { ',Start-StatusService.ps1' }
+        $check = if ($Preview) { '' } else { ',Confirm-LabServiceStorage' }
+        @($rows.Name) -join ',' | Should -BeExactly "Initialize-SyzygyConfiguration$statusStart,Start-CachingProxyServiceVM.ps1,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1$check"
+        $rows[0].Preview | Should -Be $Preview
+        $rows[0].ConfirmBound | Should -BeTrue
+        if (-not $Preview) {
+            $rows[1].PublishHostIdentity | Should -BeTrue
+            $rows[-1].SkipCredentialPrompt | Should -BeTrue
+        }
+        $services = @($rows | Where-Object Name -Like 'Start-*ServiceVM.ps1')
+        $services.VMName -join ',' | Should -BeExactly 'yuruna-caching-proxy-42,yuruna-stash-42,yuruna-pool-control-42,yuruna-download-agent-42'
+        $services[0].Mac | Should -BeExactly '42:42:42:42:42:42'
+        $services[0].Repair | Should -BeTrue
+        $services[0].RepairBound | Should -BeFalse
+        $services[0].SkipGitMirrorTokenPrompt | Should -BeTrue
+        foreach ($row in $services) {
             $row.Pseudo | Should -BeTrue
             $row.Preview | Should -Be $Preview
             $row.ConfirmBound | Should -BeTrue
         }
-        foreach ($row in $rows[1..3]) { $row.RepairBound | Should -BeFalse }
+        foreach ($row in $services[1..3]) { $row.RepairBound | Should -BeFalse }
+    }
+    It 'retires a deployment for the previous address before launching the current names' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'previous-address') -Value ''
+        & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false
+        $services = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json | Where-Object Name -Like '*ServiceVM.ps1')
+        $services.VMName -join ',' | Should -BeExactly 'yuruna-download-agent-159,yuruna-pool-control-159,yuruna-stash-159,yuruna-caching-proxy-159,yuruna-caching-proxy-42,yuruna-stash-42,yuruna-pool-control-42,yuruna-download-agent-42'
+    }
+    It 'does not start the new deployment if the previous VM is still running' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'previous-address') -Value ''
+        Add-Content -LiteralPath (Join-Path $root 'service/Stop-DownloadAgentServiceVM.ps1') -Value 'exit 7'
+        { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*Could not retire*yuruna-download-agent-159*'
+        $services = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json | Where-Object Name -Like '*ServiceVM.ps1')
+        $services.VMName | Should -BeExactly 'yuruna-download-agent-159'
+    }
+    It 'previews stopping the deployed names in reverse order after the host address changes' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'previous-address') -Value ''
+        & (Join-Path $root 'lab/Stop-Syzygy.ps1') -WhatIf -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        @($rows | Where-Object Name -Like 'Stop-*ServiceVM.ps1').VMName -join ',' | Should -BeExactly 'yuruna-download-agent-159,yuruna-pool-control-159,yuruna-stash-159,yuruna-caching-proxy-159'
+        $rows[-1].Name | Should -BeExactly 'Stop-SyzygyHostService'
+        foreach ($row in $rows) { $row.Preview | Should -BeTrue }
+    }
+    It 'prefers live Syzygy names and retains the recorded fallback for the other roles' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'previous-address') -Value ''
+        Set-Content -LiteralPath (Join-Path $root 'live-stash') -Value ''
+        & (Join-Path $root 'lab/Stop-Syzygy.ps1') -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        @($rows | Where-Object Name -Like 'Stop-*ServiceVM.ps1').VMName -join ',' | Should -BeExactly 'yuruna-download-agent-159,yuruna-pool-control-159,yuruna-stash-42,yuruna-caching-proxy-159'
+        foreach ($row in $rows) { $row.ConfirmBound | Should -BeTrue }
+    }
+    It 'stops the host config and status services after every service VM' {
+        $root = New-SyzygyFixture
+        & (Join-Path $root 'lab/Stop-Syzygy.ps1') -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        @($rows.Name) -join ',' | Should -BeExactly 'Stop-DownloadAgentServiceVM.ps1,Stop-PoolControlServiceVM.ps1,Stop-StashServiceVM.ps1,Stop-CachingProxyServiceVM.ps1,Stop-SyzygyHostService'
+        $rows[-1].Preview | Should -BeFalse
+        $rows[-1].ConfirmBound | Should -BeTrue
+    }
+    It 'keeps the host services running when a service VM does not stop' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'vm-stop-failed') -Value ''
+        { & (Join-Path $root 'lab/Stop-Syzygy.ps1') -Confirm:$false } | Should -Throw '*fixture VM stop failed*'
+        Test-Path -LiteralPath (Join-Path $root 'calls.jsonl') | Should -BeFalse
+    }
+    It 'requires Windows elevation before storage or service startup with preview=<Preview>' -ForEach @(
+        @{ Preview = $false }
+        @{ Preview = $true }
+    ) {
+        $root = New-SyzygyFixture -HostType 'host.windows.hyper-v' -Administrator:$false
+        $actualWindows = $IsWindows
+        try {
+            Set-Variable -Name IsWindows -Value $true -Scope Local -Force
+            { & (Join-Path $root 'lab/Start-Syzygy.ps1') -WhatIf:$Preview -Confirm:$false } | Should -Throw '*Run as Administrator*'
+        } finally {
+            Set-Variable -Name IsWindows -Value $actualWindows -Scope Local -Force
+        }
+        Test-Path -LiteralPath (Join-Path $root 'calls.jsonl') | Should -BeFalse
+    }
+    It 'defaults the cache MAC to <ExpectedMac> on <HostType>' -ForEach @(
+        @{ HostType = 'host.ubuntu.kvm'; ExpectedMac = '42:42:42:42:42:42' }
+        @{ HostType = 'host.windows.hyper-v'; ExpectedMac = '42:42:42:42:42:43' }
+        @{ HostType = 'host.macos.utm'; ExpectedMac = '42:42:42:42:42:44' }
+    ) {
+        $windows = $HostType -eq 'host.windows.hyper-v'
+        $root = New-SyzygyFixture -HostType $HostType -Administrator:$windows
+        $actualWindows = $IsWindows
+        try {
+            Set-Variable -Name IsWindows -Value $windows -Scope Local -Force
+            & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false
+        } finally {
+            Set-Variable -Name IsWindows -Value $actualWindows -Scope Local -Force
+        }
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        @($rows | Where-Object MacBound).Name | Should -Be @('Start-CachingProxyServiceVM.ps1')
+        ($rows | Where-Object MacBound).Mac | Should -BeExactly $ExpectedMac
+    }
+    It 'passes an explicit MAC only to the caching proxy' {
+        $root = New-SyzygyFixture -HostType 'host.macos.utm'
+        & (Join-Path $root 'lab/Start-Syzygy.ps1') -MacAddress '02-11-22-33-44-55' -Confirm:$false
+        $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
+        @($rows | Where-Object MacBound).Name | Should -Be @('Start-CachingProxyServiceVM.ps1')
+        ($rows | Where-Object MacBound).Mac | Should -BeExactly '02-11-22-33-44-55'
+    }
+    It 'starts no service when the lab storage check refuses' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'storage-missing') -Value ''
+        { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*fixture-storage-missing*'
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration'
+    }
+    It 'starts no VM if the host status service fails' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'status-failed') -Value ''
+        { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*status service*'
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration,Start-StatusService.ps1'
+    }
+    It 'fails after every service start when a service VM has not mounted its share' {
+        $root = New-SyzygyFixture
+        Set-Content -LiteralPath (Join-Path $root 'shares-missing') -Value ''
+        { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*could not verify all service NAS mounts*'
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' |
+            Should -BeExactly 'Initialize-SyzygyConfiguration,Start-StatusService.ps1,Start-CachingProxyServiceVM.ps1,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1,Confirm-LabServiceStorage'
+    }
+    It 'prints the dashboard last in <Color> after <Outcome>' -ForEach @(
+        @{ Outcome = 'a clean startup'; Color = 'Green'; ServiceDiagnostic = ''; VisibleDiagnostic = ''; Fatal = $false }
+        @{ Outcome = 'a warning'; Color = 'Yellow'; ServiceDiagnostic = "Write-Warning 'fixture-start-warning'"; VisibleDiagnostic = 'fixture-start-warning'; Fatal = $false }
+        @{ Outcome = 'a nonterminating error'; Color = 'Yellow'; ServiceDiagnostic = "Write-Error 'fixture-start-error' -ErrorAction Continue"; VisibleDiagnostic = 'fixture-start-error'; Fatal = $false }
+        @{ Outcome = 'a failed service exit'; Color = 'Yellow'; ServiceDiagnostic = 'exit 7'; VisibleDiagnostic = ''; Fatal = $false }
+        @{ Outcome = 'a fatal share check failure'; Color = 'Yellow'; ServiceDiagnostic = ''; VisibleDiagnostic = 'could not verify all service NAS mounts'; Fatal = $true }
+    ) {
+        $root = New-SyzygyFixture -PublishDashboard
+        if ($ServiceDiagnostic) { Add-Content -LiteralPath (Join-Path $root 'service/Start-StashServiceVM.ps1') -Value $ServiceDiagnostic }
+        Add-Content -LiteralPath (Join-Path $root 'service/Start-DownloadAgentServiceVM.ps1') -Value "Write-Output 'fixture-final-startup-message'"
+        if ($Fatal) { Set-Content -LiteralPath (Join-Path $root 'shares-missing') -Value '' }
+
+        $records = @(& (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false *>&1)
+        $exitCode = $LASTEXITCODE
+        if ($Fatal) { $exitCode | Should -Not -Be 0 }
+        @($records | Where-Object { "$_" -like '*Lab dashboard*' }) | Should -HaveCount 1
+        $records[-1] | Should -BeOfType ([Management.Automation.InformationRecord])
+        $records[-1].Tags | Should -Contain 'PSHOST'
+        $records[-1].MessageData.Message | Should -BeExactly 'Lab dashboard (LAN-direct cache VM): http://192.0.2.170/'
+        [string]$records[-1].MessageData.ForegroundColor | Should -BeExactly $Color
+        $records[-2] | Should -BeOfType ([Management.Automation.InformationRecord])
+        $records[-2].Tags | Should -Contain 'PSHOST'
+        $records[-2].MessageData.Message | Should -BeExactly ''
+        $priorOutput = $records[0..($records.Count - 3)] -join "`n"
+        $priorOutput | Should -Match 'fixture-final-startup-message'
+        if ($VisibleDiagnostic) { $priorOutput | Should -Match ([regex]::Escape($VisibleDiagnostic)) }
+    }
+    It 'gives -Verbose to the service starts and their builders for its own run only, <Outcome>' -ForEach @(
+        @{ Outcome = 'after a start that completes'; Marker = ''; Level = 'Information'; Seen = 'Verbose' }
+        @{ Outcome = 'after a start that fails'; Marker = 'shares-missing'; Level = 'Information'; Seen = 'Verbose' }
+        @{ Outcome = 'keeping a Debug level it inherited'; Marker = ''; Level = 'Debug'; Seen = 'Debug' }
+    ) {
+        $root = New-SyzygyFixture
+        if ($Marker) { Set-Content -LiteralPath (Join-Path $root $Marker) -Value '' }
+        # A module function reads the global preference, and a builder child
+        # reads YURUNA_LOG_LEVEL; this start records both as the run left them.
+        # It then applies the level to the session's other preferences, as a
+        # real start's Use-LogLevelFromEnv does.
+        Set-Content -LiteralPath (Join-Path $root 'service/Start-StashServiceVM.ps1') -Value ("[IO.File]::WriteAllText((Join-Path `$PSScriptRoot '../seen.txt'), `"`$env:YURUNA_LOG_LEVEL|`$global:VerbosePreference`")`n" +
+            "`$global:WarningPreference = 'Continue'; `$global:InformationPreference = 'Continue'; `$global:DebugPreference = 'SilentlyContinue'; `$global:ProgressPreference = 'SilentlyContinue'; `$global:YurunaSavedProgressPreference = 'Continue'")
+        $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_LEVEL'
+        $savedPreference = @{ Verbose = $global:VerbosePreference; Warning = $global:WarningPreference; Information = $global:InformationPreference; Debug = $global:DebugPreference; Progress = $global:ProgressPreference }
+        $savedProgress = Get-Variable -Scope Global -Name YurunaSavedProgressPreference -ErrorAction SilentlyContinue
+        try {
+            $env:YURUNA_LOG_LEVEL = $Level
+            $global:VerbosePreference = 'SilentlyContinue'
+            $global:WarningPreference = 'SilentlyContinue'
+            $global:InformationPreference = 'SilentlyContinue'
+            $global:DebugPreference = 'Continue'
+            $global:ProgressPreference = 'Continue'
+            Remove-Variable -Scope Global -Name YurunaSavedProgressPreference -ErrorAction SilentlyContinue
+            try { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false -Verbose 4>$null 5>$null } catch { Write-Verbose "the fixture run failed as arranged: $_" }
+            Get-Content -LiteralPath (Join-Path $root 'seen.txt') -Raw | Should -BeExactly "$Seen|Continue"
+            $env:YURUNA_LOG_LEVEL | Should -BeExactly $Level
+            "$global:VerbosePreference|$global:WarningPreference|$global:DebugPreference|$global:ProgressPreference" | Should -BeExactly 'SilentlyContinue|SilentlyContinue|Continue|Continue'
+            $global:InformationPreference | Should -Be 'SilentlyContinue'
+            Get-Variable -Scope Global -Name YurunaSavedProgressPreference -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        } finally {
+            $global:VerbosePreference = $savedPreference.Verbose
+            $global:WarningPreference = $savedPreference.Warning
+            $global:InformationPreference = $savedPreference.Information
+            $global:DebugPreference = $savedPreference.Debug
+            $global:ProgressPreference = $savedPreference.Progress
+            if ($savedProgress) { Set-Variable -Scope Global -Name YurunaSavedProgressPreference -Value $savedProgress.Value }
+            else { Remove-Variable -Scope Global -Name YurunaSavedProgressPreference -ErrorAction SilentlyContinue }
+            Restore-YurunaTestEnvironment -Saved $savedEnvironment
+        }
     }
     It 'stops before other service starts when proxy recovery <Failure>' -ForEach @(
         @{Failure='throws';Body="throw 'fixture-recovery-failed'"}
@@ -582,7 +1429,7 @@ $row = @{Name=[IO.Path]::GetFileName($PSCommandPath);Mac=$MacAddress;Pseudo=[boo
         $root = New-SyzygyFixture
         Set-Content -LiteralPath (Join-Path $root 'service/Start-CachingProxyServiceVM.ps1') -Value $Body
         { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw
-        Test-Path -LiteralPath (Join-Path $root 'calls.jsonl') | Should -BeFalse
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration,Start-StatusService.ps1'
     }
 }
 
@@ -625,10 +1472,12 @@ function Initialize-YurunaEntryPoint { param([string]$ScriptRoot, [switch]$Insid
 function Initialize-YurunaEntryPointModuleSet { param([string]$For, [string]$ModulesDir) }
 function Get-HostType { 'fixture' }
 function Assert-Elevation { param([string]$HostType) Add-FixtureCall 'elevation'; $true }
-function Initialize-CachingProxyGitMirrorToken { [CmdletBinding(SupportsShouldProcess)] param() if ($PSCmdlet.ShouldProcess('fixture')) { Add-FixtureCall 'token' }; $false }
 function Initialize-SudoCache { param([string[]]$Reasons) Add-FixtureCall 'sudo'; SUDO_GRANTED }
 '@
             Set-Content -LiteralPath (Join-Path $work 'test/modules/Test.Prelude.psm1') -Value $prelude.Replace('SUDO_GRANTED', $SudoGranted)
+            Set-Content -LiteralPath (Join-Path $work 'test/modules/Test.LabStorageSetup.psm1') -Value @'
+function Initialize-SyzygyConfiguration { [CmdletBinding(SupportsShouldProcess)] param([string]$RepoRoot, [string]$HostType) Add-FixtureCall 'settings'; $true }
+'@
             $start = @'
 $row = @{Name='start';NonInteractive=$env:YURUNA_NONINTERACTIVE;Head=[string](& git -C (Join-Path $PSScriptRoot '../..') rev-parse HEAD)}
 [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../../../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
@@ -659,7 +1508,7 @@ exit START_EXIT_CODE
         & (Join-Path $root 'work/test/lab/Update-Syzygy.ps1') -IntervalSeconds 1 6>$null
         $LASTEXITCODE | Should -Be 0
         $rows = @(Get-FixtureCall -Root $root)
-        @($rows.Name) -join ',' | Should -BeExactly 'elevation,token,sudo,start'
+        @($rows.Name) -join ',' | Should -BeExactly 'elevation,sudo,settings,start'
         $rows[3].NonInteractive | Should -BeExactly '1'
         $rows[3].Head | Should -BeExactly $published
         Test-Path -LiteralPath Env:YURUNA_NONINTERACTIVE | Should -BeFalse
@@ -696,7 +1545,7 @@ exit START_EXIT_CODE
         $root = New-UpdateSyzygyFixture -SudoGranted '$false'
         $null = Publish-FixtureCommit -Root $root
         { & (Join-Path $root 'work/test/lab/Update-Syzygy.ps1') -IntervalSeconds 1 6>$null } | Should -Throw '*sudo authorization was not granted*'
-        @(Get-FixtureCall -Root $root).Name -join ',' | Should -BeExactly 'elevation,token,sudo'
+        @(Get-FixtureCall -Root $root).Name -join ',' | Should -BeExactly 'elevation,sudo'
     }
     It 'starts nothing when the upstream cannot be fetched' {
         $root = New-UpdateSyzygyFixture

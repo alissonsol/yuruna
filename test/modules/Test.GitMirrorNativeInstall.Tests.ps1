@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 4258b834-1062-42d9-98d6-f3e2b1ac55f0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,7 +48,8 @@ BeforeAll {
         $modules = Join-Path $script:Candidate 'test/modules'
         $null = New-Item -ItemType Directory -Path $modules, (Join-Path $script:Candidate automation) -Force
         foreach ($name in @('Test.SingleInstance', 'Test.StateFile', 'Test.SingleFlightLock', 'Test.CriticalRecord',
-                'Test.InnerSpawn', 'Test.ConfigSync', 'Test.ConfigNaming', 'Test.Catalog', 'Test.Locale')) {
+                'Test.InnerSpawn', 'Test.ConfigSync', 'Test.ConfigNaming', 'Test.Catalog', 'Test.Locale',
+                'Test.HostCondition.Mac')) {
             Copy-Item (Join-Path $script:Root "test/modules/$name.psm1") $modules
         }
         foreach ($name in @('Yuruna.Common', 'Yuruna.Globalization')) {

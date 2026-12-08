@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42df85f3-7223-8240-a334-1350406572f3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -4724,13 +4724,13 @@
     'automation.operator_de05acb3122a8284' = '[!‮á ƥóóļ ɱéřéļý ÑÁⱮÉĎ ďéƒáúļţ -- ţħé ğúářď ƀíñďš ţó autoEnrollment.targetPoolId.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'automation.operator_de580b5b7b4a75be' = '[!‮Ħóšţ řéçóřďíñğ éñďéď ƀéƒóřé áñ óṽéřļáƥƥíñğ ğúéšţ šñáƥšħóţ çóúļď ƀé çáƥţúřéď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'automation.operator_df08720fd08e0df4' = @(
-        '[!‮setup.type ɱúšţ ƀé ''šţáñďáļóñé'' óř ''ļáƀ'' (ğóţ '''
+        '[!‮setup.type ɱúšţ ƀé ''šţáñďáļóñé'', ''ļáƀ'', óř ''ŵóřķéř'' (ğóţ '''
         @{
             'arg' = 'setupType'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''').‬ ~~~~~~~~~~~~~~~~~~~~~~~~~]'
+        ''').‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     )
     'automation.operator_dfef811368420551' = @(
         '[!‮  Ƒóř ďéţáíļéď íñšţřúçţíóñš, šéé: '
@@ -5466,6 +5466,18 @@
         }
         ')‬ ~~~~~~~~~~~~~~~~~~~]'
     )
+    'automation.setup_worker_complete' = @(
+        '[!‮Šýžýğý ŵóřķéř šéţúƥ íš çóɱƥļéţé. Ƥóóļ: '
+        @{
+            'arg' = 'poolId'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '‬ ~~~~~~~~~~~~~~~~~~~]'
+    )
+    'automation.setup_worker_next_runner' = '[!‮  Ñéẋţ: ƥŵšħ ţéšţ/Start-TestRunner.ps1‬ ~~~~~~~~~~~~~~~~]'
+    'automation.setup_worker_unassigned' = '[!‮Ţħíš ɱáçħíñé ĵóíñéď ţħé Šýžýğý ļáƀ ŵíţħóúţ á ƥóóļ: ţħé ļáƀ ħáš ñéíţħéř íţš Šýžýğý ƥóóļ ñóř á ''ďéƒáúļţ'' ƥóóļ. Řúñ Start-Syzygy.ps1 óñ ţħé ļáƀ ħóšţ ţó çřéáţé íţš ƥóóļ, ţħéñ řúñ šéţúƥ áğáíñ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'automation.setup_worker_unfinished' = '[!‮Šýžýğý ŵóřķéř šéţúƥ ħáš úñƒíñíšħéď šţéƥš.‬ ~~~~~~~~~~~~~~~~~]'
     'automation.stale_temp_remove_action' = '[!‮Řéɱóṽé ţħé šţáļé Ýúřúñá ţéɱƥ éñţřý‬ ~~~~~~~~~~~~~~]'
     'automation.system_diagnostic_deep_mode' = '[!‮Ďééƥ ďíáğñóšţíçš ɱóďé‬ ~~~~~~~~~]'
     'automation.system_diagnostic_deep_mode_malformed' = @(

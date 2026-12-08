@@ -2650,6 +2650,14 @@ var Catalogs = map[string]map[string]string{
   "status.git_source_mirror_stale": "mirror stale",
   "status.git_source_not_applicable": "not applicable",
   "status.git_source_origin_direct": "remote",
+  "status.guest_name_suffix_value1": [
+    ": ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "status.guest_not_found": [
     {
       "arg": "guest",
@@ -5635,7 +5643,7 @@ var Catalogs = map[string]map[string]string{
       "project": "מארח זה אינו יכול לקרוא את מאגר קוד הפרויקט שהוגדר עבורו. בדקו את פרטי ההזדהות שלו עבור git ואת הכתובת בקובץ ⁦test.config.yml⁩."
     }
   },
-  "pool.repo_dir": "תיקיית מאגר הקוד",
+  "pool.repo_dir": "תיקיית עותק העבודה",
   "pool.repo_held_detail": {
     "kind": "select",
     "selector": "repo",
@@ -7021,6 +7029,14 @@ var Catalogs = map[string]map[string]string{
   "status.git_source_mirror_stale": "⁦mirror stale⁩",
   "status.git_source_not_applicable": "⁦not applicable⁩",
   "status.git_source_origin_direct": "⁦remote⁩",
+  "status.guest_name_suffix_value1": [
+    ": ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "status.guest_not_found": [
     {
       "arg": "guest",
@@ -11460,6 +11476,14 @@ var Catalogs = map[string]map[string]string{
   "status.git_source_mirror_stale": "mirror stale",
   "status.git_source_not_applicable": "not applicable",
   "status.git_source_origin_direct": "remote",
+  "status.guest_name_suffix_value1": [
+    ": ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "status.guest_not_found": [
     {
       "arg": "guest",
@@ -15839,6 +15863,15 @@ var Catalogs = map[string]map[string]string{
   "status.git_source_mirror_stale": "[ɱířřóř šţáļé ~~~~~]",
   "status.git_source_not_applicable": "[ñóţ áƥƥļíçáƀļé ~~~~~~]",
   "status.git_source_origin_direct": "[řéɱóţé ~~~]",
+  "status.guest_name_suffix_value1": [
+    "[: ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    },
+    " ~~~~]"
+  ],
   "status.guest_not_found": [
     "[",
     {
@@ -20191,6 +20224,15 @@ var Catalogs = map[string]map[string]string{
   "status.git_source_mirror_stale": "[!‮ɱířřóř šţáļé‬ ~~~~~]",
   "status.git_source_not_applicable": "[!‮ñóţ áƥƥļíçáƀļé‬ ~~~~~~]",
   "status.git_source_origin_direct": "[!‮řéɱóţé‬ ~~~]",
+  "status.guest_name_suffix_value1": [
+    "[!‮: ",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    },
+    "‬ ~~~~]"
+  ],
   "status.guest_not_found": [
     "[!‮",
     {
@@ -24289,6 +24331,14 @@ var Catalogs = map[string]map[string]string{
   "status.git_source_mirror_stale": "mirror stale",
   "status.git_source_not_applicable": "not applicable",
   "status.git_source_origin_direct": "remote",
+  "status.guest_name_suffix_value1": [
+    "：",
+    {
+      "arg": "value1",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "status.guest_not_found": [
     {
       "arg": "guest",

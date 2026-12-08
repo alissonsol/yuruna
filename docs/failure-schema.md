@@ -466,7 +466,12 @@ Fields:
 `keystroke-mechanism`), `primary` (preferred mechanism), `fallback`
 (alternative taken), `reason`, and `severity` (`soft` by nature). `vmName` is
 present only when the degradation concerns one guest: a `dhcp-capture`
-degradation names the guest whose DHCP evidence is missing. The emit is
+degradation names the guest whose DHCP evidence is missing. A `guest-kernel`
+degradation whose `fallback` is `guest-rebuild` names a guest that was removed
+after a stage ended on a class routed to a guest rebuild and that the cycle
+then builds again: the event is sent before that build starts. `reason` gives
+the class, the cycle stage, the sequence and the step, and the removed build's
+`step_failure` event precedes it. The emit is
 best-effort (`Send-CycleEventSafely`) and never fails the cycle. A stream
 consumer that counts only failures should skip this event type.
 
@@ -969,10 +974,12 @@ where that line is easiest to get wrong -- they all look like "the environment
 broke" from a distance -- so each one's reason is recorded here.
 
 The routing these reasons decide -- whether the runner may retry a class
-unattended, whether a step that failed with it may be resumed in place, and
-whether it is a transport-only network refusal -- is one table in
-`Test.FailureTaxonomy`, which the auto-remediation allow-list, warm resume and
-the network gates all read. A class the table does not name is routed nowhere.
+unattended, whether a step that failed with it may be resumed in place,
+whether it is a transport-only network refusal, and whether a guest whose
+start or workload stage failed with it is built again once in the same cycle
+-- is one table in `Test.FailureTaxonomy`, which the auto-remediation
+allow-list, warm resume, the network gates and the guest loop all read. A
+class the table does not name is routed nowhere.
 
 - **`elevation_required`** -- the host asked for a sudo password with no operator
   present. Its own class because it is the one failure that is provably
@@ -1099,17 +1106,37 @@ the network gates all read. A class the table does not name is routed nowhere.
   the hypervisor. Split out of `wait_timeout`, which a wedged fetch was filed
   as, and out of the screen-wait classes, which never retried it unattended:
   the kernel cannot finish the step and the same boot does not recover, so the
-  repair is the new boot the next attempt starts. It is retried unattended on a
-  runner-minute budget of its own (`RetryMinutesPerDay` 180), so a host whose
-  guests keep wedging cannot spend the budget real step timeouts are retried
-  on; once the budget is spent, the usual failure pause runs its length. No
-  warm resume: a resume in place would wait again on the same wedged kernel. A
-  display-only verdict, which has no processor readings, and a guest clock that
-  jumped on its own do not file here. It outranks `console_flooded`, because a
-  wedged kernel's repeated stall reports can flood the console, and gives way
-  to the guest's own statements (a matched failure pattern, a deploy result)
-  and to `vm_not_stopped`. A wedge that leaves no such evidence still files
-  under the waiting verb's class.
+  repair is a new boot. The runner gives the guest one inside the cycle: when
+  `Start-GuestOS` or `Start-GuestWorkload` ends with this class, the build's
+  evidence is saved and its VM removed as for any failure, no failure is
+  recorded, and the guest is built again and runs every stage from `New-VM`.
+  That happens once per guest per cycle, only while no other failure of the
+  cycle stands, never under `stopOnFailure`, which keeps the VM as it failed,
+  and only on the record the build itself wrote: a record that wraps the class
+  in `retry_exhausted`, or one filed under a VM the sequence renamed, is left
+  as it is. A cycle whose rebuilt guest passes is a pass: its stream holds the
+  first build's `step_failure` and a `degradation` event (`dependency`
+  `guest-kernel`, `primary` `first-build`, `fallback` `guest-rebuild`), the
+  guest folder holds the first build's evidence, no `last_failure.json`
+  remains, and the removed build's address reading is neither counted toward
+  `dhcp_identity_unbounded` nor reported. When the rebuilt guest fails too,
+  the cycle is filed under that failure, whatever its class
+  (`provisioning_failure` when the VM could not be built again); that
+  failure's capture replaces the first build's fixed-name files in the guest
+  folder only where it produces them, and the status document keeps the first
+  build's results for the stages the rebuilt guest did not reach, with the
+  stage that wedged shown as `skipped`. A cycle that fails with
+  this class is retried unattended on a runner-minute budget of its own
+  (`RetryMinutesPerDay` 180), so a host whose guests keep wedging cannot spend
+  the budget real step timeouts are retried on; once the budget is spent, the
+  usual failure pause runs its length. No warm resume: a resume in place would
+  wait again on the same wedged kernel. A display-only verdict, which has no
+  processor readings, and a guest clock that jumped on its own do not file
+  here. It outranks `console_flooded`, because a wedged kernel's repeated
+  stall reports can flood the console, and gives way to the guest's own
+  statements (a matched failure pattern, a deploy result) and to
+  `vm_not_stopped`. A wedge that leaves no such evidence still files under the
+  waiting verb's class.
 
 - **`guest_display_stalled`** -- an eligible console wait ended on sustained
   display-driver timeout reports in its own serial capture while the console
@@ -1483,6 +1510,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 428d9261-f6c4-49d0-94e9-7a19661cc048
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -188,12 +188,18 @@ if (-not $SkipSign) {
     }
     $openssl = (Get-Command openssl -ErrorAction SilentlyContinue)?.Source
     if (-not $openssl) {
-        # On Windows the release machine often carries openssl only under Git for Windows.
+        # On Windows the release machine often carries openssl only under Git for
+        # Windows: beside the git.exe on PATH (a Git installed for one account),
+        # then under Program Files.
+        $gitExe = (Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        $gitRoot = if ("$gitExe" -match '\A(?<root>.+?)[\\/](?:cmd|bin|mingw64[\\/]bin)[\\/]git(?:\.exe)?\z') { $Matches['root'] }
         foreach ($c in @(
+                $(if ($gitRoot) { "$gitRoot\usr\bin\openssl.exe" }),
+                $(if ($gitRoot) { "$gitRoot\mingw64\bin\openssl.exe" }),
                 "$env:ProgramFiles\Git\usr\bin\openssl.exe",
                 "$env:ProgramFiles\Git\mingw64\bin\openssl.exe",
                 "${env:ProgramFiles(x86)}\Git\usr\bin\openssl.exe")) {
-            if (Test-Path -LiteralPath $c -PathType Leaf) { $openssl = $c; break }
+            if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { $openssl = $c; break }
         }
     }
     if (-not $openssl) {

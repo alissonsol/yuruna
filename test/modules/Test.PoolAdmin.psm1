@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42771d17-19c8-478e-adde-9418cf0f9f10
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -264,11 +264,16 @@ function Open-YurunaPoolConfiguration {
     if (-not $PSCmdlet.ShouldProcess($ConfigurationDir, (Format-YurunaOperatorMessage -Key 'runner.operator_811a9975fa1a2df7' -Arguments @{ configurationGitUrl = "$ConfigurationGitUrl" }))) { return @{ Ok = $true; Error = '' } }
     $locked = Lock-YurunaPoolConfigurationClone -ConfigurationDir $ConfigurationDir -WaitSeconds $script:PoolAdminLockWaitSeconds
     if (-not $locked.Ok) { return @{ Ok = $false; Error = $locked.Error } }
+    try { $storeArguments = Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $ConfigurationGitUrl }
+    catch { return @{ Ok = $false; Error = $_.Exception.Message } }
+    # A relative store path is cloned by its absolute spelling, so the clone's origin keeps
+    # naming the same store wherever a later command runs from.
+    $cloneSource = if ($storeArguments.StorePath -and $ConfigurationGitUrl.Trim() -notmatch '^file://') { $storeArguments.StorePath } else { $ConfigurationGitUrl }
     $gitDir = Join-Path $ConfigurationDir '.git'
     if (Test-Path -LiteralPath $gitDir) {
         # The clone is the operator's write path and may hold unpushed configuration, so a
         # different origin is refused rather than rewritten or re-cloned over it.
-        if ((Get-Command Test-PoolConfigurationCloneOrigin -ErrorAction SilentlyContinue) -and -not (Test-PoolConfigurationCloneOrigin -Path $ConfigurationDir -Url $ConfigurationGitUrl)) {
+        if ((Get-Command Test-PoolConfigurationCloneOrigin -ErrorAction SilentlyContinue) -and -not (Test-PoolConfigurationCloneOrigin -Path $ConfigurationDir -Url $cloneSource)) {
             return @{ Ok = $false; Error = "the admin clone at $ConfigurationDir has a different origin than the requested $ConfigurationGitUrl; refusing to fetch or push it. Use another -ConfigurationDir, or delete $ConfigurationDir to re-clone from $ConfigurationGitUrl." }
         }
         $rc = Invoke-PoolAdminGitWithRetry -ArgumentList @('-C', $ConfigurationDir, 'fetch', '--quiet', 'origin') -Label 'git fetch'
@@ -299,7 +304,7 @@ function Open-YurunaPoolConfiguration {
     # cleanly. A timeout process-kill mid-transfer can leave a partial dir a later
     # run must clear -- no worse than a single attempt, and the store is authored
     # here, not read, so a leftover partial loses no data.
-    $rc = Invoke-PoolAdminGitWithRetry -ArgumentList @('clone', '--quiet', $ConfigurationGitUrl, $ConfigurationDir) -Label 'git clone'
+    $rc = Invoke-PoolAdminGitWithRetry -ArgumentList (@($storeArguments.Clone) + @('clone', '--quiet', $cloneSource, $ConfigurationDir)) -Label 'git clone'
     if ($rc -ne 0) { return @{ Ok = $false; Error = "git clone failed (exit $rc) from $ConfigurationGitUrl" } }
     return @{ Ok = $true; Error = '' }
 }
@@ -356,6 +361,27 @@ function Save-YurunaPoolDoc {
 
 <#
 .SYNOPSIS
+Returns the push arguments the admin clone's origin needs: the per-store ownership exception
+when origin is a filesystem path (see Get-PoolConfigurationStoreGitArgument), else none.
+.DESCRIPTION
+An origin that cannot be read, or that names a drive this session lacks, adds nothing; the
+push itself then reports the real problem.
+#>
+function Get-PoolAdminOriginPushArgument {
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param([Parameter(Mandatory)][string]$ConfigurationDir)
+    $origin = Invoke-PoolSyncGitCapture -ArgumentList @('-C', $ConfigurationDir, 'remote', 'get-url', 'origin') -TimeoutSeconds 15
+    if ($origin.ExitCode -ne 0) { return @() }
+    try { return @((Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl "$($origin.StdOut)".Trim()).Push) }
+    catch {
+        Write-Verbose "push without a store exception: $($_.Exception.Message)"
+        return @()
+    }
+}
+
+<#
+.SYNOPSIS
 Commits everything under $ConfigurationDir and pushes to the writable origin (bounded).
 .DESCRIPTION
 A commit identity is passed inline so a fresh proxy clone with no configured user.name/email still
@@ -387,7 +413,8 @@ function Publish-YurunaPoolConfiguration {
     # destination branch makes the push deterministic even when a fresh clone of
     # an empty repo left the local branch named 'master', so a later clone reading
     # the bare repo's HEAD (main) always sees the pushed commit.
-    $rc = Invoke-PoolAdminGitWithRetry -ArgumentList @('-C', $ConfigurationDir, 'push', '--quiet', 'origin', 'HEAD:main') -Label 'git push'
+    $pushArguments = @(Get-PoolAdminOriginPushArgument -ConfigurationDir $ConfigurationDir)
+    $rc = Invoke-PoolAdminGitWithRetry -ArgumentList (@('-C', $ConfigurationDir, 'push') + $pushArguments + @('--quiet', 'origin', 'HEAD:main')) -Label 'git push'
     if ($rc -ne 0) {
         # A reachable remote that rejects the push is most likely a non-fast-
         # forward: a concurrent admin pushed between our Open and here. Fetch,
@@ -400,7 +427,7 @@ function Publish-YurunaPoolConfiguration {
         if ($rcFetch -eq 0) {
             $rcRebase = Invoke-PoolSyncGit -ArgumentList @('-C', $ConfigurationDir, '-c', 'user.name=yuruna-pool-admin', '-c', 'user.email=pool-admin@yuruna.local', 'rebase', 'FETCH_HEAD') -TimeoutSeconds $script:PoolAdminGitTimeoutSeconds
             if ($rcRebase -eq 0) {
-                $rc2 = Invoke-PoolAdminGitWithRetry -ArgumentList @('-C', $ConfigurationDir, 'push', '--quiet', 'origin', 'HEAD:main') -Label 'git push (after rebase)'
+                $rc2 = Invoke-PoolAdminGitWithRetry -ArgumentList (@('-C', $ConfigurationDir, 'push') + $pushArguments + @('--quiet', 'origin', 'HEAD:main')) -Label 'git push (after rebase)'
                 if ($rc2 -eq 0) { return @{ Ok = $true; Pushed = $true; Error = '' } }
                 $rc = $rc2
             } else {
@@ -533,11 +560,17 @@ function ConvertTo-YurunaHostId {
       * `schemaVersion: 4` -- new stores use the canonical configuredState shape;
         readers normalize older stores in memory before the next admin write.
 
-    Idempotent: an existing repository is left untouched.
+    A store with branches is left untouched. A store that git init created but
+    whose seed never arrived, as when an earlier run was refused, is completed.
+    Every git step is bounded, prompt-proof and checked: a failure throws, naming
+    the step, the store and git's own reason. A store on a share another account
+    owns works too (see Get-PoolConfigurationStoreGitArgument).
 .PARAMETER Path
-    Filesystem path of the bare repository to create.
+    Filesystem path of the bare repository to create. A relative path is resolved
+    against the PowerShell location.
 .PARAMETER Force
-    Recreate even if the path already looks like a repository.
+    Also apply the two settings and refresh info/refs on a store that already has
+    branches. History is never rewritten and no seed is pushed over existing branches.
 #>
 function New-YurunaPoolConfigurationStore {
     [CmdletBinding(SupportsShouldProcess)]
@@ -546,47 +579,133 @@ function New-YurunaPoolConfigurationStore {
         [Parameter(Mandatory)][string]$Path,
         [switch]$Force
     )
-    $already = Test-Path -LiteralPath (Join-Path $Path 'refs')
-    if ($already -and -not $Force) {
-        return [pscustomobject]@{ Path = $Path; Created = $false; Reason = 'already a repository' }
+    # git resolves a relative path against the process directory, which the PowerShell
+    # location does not move, and every step below must name the same folder.
+    $store = Resolve-PoolConfigurationStorePath -ConfigurationGitUrl $Path
+    if (-not $store) { $store = $Path }
+    $state = Get-PoolAdminStoreState -Path $store
+    if ($state.State -eq 'unreadable') { throw $state.Message }
+    $hasBranches = $state.State -in 'ready', 'other'
+    if ($hasBranches -and -not $Force) {
+        return [pscustomobject]@{ Path = $store; Created = $false; Reason = 'already a repository' }
     }
-    if (-not $PSCmdlet.ShouldProcess($Path, (Format-YurunaOperatorMessage -Key 'runner.operator_4f741864aba4d1fd'))) {
-        return [pscustomobject]@{ Path = $Path; Created = $false; Reason = 'WhatIf' }
+    if (-not $PSCmdlet.ShouldProcess($store, (Format-YurunaOperatorMessage -Key 'runner.operator_4f741864aba4d1fd'))) {
+        return [pscustomobject]@{ Path = $store; Created = $false; Reason = 'WhatIf' }
     }
 
-    $parent = Split-Path -Parent $Path
-    if ($parent -and -not (Test-Path -LiteralPath $parent)) {
-        $null = New-Item -ItemType Directory -Path $parent -Force
+    $timeout = $script:PoolAdminGitTimeoutSeconds
+    if ($state.State -eq 'absent') {
+        $parent = Split-Path -Parent $store
+        if ($parent -and -not [System.IO.Directory]::Exists($parent)) {
+            $null = New-Item -ItemType Directory -Path $parent -Force -ErrorAction Stop
+        }
+        $init = Invoke-PoolSyncGitCapture -ArgumentList @('init', '--quiet', '--bare', '--initial-branch=main', '--', $store) -TimeoutSeconds $timeout
+        if ($init.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_d3b174912efd30ac' -Arguments @{ path = "$store"; lASTEXITCODE = "$($init.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $init) }) }
     }
-    & git init --bare --initial-branch=main -- $Path 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_d3b174912efd30ac' -Arguments @{ path = "$Path"; lASTEXITCODE = "$LASTEXITCODE" }) }
-    & git -C $Path config core.fileMode false 2>&1 | Out-Null
-    & git -C $Path config receive.updateServerInfo true 2>&1 | Out-Null
+    foreach ($setting in @(@('core.fileMode', 'false'), @('receive.updateServerInfo', 'true'))) {
+        $set = Invoke-PoolSyncGitCapture -ArgumentList (@("--git-dir=$store", 'config') + $setting) -TimeoutSeconds $timeout
+        if ($set.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_step_failed' -Arguments @{ path = "$store"; step = "config $($setting -join ' ')"; exitCode = $set.ExitCode; detail = (Get-PoolAdminGitReason -Result $set) }) }
+    }
 
-    $seed = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-configuration-seed-' + [Guid]::NewGuid().ToString('N'))
-    $null = New-Item -ItemType Directory -Path $seed -Force
-    try {
-        & git -C $seed init -q --initial-branch=main 2>&1 | Out-Null
-        & git -C $seed config core.fileMode false 2>&1 | Out-Null
-        # LF, no BOM: the file is read by git and by ConvertFrom-Yaml on three platforms.
-        [IO.File]::WriteAllText((Join-Path $seed 'pools.yml'), "schemaVersion: 4`npools: []`n",
-            (New-Object System.Text.UTF8Encoding($false)))
-        & git -C $seed add -A 2>&1 | Out-Null
-        # Identity supplied inline so this works on a host with no git user configured.
-        & git -C $seed -c user.name=yuruna -c user.email=pool@yuruna.local commit -q -m 'seed pool configuration' 2>&1 | Out-Null
-        & git -C $seed push -q -- $Path HEAD:main 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_a4fb11bebe1b1114' -Arguments @{ path = "$Path"; lASTEXITCODE = "$LASTEXITCODE" }) }
-        & git -C $Path update-server-info 2>&1 | Out-Null
-    } finally {
-        Remove-Item -LiteralPath $seed -Recurse -Force -ErrorAction SilentlyContinue
+    $created = -not $hasBranches
+    if ($created) {
+        $seed = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-configuration-seed-' + [Guid]::NewGuid().ToString('N'))
+        $seedGit = Join-Path $seed '.git'
+        $null = New-Item -ItemType Directory -Path $seed -Force
+        try {
+            # LF, no BOM: the file is read by git and by ConvertFrom-Yaml on three platforms.
+            [IO.File]::WriteAllText((Join-Path $seed 'pools.yml'), "schemaVersion: 4`npools: []`n",
+                (New-Object System.Text.UTF8Encoding($false)))
+            # The seed's directories are named explicitly as well, so neither an ownership
+            # check nor an enclosing repository changes what these steps act on. Identity
+            # is supplied inline so this works on a host with no git user configured.
+            foreach ($step in @(
+                    @{ Name = 'init'; Arguments = @('init', '--quiet', '--initial-branch=main', '--', $seed) },
+                    @{ Name = 'add -A'; Arguments = @("--git-dir=$seedGit", "--work-tree=$seed", 'add', '-A') },
+                    @{ Name = 'commit'; Arguments = @("--git-dir=$seedGit", "--work-tree=$seed", '-c', 'user.name=yuruna', '-c', 'user.email=pool@yuruna.local', 'commit', '--quiet', '-m', 'seed pool configuration') })) {
+                $result = Invoke-PoolSyncGitCapture -ArgumentList $step.Arguments -TimeoutSeconds $timeout
+                if ($result.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_step_failed' -Arguments @{ path = "$store"; step = $step.Name; exitCode = $result.ExitCode; detail = (Get-PoolAdminGitReason -Result $result) }) }
+            }
+            $pushArguments = @((Get-PoolConfigurationStoreGitArgument -ConfigurationGitUrl $store).Push)
+            $push = Invoke-PoolSyncGitCapture -ArgumentList (@("--git-dir=$seedGit", 'push', '--quiet') + $pushArguments + @('--', $store, 'HEAD:main')) -TimeoutSeconds $timeout
+            if ($push.ExitCode -ne 0) {
+                # Another writer may have seeded the store meanwhile (the pool-control VM
+                # seeds the same share); its main is kept as it is.
+                if ((Get-PoolAdminStoreState -Path $store).State -ne 'ready') {
+                    throw (Format-YurunaOperatorMessage -Key 'exceptions.runner_a4fb11bebe1b1114' -Arguments @{ path = "$store"; lASTEXITCODE = "$($push.ExitCode)"; detail = (Get-PoolAdminGitReason -Result $push) })
+                }
+                $created = $false
+            }
+        } finally {
+            Remove-Item -LiteralPath $seed -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
-    return [pscustomobject]@{ Path = $Path; Created = $true; Reason = 'seeded' }
+    $info = Invoke-PoolSyncGitCapture -ArgumentList @("--git-dir=$store", 'update-server-info') -TimeoutSeconds $timeout
+    if ($info.ExitCode -ne 0) { throw (Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_step_failed' -Arguments @{ path = "$store"; step = 'update-server-info'; exitCode = $info.ExitCode; detail = (Get-PoolAdminGitReason -Result $info) }) }
+    $reason = if ($created) { 'seeded' } else { 'already a repository' }
+    return [pscustomobject]@{ Path = $store; Created = $created; Reason = $reason }
+}
+
+<#
+.SYNOPSIS
+Returns git's own explanation of a failed bounded git call: that it was stopped at the time
+limit, else its first fatal: line, else its first error: line, else its first line that is
+not advice, else why git did not start.
+.DESCRIPTION
+For a repository another account owns, git's fatal: line is followed by untagged lines
+advising a global safe.directory entry, which this module deliberately never writes. Keeping
+only the first fatal: or error: line leaves that advice out, as it does git's hint: lines.
+A git stopped at the time limit has no exit code or complete output of its own.
+#>
+function Get-PoolAdminGitReason {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)]$Result)
+    if ($Result.TimedOut) {
+        return (Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_git_timed_out' -Arguments @{ seconds = $script:PoolAdminGitTimeoutSeconds })
+    }
+    $lines = @("$($Result.StdErr)" -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($pattern in '^fatal:', '^error:', '^(?!hint:)') {
+        $line = @($lines | Where-Object { $_ -match $pattern })
+        if ($line.Count) { return $line[0] }
+    }
+    return "$($Result.StartError)".Trim()
+}
+
+<#
+.SYNOPSIS
+Classifies the path of a pool-configuration store: absent (no refs folder), empty (a
+repository without a branch: git init ran but the seed never arrived), ready (main exists),
+other (branches, none of them main) or unreadable (git cannot read it as a repository).
+Returns @{ State; Message }; Message names the store and git's reason when unreadable.
+.DESCRIPTION
+The store is named with --git-dir, which git does not ownership-check and which never walks
+up into an enclosing repository.
+#>
+function Get-PoolAdminStoreState {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not [System.IO.Directory]::Exists([System.IO.Path]::Combine($Path, 'refs'))) { return @{ State = 'absent'; Message = '' } }
+    $probe = Invoke-PoolSyncGitCapture -ArgumentList @("--git-dir=$Path", 'show-ref', '--verify', '--quiet', 'refs/heads/main') -TimeoutSeconds $script:PoolAdminGitTimeoutSeconds
+    if ($probe.ExitCode -eq 0) { return @{ State = 'ready'; Message = '' } }
+    $step = 'show-ref'
+    if ($probe.ExitCode -eq 1) {
+        $probe = Invoke-PoolSyncGitCapture -ArgumentList @("--git-dir=$Path", 'for-each-ref', '--count=1', '--format=%(refname)') -TimeoutSeconds $script:PoolAdminGitTimeoutSeconds
+        $step = 'for-each-ref'
+        if ($probe.ExitCode -eq 0) {
+            $state = if ([string]::IsNullOrWhiteSpace("$($probe.StdOut)")) { 'empty' } else { 'other' }
+            return @{ State = $state; Message = '' }
+        }
+    }
+    return @{ State = 'unreadable'; Message = (Format-YurunaOperatorMessage -Key 'runner.pool_configuration_store_step_failed' -Arguments @{ path = "$Path"; step = $step; exitCode = $probe.ExitCode; detail = (Get-PoolAdminGitReason -Result $probe) }) }
 }
 
 <#
 .SYNOPSIS
     Make a WRITABLE filesystem configuration target openable: seed the bare repository
-    when the path carries none yet. Returns @{ Ok; Created; Reason }.
+    when the path carries none yet. Returns @{ Ok; Created; Exists; Reason }; Exists says
+    whether a failure concerns a store that is already there.
 .DESCRIPTION
     Open-YurunaPoolConfiguration can only clone a store that already exists, so every
     authoring command against a path that was never seeded dies on the same
@@ -603,10 +722,14 @@ function New-YurunaPoolConfigurationStore {
     here would turn "you are pointed at nothing" into a healthy-looking empty
     pool that reports every host as unenrolled.
 
-    A remote url (http/https/ssh/git/file with a host) is left alone -- nothing
-    on this side can create a repository over there, and the caller's own clone
-    failure is the honest report. Only a local or UNC PATH is seeded, and only
-    when it holds no repository already; an existing store is never touched.
+    A remote url (http, https, ssh, git, or an scp-like [user@]host:path) is left
+    alone -- nothing on this side can create a repository over there, and the
+    caller's own clone failure is the honest report. A local or UNC path is seeded
+    when it holds no repository, and completed when an earlier creation stopped
+    before its seed arrived; file:// is unwrapped to the path it names, and a
+    relative path is resolved against the PowerShell location. A store with
+    branches is never touched, and a folder git cannot read as a repository, or a
+    drive this session does not have, is reported rather than written to.
 .PARAMETER ConfigurationGitUrl
     The writable target Resolve-YurunaPoolAdminTarget produced.
 #>
@@ -616,22 +739,18 @@ function Initialize-YurunaPoolConfigurationStorePath {
     param([Parameter(Mandatory)][string]$ConfigurationGitUrl)
 
     if ([string]::IsNullOrWhiteSpace($ConfigurationGitUrl)) { return @{ Ok = $false; Created = $false; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_b225367bfb565d80') } }
-    $target = $ConfigurationGitUrl.Trim()
-
     # A scheme means "somewhere else". file:// is the one scheme that still names
     # a local path, so it is unwrapped rather than skipped -- an operator writing
     # the writable target as a file:// url means the same store as the bare path.
-    if ($target -match '^file://(?<rest>.+)$') {
-        $target = ([uri]$target).LocalPath
-    } elseif ($target -match '^[A-Za-z][A-Za-z0-9+.-]*://') {
-        return @{ Ok = $true; Created = $false; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_e314b5fed409feed') }
-    } elseif ($target -match '^[^@/\\]+@[^:/\\]+:') {
-        # scp-like ssh remote (git@host:path); the user@ prefix is required so a
-        # Windows drive path (C:\...) is never mistaken for one.
+    try { $target = Resolve-PoolConfigurationStorePath -ConfigurationGitUrl $ConfigurationGitUrl }
+    catch { return @{ Ok = $false; Created = $false; Exists = $false; Reason = $_.Exception.Message } }
+    if (-not $target) {
         return @{ Ok = $true; Created = $false; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_e314b5fed409feed') }
     }
 
-    if (Test-Path -LiteralPath (Join-Path $target 'refs')) {
+    $state = Get-PoolAdminStoreState -Path $target
+    if ($state.State -eq 'unreadable') { return @{ Ok = $false; Created = $false; Exists = $true; Reason = $state.Message } }
+    if ($state.State -in 'ready', 'other') {
         return @{ Ok = $true; Created = $false; Reason = 'already a repository' }
     }
     if (-not $PSCmdlet.ShouldProcess($target, (Format-YurunaOperatorMessage -Key 'runner.operator_37c6d3d1e44ac68b'))) {
@@ -641,11 +760,11 @@ function Initialize-YurunaPoolConfigurationStorePath {
         $store = New-YurunaPoolConfigurationStore -Path $target -Confirm:$false
         return @{ Ok = $true; Created = [bool]$store.Created; Reason = $store.Reason }
     } catch {
-        # Surfaced, not swallowed: the caller's clone is about to fail anyway,
-        # and "the store is missing AND could not be created because <reason>"
-        # is the message that names the real blocker (an unwritable mount, a
-        # NAS credential that authenticated read-only).
-        return @{ Ok = $false; Created = $false; Reason = $_.Exception.Message }
+        # Surfaced, not swallowed: the caller's clone is about to fail anyway, and
+        # "the store could not be created, or completed, because <reason>" is the
+        # message that names the real blocker (an unwritable mount, a NAS credential
+        # that authenticated read-only).
+        return @{ Ok = $false; Created = $false; Exists = ($state.State -ne 'absent'); Reason = $_.Exception.Message }
     }
 }
 

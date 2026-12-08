@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42ed1667-e5c7-4bea-b28b-0e6c1706de72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -980,7 +980,7 @@ function Initialize-SudoCache {
     succession -- pmset, defaults write /Library/Preferences,
     sysadminctl, systemctl, virsh net-*. With a default macOS / Linux
     sudoers config those share a per-tty timestamp that lasts ~5 min,
-    so a single `sudo -v` up front is enough to keep the rest silent.
+    so a single `sudo -v` before the first of them keeps the rest silent.
     Without this, the operator sees "[sudo] password for ..." on every
     individual call.
 
@@ -995,8 +995,9 @@ function Initialize-SudoCache {
     nobody present to answer, so elevation there has to come from a
     launch-time prime or an /etc/sudoers.d drop-in, never from here.
 
-    Designed to be called at the very top of any PowerShell script /
-    function that will make multiple sudo calls in a row.
+    Designed to be called once, before the first of several sudo calls in
+    a row: at the top of a script, or at the first write that needs root
+    (Request-MacSudo).
 .PARAMETER Reasons
     One-line descriptions of what the caller will do with sudo. Printed
     inside a fenced box just above the password prompt so the operator
@@ -1047,6 +1048,22 @@ function Initialize-SudoCache {
         return $false
     }
     # See https://yuruna.link/4213a0b3-0068
+    $script:MacSudoAsked = $true
+    Write-MacSudoNotice -Reasons $Reasons -Prompting
+    & sudo -v
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Write-MacSudoNotice {
+<#
+.SYNOPSIS
+    The fenced box naming what sudo is for, above the password prompt or, on a
+    credential this process already holds, before the first write it makes.
+#>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
+        Justification = 'The notice must reach the terminal the operator is watching, next to sudo''s own prompt; callers discard the success stream.')]
+    [CmdletBinding()]
+    param([string[]]$Reasons = @(), [switch]$Prompting)
     Write-Host ""
     Write-Host "  +---------------------------------------------------------------+"
     Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_c88e562e75b59971')
@@ -1059,11 +1076,70 @@ function Initialize-SudoCache {
     } else {
         Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_83d80b6c49723386')
     }
-    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_5c7f305d982ab7e1')
+    if ($Prompting) { Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_5c7f305d982ab7e1') }
     Write-Host "  +---------------------------------------------------------------+"
     Write-Host ""
-    & sudo -v
-    return ($LASTEXITCODE -eq 0)
+}
+
+# The reasons an attended settings pass shows when it first needs root, or
+# $null when nothing may ask; Set-MacHostConditionSet sets them for its run.
+# MacSudoAsked is set once this process has shown a sudo box, so a prompt is
+# never repeated and a held credential is announced once.
+$script:MacSudoAskReason = $null
+$script:MacSudoAsked = $false
+
+function Get-MacHostSettingSudoReason {
+<#
+.SYNOPSIS
+    What the host settings pass runs as root, as the lines its sudo box shows.
+#>
+    [CmdletBinding()]
+    [OutputType([object[]])]
+    param()
+    return @(
+        'pmset (display sleep, system sleep, power-nap, hibernation)',
+        'defaults write /Library/Preferences (auto-logout delay)',
+        'sysadminctl -screenLock off (Sonoma+ unified screen lock)',
+        'systemsetup -setusingnetworktime + sntp -sS (host clock discipline)',
+        'ln -s into /usr/local/bin (utmctl, the UTM command line, on PATH)'
+    )
+}
+
+function Request-MacSudo {
+<#
+.SYNOPSIS
+    Whether one privileged command can run now, asking for the credential the
+    first time a settings pass that may ask finds a setting to change.
+.DESCRIPTION
+    Each privileged block reads its setting first and calls this only when a
+    write is needed, so a host whose settings are already in place asks for
+    nothing. The first call that finds no credential asks once, through
+    Initialize-SudoCache with the pass's reasons on screen; a refused or
+    declined prompt is not repeated, and every later block reports its manual
+    command, as it does without a credential. On a credential the process
+    already holds, the first call shows the same reasons once, without a
+    prompt, so no root write runs unannounced.
+.PARAMETER TimeoutSeconds
+    Wall-clock cap for each probe.
+.PARAMETER NoAsk
+    Use a held credential only: for an advisory write that never asks.
+.OUTPUTS
+    [bool] $true when a privileged command can run now.
+#>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([ValidateRange(1, 60)][int]$TimeoutSeconds = 10, [switch]$NoAsk)
+    if (Test-MacSudoAvailable -TimeoutSeconds $TimeoutSeconds) {
+        if ($script:MacSudoAskReason -and -not $script:MacSudoAsked) {
+            $script:MacSudoAsked = $true
+            Write-MacSudoNotice -Reasons $script:MacSudoAskReason
+        }
+        return $true
+    }
+    if ($NoAsk -or -not $script:MacSudoAskReason -or $script:MacSudoAsked) { return $false }
+    $script:MacSudoAsked = $true
+    [void](Initialize-SudoCache -Reasons $script:MacSudoAskReason)
+    return (Test-MacSudoAvailable -TimeoutSeconds $TimeoutSeconds)
 }
 
 function Invoke-MacPrivilegedSetting {
@@ -1355,7 +1431,7 @@ function Set-MacUtmctlLink {
 
     $probeSeconds = & $boundedSeconds 10 $Deadline
     if ($null -eq $probeSeconds) { return (& $deadlineRefusal) }
-    if (-not (Test-MacSudoAvailable -TimeoutSeconds $probeSeconds)) {
+    if (-not (Request-MacSudo -TimeoutSeconds $probeSeconds)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_b1f583cffda1587c' -Arguments @{ macUtmctlRemediation = "$(Get-MacUtmctlRemediation)" })
         return $false
     }
@@ -1434,13 +1510,13 @@ function Set-MacHostConditionSet {
 
     # --- REGION: Elevation check
     # See https://yuruna.link/4213a0b3-006a
+    # The credential is asked for by the first block that has a setting to
+    # change (Request-MacSudo), not here, so a host whose settings are in
+    # place asks for nothing. The clock sync is advisory and runs only on a
+    # credential this pass already holds.
+    $script:MacSudoAskReason = $null
     if (-not $NoGuiDisruption) {
-        [void](Initialize-SudoCache -Reasons @(
-            'pmset (display sleep, system sleep, power-nap, hibernation)',
-            'defaults write /Library/Preferences (auto-logout delay)',
-            'sysadminctl -screenLock off (Sonoma+ unified screen lock)',
-            'ln -s into /usr/local/bin (utmctl, the UTM command line, on PATH)'
-        ))
+        $script:MacSudoAskReason = Get-MacHostSettingSudoReason
     }
 
     # --- REGION: utmctl on PATH
@@ -1474,7 +1550,7 @@ function Set-MacHostConditionSet {
     if ($displaySleepBad.Count -gt 0) {
         # Required: Assert-ScreenLock refuses a host whose displaysleep is not 0,
         # so leaving it is a cycle that cannot start rather than a cosmetic gap.
-        if (-not (Test-MacSudoAvailable)) {
+        if (-not (Request-MacSudo)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_a4f38a1452f4234d' -Arguments @{ currentSleep = "$currentSleep" })
             $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_1954d778c27fb259'))
         } elseif ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_1c5a3042a31dae5a' -Arguments @{ currentSleep = "$currentSleep" }), (Format-YurunaOperatorMessage -Key 'runner.operator_e375cb38fde2d093'))) {
@@ -1597,7 +1673,7 @@ function Set-MacHostConditionSet {
         $pendingNames = ($sleepPending | ForEach-Object { $_.Key }) -join ', '
         # Required for the same reason as display sleep: Assert-ScreenLock
         # refuses a host whose sleep / disksleep are non-zero.
-        if (-not (Test-MacSudoAvailable)) {
+        if (-not (Request-MacSudo)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_5cab110782656800' -Arguments @{ pendingNames = "$pendingNames"; join = "$(($sleepPending | ForEach-Object { "sudo pmset -a $($_.Key) $($_.Want)" }) -join '; ')" })
             $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_7b890048b582344e'))
         } elseif ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_13ff86d8da9f279c' -Arguments @{ pendingNames = "$pendingNames" }), (Format-YurunaOperatorMessage -Key 'runner.operator_e375cb38fde2d093'))) {
@@ -1624,7 +1700,7 @@ function Set-MacHostConditionSet {
     $pmsetPending = @(Get-MacPmsetGuardPending -PmsetCustom (Read-MacPmsetCustom) -Guard $pmsetGuards)
     if ($pmsetPending.Count -eq 0) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_3e04ef0941c09bf2')
-    } elseif (-not (Test-MacSudoAvailable)) {
+    } elseif (-not (Request-MacSudo)) {
         # Name the exact commands: the operator has to run them by hand here,
         # and a generic "there is a mismatch" leaves them reading pmset output
         # against a guard list they can't see.
@@ -1783,7 +1859,7 @@ function Set-MacHostConditionSet {
     } elseif (-not $slParsed.Disabled) {
         $slStatus = $slParsed.Status
         # See https://yuruna.link/4213a0b3-006f
-        if ($NoGuiDisruption -or -not ((Test-MacSudoAvailable) -and (Test-YurunaCanPrompt))) {
+        if ($NoGuiDisruption -or -not ((Test-YurunaCanPrompt) -and (Request-MacSudo))) {
             Write-Warning "========"
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d4a3976712d1018c')
             Write-Warning "   $slStatus)"
@@ -1841,7 +1917,7 @@ function Set-MacHostConditionSet {
         # Required: Assert-ScreenLock refuses a host with an active auto-logout.
         # It kicks the session to loginwindow mid-cycle, which looks exactly
         # like a lock and no screen-saver or pmset key prevents it.
-        if (-not (Test-MacSudoAvailable)) {
+        if (-not (Request-MacSudo)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_3e8ed1eb930028a7' -Arguments @{ trim = "$($autoLogoutDelay.Trim())" })
             $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_8757c94f54a9c89f'))
         } elseif ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'runner.operator_f1d7f8289fd8e0fa' -Arguments @{ trim = "$($autoLogoutDelay.Trim())" }), (Format-YurunaOperatorMessage -Key 'runner.operator_b59a0fa6f31574c0'))) {
@@ -1919,13 +1995,21 @@ function Set-MacHostConditionSet {
 
     # --- REGION: Host clock
     # Guests inherit this clock at power-on; see Sync-MacHostClock for what
-    # a drifting one does to them. Its two calls already use sudo -n, so a cold
-    # timestamp reports rather than prompts.
-    $clock = Sync-MacHostClock
-    if ($clock.Succeeded) {
+    # a drifting one does to them. Advisory: it runs only on a credential this
+    # pass already holds and never asks for one, and Assert-MacHostConditionSet
+    # reports real drift.
+    $clock = $null
+    if (Request-MacSudo -NoAsk) {
+        $clock = Sync-MacHostClock
+    } else {
+        Write-Verbose 'Set-MacHostConditionSet: no sudo credential held, so the advisory host clock sync is left for a run that holds one.'
+    }
+    # No later block may ask.
+    $script:MacSudoAskReason = $null
+    if ($clock -and $clock.Succeeded) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_bde543092a1bb8a4' -Arguments @{ message = "$($clock.Message)" })
         $changed = $true
-    } else {
+    } elseif ($clock) {
         # Advisory: Assert-MacHostConditionSet reports clock drift and never
         # refuses on it, because the repair needs a credential the asserting
         # process cannot ask for. Degrading the whole step on it would make
@@ -2859,4 +2943,4 @@ function Test-MacHostMinimum {
     return $ok
 }
 
-Export-ModuleMember -Function Assert-ScreenLock, Get-MacScreenLockIssue, Get-MacHostConditionFailure, Assert-MacUtmLifetime, Get-MacUtmLifetimeIssue, Assert-MacUtmAppData, Test-MacUtmAppDataGrant, Get-MacUtmContainerPreferencePath, Initialize-SudoCache, Test-MacSudoAvailable, Get-MacPmsetGuardList, Get-MacDefaultsCommandArgument, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Assert-Accessibility, Assert-ScreenRecording, Assert-MacHostConditionSet, Test-MacHostMinimum, Sync-MacHostClock, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Invoke-MacBoundedTool, Get-MacUtmctlBundlePath
+Export-ModuleMember -Function Assert-ScreenLock, Get-MacScreenLockIssue, Get-MacHostConditionFailure, Assert-MacUtmLifetime, Get-MacUtmLifetimeIssue, Assert-MacUtmAppData, Test-MacUtmAppDataGrant, Get-MacUtmContainerPreferencePath, Initialize-SudoCache, Test-MacSudoAvailable, Get-MacHostSettingSudoReason, Get-MacPmsetGuardList, Get-MacDefaultsCommandArgument, Set-MacHostConditionSet, Set-MacUtmctlLink, Get-MacUtmctlRemediation, Set-MacScreenLockState, Get-MacScreenLockManualCommand, Get-MacSessionKind, Get-MacTccSubjectName, Get-MacOperatorGrant, Get-MacOperatorGrantState, Get-MacOperatorGrantInstruction, Assert-MacOperatorGrant, Invoke-MacOperatorGrantAssist, Assert-Accessibility, Assert-ScreenRecording, Assert-MacHostConditionSet, Test-MacHostMinimum, Sync-MacHostClock, Get-MacDisplayScaleProfile, Get-MacDisplayScaleIssue, Invoke-MacBoundedTool, Get-MacUtmctlBundlePath

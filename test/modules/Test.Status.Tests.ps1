@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.11.23
+.VERSION 2026.12.07
 .GUID 42d985d1-8774-4cde-a9d4-deb5b4740d25
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -512,5 +512,80 @@ Describe 'The resident runner''s report in status.json' {
         $report = Get-StatusRunnerResident -Document $parsed
         $report.commitSha | Should -BeExactly ('d' * 40)
         $report.startedAtUtc | Should -BeExactly '2026-10-25T03:13:08.1234567Z' -Because 'a [datetime] read back is ISO-8601 text again, never the invariant short form'
+    }
+}
+
+Describe 'Status listener host identity' {
+    BeforeEach {
+        $statusPath = Join-Path (New-TempStatusDir) 'status.json'
+        $script:StatusIdentity = @{ StatusPath = $statusPath; HostId = '42' + ('a' * 30); HostType = 'host.ubuntu.kvm'; Confirm = $false }
+    }
+
+    It 'publishes an idle status document when no runner has started' {
+        Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeTrue
+        $doc = [IO.File]::ReadAllText($statusPath) | ConvertFrom-Json -AsHashtable
+        $doc.schemaVersion | Should -Be 1
+        $doc.hostId | Should -BeExactly $script:StatusIdentity.HostId
+        $doc.host | Should -BeExactly $script:StatusIdentity.HostType
+        $doc.hostname | Should -BeExactly ([Environment]::MachineName)
+        @($doc.guests).Count | Should -Be 0
+        @($doc.gitCommits).Count | Should -Be 0
+        @($doc.history).Count | Should -Be 0
+        $doc.Contains('lastFailure') | Should -BeTrue
+        $doc.lastFailure | Should -BeNullOrEmpty
+        $doc.Contains('overallStatus') | Should -BeFalse
+        Test-Path -LiteralPath "$statusPath.lock" | Should -BeFalse
+    }
+
+    It 'updates <OldIdentity> while retaining the existing status fields' -ForEach @(
+        @{ OldIdentity = 'a missing host ID'; PreviousId = '' }
+        @{ OldIdentity = 'a stale host ID'; PreviousId = '42' + ('b' * 30) }
+    ) {
+        $original = [ordered]@{
+            schemaVersion = 1
+            host          = 'host.windows.hyper-v'
+            hostname      = 'existing-host'
+            overallStatus = 'pass'
+            guests        = @(@{ guestKey = 'guest.example'; status = 'pass' })
+            gitCommits    = @(@{ sha = 'abcdef'; repoUrl = 'file:///example' })
+            history       = @(@{ overallStatus = 'fail' })
+            lastFailure   = $null
+        }
+        if ($PreviousId) { $original.hostId = $PreviousId }
+        [IO.File]::WriteAllText($statusPath, ($original | ConvertTo-Json -Depth 6))
+
+        Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeTrue
+        $doc = [IO.File]::ReadAllText($statusPath) | ConvertFrom-Json -AsHashtable
+        $doc.hostId | Should -BeExactly $script:StatusIdentity.HostId
+        $doc.schemaVersion | Should -Be 1
+        $doc.host | Should -BeExactly $original.host
+        $doc.hostname | Should -BeExactly $original.hostname
+        $doc.overallStatus | Should -BeExactly $original.overallStatus
+        $doc.guests[0].guestKey | Should -BeExactly 'guest.example'
+        $doc.guests[0].status | Should -BeExactly 'pass'
+        $doc.gitCommits[0].sha | Should -BeExactly 'abcdef'
+        $doc.gitCommits[0].repoUrl | Should -BeExactly 'file:///example'
+        $doc.history[0].overallStatus | Should -BeExactly 'fail'
+        $doc.Contains('lastFailure') | Should -BeTrue
+        $doc.lastFailure | Should -BeNullOrEmpty
+    }
+
+    It 'leaves the status file untouched when it already identifies this host' {
+        $original = '{"hostId":"' + $script:StatusIdentity.HostId + '", "overallStatus":"running"}'
+        [IO.File]::WriteAllText($statusPath, $original)
+        [IO.File]::SetLastWriteTimeUtc($statusPath, [datetime]::new(2020, 1, 1, 0, 0, 0, [DateTimeKind]::Utc))
+        $before = [IO.File]::GetLastWriteTimeUtc($statusPath)
+
+        Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeTrue
+        [IO.File]::ReadAllText($statusPath) | Should -BeExactly $original
+        [IO.File]::GetLastWriteTimeUtc($statusPath) | Should -Be $before
+    }
+
+    It 'preserves an unparseable status file for the runner to recover' {
+        [IO.File]::WriteAllText($statusPath, '{ not json')
+
+        Initialize-StatusHostIdentity @script:StatusIdentity | Should -BeFalse
+        [IO.File]::ReadAllText($statusPath) | Should -BeExactly '{ not json'
+        Test-Path -LiteralPath "$statusPath.lock" | Should -BeFalse
     }
 }

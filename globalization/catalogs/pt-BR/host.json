@@ -664,8 +664,9 @@
       "message": "host/ubuntu.kvm/guest.pool-control-service/Get-Image.ps1 só é executado no Ubuntu KVM."
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "724d4fcdc49d322ce9682890079694b88bfd9159f43d15050b02ddec5a228c30",
-      "message": "chave de autenticação interna: o cofre desta máquina não tinha nenhum, de modo que uma chave NEW lab-wide foi cunhada e armazenada (vaultKey '{vaultKey}'). Qualquer máquina matriculada contra um proxy anterior ainda possui a chave OLD: essas máquinas mostram como 'onsite (token mismatch)' no painel de máquinas Yuruna e seus links Host respondem 403 até que cada um re-introduz (pwsh test/lab/Set-LabToken.ps1). Para manter a chave que o pool já compartilha, construa o proxy de um O hospedeiro que o segura."
+      "sourceHash": "034553857ebc04268093316ae35f3933f5c4fb356d8073f8ef918220a4f4f3da",
+      "origin": "machine",
+      "message": "chave de autenticação interna: o cofre deste hospedeiro não tinha nenhuma, então uma NOVA chave para todo o laboratório foi gerada e armazenada (vaultKey '{vaultKey}'). Todo hospedeiro inscrito por meio de um proxy anterior ainda guarda a chave ANTIGA; por isso, ele aparece como 'onsite (token mismatch)' no painel de hospedeiros Yuruna, os links Host dele respondem 403 e o registro da CA do grupo nele fica pendente. Para inscrever novamente um hospedeiro assim, execute nele: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService, com o endereço deste proxy e o código de 6 caracteres do bloco do token do laboratório no painel de hospedeiros Yuruna dele. Depois de inscrevê-los novamente, execute neste hospedeiro a inicialização que criou este proxy para concluir o registro da CA do grupo neles: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
     },
     "host.operator_20be2f035272a5ea": {
       "sourceHash": "24253cca0685c65478cfbc4bff7093a2fd6a35f4749e23b5177dc192fbec02a5",
@@ -905,7 +906,7 @@
       "message": "qemu-img não foi encontrado. Instale o QEMU para Windows (winget install SoftwareFreedomConservancy.QEMU) ou adicione qemu-img ao PATH."
     },
     "host.operator_2dfa662521f0753f": {
-      "sourceHash": "0ed71b48e31d4cc90fdf4b3850d126b0545f4e1935a77db33c82ff22a0e26d14",
+      "sourceHash": "e0f6ae77be727602f325ff28d9f2c13844e9bfaf5ba2f2f7c23836d311d23a93",
       "message": "Pasta VHDX padrão do Hyper-V: {downloadDir}"
     },
     "host.operator_2e323024e58e4960": {
@@ -2145,8 +2146,9 @@
       "message": "host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1 só é executado no Ubuntu KVM."
     },
     "host.operator_714943b9011e0bbd": {
-      "sourceHash": "206b5187816fde4146c297e231f63b4e867e1245c7403ff6ba3720432f23e5f9",
-      "message": "A chave de autenticação interna no cofre desta máquina contém espaço em branco ou um caractere de citação, que corromperia o arquivo de chave cozido; construindo com uma chave EMPTY. Reinicie esta máquina (pwsh test/lab/Set-LabToken.ps1) ou armazenar um valor limpo, em seguida, reconstruir."
+      "sourceHash": "2ac6f1554a060e67a3278450692902fffcf3bd511bba2e707ae0b704a2141c86",
+      "origin": "machine",
+      "message": "A chave de autenticação interna no cofre deste hospedeiro contém espaço em branco ou aspas, o que corromperia o arquivo de chave embutido na VM; por isso, este proxy é construído com uma chave VAZIA: ele não gera provas de controle, o painel dele não mostra token do laboratório e o registro da CA do grupo nos outros hospedeiros fica pendente. Armazene outra vez a chave do laboratório no cofre deste hospedeiro, sem esses caracteres, e depois execute neste hospedeiro a inicialização que criou este proxy: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
     },
     "host.operator_718c4e1c88e35084": {
       "sourceHash": "7769f55d83aa2ca0828788db3add5e0a94010b94fdf073039912411a5a18d14d",
@@ -4955,9 +4957,9 @@
       "message": "  controlador do hospedeiro: a tarefa agendada Yuruna Host Controller não pôde ser registrada ou iniciada ({detail}). Execute este script novamente."
     },
     "host.host_controller_task_not_running": {
-      "sourceHash": "afc73009c8fca35788ba730ad8d3ce382dedb435022dd56a271fe2c5c0aa61fc",
+      "sourceHash": "cdb39ac2cc9d93664bcad0ef585f0ecfc34955a89fd5db51485b949acd6c8502",
       "origin": "machine",
-      "message": "  controlador do hospedeiro: nenhum controlador obteve sua trava em 15 segundos. Leia shim.log e controller.log em {path} para saber a causa."
+      "message": "  controlador do hospedeiro: nenhum controlador obteve sua trava enquanto a configuração aguardava. Leia shim.log e controller.log em {path} para saber a causa."
     },
     "host.host_controller_task_running": {
       "sourceHash": "444729338ea952ca010dae692017f4111c4bb3d10bb121dd94a8496db14d995e",
@@ -5409,6 +5411,11 @@
       "sourceHash": "62d0bd9da29b9e6564e96892aeeac69a90f45d037b35330fc5cc2fb26a1eb6f0",
       "origin": "machine",
       "message": "Get-VMScreenshot: não foi possível ler o tamanho do quadro em '{path}'; a captura da janela de '{vmName}' foi descartada."
+    },
+    "host.proxy_builder_key_store_failed": {
+      "sourceHash": "95cc594f890d88da3d4f407038bbda34587b3c207a18e191f7ec6053038fac23",
+      "origin": "machine",
+      "message": "Não foi possível armazenar no cofre deste hospedeiro uma chave de autenticação interna recém-gerada ({message}); construindo com uma chave VAZIA: o proxy não gerará provas de controle, o push-ingest permanece desativado e o painel não mostra token do laboratório até que uma chave seja provisionada e o proxy seja reconstruído."
     }
   }
 }

@@ -1380,11 +1380,13 @@ Related topic: https://yuruna.link/42e220c4-0008
 The three guest-service starts (download-agent, pool-control and stash) run
 one pipeline, `Start-ExtensionService.ps1`, in one pinned order: Confirm the
 service operation, Initialize service runtime, Storage preflight, Resolve the
-VM builder, Start the host status service, Verify the framework source, Create
-the VM. Each service's part, `Start-ExtensionService.<key>.ps1`, continues it:
+VM builder, Start the host status service, Verify the framework source, Adopt
+a running VM, Create the VM. Each service's part,
+`Start-ExtensionService.<key>.ps1`, continues it: Resolve the VM address,
 Configure Shared NAT forwarding, Probe service readiness, Recover the VM
-address, Evaluate service readiness, Publish service readiness, Collect failure
-diagnostics. The phases around that skeleton differ on purpose.
+address, Evaluate service readiness, Report the deployed source, Decide the
+start outcome, Publish service readiness, Collect failure diagnostics. The
+phases around that skeleton differ on purpose.
 
 Runtime directory. Download-agent and pool-control initialize it in the shared
 pipeline after the elevation check, so a refusal changes nothing, and stop when
@@ -1397,15 +1399,21 @@ marker it would have published, so the bring-up does not depend on it.
 Address recovery. All three probe readiness, recover the guest address behind
 an inline verdict check when the probe failed, and evaluate readiness once.
 
-Success and failure branches. Download-agent and pool-control report the
-deployed source on the success branch and fall through to the failure
-diagnostics. Stash handles the failure first, exits, and reports the deployed
-source after the still-building exit. The messages on each path are the same.
+Success and failure branches. All three report the deployed source and decide
+the start outcome before they publish readiness. Download-agent and
+pool-control then take their exits for a stop request, a wrong build, a
+still-building guest and a ready daemon, and fall through to the failure
+diagnostics. Stash handles the failure first and exits, then takes the
+stop-request, still-building, wrong-build and complete exits. A wrong build
+needs a serving daemon, so it never coincides with a still-building guest. The
+messages on each path are the same.
 
-VM address. Download-agent and pool-control wait for an address between Create
-the VM and NAT forwarding. Stash has no such phase: it hands the readiness wait
-the address its Shared NAT step learned, if any, and the wait resolves the
-guest by name.
+VM address. Download-agent and pool-control resolve the address by
+dot-sourcing the shared address wait, which waits for the hypervisor to report
+one. Stash resolves it inline: an adopted guest's recorded address starts its
+readiness wait, and for a rebuilt guest it passes no address, so the wait
+resolves the guest by name, using the address its Shared NAT step learned when
+there is one.
 
 Caching proxy. It resolves its builder scripts and runs its host preflight
 before it records the start intent, so a missing builder or an unmet host
@@ -1422,6 +1430,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.11.23
+Last review: 2026.12.07
 
 Back to [Yuruna](../README.md)

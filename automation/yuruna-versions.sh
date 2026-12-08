@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.11.23
+# Version: 2026.12.07
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42b6e20a-0c70-4d03-ad67-d64c73c4ba78
@@ -13,18 +13,18 @@
 export YURUNA_K8S_MINOR=1.37
 # Verify the exact stable release after standalone installation and before
 # reusing an installed binary.
-export YURUNA_OPENTOFU_VERSION=1.13.10
+export YURUNA_OPENTOFU_VERSION=1.13.11
 # SHA-256 of tofu_<version>_linux_<arch>.tar.gz, from the release's
 # tofu_<version>_SHA256SUMS (its .gpgsig verifies against OpenTofu's key
 # E3E6E43D84CB852EADB0051D0C0AF313E5FD9F80).
-export YURUNA_OPENTOFU_SHA256_AMD64=f606b6117ee03177374806d56d580bde7b512aff69f86d2b9f3148dced4ca375
-export YURUNA_OPENTOFU_SHA256_ARM64=9dcdabf93c5209feaa35a7bb6d41f4d71b0880c4c4dfaf275d612f5b6facc28a
+export YURUNA_OPENTOFU_SHA256_AMD64=a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44
+export YURUNA_OPENTOFU_SHA256_ARM64=f161e2190a1b1c743748bc73acb2a0d9f139e01334d10fbf5213ced0cf7484aa
 # An exact Helm release keeps guest provisioning on a repeatable version.
-export YURUNA_HELM_VERSION=4.3.2
+export YURUNA_HELM_VERSION=4.3.3
 # SHA-256 of helm-v<version>-linux-<arch>.tar.gz, from get.helm.sh's
 # <file>.sha256sum for that release.
-export YURUNA_HELM_SHA256_AMD64=d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
-export YURUNA_HELM_SHA256_ARM64=df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0
+export YURUNA_HELM_SHA256_AMD64=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+export YURUNA_HELM_SHA256_ARM64=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
 # One flannel release keeps the CNI manifest, and the images the caching proxy
 # warms from it, the same across builds.
 export YURUNA_FLANNEL_VERSION=0.28.11

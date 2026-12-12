@@ -2,11 +2,8 @@
 
 These diagrams explain the current catalog pipeline, locale decisions, and client/server exchange for localized Yuruna surfaces.
 
-[Architecture](../architecture.md) defines the system boundaries, and
-[Languages and localization](../globalization.md) is the operator and
-contributor guide. This page shows the mechanisms behind that guide: language
-selection within the boundaries and the companion applications' separate
-localization behavior.
+The operator and contributor guide covers language settings and catalog
+maintenance. [Languages and localization](../globalization.md).
 
 ## Catalog authority and delivery
 
@@ -128,15 +125,15 @@ Sources: [PowerShell resolver](../../test/modules/Test.Locale.psm1),
 
 | Boundary | Inputs and decision lifetime |
 | --- | --- |
-| PowerShell operator message | The adapter reads the lab configuration's language and process UI culture lazily, then caches the command's context at first emission. |
-| MCP server | The [core](../../test/service/Start-McpServer.ps1) and [workload](../../test/service/Start-WorkloadMcpServer.ps1) stdio servers render tool descriptions and result text through the operator adapter; an MCP client supplies no language. Each localized note or error travels with a stable code. The pool-control `/mcp` endpoint's [tool descriptions](../../test/extension/pool-control-service/server/internal/httpsrv/mcp.go) are uncataloged English literals. |
-| PowerShell status request | Reads the configuration language at the request boundary, combines it with `Accept-Language`, and explicitly disables process-culture fallback. |
+| PowerShell operator message | The adapter reads `language` from `config/current/test.config.yml` or the selected `YURUNA_CONFIG_PATH` and uses the process UI culture as a fallback. It caches the context on first use. Runner failure notification subjects and bodies use the same adapter. [Operator adapter](../../automation/Yuruna.Globalization.psm1), [runner notifications](../../test/modules/Test.Notify.psm1). |
+| MCP server | The core and workload stdio servers render tool descriptions and result text through the operator adapter. Localized notes and errors carry stable codes. The pool-control HTTP `/mcp` tool descriptions are English literals. [Core stdio server](../../test/service/Start-McpServer.ps1), [workload stdio server](../../test/service/Start-WorkloadMcpServer.ps1), [pool-control tool definitions](../../test/extension/pool-control-service/server/internal/httpsrv/mcp.go). |
+| PowerShell status request | Reads the configuration language through the shared config reader on each request that needs localized content. With `auto`, the request header leads directly to the default if it has no supported match. |
 | Go service request | Uses its startup language option and `Accept-Language`, with no process-culture fallback. Negotiation is restricted to catalogs the binary carries. Provisioning writes the lab language to `/etc/yuruna/globalization.env`, so a later configuration edit does not reach a running service. |
 | Browser page | Initializes from the server's HTML `lang`, requested language, and decision source. The page context is then sealed. |
 | Provisioned guest page | Marked static pages, such as the caching proxy's Squid error template, render once at VM provisioning from the seeded language; with `auto`, the provisioning host's UI culture applies. No request negotiates them. A malformed configured tag stops provisioning; a well-formed unsupported tag renders the default. |
 
 Sources: [operator adapter](../../automation/Yuruna.Globalization.psm1),
-[status adapter](../../test/service/Invoke-StatusServiceRuntime.ps1),
+[status adapter](../../test/service/Invoke-HostServiceRuntime.ps1),
 [Go HTTP adapter](../../test/extension/extension-sdk/i18n/http.go),
 [pool resolver wiring](../../test/extension/pool-control-service/server/internal/httpsrv/i18nwire.go),
 [browser initialization](../../globalization/kernel/yuruna.i18n.js), and
@@ -149,10 +146,10 @@ units, such as the
 read it directly; the stash, download-agent, and pool-control guest scripts copy
 its values into their own environment before passing startup options.
 Status opens diagnostic locales with `YURUNA_ALLOW_PSEUDO_LOCALE`; Go services
-use `--allow-pseudo-locale`. Ordinary negotiation excludes them. No Yuruna
-boundary reads a language query parameter or cookie, and the browser runtimes
-do not read the browser's language setting; `Accept-Language` is the only
-client input.
+use `--allow-pseudo-locale`. Ordinary negotiation excludes them. The framework
+status and Go service adapters use `Accept-Language` as their only client
+preference. Their browser runtimes use the decision in the HTML. The companion
+example below has its own locale policy.
 
 PowerShell contexts are read-only dictionaries, Go contexts are passed by
 value, and browser contexts are frozen. They carry requested and resolved tags,
@@ -173,28 +170,29 @@ kernel.
 ```mermaid
 sequenceDiagram
     participant index-html as Browser page
-    participant start-status-service-ps1 as Status service
+    participant invoke-host-service-runtime-ps1 as Host service
     participant test-locale-psm1 as Locale resolver
     participant test-catalog-psm1 as Catalog renderer
     participant yuruna-common-js as Browser runtime
-    index-html->>start-status-service-ps1: GET with Accept-Language
-    start-status-service-ps1->>test-locale-psm1: Config and header
-    test-locale-psm1-->>start-status-service-ps1: Locale context
-    start-status-service-ps1->>test-catalog-psm1: Render marked HTML
-    test-catalog-psm1-->>start-status-service-ps1: Escaped localized slots
+    index-html->>invoke-host-service-runtime-ps1: GET with Accept-Language
+    invoke-host-service-runtime-ps1->>test-locale-psm1: Config and header
+    test-locale-psm1-->>invoke-host-service-runtime-ps1: Locale context
+    invoke-host-service-runtime-ps1->>test-catalog-psm1: Render marked HTML
+    test-catalog-psm1-->>invoke-host-service-runtime-ps1: Escaped localized slots
     alt Validator matches
-        start-status-service-ps1-->>index-html: 304 and locale headers
+        invoke-host-service-runtime-ps1-->>index-html: 304 and locale headers
     else Changed representation
-        start-status-service-ps1-->>index-html: HTML and locale headers
+        invoke-host-service-runtime-ps1-->>index-html: HTML and locale headers
     end
-    opt Non-English locale
-        index-html->>start-status-service-ps1: GET hashed catalog
-        start-status-service-ps1-->>index-html: Immutable catalog script
+    opt Non-default catalog
+        %% Optional request when the page references that locale's asset.
+        index-html->>invoke-host-service-runtime-ps1: GET hashed catalog
+        invoke-host-service-runtime-ps1-->>index-html: Immutable catalog script
     end
     index-html->>yuruna-common-js: Initialize HTML decision
     yuruna-common-js->>yuruna-common-js: Render dynamic labels
-    yuruna-common-js->>start-status-service-ps1: Fetch request data
-    start-status-service-ps1-->>yuruna-common-js: Data or localized error
+    yuruna-common-js->>invoke-host-service-runtime-ps1: Fetch request data
+    invoke-host-service-runtime-ps1-->>yuruna-common-js: Data or localized error
 ```
 
 The five participants show the PowerShell status surface. The server fills
@@ -207,15 +205,15 @@ generated catalog asset. When that asset is missing for a page that loads the
 status runtime, the handler logs the failure and aborts the connection instead of
 sending the page.
 
-The browser reads the HTML decision and uses the selected catalog for dynamic
-labels. It does not independently negotiate against browser preferences.
-Subsequent API requests resolve their own locale at the server boundary. A
-status configuration edit therefore affects the next request, while an already
-loaded browser page retains its context until reload. Stable API fields and
-message codes retain their machine meaning alongside localized error text.
+The browser initializes its context from the HTML decision and uses the
+selected catalog for dynamic labels. Subsequent API requests resolve their
+own locale at the server boundary. A status configuration edit therefore
+affects the next request, while an already loaded browser page retains its
+context until reload. Stable API fields and message codes keep their machine
+meaning alongside localized error text.
 
 Sources: [status HTML](../../test/status/index.html),
-[status request handling](../../test/service/Invoke-StatusServiceRuntime.ps1),
+[status request handling](../../test/service/Invoke-HostServiceRuntime.ps1),
 [HTML catalog renderer](../../test/modules/Test.Catalog.psm1),
 [browser runtime](../../test/status/yuruna.common.js), and
 [browser kernel](../../globalization/kernel/yuruna.i18n.js).
@@ -228,7 +226,7 @@ sequenceDiagram
     participant httpsrv-go as Go service
     participant page-go as Page store
     participant http-go as Locale resolver
-    httpsrv-go->>page-go: Prepare localized pages
+    httpsrv-go->>page-go: Prepare all variants
     index-html->>httpsrv-go: GET with Accept-Language
     httpsrv-go->>page-go: Serve selected page
     page-go->>http-go: Resolve request locale
@@ -241,27 +239,49 @@ sequenceDiagram
     end
 ```
 
-These four participants show the stash and download-agent page path. The Go
-service groups startup preparation and its HTTP handlers; the SDK page store
-owns the prepared bytes, conditional response, and locale headers. Sources:
-[stash startup](../../test/extension/stash-service/server/internal/httpsrv/httpsrv.go),
-[stash handlers](../../test/extension/stash-service/server/internal/httpsrv/handlers.go),
-[SDK page store](../../test/extension/extension-sdk/i18n/page.go), and
-[HTTP resolver](../../test/extension/extension-sdk/i18n/http.go).
+The four participants show how stash and download-agent prepare pages at
+startup and select a representation for each request. The SDK page store owns
+the bytes, locale headers, and conditional response. [Stash page preparation](../../test/extension/stash-service/server/internal/httpsrv/localization.go), [download-agent page preparation](../../test/extension/download-agent-service/server/internal/httpsrv/localization.go), [SDK page store](../../test/extension/extension-sdk/i18n/page.go), and [HTTP resolver](../../test/extension/extension-sdk/i18n/http.go).
 
-Go page stores prepare a finite set of localized HTML representations and their
-ETags once, before the first page is served. A request selects a prepared
-representation; arbitrary request headers do not create an unbounded page cache
-or cause catalog parsing. A page variant includes the resolved tag, requested
-tag, and decision source, so alias and default decisions retain their own HTML
-metadata. Pool-control also prepares its immutable pages and builds its
-supported locale set at startup.
+Go page stores build a finite set of localized HTML representations and their
+ETags once, before the first page is served. A request selects a variant by
+resolved tag, requested tag, and decision source. This keeps the request's
+distinct HTML metadata for an alias or default decision and bounds the page
+store. The caching-proxy and parser initialize their stores on first use.
+[SDK page store](../../test/extension/extension-sdk/i18n/page.go), [caching-proxy localization](../../test/extension/caching-proxy-service/localization.go), and [parser localization](../../test/extension/caching-proxy-parser-service/localization.go).
+
+### Pool-control request context
+
+```mermaid
+sequenceDiagram
+    participant board-html as Browser
+    participant http-go as Locale middleware
+    participant handlers-go as Service router
+    participant assets-go as Prepared assets
+    board-html->>http-go: GET with Accept-Language
+    http-go->>handlers-go: Attach locale context
+    alt Negotiated page
+        handlers-go->>assets-go: Select page variant
+        assets-go-->>board-html: HTML or 304
+    else Localized API error
+        handlers-go-->>board-html: Stable code and text
+    end
+```
+
+Pool-control builds its supported locale set and prepared page variants at
+startup. The middleware attaches one decision to each request. Page handlers
+write locale headers before passing the selected page to the asset writer,
+which chooses identity or gzip bytes and applies that encoding's ETag. Localized
+error handlers also read the request context and return a stable code with the
+rendered text. Ordinary assets vary by encoding only. [Startup wiring](../../test/extension/pool-control-service/server/internal/httpsrv/httpsrv.go), [request middleware](../../test/extension/extension-sdk/i18n/http.go), [routes and responses](../../test/extension/pool-control-service/server/internal/httpsrv/handlers.go), and [page assets](../../test/extension/pool-control-service/server/internal/httpsrv/assets.go).
+
+### Catalog delivery and validators
 
 | Surface | Browser catalog delivery |
 | --- | --- |
 | Status, pool-control, stash, download-agent | Default catalog rides the existing runtime; another selected locale loads a hashed catalog script. |
 | Caching-proxy, parser | The prepared HTML embeds the runtime and selected catalog, preserving their self-contained page behavior. |
-| Pool aggregator | Uses the SDK catalog/negotiator for HTTP and JSON diagnostics; its operator messages also support `--language` or `YURUNA_LANGUAGE`, then `LC_ALL`, `LC_MESSAGES`, or `LANG`. |
+| Pool aggregator | Renders HTTP and JSON diagnostics through the SDK resolver. CLI messages use `--language` after option parsing, and `YURUNA_LANGUAGE` is an early default when rendering option help. With `auto`, CLI messages consult `LC_ALL`, `LC_MESSAGES`, then `LANG`. |
 
 Sources: [SDK page store](../../test/extension/extension-sdk/i18n/page.go),
 [pool page assets](../../test/extension/pool-control-service/server/internal/httpsrv/assets.go),
@@ -272,17 +292,11 @@ Sources: [SDK page store](../../test/extension/extension-sdk/i18n/page.go),
 [aggregator diagnostics](../../test/extension/pool-aggregator-service/internal/localization/localization.go).
 
 Negotiated representations carry `Content-Language` and `Vary: Accept-Language`.
-Their ETags identify the final localized bytes, and a 304 response repeats
-locale metadata. Hashed catalog scripts are immutable and cacheable. Ordinary
-scripts and styles are not language-varying representations. Pool-control's
-middleware resolves the context once per request; page-store services resolve it
-in the handler. In both cases only the handler applies locale headers, so
-scripts and styles carry none. The caching-proxy landing page is the exception
-to prepared pages: it is assembled per request with `no-store`, carrying locale
-headers but no ETag. See
-[HTTP headers](../../test/extension/extension-sdk/i18n/http.go),
-[page serving](../../test/extension/extension-sdk/i18n/page.go), and the
-[status request handler](../../test/service/Invoke-StatusServiceRuntime.ps1).
+An ETag identifies the final representation, and a 304 repeats its locale
+metadata. Hashed catalog scripts are immutable. Ordinary scripts and styles
+keep the same bytes across languages. The caching-proxy landing page assembles
+fresh service links on each request and sends `no-store` and locale headers.
+[HTTP headers](../../test/extension/extension-sdk/i18n/http.go), [page serving](../../test/extension/extension-sdk/i18n/page.go), [status requests](../../test/service/Invoke-HostServiceRuntime.ps1), and [caching-proxy landing](../../test/extension/caching-proxy-service/landing.go).
 
 | Response | `Cache-Control` | Validator | Locale headers |
 | --- | --- | --- | --- |
@@ -296,7 +310,7 @@ headers but no ETag. See
 | Caching-proxy landing page | `no-store` | None | Yes |
 | Localized messages and errors | `no-store` | Status file errors carry an ETag but never answer 304 | Yes |
 
-Sources: [status request handler](../../test/service/Invoke-StatusServiceRuntime.ps1),
+Sources: [status request handler](../../test/service/Invoke-HostServiceRuntime.ps1),
 [SDK page store](../../test/extension/extension-sdk/i18n/page.go),
 [pool page serving](../../test/extension/pool-control-service/server/internal/httpsrv/handlers.go),
 [pool page assets](../../test/extension/pool-control-service/server/internal/httpsrv/assets.go),
@@ -330,42 +344,41 @@ either. Without a description, the generated label is the masked English
 sentence. The guest browser that runs page steps starts with `LANGUAGE=en_US`
 in [yuruna-web-browser.sh](../../automation/yuruna-web-browser.sh).
 
-The text-to-SQL application uses its own ASP.NET Core request-localization
-middleware and .NET resource lookup:
+Text-to-SQL uses ASP.NET Core request localization and .NET resource lookup.
 
 ```mermaid
-flowchart LR
-    program-cs["Request localization"]
-    llm-http-retry-cs["Model diagnostics"]
-    sql-validator-cs["SQL diagnostics"]
-    i-llm-client-cs["Decision diagnostics"]
-    service-messages-cs["Resource lookup"]
-    service-messages-resx["Localized resources"]
-    program-cs -->|ambient culture| llm-http-retry-cs
-    program-cs -->|ambient culture| sql-validator-cs
-    program-cs -->|ambient culture| i-llm-client-cs
-    llm-http-retry-cs --> service-messages-cs
-    sql-validator-cs --> service-messages-cs
-    i-llm-client-cs --> service-messages-cs
-    service-messages-cs --> service-messages-resx
+sequenceDiagram
+    participant index-cshtml as Browser
+    participant program-cs as Request localization
+    participant index-cshtml-cs as Razor page handler
+    participant services as Service diagnostics
+    participant service-messages-cs as Resource lookup
+    participant service-messages-resx as Localized resources
+    index-cshtml->>program-cs: Send culture preferences
+    program-cs->>index-cshtml-cs: Set request cultures
+    index-cshtml-cs->>services: Run query pipeline
+    services->>service-messages-cs: Format diagnostic key
+    service-messages-cs->>service-messages-resx: Look up UI culture
+    service-messages-resx-->>service-messages-cs: Format string
+    service-messages-cs-->>services: Localized diagnostic
+    services-->>index-cshtml-cs: Query outcome
+    index-cshtml-cs-->>index-cshtml: Render page
 ```
 
-The six boxes group the default resource file and three translated `.resx`
-files. `Program.cs` supports `en-US`, `pt-BR`, `zh-CN`, and `he-IL`, defaults to
-`en-US`, and leaves the framework's request-culture provider collection in place.
-That [default order](https://learn.microsoft.com/aspnet/core/fundamentals/localization/select-language-culture)
-is the `culture` and `ui-culture` query parameters, then the
-`.AspNetCore.Culture` cookie, then `Accept-Language`. The
-[.NET 10 header provider](https://github.com/dotnet/aspnetcore/blob/v10.0.0/src/Middleware/Localization/src/AcceptLanguageHeaderRequestCultureProvider.cs)
-considers only the first three header entries and orders those by quality;
-a request none of them matches gets `en-US`. There are no manifest
-aliases, so `pt-PT` does not select `pt-BR`, and the application sets neither
-`Content-Language` nor `Vary`. `ServiceMessages` selects text with
-`CurrentUICulture` and formats arguments with `CurrentCulture`. It does not use
-Yuruna's locale context or compiled message catalogs.
+The six participants group the model, validation, and decision diagnostics
+under Service diagnostics and the default and translated `.resx` files under
+Localized resources. `Program.cs` supports `en-US`, `pt-BR`, `zh-CN`, and `he-IL`
+and defaults to `en-US`. The framework checks `culture` and `ui-culture` query
+parameters first, then the `.AspNetCore.Culture` cookie, then
+`Accept-Language`. Its header provider sorts the first three entries by quality
+before the middleware checks the supported-culture list. The framework matches
+.NET culture names and supports parent fallback. `ServiceMessages` selects text with `CurrentUICulture` and formats
+arguments with `CurrentCulture`. The app leaves the framework's locale response
+header option off. [ASP.NET Core request options](https://github.com/dotnet/aspnetcore/blob/v10.0.0/src/Middleware/Localization/src/RequestLocalizationOptions.cs), [ASP.NET Core header provider](https://github.com/dotnet/aspnetcore/blob/v10.0.0/src/Middleware/Localization/src/AcceptLanguageHeaderRequestCultureProvider.cs).
 
 Sources: companion text-to-SQL
 [Program.cs](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Program.cs),
+[Razor page handler](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Index.cshtml.cs),
 [project framework](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/text-to-sql-ui.csproj),
 [LlmHttpRetry.cs](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/LlmHttpRetry.cs),
 [SqlValidator.cs](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/SqlValidator.cs),
@@ -373,17 +386,13 @@ Sources: companion text-to-SQL
 [ServiceMessages.cs](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/ServiceMessages.cs), and
 [resource files](https://github.com/alissonsol/yuruna-project/tree/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services).
 
-This localizes service diagnostics, while the
-[Razor page](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Index.cshtml)
-and [generic orchestrator errors](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/AgentOrchestrator.cs)
-still contain English literals. The
-[resource checker](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/tests/ServiceContracts.Tests/check_messages.py)
-holds the resource keys to the code's call sites and checks placeholders, source
-hashes, and the machine-draft marker that every translated resource still
-carries. The website
-example's [Program.cs](https://github.com/alissonsol/yuruna-project/blob/main/example/website/components/frontend/website/Program.cs)
-does not install request-localization middleware; its behavior should not be
-inferred from text-to-SQL's configuration.
+The Razor layout declares `lang="en"`. The page and generic orchestrator
+errors contain English literals. The resource checker verifies code references,
+placeholders, source hashes, and the draft marker in translated resources.
+[Razor layout](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Shared/_Layout.cshtml), [Razor page](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Pages/Index.cshtml), [orchestrator](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/components/frontend/text-to-sql-ui/Services/AgentOrchestrator.cs), and [resource checker](https://github.com/alissonsol/yuruna-project/blob/main/example/text-to-sql/tests/ServiceContracts.Tests/check_messages.py).
+
+The companion website example serves Razor pages with a fixed `lang="en"`
+layout. [Website startup](https://github.com/alissonsol/yuruna-project/blob/main/example/website/components/frontend/website/Program.cs), [website layout](https://github.com/alissonsol/yuruna-project/blob/main/example/website/components/frontend/website/Pages/Shared/_Layout.cshtml).
 
 ## Translation interchange
 
@@ -411,12 +420,43 @@ a missing tool is recorded as a failure and the run continues. `-SkipGate` omits
 the cross-repository gate. The project locale-map gate validates each project label map
 against the companion repository's source hashes.
 
+### Documentation translations
+
+```mermaid
+flowchart LR
+    english-documents["English sources"]
+    localized-documents["Localized Markdown"]
+    doc-translations-json["Translation manifest"]
+    test-doc-translation-ps1["Document validator"]
+    translation-report["Drift report"]
+    english-documents -->|normalized source hashes| test-doc-translation-ps1
+    localized-documents -->|files and relative links| test-doc-translation-ps1
+    doc-translations-json -->|saved source hashes| test-doc-translation-ps1
+    test-doc-translation-ps1 -->|drift and draft counts| translation-report
+    %% optional: explicit acceptance of a translation whose file and relative links resolve.
+    test-doc-translation-ps1 -.->|accept selected documents| doc-translations-json
+```
+
+The source and translated-document boxes each group the framework and companion
+project files. The manifest lists 22 accepted `pt-BR` documents across those
+repositories. Each row records the source path, localized path, locale, and
+English SHA-256 after normalizing the `Last review` footer and verified-download
+release tag. The validator checks for missing files or rows, changed source
+hashes, and broken relative links. A row with `origin: machine` is reported as a
+draft. Explicit `-Accept` updates the record after the translation and its
+relative links resolve. `-Accept -Machine` marks the row as a draft. These stored
+records concern Markdown review and are separate from request-time catalog
+selection. [Document manifest](../../globalization/manifests/doc-translations.json),
+[validator](../../tools/Test-DocTranslation.ps1),
+[source hash normalization](../../test/modules/Test.LocalizationExchange.psm1),
+[framework documents](../pt-BR/), and [project documents](https://github.com/alissonsol/yuruna-project/tree/main/docs/pt-BR).
+
 ---
 
 LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

@@ -165,6 +165,20 @@ operator supplied for that run replaces an existing one.
   on disk. A path that may replace a value also proves the `previous -> new`
   report.
 
+## Ask yes/no questions by number
+
+Every yes/no question a tool presents to the operator offers numbered answers:
+`1` for Yes and `2` for No. Take the Yes and No labels from the localization
+catalogs, so they read in the operator's language while the numbers stay the
+same in every locale. Do not ask for a letter such as `y`/`n`, or for a typed
+word, as the answer to a yes/no question: letters change with the language,
+and numbers read the same to every team.
+
+A question whose Yes deletes, stops or otherwise destroys something defaults
+to No, and a Yes counts only after the operator also types the confirmation
+word `CONFIRM`, or its translation in the operator's locale. Any other answer
+declines the action.
+
 ## Preserve standalone execution contracts
 
 When a script is designed to run as a single downloaded or copied file, keep

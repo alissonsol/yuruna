@@ -98,6 +98,75 @@ const DataenUSrunner = `{
     },
     " cannot be read; no CA is seeded until it is repaired or removed."
   ],
+  "runner.cache_probe_accepted": [
+    "Caching-proxy service at ",
+    {
+      "arg": "address",
+      "type": "detail",
+      "trust": "external"
+    },
+    " ACCEPTED (full probe suite passed)."
+  ],
+  "runner.cache_probe_accepted_http": [
+    "Caching-proxy service at ",
+    {
+      "arg": "address",
+      "type": "detail",
+      "trust": "external"
+    },
+    " ACCEPTED (HTTP proxy :",
+    {
+      "arg": "port",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " reachable; see WARN/FAIL above for the non-essential checks that did not pass)."
+  ],
+  "runner.cache_probe_invalid_address": [
+    "Caching-proxy service '",
+    {
+      "arg": "address",
+      "type": "detail",
+      "trust": "external"
+    },
+    "' (source: ",
+    {
+      "arg": "source",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "): rejected -- not a valid IPv4 or IPv6 address."
+  ],
+  "runner.cache_probe_unreachable": [
+    "Caching-proxy service at ",
+    {
+      "arg": "address",
+      "type": "detail",
+      "trust": "external"
+    },
+    " REJECTED -- HTTP proxy :",
+    {
+      "arg": "port",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " not reachable."
+  ],
+  "runner.cache_zot_self_test_pending": [
+    "  [WARN] zot sync self-test: no result within ",
+    {
+      "arg": "minutes",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " minutes. cloud-init may still be\n    running; ",
+    {
+      "arg": "healthUrl",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " shows the verdict once zot is installed, and test/Test-CachingProxyService.ps1\n    checks it from this host."
+  ],
   "runner.capability_gate_host_command_missing": "  Sequences run host commands this host does not have:",
   "runner.capability_gate_host_command_remedy": "  Install the missing commands on this host, or drop the steps that run them from the cycle's sequence YAMLs.",
   "runner.capability_gate_host_command_step": [
@@ -142,6 +211,123 @@ const DataenUSrunner = `{
       "trust": "internal"
     }
   ],
+  "runner.config_corrupt_restore": [
+    "Could not read ",
+    {
+      "arg": "path",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". Inspect the previous versions in ",
+    {
+      "arg": "previousPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    " and run Restore-YurunaConfigDocument with the version you want to recover."
+  ],
+  "runner.config_dangling_secret_warning": [
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " refers to a missing vault entry, ",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ". On the host, run Set-Password -Username ",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " and set ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " to vault:",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "."
+  ],
+  "runner.config_document_value_replaced": [
+    {
+      "arg": "document",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": ",
+    {
+      "arg": "previous",
+      "type": "detail",
+      "trust": "external"
+    },
+    " -> ",
+    {
+      "arg": "current",
+      "type": "detail",
+      "trust": "external"
+    },
+    " (writer ",
+    {
+      "arg": "writer",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ", previous version: ",
+    {
+      "arg": "previousPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    ")"
+  ],
+  "runner.config_document_value_replaced_no_history": [
+    {
+      "arg": "document",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ": ",
+    {
+      "arg": "previous",
+      "type": "detail",
+      "trust": "external"
+    },
+    " -> ",
+    {
+      "arg": "current",
+      "type": "detail",
+      "trust": "external"
+    },
+    " (writer ",
+    {
+      "arg": "writer",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ")"
+  ],
   "runner.config_gate_attempt_failed": [
     "The runner attempt exited ",
     {
@@ -150,6 +336,32 @@ const DataenUSrunner = `{
       "trust": "internal"
     },
     " because configuration validation failed. No new test cycle started. Correct the configuration before retrying."
+  ],
+  "runner.config_invalid_secret_warning": [
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " contains a malformed vault reference. On the host, run Set-Password -Username ",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " and then set ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " to vault:",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "."
   ],
   "runner.config_last_good_used": [
     {
@@ -165,13 +377,31 @@ const DataenUSrunner = `{
     },
     "); the runner keeps deciding from the last configuration that did until the file is fixed."
   ],
-  "runner.config_naming_backup": [
-    "Back up configuration to ",
+  "runner.config_literal_secret_warning": [
     {
-      "arg": "backupPath",
-      "type": "detail",
-      "trust": "external"
-    }
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " stores a secret directly. On the host, run Set-Password -Username ",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " and then set ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " to vault:",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "."
   ],
   "runner.config_naming_change": [
     {
@@ -211,6 +441,20 @@ const DataenUSrunner = `{
     },
     ")"
   ],
+  "runner.config_owner_only_warning": [
+    {
+      "arg": "path",
+      "type": "detail",
+      "trust": "external"
+    },
+    " lacks owner-only permissions. Run ",
+    {
+      "arg": "command",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
   "runner.config_port_firewall_unconfirmed": [
     "The config service could not confirm that inbound TCP :",
     {
@@ -225,8 +469,46 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
+  "runner.config_reconciliation_dropped": [
+    "The template removed unrecognized settings (",
+    {
+      "arg": "keys",
+      "type": "detail",
+      "trust": "external"
+    },
+    "). The previous version is ",
+    {
+      "arg": "previousPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". Use Restore-YurunaConfigDocument to recover the previous version."
+  ],
+  "runner.config_reconciliation_seeded": [
+    "Created the current configuration at ",
+    {
+      "arg": "path",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
+  "runner.config_secret_lookup_warning": [
+    "Could not resolve the vault entry for ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ". Check the authentication provider and vault access."
+  ],
   "runner.config_value_replaced": [
-    "test.config.yml: ",
+    {
+      "arg": "document",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": ",
     {
       "arg": "path",
       "type": "identifier",
@@ -1749,21 +2031,6 @@ const DataenUSrunner = `{
     },
     ") is not available after loading the repair module set; refusing."
   ],
-  "runner.host_repair_config_ambiguous": [
-    "Invoke-HostRepair: ",
-    {
-      "arg": "count",
-      "type": "integer",
-      "trust": "internal"
-    },
-    " configuration snapshots in ",
-    {
-      "arg": "runtimeDir",
-      "type": "detail",
-      "trust": "internal"
-    },
-    " name different source files; pass -ConfigPath to choose one."
-  ],
   "runner.host_repair_config_conflict": [
     "Invoke-HostRepair: -ConfigPath ",
     {
@@ -2220,7 +2487,7 @@ const DataenUSrunner = `{
   "runner.host_repair_rung_reason_gui_launch_unqualified": "starting UTM needs a same-user absence check and a GUI launch path that have not been qualified on a real macOS host",
   "runner.host_repair_rung_reason_lock_unqualified": "the repair lock's exclusion has not been demonstrated on this platform",
   "runner.host_repair_rung_reason_modular_daemon_recipe_missing": "requires a validated recipe for the modular libvirt daemons",
-  "runner.host_repair_rung_reason_no_reboot_supervision": "no verified runner and status-service supervision exists across a host reboot",
+  "runner.host_repair_rung_reason_no_reboot_supervision": "no verified runner and host-service supervision exists across a host reboot",
   "runner.host_repair_rung_reason_not_implemented": "no executor for this rung exists in this checkout",
   "runner.host_repair_rung_reason_package_recovery_unqualified": "requires a self-contained signed bootstrap and a tested package recovery procedure",
   "runner.host_repair_rung_reason_provider_recipe_missing": "requires a separate provider-recovery recipe tested on a supported host",
@@ -3612,7 +3879,7 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_00b29d459cc0c2c0": "(no text recognized)",
-  "runner.operator_00c73542efa24411": "start the status service and confirm runtime/hostaddress.changes.ndjson appears; see docs/network.md, 'Host address stability'.",
+  "runner.operator_00c73542efa24411": "start the host service and confirm runtime/hostaddress.changes.ndjson appears; see docs/network.md, 'Host address stability'.",
   "runner.operator_00d3aca89d9237fa": [
     "Caching-proxy service: ",
     {
@@ -3742,15 +4009,15 @@ const DataenUSrunner = `{
   ],
   "runner.operator_023108e4be9f3912": "is served by THIS machine over SMB. It creates local OS accounts,",
   "runner.operator_025b1d211de4d9b7": [
-    "inbound TCP Block rule on the status-service port ",
+    "inbound TCP Block rule on the host-service port ",
     {
-      "arg": "statusPort",
+      "arg": "hostServicePort",
       "type": "detail",
       "trust": "external"
     }
   ],
   "runner.operator_026b26a8abe44831": [
-    "status/extension/notification/transports.yml missing -- until it exists this host sends NO notifications: a failed cycle emails nobody and is visible only in the dashboard and logs. Copy from transports.yml.template and populate before the next cycle: ",
+    "config/current/transports.yml missing -- until it exists this host sends NO notifications: a failed cycle emails nobody and is visible only in the dashboard and logs. Copy from transports.yml.template and populate before the next cycle: ",
     {
       "arg": "notificationTmplPath",
       "type": "detail",
@@ -3928,7 +4195,7 @@ const DataenUSrunner = `{
     "' does not resolve locally and the reference host could not supply an address; add it to the hosts file manually (automation/Set-HostAlias.ps1)."
   ],
   "runner.operator_0585c7357ad852f5": [
-    "'statusService' block present (enabled=",
+    "'hostService' block present (enabled=",
     {
       "arg": "enabled",
       "type": "detail",
@@ -4146,15 +4413,6 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_0a36a817624fdfc8": "YAML is valid and parsed successfully.",
-  "runner.operator_0a49d84adf649a98": [
-    "the SMB client reports ",
-    {
-      "arg": "result",
-      "type": "detail",
-      "trust": "external"
-    },
-    " open handle(s) on it"
-  ],
   "runner.operator_0a588e19ce2a651f": [
     "  networkUser (storage-only NAS account)",
     {
@@ -4243,7 +4501,7 @@ const DataenUSrunner = `{
     },
     " is not serving its configuration on :",
     {
-      "arg": "statusPort",
+      "arg": "hostServicePort",
       "type": "detail",
       "trust": "external"
     },
@@ -4253,7 +4511,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "). Start the status service there (pwsh test/service/Start-StatusService.ps1) and re-run."
+    "). Start the host service there (pwsh test/service/Start-HostService.ps1) and re-run."
   ],
   "runner.operator_0b7720e595aaa54f": [
     "Could not reload config after git pull, using previous config: ",
@@ -4322,7 +4580,7 @@ const DataenUSrunner = `{
     " share did not mount"
   ],
   "runner.operator_0c4975f10de7b90a": [
-    "Status service is already running on the current framework SHA (PID ",
+    "Host service is already running on the current framework SHA (PID ",
     {
       "arg": "oldPid",
       "type": "detail",
@@ -4690,7 +4948,7 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_103bc82ee070925d": "  2. Set networkStorage.* in test/test.config.yml on each host.",
+  "runner.operator_103bc82ee070925d": "  2. Set networkStorage.* in config/current/test.config.yml on each host.",
   "runner.operator_104c124e03bd7afc": [
     "  Failure OCR text saved: ./status/log/",
     {
@@ -4875,7 +5133,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " Paused (status-service request). Waiting for resume..."
+    " Paused (host-service request). Waiting for resume..."
   ],
   "runner.operator_11a27b5d651f84e3": "Recreating it DELETES the account and everything under its home directory. Nothing of the old account survives.",
   "runner.operator_11a9174eaa2fbdfe": [
@@ -5062,7 +5320,7 @@ const DataenUSrunner = `{
     ")"
   ],
   "runner.operator_1365c99cb0e8efff": "Open test.config.yml and fix the syntax error above.",
-  "runner.operator_13739a97fa0dd2d6": "networkStorage: install the passwordless-sudo drop-in now so the mount works (sudo will prompt once for your password)? [y/N]",
+  "runner.operator_13739a97fa0dd2d6": "networkStorage: install the passwordless-sudo drop-in now so the mount works (sudo will prompt once for your password)?",
   "runner.operator_137d30041e9fa016": [
     "  Network connectivity issue detected: ",
     {
@@ -5517,7 +5775,7 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_18c33024888b3413": "    To change it, sync from a reference host (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) or edit test/test.config.yml.",
+  "runner.operator_18c33024888b3413": "    To change it, sync from a reference host (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) or edit config/current/test.config.yml.",
   "runner.operator_18e115dd3f5303d5": [
     "The mount at ",
     {
@@ -5595,7 +5853,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_1a6b347dfa6f5220": " image and OCR-based waitForText steps will time out.",
   "runner.operator_1a88a78acf018f09": " Or by hand:",
-  "runner.operator_1ab8b41c49078fda": "Stop with: .\\service\\Stop-StatusService.ps1",
+  "runner.operator_1ab8b41c49078fda": "Stop with: .\\service\\Stop-HostService.ps1",
   "runner.operator_1ad8e252ab885e3a": "Closed source                       Open source (Apache 2.0)",
   "runner.operator_1afcd931f67634e9": [
     "The proxy at ",
@@ -5672,7 +5930,7 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_1c454b2f57b2a09f": [
-    "projectUrl is a file:// URL -- only the host can resolve it. Guests that hit the tarball-fallback path (status service 404 on /yuruna-project-archive.tar.gz) will attempt 'git clone ",
+    "projectUrl is a file:// URL -- only the host can resolve it. Guests that hit the tarball-fallback path (host service 404 on /yuruna-project-archive.tar.gz) will attempt 'git clone ",
     {
       "arg": "projectUrlConfigured",
       "type": "detail",
@@ -5805,7 +6063,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "] status-service re-ensure after inner failure failed: ",
+    "] host-service re-ensure after inner failure failed: ",
     {
       "arg": "message",
       "type": "detail",
@@ -6124,7 +6382,7 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_22a9eb2cecee6010": [
-    "Status service started (PID ",
+    "Host service started (PID ",
     {
       "arg": "serverPid",
       "type": "detail",
@@ -6249,7 +6507,7 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_24aa5f00a8cd0037": "no verified automatic runner/status-service supervision across a host reboot",
+  "runner.operator_24aa5f00a8cd0037": "no verified automatic runner/host-service supervision across a host reboot",
   "runner.operator_24ae709675586267": [
     "Stale runner.pid: PID ",
     {
@@ -6792,7 +7050,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " paused (status-service request); waiting for resume."
+    " paused (host-service request); waiting for resume."
   ],
   "runner.operator_2ac10b82cfb7f59d": [
     "Could not register '",
@@ -7056,15 +7314,6 @@ const DataenUSrunner = `{
     "); proceeding without the single-VM guarantee."
   ],
   "runner.operator_2cfe3faa9f28b57b": "    UNEXPECTED: Type loaded but engine creation returned null.",
-  "runner.operator_2d081dc4f844e0a1": [
-    "networkStorage stash: created the missing target folder '",
-    {
-      "arg": "networkPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' on the share."
-  ],
   "runner.operator_2d0a11d52e180ee9": [
     "VNC text send failed: ",
     {
@@ -7427,7 +7676,6 @@ const DataenUSrunner = `{
     },
     " service is not registered yet. If the installer finished on its own afterward, the next pass finds it."
   ],
-  "runner.operator_3253a16415bb3bf0": "Publish test.config.yml snapshot",
   "runner.operator_3263486b5384197b": "UTM.app quits with its last window (com.utmapp.UTM KeepRunningAfterLastWindowClosed not set to 1); closing a VM window would suspend every running VM.",
   "runner.operator_3282d26b2446f352": "sshpass not on PATH",
   "runner.operator_32de3de6b68e1ac1": [
@@ -7515,13 +7763,13 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " storage configured; the local ",
+    " storage configured. The local ",
     {
       "arg": "tier",
       "type": "detail",
       "trust": "external"
     },
-    " values are being cleared (previous file kept in the .backup)."
+    " values are being cleared. Configuration history keeps the previous version."
   ],
   "runner.operator_33f3e8bbf91dae40": [
     "users.yml strict mode: every sequence-referenced logical username is declared (scanned: ",
@@ -7908,7 +8156,7 @@ const DataenUSrunner = `{
     },
     " -- pool archiving is off (optional). Populate all three to archive finished cycles to the share."
   ],
-  "runner.operator_38846d9c2742bec3": "secrets.resend is set in test.config.yml -- this block has moved to test/status/extension/notification/transports.yml (transports.resend). Move it manually before the next cycle.",
+  "runner.operator_38846d9c2742bec3": "secrets.resend is set in test.config.yml -- this block has moved to config/current/transports.yml (transports.resend). Move it manually before the next cycle.",
   "runner.operator_3897cb6768db5aa5": [
     "The password being set on '",
     {
@@ -8027,7 +8275,7 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_39df6dc9ec54e3b4": [
-    "status/extension/authentication/users.yml AND its template are both missing. Restore ",
+    "config/current/users.yml AND its template are both missing. Restore ",
     {
       "arg": "usersTemplate",
       "type": "detail",
@@ -8218,8 +8466,8 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_3d611df3f14a3a66": "the status service answers on loopback but at none of the addresses a guest is handed, so the guest's fetch would fail",
-  "runner.operator_3d774626ea2cc3a3": "     See test/extension/authentication/users.yml.template for how",
+  "runner.operator_3d611df3f14a3a66": "the Syzygy service answers on loopback but at none of the addresses a guest is handed, so the guest's fetch would fail",
+  "runner.operator_3d774626ea2cc3a3": "     See config/template/users.yml.template for how",
   "runner.operator_3d948aab566ac2da": "  -WhatIf: nothing was changed",
   "runner.operator_3d971e217f190072": "Delete the local storage account",
   "runner.operator_3e005e070aefee8b": [
@@ -8644,20 +8892,6 @@ const DataenUSrunner = `{
     },
     "/dhcp.capture.txt"
   ],
-  "runner.operator_42325e069d98407d": [
-    "[outer cycle ",
-    {
-      "arg": "cycle",
-      "type": "detail",
-      "trust": "external"
-    },
-    "] poolStorage drain spawn error (non-fatal): ",
-    {
-      "arg": "message",
-      "type": "detail",
-      "trust": "external"
-    }
-  ],
   "runner.operator_429270c31c75cd44": [
     {
       "arg": "storageGap",
@@ -8891,7 +9125,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " holds, so no credential can be fetched. Enroll this host with the dashboard's Lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService) and re-run this sync."
+    " holds, so no credential can be fetched. Enroll this host with the dashboard's Lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService) and re-run this sync."
   ],
   "runner.operator_45ff11c036d9f937": [
     "the modify call failed: ",
@@ -9011,7 +9245,7 @@ const DataenUSrunner = `{
   "runner.operator_46e3cbe0614b1d51": "poolStorage setup: networkPath/networkUser must not contain a single quote (it would break the guest seed). Nothing written.",
   "runner.operator_46f30de3d812ddd8": "System Settings > Privacy & Security > Automation",
   "runner.operator_47371277eaeea492": [
-    "Status-service bounce could not start: ",
+    "Host-service bounce could not start: ",
     {
       "arg": "message",
       "type": "detail",
@@ -9444,14 +9678,14 @@ const DataenUSrunner = `{
     " -- keeping previous values."
   ],
   "runner.operator_4c14858ef689505d": [
-    "the status service is serving this enlistment at ",
+    "the Syzygy service is serving this enlistment at ",
     {
       "arg": "join",
       "type": "detail",
       "trust": "external"
     }
   ],
-  "runner.operator_4c43a7e1778e8b3d": "this host runs no status service, so the guest has nothing to fetch this enlistment from",
+  "runner.operator_4c43a7e1778e8b3d": "this host runs no Syzygy service, so the service VM has nothing to fetch this enlistment from",
   "runner.operator_4c506c1c34e3d41a": [
     "VM renamed mid-chain: '",
     {
@@ -9730,7 +9964,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "] status service: restarting so the running process re-reads users.yml now (up to ",
+    "] host service: restarting so the running process re-reads users.yml now (up to ",
     {
       "arg": "bounceTimeoutSeconds",
       "type": "detail",
@@ -9783,7 +10017,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' in the vault now? [y/N]"
+    "' in the vault now?"
   ],
   "runner.operator_50198f42d649113b": "Bounded flushed samples copied; inspect capability and sampler outcomes for missing evidence.",
   "runner.operator_501c6379ea2aace7": [
@@ -10487,7 +10721,7 @@ const DataenUSrunner = `{
     ". Retrying next cycle."
   ],
   "runner.operator_58f8689005f6559c": "test.config.yml: applying template overlay to pick up schema changes.",
-  "runner.operator_591e6636a34d644a": "notification.toEmailAddress is set in test.config.yml -- this key has moved to test/status/extension/notification/transports.yml (subscribers list). Move it manually before the next cycle.",
+  "runner.operator_591e6636a34d644a": "notification.toEmailAddress is set in test.config.yml -- this key has moved to config/current/transports.yml (subscribers list). Move it manually before the next cycle.",
   "runner.operator_59212ab250829cab": [
     "could not mount ",
     {
@@ -10734,7 +10968,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "] status service: restarted."
+    "] host service: restarted."
   ],
   "runner.operator_5b9a482c08413c57": " with its last window saves the state of every VM still up, so the",
   "runner.operator_5ba9084b1d879b87": "  Storage this machine serves: none; it already mounts its storage from elsewhere.",
@@ -11195,7 +11429,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " is not the status service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file."
+    " is not the host service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file."
   ],
   "runner.operator_6068a5ddfdf6d6e5": "It is the right tool ONLY when the storage is local -- a single",
   "runner.operator_6082b9fff23115bc": [
@@ -11676,7 +11910,7 @@ const DataenUSrunner = `{
     },
     ". A real run would reuse the password the authentication vault"
   ],
-  "runner.operator_65f8d9dea572a6b6": "This host has no address history even though its status service has been started before (runtime/hostaddress.changes.ndjson was never written), so whether it keeps or changes its network address over time cannot be checked.",
+  "runner.operator_65f8d9dea572a6b6": "This host has no address history even though its host service has been started before (runtime/hostaddress.changes.ndjson was never written), so whether it keeps or changes its network address over time cannot be checked.",
   "runner.operator_6603f9463ffd92bc": [
     "fetch-and-execute integrity: '",
     {
@@ -12050,7 +12284,7 @@ const DataenUSrunner = `{
     },
     "); cycling as a single host."
   ],
-  "runner.operator_6a63d02d5ebb8e7d": "Cannot bounce the status service (Start-StatusService.ps1 or the pwsh executable was not found); the token is stored and takes effect at the next cycle.",
+  "runner.operator_6a63d02d5ebb8e7d": "Cannot bounce the host service (Start-HostService.ps1 or the pwsh executable was not found); the token is stored and takes effect at the next cycle.",
   "runner.operator_6a6ff8c7e20e3fa6": [
     "Keeping UTM.app alive after its last window closes (",
     {
@@ -12279,7 +12513,7 @@ const DataenUSrunner = `{
   "runner.operator_6db2729f4ace52e7": "instead of a YAML parse. Account creation is unaffected.",
   "runner.operator_6db5fc69aee3d930": "Check guest address is bounded by identity",
   "runner.operator_6dd5e87a83027f91": "the service has no command line to read",
-  "runner.operator_6e0d6c63257a47af": "Invoke-RemoteDiagnosticsConsole: could not resolve host status-service URL; skipping console path.",
+  "runner.operator_6e0d6c63257a47af": "Invoke-RemoteDiagnosticsConsole: could not resolve host-service URL; skipping console path.",
   "runner.operator_6e36ede919616409": [
     "YURUNA_AGGREGATOR_READY_TIMEOUT_SECONDS ('",
     {
@@ -12969,7 +13203,7 @@ const DataenUSrunner = `{
     },
     "' itself and its mount will fail with cifs_mount -111. See docs/pool-storage.md."
   ],
-  "runner.operator_7769fd67a358d3fe": "'statusService' not set -- status HTTP server will be disabled.",
+  "runner.operator_7769fd67a358d3fe": "'hostService' not set -- status HTTP server will be disabled.",
   "runner.operator_7782e9a6cf3f4795": [
     "pool push: sent=",
     {
@@ -13139,7 +13373,7 @@ const DataenUSrunner = `{
     " -- it may still be active. Refusing without -Force."
   ],
   "runner.operator_79a383bb842b92af": [
-    "Could not publish the status service marker: ",
+    "Could not publish the host service marker: ",
     {
       "arg": "message",
       "type": "detail",
@@ -13265,7 +13499,7 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_7ae10c2dbfdfdadd": "lab-health verdict cache",
-  "runner.operator_7b1819b1b69bac30": "Pool alerting is NOT configured on this host.\nIf this is the host that runs the caching-proxy-service + dashboards, it self-elects as the pool\nalert notifier -- but only once the transport is set up. Add a pool.alert subscriber to\ntest/status/extension/notification/transports.yml, for example:\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\nUntil then, pool DEGRADED alerts stay visible on the dashboard but are not delivered.",
+  "runner.operator_7b1819b1b69bac30": "Pool alerting is NOT configured on this host.\nIf this is the host that runs the caching-proxy-service + dashboards, it self-elects as the pool\nalert notifier -- but only once the transport is set up. Add a pool.alert subscriber to\nconfig/current/transports.yml, for example:\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\nUntil then, pool DEGRADED alerts stay visible on the dashboard but are not delivered.",
   "runner.operator_7b20400706381dc6": [
     "Set it manually with:  sudo pwpolicy -u ",
     {
@@ -13448,7 +13682,7 @@ const DataenUSrunner = `{
     " not found. Install UTM: brew install --cask utm (or https://mac.getutm.app)."
   ],
   "runner.operator_7d154137c3c42ce0": [
-    "Stopped existing status service (PID ",
+    "Stopped existing host service (PID ",
     {
       "arg": "oldPid",
       "type": "detail",
@@ -13482,7 +13716,7 @@ const DataenUSrunner = `{
     ". NAS records removed; memberships NOT touched."
   ],
   "runner.operator_7d74f75db443e9e2": [
-    "Status-service bounce is still running after ",
+    "Host-service bounce is still running after ",
     {
       "arg": "bounceTimeoutSeconds",
       "type": "detail",
@@ -13690,7 +13924,7 @@ const DataenUSrunner = `{
     "'"
   ],
   "runner.operator_7f5c0d3fa4f8cdf8": [
-    "Status-service bounce exited ",
+    "Host-service bounce exited ",
     {
       "arg": "exitCode",
       "type": "detail",
@@ -13724,19 +13958,18 @@ const DataenUSrunner = `{
   ],
   "runner.operator_7f7b869a3ba22e7a": "No CLI, WinRT API only              Simple CLI (tesseract img out)",
   "runner.operator_7fa12fa1ab73deb3": [
-    "test.config.yml: the schema changed and some previous fields no longer map to it.\n  - Previous file backed up to: ",
+    "The cycle stopped because test.config.yml had settings the template no longer recognizes. The previous version is ",
     {
       "arg": "backupPath",
       "type": "detail",
       "trust": "external"
     },
-    "\n  - Every field that still maps to the new schema was carried forward into the\n    new test.config.yml automatically.\n  - These previous values did NOT map and were NOT carried -- copy them across by\n    hand from the .backup if still needed, then restart:\n",
+    ". Recover values from that file or use Restore-YurunaConfigDocument to restore it before restarting.\n",
     {
       "arg": "list",
       "type": "detail",
       "trust": "external"
-    },
-    "\nThe run is stopping so you can review. Restarting will then proceed normally."
+    }
   ],
   "runner.operator_7fa56a2704d96ae2": "/dev/kvm missing -- kvm.ko not loaded or VT-x/SVM disabled in firmware. Enable hardware virtualization in BIOS/UEFI and load the kvm kernel module.",
   "runner.operator_7fbc520be847a724": [
@@ -13766,7 +13999,7 @@ const DataenUSrunner = `{
     }
   ],
   "runner.operator_8028cfa409a3186a": [
-    "Host-type detection failed (continuing with HTTP status service): ",
+    "Host-type detection failed (continuing with HTTP host service): ",
     {
       "arg": "value",
       "type": "detail",
@@ -14362,7 +14595,7 @@ const DataenUSrunner = `{
     },
     ":",
     {
-      "arg": "statusPort",
+      "arg": "hostServicePort",
       "type": "detail",
       "trust": "external"
     },
@@ -14612,15 +14845,6 @@ const DataenUSrunner = `{
     },
     ")"
   ],
-  "runner.operator_8c146a9b7bdc38e4": [
-    "networkStorage stash: target folder '",
-    {
-      "arg": "networkPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' already present on the share."
-  ],
   "runner.operator_8c18f9a4318c42b8": "Remove stale pool manifest",
   "runner.operator_8c2c47a19b55bb3d": [
     "[outer cycle ",
@@ -14661,7 +14885,7 @@ const DataenUSrunner = `{
     },
     "); nothing stored."
   ],
-  "runner.operator_8c80c4ba4e9cd7af": "Found enabled TCP Block rules that may override the status-service Allow rule:",
+  "runner.operator_8c80c4ba4e9cd7af": "Found enabled TCP Block rules that may override the host-service Allow rule:",
   "runner.operator_8c9ce555fb00a163": "Requires powershell.exe (5.1)       Runs directly from pwsh",
   "runner.operator_8d1586470c60f1fb": "see the Msvm_Keyboard return codes",
   "runner.operator_8d497fa5c51c5694": [
@@ -14751,7 +14975,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "), which is not a PowerShell host -- refusing to stop it. Stop it yourself or move statusService.port."
+    "), which is not a PowerShell host -- refusing to stop it. Stop it yourself or move hostService.port."
   ],
   "runner.operator_8d9e40dd307d47d9": [
     "host action '",
@@ -15877,7 +16101,7 @@ const DataenUSrunner = `{
     "'"
   ],
   "runner.operator_9a69333b784c7f9d": "     Re-running is the other way out: it offers to delete the",
-  "runner.operator_9a76ef7358172f67": "test.config.yml contains legacy notification settings (secrets.resend / notification.toEmailAddress) that have moved to test/status/extension/notification/transports.yml. Copy test/extension/notification/transports.yml.template to test/status/extension/notification/transports.yml and populate transports.resend + subscribers BEFORE the next cycle, otherwise notifications will silently no-op.",
+  "runner.operator_9a76ef7358172f67": "test.config.yml contains legacy notification settings (secrets.resend / notification.toEmailAddress) that have moved to config/current/transports.yml. Copy config/template/transports.yml.template to config/current/transports.yml and populate transports.resend + subscribers BEFORE the next cycle, otherwise notifications will silently no-op.",
   "runner.operator_9a7da697fb6cf571": "  Another Start-TestRunner is running",
   "runner.operator_9a858ae5d0aa2217": "secrets: the reference host's secrets node was NOT copied (credentials never cross hosts through the config sync).",
   "runner.operator_9a906edf3669e30d": [
@@ -17067,7 +17291,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' no longer resolves) can block NAS mounts. Unmount it now? [y/N]"
+    "' no longer resolves) can block NAS mounts. Unmount it now?"
   ],
   "runner.operator_a9b463e8eefbc554": [
     "  ",
@@ -17197,7 +17421,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "; the conversion stopped before retiring anything. This host still has its standalone services and, if the sync wrote a config, its backup at test/test.config.yml.backup."
+    ". The conversion stopped before retiring any standalone service. If the sync wrote a configuration, the previous version is in its configuration history."
   ],
   "runner.operator_ac92ad6675163216": [
     "Neither config nor template found. Config: ",
@@ -17591,7 +17815,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " guest fetches the framework from this host's status service and,\nwhen that fetch fails, silently clones the public mirror instead:\n    https://github.com/alissonsol/yuruna\nThat mirror is a release snapshot, so the daemon would be COMPILED from older code\nthan this enlistment (",
+    " guest fetches the framework from this host's Syzygy service and,\nwhen that fetch fails, silently clones the public mirror instead:\n    https://github.com/alissonsol/yuruna\nThat mirror is a release snapshot, so the daemon would be COMPILED from older code\nthan this enlistment (",
     {
       "arg": "stamp",
       "type": "detail",
@@ -17806,7 +18030,7 @@ const DataenUSrunner = `{
     "' -- skipping."
   ],
   "runner.operator_b4842fc06ed557e0": [
-    "status/extension/authentication/users.yml missing -- will be bootstrapped from template on first cycle. To customize corporate mappings ahead of that, copy: ",
+    "config/current/users.yml missing -- will be bootstrapped from template on first cycle. To customize corporate mappings ahead of that, copy: ",
     {
       "arg": "usersTemplate",
       "type": "detail",
@@ -17897,7 +18121,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " so the status service can bind."
+    " so the host service can bind."
   ],
   "runner.operator_b503328ba3bb90e8": "Start nested log file",
   "runner.operator_b50547961ef89534": "Not Windows -- Hyper-V guest-network state is not evaluable here.",
@@ -18186,7 +18410,7 @@ const DataenUSrunner = `{
     "' not found in the workload list"
   ],
   "runner.operator_b8f7937cfa63542e": "The exchange is disabled on that aggregator: rotation is off, or the proxy holds no internal authentication key to hand out.",
-  "runner.operator_b911fd964c58192d": "Host clock: resynchronize it against NTP now (needs Administrator / sudo)? [y/N]",
+  "runner.operator_b911fd964c58192d": "Host clock: resynchronize it against NTP now (needs Administrator / sudo)?",
   "runner.operator_b9316184e6e485e7": [
     "No sequence directories found under ",
     {
@@ -18464,7 +18688,7 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_bce901e7a9cde02e": "     networkStorage.moveLogsToPoolStorage: true in test/test.config.yml",
+  "runner.operator_bce901e7a9cde02e": "     networkStorage.moveLogsToPoolStorage: true in config/current/test.config.yml",
   "runner.operator_bd2bb274eb562e76": [
     "Template not found: ",
     {
@@ -18521,7 +18745,7 @@ const DataenUSrunner = `{
   "runner.operator_bdf3488a7845a3ea": [
     "If remote clients still get 'connection timed out' on port ",
     {
-      "arg": "statusPort",
+      "arg": "hostServicePort",
       "type": "detail",
       "trust": "external"
     },
@@ -19008,7 +19232,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_c4bfe6c236bd294c": "Withdraw the macOS SMB sharepoint (the folder is kept)",
   "runner.operator_c4c48bd5e5d1638b": "Display scaling (OCR)",
-  "runner.operator_c4e3ca9f69e0f402": "Fix: confirm this host's status service is serving /yuruna-archive.tar.gz at the address the",
+  "runner.operator_c4e3ca9f69e0f402": "Fix: confirm this host's host service is serving /yuruna-archive.tar.gz at the address the",
   "runner.operator_c507d87ba69cca7d": [
     "  ",
     {
@@ -19526,7 +19750,7 @@ const DataenUSrunner = `{
       "trust": "external"
     }
   ],
-  "runner.operator_ca0c975d4a14592a": "No caching-proxy service address is known on this host, so there is nothing to push to.\nAny one of these gives the script a target:\n  * pass it directly:  pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n  * set vmStart.cachingProxyIp in test/test.config.yml (persistent), or\n  * export YURUNA_CACHING_PROXY_SERVICE_IP=<ip> for this session, or\n  * build a proxy here with test/service/Start-CachingProxyServiceVM.ps1.",
+  "runner.operator_ca0c975d4a14592a": "No caching-proxy service address is known on this host, so there is nothing to push to.\nAny one of these gives the script a target:\n  * pass it directly:  pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n  * set vmStart.cachingProxyIp in config/current/test.config.yml (persistent), or\n  * export YURUNA_CACHING_PROXY_SERVICE_IP=<ip> for this session, or\n  * build a proxy here with test/service/Start-CachingProxyServiceVM.ps1.",
   "runner.operator_ca23e4cc60d56e37": [
     "  Host type: ",
     {
@@ -20671,7 +20895,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_d93099009c5a7d59": "      recoverFromSnapshot: missing required 'id' field.",
   "runner.operator_d938ab5118c5d2c1": [
-    "Status service process started but port ",
+    "Host service process started but port ",
     {
       "arg": "port",
       "type": "detail",
@@ -20679,7 +20903,7 @@ const DataenUSrunner = `{
     },
     " is not responding after ",
     {
-      "arg": "statusServiceReadyTimeoutSeconds",
+      "arg": "hostServiceReadyTimeoutSeconds",
       "type": "detail",
       "trust": "external"
     },
@@ -20723,7 +20947,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' differs from HEAD, so the GitHub fallback cannot match its digest. Harmless while the host status service is reachable (the guest fetches the working tree); if it is not, commit and push -- or bring the status service back up."
+    "' differs from HEAD, so the GitHub fallback cannot match its digest. Harmless while the host service is reachable (the guest fetches the working tree); if it is not, commit and push -- or bring the host service back up."
   ],
   "runner.operator_d9c25172b9533b74": [
     "Initialize perf cycle ",
@@ -21086,7 +21310,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_dea2daf647b24f47": "already running",
   "runner.operator_deb5472371b9e101": "[2] Trying Add-Type with WinRT reference from pwsh...",
-  "runner.operator_debb68d8c02481c1": "No address history to check yet: it is recorded by this host's status service, which has never started here. The first cycle starts it automatically when statusService.enabled keeps its default -- nothing to do now. A host deliberately run with the status service disabled stays unmeasured by that choice.",
+  "runner.operator_debb68d8c02481c1": "No address history to check yet: it is recorded by this host's host service, which has never started here. The first cycle starts it automatically when hostService.enabled keeps its default -- nothing to do now. A host deliberately run with the host service disabled stays unmeasured by that choice.",
   "runner.operator_decd1af5026954d6": [
     "Waiting for the pool-aggregator service on ",
     {
@@ -21184,7 +21408,7 @@ const DataenUSrunner = `{
   ],
   "runner.operator_df9915184f95ea4a": "App Nap drops UTM's window from the capture list while the VM keeps running, which reads as 'UTM window not found'. A UTM that quits with its last window saves the state of every VM still up, so the service VMs return suspended rather than started.",
   "runner.operator_dfa46994723032d8": [
-    "the status service is not serving /yuruna-archive.tar.gz on :",
+    "the Syzygy service is not serving /yuruna-archive.tar.gz on :",
     {
       "arg": "port",
       "type": "detail",
@@ -21651,7 +21875,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' failed, leaving an empty target dir. Status service will 404 /yuruna-project-archive.tar.gz and guests will fall through to their own clone of the same URL. Delete this folder and fix repositories.projectUrl before rerunning."
+    "' failed, leaving an empty target dir. Host service will 404 /yuruna-project-archive.tar.gz and guests will fall through to their own clone of the same URL. Delete this folder and fix repositories.projectUrl before rerunning."
   ],
   "runner.operator_e375cb38fde2d093": "Set to 0 (Never) via sudo pmset",
   "runner.operator_e378492dce49f390": "vault.yml not present (expected; created on cycle start).",
@@ -22052,7 +22276,7 @@ const DataenUSrunner = `{
     "'."
   ],
   "runner.operator_ea6267baeb75b8d8": [
-    "status/extension/notification/transports.yml missing and no template found at ",
+    "config/current/transports.yml missing and no template found at ",
     {
       "arg": "notificationTmplPath",
       "type": "detail",
@@ -22702,21 +22926,6 @@ const DataenUSrunner = `{
     "')"
   ],
   "runner.operator_f120f95a3c42b9cd": "invalid state -- the handle addresses no live keyboard: either it belongs to a previous boot (the re-resolve below fixes that) or no guest driver has attached to the synthetic keyboard channel yet (a guest OS without Hyper-V VMBus drivers never will)",
-  "runner.operator_f16b33065df96aff": [
-    "networkStorage stash: could not ensure the target folder '",
-    {
-      "arg": "networkPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' -- ",
-    {
-      "arg": "error",
-      "type": "detail",
-      "trust": "external"
-    },
-    ". Start-StashServiceVM will buffer locally until this is fixed."
-  ],
   "runner.operator_f1955d86617ebb46": [
     {
       "arg": "title",
@@ -22787,7 +22996,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    "' (repositories.frameworkUrl / git remote / HEAD). If the host status service is unreachable, the guest has no fallback and will refuse to guess at another repository."
+    "' (repositories.frameworkUrl / git remote / HEAD). If the host service is unreachable, the guest has no fallback and will refuse to guess at another repository."
   ],
   "runner.operator_f2261fdec6afa6d4": [
     "pool registry: ",
@@ -22812,21 +23021,6 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     }
-  ],
-  "runner.operator_f269de2ad6ee350e": [
-    "networkStorage stash: localPath mounted ('",
-    {
-      "arg": "localPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' -> '",
-    {
-      "arg": "networkPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "')."
   ],
   "runner.operator_f2af1f9ca992cb75": "poolStorage setup: networkPath, networkUser, and localPath are all required. Nothing written.",
   "runner.operator_f2d3d5d8ac080630": "from pwsh to run OCR. There is no pure-pwsh path and no NuGet package",
@@ -22892,27 +23086,6 @@ const DataenUSrunner = `{
       "trust": "external"
     },
     "); the guest may still hold a partial line that the next step's text will extend."
-  ],
-  "runner.operator_f333ab0d208b4279": [
-    "networkStorage stash: the target folder exists but mounting '",
-    {
-      "arg": "localPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' -> '",
-    {
-      "arg": "networkPath",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' still failed -- check the '",
-    {
-      "arg": "networkUser",
-      "type": "detail",
-      "trust": "external"
-    },
-    "' password and that no other mapping holds the same NAS under a conflicting credential. Start-StashServiceVM will buffer locally until this is fixed."
   ],
   "runner.operator_f33c4bb2dd309411": [
     "registering the ",
@@ -23874,7 +24047,7 @@ const DataenUSrunner = `{
     },
     ")."
   ],
-  "runner.operator_ff5d44dc6a9f0d66": "host address beacon: status service is gone; exiting.",
+  "runner.operator_ff5d44dc6a9f0d66": "host address beacon: host service is gone; exiting.",
   "runner.operator_ff5eb5c0bc8d9c68": [
     "  Emergency cycle finalization failed: ",
     {
@@ -24189,6 +24362,164 @@ const DataenUSrunner = `{
     " must be a non-empty URL with no whitespace or control characters, and it must not start with '-'."
   ],
   "runner.pool_status_repositories_none": "  repositories: (none)",
+  "runner.pool_storage_copy_budget_reached": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] poolStorage copy stopped at its ",
+    {
+      "arg": "seconds",
+      "type": "detail",
+      "trust": "external"
+    },
+    "-second budget with ",
+    {
+      "arg": "pending",
+      "type": "detail",
+      "trust": "external"
+    },
+    " cycle(s) still to copy; the next cycle copies them."
+  ],
+  "runner.pool_storage_copy_error": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] poolStorage copy error (non-fatal): ",
+    {
+      "arg": "message",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.pool_storage_copy_no_host_id": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] copy mode: this host has no resolvable id (runtime/host.uuid); nothing was copied."
+  ],
+  "runner.pool_storage_copy_reported": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] poolStorage copy reported: ",
+    {
+      "arg": "error",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.pool_storage_copy_unavailable": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] copy mode is configured but the poolStorage module set could not be loaded; nothing was copied, and the next cycle tries again."
+  ],
+  "runner.pool_storage_cycle_mount_failed": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] the pool share ",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    " did not mount at ",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    ": ",
+    {
+      "arg": "error",
+      "type": "detail",
+      "trust": "external"
+    },
+    ". The cycle runs without it."
+  ],
+  "runner.pool_storage_mount_lock_busy": [
+    "The pool storage mount at '",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "' was not attempted: another process on this host kept mounting or releasing it for ",
+    {
+      "arg": "seconds",
+      "type": "detail",
+      "trust": "external"
+    },
+    " seconds."
+  ],
+  "runner.pool_storage_release_action": [
+    "Release SMB share ",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "runner.pool_storage_share_released": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] released the share ",
+    {
+      "arg": "networkPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    " at ",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
+  "runner.pool_storage_share_still_mounted": [
+    "[outer cycle ",
+    {
+      "arg": "cycle",
+      "type": "detail",
+      "trust": "external"
+    },
+    "] the share at ",
+    {
+      "arg": "localPath",
+      "type": "detail",
+      "trust": "external"
+    },
+    " is still mounted, so this host may hold the lab's folders open on the server: ",
+    {
+      "arg": "detail",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
   "runner.pool_storage_sudo_rule_stale": " (sudo refused the mount, so the NAS was never contacted: the installed /etc/sudoers.d drop-in does not name this mount's exact command, because the storage share or mount point changed after it was written, or it is the broad grant of an older release -- run test/Test-Config.ps1 or Sync-HostConfiguration from an interactive session to install the current rule)",
   "runner.pool_storage_sudoers_word_unsupported": [
     "The storage path '",
@@ -24354,7 +24685,7 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "external"
     },
-    ", the tokenTag this builder's own reply shows, and a utcNow close to this builder's clock; correct what differs, then restart that host's status service with pwsh test/service/Start-StatusService.ps1 -Restart."
+    ", the tokenTag this builder's own reply shows, and a utcNow close to this builder's clock; correct what differs, then restart that host's host service with pwsh test/service/Start-HostService.ps1 -Restart."
   ],
   "runner.proxy_ca_enrollment_enrolled": [
     {
@@ -24362,22 +24693,22 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "external"
     },
-    " proxy CA trust enrolled; CA sha256=",
+    " enrolled proxy CA trust (CA sha256=",
     {
       "arg": "caSha256",
       "type": "identifier",
       "trust": "internal"
     },
-    "; signing key=",
+    ", signing key=",
     {
       "arg": "keyId",
       "type": "identifier",
       "trust": "internal"
     },
-    "; that host kept its previous file as test.config.yml.backup."
+    "). The host kept the previous version in its configuration history."
   ],
   "runner.proxy_ca_enrollment_identity_mismatch": [
-    "That host's status service answers with host id ",
+    "That host's host service answers with host id ",
     {
       "arg": "reportedHostId",
       "type": "identifier",
@@ -24389,7 +24720,7 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "external"
     },
-    ": the pool inventory row is out of date, or that service still holds an older identity. Restart it on that host with pwsh test/service/Start-StatusService.ps1 -Restart."
+    ": the pool inventory row is out of date, or that service still holds an older identity. Restart it on that host with pwsh test/service/Start-HostService.ps1 -Restart."
   ],
   "runner.proxy_ca_enrollment_key_mismatch": [
     "That host does not hold this builder's internal authentication key. On that host run pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService ",
@@ -24398,7 +24729,7 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "internal"
     },
-    " -BounceStatusService, where <code> is the current Lab token on this proxy's Yuruna hosts dashboard."
+    " -BounceHostService, where <code> is the current Lab token on this proxy's Yuruna hosts dashboard."
   ],
   "runner.proxy_ca_enrollment_not_requested": [
     {
@@ -24485,10 +24816,10 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "external"
     },
-    "; that host keeps its previous file as test.config.yml.backup when it accepts the change)"
+    "; on acceptance the host keeps the previous version in its configuration history)"
   ],
   "runner.proxy_ca_enrollment_retry": "Then, on this builder, run the start that built this proxy again: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab, and leave out -RepairPoolCaTrust:$false); it rebuilds the proxy and keeps the keys already enrolled.",
-  "runner.proxy_ca_enrollment_service_check": "Check that its status service answers at that address (pwsh test/service/Start-StatusService.ps1 starts it there) and read test/status/runtime/server.err on that host for the reason.",
+  "runner.proxy_ca_enrollment_service_check": "Check that its host service answers at that address (pwsh test/service/Start-HostService.ps1 starts it there) and read test/status/runtime/server.err on that host for the reason.",
   "runner.proxy_ca_enrollment_unconfirmed": [
     {
       "arg": "hostId",
@@ -24881,7 +25212,7 @@ const DataenUSrunner = `{
     "). Nothing was changed; the runner waits for it."
   ],
   "runner.runner_gate_status_ensure_failed": [
-    "Start-TestRunner: the status service could not be started while the gate holds: ",
+    "Start-TestRunner: the host service could not be started while the gate holds: ",
     {
       "arg": "message",
       "type": "detail",
@@ -24907,7 +25238,7 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "internal"
     },
-    ") and its worker is no longer running; re-ensuring the status service so its dashboard can show and resume the unresolved request."
+    ") and its worker is no longer running; re-ensuring the host service so its dashboard can show and resume the unresolved request."
   ],
   "runner.runner_gate_status_ensure_skipped": [
     "[outer cycle ",
@@ -24916,7 +25247,7 @@ const DataenUSrunner = `{
       "type": "integer",
       "trust": "internal"
     },
-    "] status-service re-ensure skipped: a host operation holds this host."
+    "] host-service re-ensure skipped: a host operation holds this host."
   ],
   "runner.runner_gate_status_ensured": [
     "Start-TestRunner: host operation ",
@@ -24925,7 +25256,7 @@ const DataenUSrunner = `{
       "type": "identifier",
       "trust": "internal"
     },
-    " has no live worker; the status service was started on port ",
+    " has no live worker; the host service was started on port ",
     {
       "arg": "port",
       "type": "integer",
@@ -25930,7 +26261,7 @@ const DataenUSrunner = `{
       "type": "detail",
       "trust": "external"
     },
-    " -- this host will not announce an address change to the pool directory until the next status-service start. Details: ",
+    " -- this host will not announce an address change to the pool directory until the next host-service start. Details: ",
     {
       "arg": "logPath",
       "type": "detail",
@@ -25960,7 +26291,7 @@ const DataenUSrunner = `{
     "/status/ will time out."
   ],
   "runner.status_listener_busy": [
-    "Status service (PID ",
+    "Host service (PID ",
     {
       "arg": "processId",
       "type": "identifier",
@@ -25987,7 +26318,7 @@ const DataenUSrunner = `{
     " s; leaving it running."
   ],
   "runner.status_listener_lease_verdict": [
-    "Status service (PID ",
+    "Host service (PID ",
     {
       "arg": "processId",
       "type": "identifier",
@@ -26014,7 +26345,7 @@ const DataenUSrunner = `{
     " s)."
   ],
   "runner.status_listener_replace_in_cycle": [
-    "Host address beacon: the status service (PID ",
+    "Host address beacon: the host service (PID ",
     {
       "arg": "processId",
       "type": "identifier",
@@ -26047,7 +26378,7 @@ const DataenUSrunner = `{
     "."
   ],
   "runner.status_listener_replaced": [
-    "Start-StatusService: stopping the wedged status service (PID ",
+    "Start-HostService: stopping the wedged host service (PID ",
     {
       "arg": "processId",
       "type": "identifier",
@@ -26074,7 +26405,7 @@ const DataenUSrunner = `{
     "') and starting a new one."
   ],
   "runner.status_non_destructive_existing_ready": [
-    "Status service PID ",
+    "Host service PID ",
     {
       "arg": "processId",
       "type": "integer",
@@ -26089,7 +26420,7 @@ const DataenUSrunner = `{
     "; the non-destructive start left it running."
   ],
   "runner.status_non_destructive_not_ready": [
-    "The status service started as PID ",
+    "The host service started as PID ",
     {
       "arg": "processId",
       "type": "integer",
@@ -26104,7 +26435,7 @@ const DataenUSrunner = `{
     " seconds; it was left running."
   ],
   "runner.status_non_destructive_partial": [
-    "Non-destructive start of the status service on port ",
+    "Non-destructive start of the host service on port ",
     {
       "arg": "port",
       "type": "integer",
@@ -26125,7 +26456,7 @@ const DataenUSrunner = `{
     ")."
   ],
   "runner.status_non_destructive_refused": [
-    "Start-StatusService.ps1 -NonDestructive refused: ",
+    "Start-HostService.ps1 -NonDestructive refused: ",
     {
       "arg": "reason",
       "type": "identifier",
@@ -26143,7 +26474,7 @@ const DataenUSrunner = `{
     "."
   ],
   "runner.status_non_destructive_started": [
-    "Status service started as PID ",
+    "Host service started as PID ",
     {
       "arg": "processId",
       "type": "integer",
@@ -26158,7 +26489,7 @@ const DataenUSrunner = `{
     " (non-destructive start)."
   ],
   "runner.status_restart_changed_head": [
-    "Restarting status service (PID ",
+    "Restarting host service (PID ",
     {
       "arg": "processId",
       "type": "detail",
@@ -26179,7 +26510,7 @@ const DataenUSrunner = `{
     ")."
   ],
   "runner.status_restart_missing_pin": [
-    "Restarting status service (PID ",
+    "Restarting host service (PID ",
     {
       "arg": "processId",
       "type": "detail",
@@ -26188,7 +26519,7 @@ const DataenUSrunner = `{
     "): no persisted SHA."
   ],
   "runner.status_restart_unknown_head": [
-    "Restarting status service (PID ",
+    "Restarting host service (PID ",
     {
       "arg": "processId",
       "type": "detail",
@@ -26578,6 +26909,89 @@ const DataenUSrunner = `{
     },
     ". A sentence step takes 'step' as text and, optionally, 'on' (screen or page), 'timeoutSeconds' (a whole number of 1 or more), 'description' and, with it, 'descriptionLocalized'."
   ],
+  "runner.syzygy_github_token_dangling": [
+    "GitHub token for the test repositories: dangling vault entry '",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "'. ",
+    {
+      "arg": "instructions",
+      "type": "detail",
+      "trust": "internal"
+    }
+  ],
+  "runner.syzygy_github_token_invalid": [
+    "GitHub token for the test repositories: invalid vault reference. ",
+    {
+      "arg": "instructions",
+      "type": "detail",
+      "trust": "internal"
+    }
+  ],
+  "runner.syzygy_github_token_replaced": [
+    "repositories.ghToken: <set> -> <set> (previous value retained in the vault entry '",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "')."
+  ],
+  "runner.syzygy_github_token_set_help": [
+    "Run Set-Password -Username ",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " on the host, then set repositories.ghToken to vault:",
+    {
+      "arg": "entry",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " in ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "external"
+    },
+    "."
+  ],
+  "runner.syzygy_service_not_ready": [
+    "Syzygy service process started but port ",
+    {
+      "arg": "port",
+      "type": "detail",
+      "trust": "external"
+    },
+    " is not responding after ",
+    {
+      "arg": "seconds",
+      "type": "detail",
+      "trust": "external"
+    },
+    " seconds. Hosts cannot join the lab and the service VMs cannot be built until it answers."
+  ],
+  "runner.syzygy_service_started": [
+    "Syzygy service started (PID ",
+    {
+      "arg": "serverPid",
+      "type": "detail",
+      "trust": "external"
+    },
+    ", port ",
+    {
+      "arg": "port",
+      "type": "detail",
+      "trust": "external"
+    },
+    ")."
+  ],
+  "runner.syzygy_service_stop_hint": "Stop with: .\\service\\Stop-SyzygyService.ps1",
   "runner.tapon_argument_invalid": [
     "tapOn cannot run: ",
     {

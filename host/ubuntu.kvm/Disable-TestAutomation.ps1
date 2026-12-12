@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427d85b1-fda1-4ae0-9a2f-5a950d4da265
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,10 @@
     Restores values captured in status/runtime/host.pre-automation.json and
     removes Yuruna-owned additions. Missing captured values are reported and
     left unchanged. Refuses to restore settings during an active test cycle.
-    Service shutdown is opt-in. See https://yuruna.link/42e220c4-0004.
+    Service shutdown is opt-in. Removes the system unit
+    yuruna-host-controller.service, the controller files and a temporary sudo
+    rule a host update left, and refuses while a host update is in progress.
+    See https://yuruna.link/42e220c4-0004.
 
 .PARAMETER StopServices
     Also stop the caching-proxy, stash, pool-control and download-agent VMs
@@ -64,15 +67,9 @@ Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1')             
 if (-not (Assert-SafeToDisable)) { exit 1 }
 
 # --- REGION: Host update in progress
-# A claimed host update has stopped the runner, or is about to start it, and
-# only its controller finishes that. Stopping the controller here would leave
-# the host with no runner and nothing to start one. A queued update is no
-# reason to refuse: once the controller is stopped nothing claims it, and it
-# expires on its own. The controller can still claim it before the stop, so
-# the queue is read again once the controller is stopped. A journal that
-# cannot be read can hide a claimed update, so it refuses too.
-# A module imported inside another one is not visible here, so each module
-# this script calls is imported by name.
+# See https://yuruna.link/42f909ad-002b
+# Keep the controller available for claimed updates and refuse an unreadable
+# journal. Recheck after asking it to stop, because it can claim work during shutdown.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking
@@ -131,10 +128,8 @@ if (-not $WhatIfPreference) {
 
 # --- REGION: Host controller
 # See https://yuruna.link/42f909ad-002b
-# Removed with or without a capture: Enable generates the unit and deploys
-# the controller files, so nothing of the operator's is in them. The
-# controller files go only once nobody holds the controller lock; a stop
-# signals only the shim (KillMode=process), which passes it on and waits.
+# Setup owns the unit and deployment. The shim forwards the stop to the
+# controller; remove its files only after the controller lock is free.
 $controllerUnit = 'yuruna-host-controller.service'
 $controllerUnitPath = '/etc/systemd/system/yuruna-host-controller.service'
 $controllerRoot = Get-HostUpdateControllerRoot -NoCreate
@@ -278,7 +273,7 @@ if (-not $aclKnob -or -not $aclKnob.present) {
     else { $skipped.Add("libvirt-qemu search ACL on $HOME (setfacl -x failed, exit $LASTEXITCODE)") }
 }
 
-# --- REGION: Status-service LAN reachability (host firewall)
+# --- REGION: Host-service LAN reachability (host firewall)
 # Removed with or without a capture, because a rule says itself whether it is
 # ours: every ufw rule Yuruna adds -- Enable's, for the status and config
 # service ports, and the one either service's launcher adds for its own port --
@@ -287,17 +282,17 @@ if (-not $aclKnob -or -not $aclKnob.present) {
 # goes too. An allow rule on either configured port without it was added by
 # someone else, or by an older version before rules were marked; it stays, and
 # the report gives the command that removes it.
-$statusPort = 8080
+$hostServicePort = 8080
 $tc = $null
-$configPath = Join-Path $RepoRoot 'test/test.config.yml'
+$configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $configPath) {
     try {
-        $tc = Read-TestConfig -Path $configPath
-        if ($tc -and $tc.statusService -and $tc.statusService.port) { $statusPort = [int]$tc.statusService.port }
+        $tc = Get-YurunaConfigContent -Id test-config -Path $configPath
+        if ($tc -and $tc.hostService -and $tc.hostService.port) { $hostServicePort = [int]$tc.hostService.port }
     } catch { Write-Verbose "status port read: $($_.Exception.Message)" }
 }
 $configPort = (Resolve-ConfigServiceStart -Config $tc).Port
-$servicePorts = @($statusPort, $configPort | Select-Object -Unique)
+$servicePorts = @($hostServicePort, $configPort | Select-Object -Unique)
 $ufwCmd = Get-Command ufw -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $ufwCmd) {
     foreach ($port in $servicePorts) { $skipped.Add("ufw allow $port/tcp (ufw is not installed)") }
@@ -332,10 +327,10 @@ if (-not $ufwCmd) {
                 }
                 continue
             }
-            $action = if ($port -eq $statusPort) { (Format-YurunaOperatorMessage -Key 'host.operator_503158d3bf5fcbd6') }
+            $action = if ($port -eq $hostServicePort) { (Format-YurunaOperatorMessage -Key 'host.operator_503158d3bf5fcbd6') }
                       elseif ($port -eq $configPort) { (Format-YurunaOperatorMessage -Key 'host.kvm_config_port_rule_delete') }
                       else { (Format-YurunaOperatorMessage -Key 'host.operator_b15dd410559b0438') }
-            if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_88043c49f7b71195' -Arguments @{ statusPort = "$port" }), $action)) {
+            if ($PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_88043c49f7b71195' -Arguments @{ hostServicePort = "$port" }), $action)) {
                 # Named with its comment, ufw deletes only the marked rule: it
                 # matches a delete without one to an unmarked rule as well.
                 $r = Invoke-YurunaSudo -Argument (@($ufwExe, '--force', 'delete') + $ruleArgs + @('comment', $marker)) -TolerateBlocked

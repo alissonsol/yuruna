@@ -123,7 +123,7 @@ func TestFetchControlStatusRefusesAnOversizeAnswer(t *testing.T) {
 	}
 }
 
-// repairHost is a status service whose control-status answer the test swaps
+// repairHost is a host service whose control-status answer the test swaps
 // between phases, like TestPollOnceControlStickiness does for the control
 // verdict.
 type repairHost struct {

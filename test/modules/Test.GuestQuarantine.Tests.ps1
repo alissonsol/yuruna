@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42aadd98-3c26-4f0c-9a81-eaa6c787aaa2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -205,6 +205,24 @@ Describe 'Invoke-GuestQuarantineGate + Register-GuestQuarantineOutcome (orchestr
             Assert-Equal -Expected 'released-new-commit' -Actual $g2.Reason
             $g3 = Invoke-GuestQuarantineGate -RuntimeDir $rd -GuestKey 'guest.z' -GitCommit 'c2' -ProjectGitCommit ''
             Assert-Equal -Expected 'not-tracked' -Actual $g3.Reason -Because 'released entry is gone'
+        } finally { Remove-YurunaTestTempDir $rd }
+    }
+    It 'previews the gate decision without spending the budget or writing the file' {
+        $rd = New-YurunaTestTempDir -Prefix 'yrn-quar'
+        try {
+            $path = Join-Path $rd 'runner.quarantine.json'
+            Assert-Equal -Expected $false -Actual (Test-GuestQuarantineSkip -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c1' -ProjectGitCommit '') -Because 'an untracked guest runs'
+            Assert-True (-not (Test-Path -LiteralPath $path)) 'the preview creates no file'
+            [void](Register-GuestQuarantineOutcome -RuntimeDir $rd -GuestKey 'guest.v' -Outcome 'fail' -FailureClass 'wait_timeout' -GitCommit 'c1' -FailuresToQuarantine 1 -SkipCycles 1)
+            $before = Get-Content -Raw -LiteralPath $path
+            Assert-Equal -Expected $true -Actual (Test-GuestQuarantineSkip -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c1' -ProjectGitCommit '') -Because 'a quarantined guest is skipped'
+            Assert-Equal -Expected $true -Actual (Test-GuestQuarantineSkip -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c1' -ProjectGitCommit '') -Because 'a preview spends no budget, so it repeats'
+            Assert-Equal -Expected $false -Actual (Test-GuestQuarantineSkip -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c2' -ProjectGitCommit '') -Because 'a new commit releases the guest'
+            Assert-Equal -Expected $before -Actual (Get-Content -Raw -LiteralPath $path) -Because 'neither a skip nor a release is written by the preview'
+            # The gate then decides the same way and spends the one-cycle budget.
+            Assert-True (Invoke-GuestQuarantineGate -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c1' -ProjectGitCommit '').Skip 'the gate skips as previewed'
+            Assert-Equal -Expected $false -Actual (Test-GuestQuarantineSkip -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c1' -ProjectGitCommit '') -Because 'the spent budget releases the guest next cycle'
+            Assert-Equal -Expected $false -Actual (Invoke-GuestQuarantineGate -RuntimeDir $rd -GuestKey 'guest.v' -GitCommit 'c1' -ProjectGitCommit '').Skip -Because 'and the gate agrees'
         } finally { Remove-YurunaTestTempDir $rd }
     }
     It 'clears the streak on a pass' {

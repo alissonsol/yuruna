@@ -3,8 +3,8 @@
 This view maps the current implementation to seven responsibility boundaries expanded in the component breakdown.
 
 The [canonical architecture](../architecture.md) defines the capabilities and
-deployment model. These boundaries group code responsibilities; they do not
-represent seven processes or seven repository directories.
+deployment model. The seven boundaries group related code across directories
+and processes.
 
 ```mermaid
 flowchart LR
@@ -48,14 +48,24 @@ current sources:
 | --- | --- |
 | Provisioning | OS bootstrappers in [install/](../../install/), [setup.ps1](../../install/setup.ps1), [Yuruna.HostSetup](../../automation/Yuruna.HostSetup.psm1), host commands in [test/lab/](../../test/lab/), pool administration in [test/pool/](../../test/pool/), and service VM launchers in [test/service/](../../test/service/). |
 | Deploy engine | [Set-Resource](../../automation/Set-Resource.ps1), [Set-Component](../../automation/Set-Component.ps1), [Set-Workload](../../automation/Set-Workload.ps1), their phase modules, validators, and [Invoke-Clear](../../automation/Invoke-Clear.ps1). |
-| Test harness | [Start-TestRunner](../../test/Start-TestRunner.ps1), supervision and sequence modules in [test/modules/](../../test/modules/), [diagnostic preservation](../../test/modules/Test.DiagnosticPreservation.psm1), [test/sequences/](../../test/sequences/), the [workload MCP server](../../test/service/Start-WorkloadMcpServer.ps1), [test/status/](../../test/status/), pool runtime modules, and [test/extension/](../../test/extension/). |
+| Test harness | [Start-Runner](../../test/Start-Runner.ps1), [Start-TestRunner](../../test/Start-TestRunner.ps1), supervision and sequence modules in [test/modules/](../../test/modules/), [diagnostic preservation](../../test/modules/Test.DiagnosticPreservation.psm1), [test/sequences/](../../test/sequences/), the [workload MCP server](../../test/service/Start-WorkloadMcpServer.ps1), [host and lab services](../../test/service/), [test/status/](../../test/status/), pool runtime modules, and [test/extension/](../../test/extension/). |
 | Providers | The shared [host contract](../../host/Yuruna.Host.Contract.psm1), platform drivers in [host/](../../host/), shared [host/modules/](../../host/modules/), cloud-init seeds in [host/vmconfig/](../../host/vmconfig/), and OS scripts in [guest/](../../guest/). |
 | Project data | The companion repository's [layout](https://github.com/alissonsol/yuruna-project/blob/main/README.md), [template](https://github.com/alissonsol/yuruna-project/blob/main/template/README.md), [examples](https://github.com/alissonsol/yuruna-project/blob/main/example/README.md), and [test/test.runner.yml](https://github.com/alissonsol/yuruna-project/blob/main/test/test.runner.yml). |
-| Shared modules | Cross-cutting [automation/](../../automation/) libraries and guest shell helpers, reusable [global/](../../global/) assets, [globalization/](../../globalization/), and [tools/](../../tools/). |
+| Shared modules | Cross-cutting [automation/](../../automation/) libraries, [managed settings and vault access](../../automation/Yuruna.Configuration.psm1), guest shell helpers, reusable [global/](../../global/) assets, [globalization/](../../globalization/), and [tools/](../../tools/). |
 | External services | Implemented integration points in [global/resources/](../../global/resources/), [Yuruna.CredentialProvider](../../automation/Yuruna.CredentialProvider.psm1), [Yuruna.GitHubSource](../../automation/Yuruna.GitHubSource.psm1), [Yuruna.HostDownload](../../host/modules/Yuruna.HostDownload.psm1), and [notification/](../../test/extension/notification/). |
 
 The deploy engine and shared modules occupy the same automation directory.
-Provisioning owns service launch commands; the harness owns their implementations.
+Standalone and lab setup launch local service VMs. A worker joins an existing
+lab and uses its services. When attended setup enables host automation and finishes without failures or
+unmet conditions, it offers `Start-Runner.ps1`, which runs `Start-TestRunner.ps1`
+in a child process. [Setup](../../install/setup.ps1),
+[runner launcher](../../test/Start-Runner.ps1).
+
+The runner's host service serves status and guest files. A lab's Syzygy service
+serves discovery and service VM bootstrap files, and its configuration service
+delivers NAS credentials. [Host service](../../test/service/Start-HostService.ps1),
+[Syzygy service](../../test/service/Start-SyzygyService.ps1),
+[configuration service](../../test/service/Start-ConfigService.ps1).
 The host implementations are [Windows Hyper-V](../../host/windows.hyper-v/),
 [Ubuntu KVM](../../host/ubuntu.kvm/), and [macOS UTM](../../host/macos.utm/).
 They select scripts for [Amazon Linux 2023](../../guest/amazon.linux.2023/),
@@ -90,6 +100,14 @@ Page steps also cross the host and guest boundary: the harness's
 command and drives the page through an SSH tunnel to the browser's DevTools
 port, after [ubuntu.browser.sh](../../guest/shared/ubuntu.browser.sh) has
 installed that browser in the guest.
+Setup, the runner, and the status editor use the same managed document registry
+for host configuration. The registry resolves current files, templates,
+revision-checked writes, and vault references. The deploy phases read the
+companion project's `config/<cloud>/` files through their own phase modules.
+[Managed configuration](../../automation/Yuruna.Configuration.psm1),
+[status editor routes](../../test/service/Invoke-HostServiceRuntime.ps1),
+[project configuration](05-data-model.md).
+
 The runner obtains project data from `repositories.projectUrl`, including
 pool repository assignments, through
 [Test.RunnerInnerLoop](../../test/modules/Test.RunnerInnerLoop.psm1); its runtime
@@ -115,7 +133,7 @@ Host update is implemented by
 [Invoke-HostUpdateController](../../test/lab/Invoke-HostUpdateController.ps1), and
 [Test.HostUpdate](../../test/modules/Test.HostUpdate.psm1) within the same two
 boundaries. The controller outlives the runner it stops and starts, and starts
-the status service again when it is down or wedged: on Ubuntu KVM the
+the host service again when it is down or wedged: on Ubuntu KVM the
 provider's Enable-TestAutomation registers it as a
 [system unit](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service),
 on Windows as a
@@ -123,12 +141,12 @@ on Windows as a
 and on macOS an ordinary runner start from the desktop session starts it in a
 session of its own.
 
-The resource directories implement localhost, AWS, and Azure; there is no
-GCP resource directory or companion config/gcp deployment. Google Artifact
-Registry authentication exists in the credential-provider module, and
-[global/config/gcp/](../../global/config/gcp/) holds only a placeholder key file
-for it. It does not
-establish a GCP infrastructure deployment path, so no active GCP edge is drawn.
+The resource directories implement localhost, AWS, and Azure. The
+credential-provider module supports Google Artifact Registry authentication.
+The tracked [Google access-key template](../../vault/template/gcp-access-key.json.template)
+shows the JSON shape for the local credential at
+`vault/current/gcp-access-key.json`. The diagram shows infrastructure
+deployment paths.
 
 ---
 
@@ -136,6 +154,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

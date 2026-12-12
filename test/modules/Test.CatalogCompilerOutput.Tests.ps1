@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42983c1f-31e3-40bb-a130-e4b666739c19
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,12 +108,27 @@ Describe 'the compiler generates the same bytes every time' {
     # The browser artifact is also inlined into a <script> on the self-contained
     # pages; text that closes the script would end it there.
     It 'writes no character that could end an inline script' {
-        $root = New-CatalogRoot -Name 'script-safe' -DomainJson $script:GoodCatalog.Replace('Nothing is running.', 'Nothing is running.</script><!--x-->&')
-        $run = Invoke-Compile -Root $root -Update
-        Assert-Equal -Expected 0 -Actual $run.ExitCode -Because "the catalog has to compile:`n$($run.Output)"
-        $artifact = [IO.File]::ReadAllText((Join-Path $root 'generated/browser/en-US.sample.js'))
-        Assert-True $artifact.Contains('Nothing is running.\x3c/script\x3e\x3c!--x--\x3e\x26') 'the text is escaped, not dropped'
-        Assert-False ($artifact -match '</script|<!--') 'no raw sequence can end or derail the inline script'
+        foreach ($domain in 'sample', 'status') {
+            $source = $script:GoodCatalog.Replace('"domain": "sample"', '"domain": "' + $domain + '"').
+                Replace('"sample.', '"' + $domain + '.').
+                Replace('Nothing is running.', 'Nothing is running.\u00e1\u2028</script><!--x-->&')
+            $root = New-CatalogRoot -Name "script-safe-$domain" -Domain $domain -DomainJson $source
+            $run = Invoke-Compile -Root $root -Update
+            Assert-Equal -Expected 0 -Actual $run.ExitCode -Because "the catalog has to compile:`n$($run.Output)"
+            $path = Join-Path $root "generated/browser/en-US.$domain.js"
+            $artifact = [IO.File]::ReadAllText($path)
+            Assert-True $artifact.Contains('\u2028\x3c/script\x3e\x3c!--x--\x3e\x26') 'the text is escaped, not dropped'
+            Assert-False ($artifact -match '</script|<!--') 'no raw sequence can end or derail the inline script'
+
+            if ($domain -eq 'status' -and (Get-Command node -ErrorAction SilentlyContinue)) {
+                $read = 'process.stdout.write(JSON.stringify(require(process.argv[1]).YurunaCatalog["en-US"].status))'
+                $table = & node -e $read $path | ConvertFrom-Json -AsHashtable
+                Assert-Equal 0 $LASTEXITCODE 'the browser can load the compact artifact'
+                $plain = 'Nothing is running.' + [char]0x00e1 + [char]0x2028 + '</script><!--x-->&'
+                Assert-StringEqual $plain $table['status.plain'] 'a compact literal keeps its full key and content'
+                Assert-Equal 'count' $table['status.counted'].variants.one[0].arg 'a compact plural keeps its structured arguments'
+            }
+        }
     }
     # A Turkish or Lithuanian host collates these names differently (Lithuanian
     # sorts y right after i), and the compiler's sorts followed the host culture.

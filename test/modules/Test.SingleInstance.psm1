@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42228108-7cf2-409b-8ae4-1bb3028f378f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@
                                  next cycle isn't fighting orphan VMs.
     - Write-RunnerPidFile      : Atomically publish runner.pid +
                                  runner.start (StartTime sidecar) so
-                                 Start-StatusService's /control/runner-
+                                 Start-HostService's /control/runner-
                                  status endpoint can cross-check PID
                                  reuse without seeing a torn write.
 
@@ -60,7 +60,7 @@
       unreadable command line or a plausible start time never proves
       ownership. A record is removed only as the exact generation proven dead.
     - Reclamation : roots come only from AliveOwned records (inner, cycle,
-      outer); the status server, beacon, service scripts and the worker's own
+      outer); the host service, beacon, service scripts and the worker's own
       ancestry are pruned or protected before the tree is expanded; every
       signal is preceded by a fresh identity check and targets a single PID,
       never a tree kill, a process group or a port owner.
@@ -77,6 +77,7 @@
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SingleFlightLock.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.CriticalRecord.psm1') -DisableNameChecking
@@ -461,7 +462,7 @@ function Resolve-YurunaRunnerProcessTarget {
         real process; it only decides.
 
         Exclusions are pruned BEFORE their descendants are ever walked: an
-        excluded PID's whole subtree is skipped, so a verified status-server
+        excluded PID's whole subtree is skipped, so a verified host-service
         or beacon process is never reached even through a grandchild the
         caller's own record does not separately know about. Descendants
         come back in post order -- every process's children appear before
@@ -491,7 +492,7 @@ function Resolve-YurunaRunnerProcessTarget {
         caller has no start-time evidence at all and accepts PID-only
         risk), and a free-form Role label used only in Reasons.
     .PARAMETER ExcludedPid
-        [int[]] PIDs verified as status-server/beacon/bootstrap processes.
+        [int[]] PIDs verified as host-service/beacon/bootstrap processes.
         Each one's entire subtree is pruned before expansion.
     .PARAMETER ProtectedPid
         [int[]] PIDs that are never signaled themselves while their
@@ -551,7 +552,7 @@ function Resolve-YurunaRunnerProcessTarget {
         if ($visited.Contains($TargetPid)) { return }
         [void]$visited.Add($TargetPid)
         if ($excludedSet.Contains($TargetPid)) {
-            $reasons.Add("pid $TargetPid excluded: verified status-server/beacon/bootstrap process; subtree pruned before expansion")
+            $reasons.Add("pid $TargetPid excluded: verified host-service/beacon/bootstrap process; subtree pruned before expansion")
             $reasonRecords.Add([pscustomobject]@{ Pid = $TargetPid; Role = $Role; Code = 'subtree-excluded' })
             return
         }
@@ -1977,7 +1978,7 @@ function Get-YurunaRunnerExclusionSet {
         PIDs it must never signal itself (subtree still walked).
     .DESCRIPTION
         Excluded: the worker; any process whose command line names this
-        runtime's generated status server, the address beacon, a service
+        runtime's generated host service, the address beacon, a service
         script, the installer, the repair entry point, a host update's
         command and step children, the listener's
         diagnostic and start-cycle workers, or the pool drain and push
@@ -2043,7 +2044,8 @@ function Get-YurunaRunnerExclusionSet {
     }
     $patterns = [System.Collections.Generic.List[object]]::new()
     foreach ($runtime in $runtimes) {
-        $patterns.Add(@{ Path = [System.IO.Path]::Combine($runtime, '.status-service.ps1'); Role = 'status-server' })
+        $patterns.Add(@{ Path = [System.IO.Path]::Combine($runtime, '.host-service.ps1'); Role = 'host-service' })
+        $patterns.Add(@{ Path = [System.IO.Path]::Combine($runtime, 'syzygy-service', '.syzygy-service.ps1'); Role = 'syzygy-server' })
     }
     foreach ($root in $roots) {
         foreach ($entry in @(
@@ -2076,7 +2078,7 @@ function Get-YurunaRunnerExclusionSet {
             & $addExcluded ([int]$row.Pid) 'other-owner' 'owner'
         }
     }
-    foreach ($pair in @(@{ Record = $ServerRecord; Role = 'status-server' }, @{ Record = $ConfigServerRecord; Role = 'config-server' })) {
+    foreach ($pair in @(@{ Record = $ServerRecord; Role = 'host-service' }, @{ Record = $ConfigServerRecord; Role = 'config-server' })) {
         $record = $pair.Record
         if ($record -and [int]$record.Pid -gt 0 -and $record.State -in @('AliveOwned', 'Unknown')) {
             & $addExcluded ([int]$record.Pid) $pair.Role "pidfile-$($record.State.ToLowerInvariant())"
@@ -2194,7 +2196,7 @@ function Get-YurunaRunnerSnapshot {
     $inner = Get-YurunaRunnerRecordState -PidFile (& $runtimePath 'inner.pid') -StartFile (& $runtimePath 'inner.start') `
         -ExpectedScriptPath $innerScripts -ProcessTable $table
     $server = Get-YurunaRunnerRecordState -PidFile (& $runtimePath 'server.pid') -MtimeIdentity `
-        -ExpectedScriptPath @((& $runtimePath '.status-service.ps1')) -ProcessTable $table
+        -ExpectedScriptPath @((& $runtimePath '.host-service.ps1')) -ProcessTable $table
     $configServer = Get-YurunaRunnerRecordState -PidFile (& $runtimePath 'config-server.pid') -MtimeIdentity -ProcessTable $table
     $exclusions = Get-YurunaRunnerExclusionSet -ProcessTable $table -RepoRoot $RepoRoot -RuntimeDir $RuntimeDir `
         -WorkerPid $WorkerPid -ServerRecord $server -ConfigServerRecord $configServer
@@ -2520,7 +2522,7 @@ $script:ProtocolVersion  = 1
 # A reader whose boot epoch differs by more than this treats a handoff token
 # as expired: the tick counter the expiry is measured on restarted.
 $script:BootEpochSlackMs = 120000
-$script:RunnerOptionName = @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+$script:RunnerOptionName = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
 $script:RunnerTransportName = @('HandoffResume', 'HandoffToken')
 
 function Get-YurunaBootEpochMs {
@@ -3990,7 +3992,7 @@ function Write-YurunaRunnerLaunchRecord {
     $parameters = [ordered]@{
         ConfigPath        = $ResolvedConfigPath
         NoGitPull         = [bool]((& $bound 'NoGitPull') -and [bool]$BoundParameters['NoGitPull'])
-        NoStatusService   = [bool]((& $bound 'NoStatusService') -and [bool]$BoundParameters['NoStatusService'])
+        NoHostService   = [bool]((& $bound 'NoHostService') -and [bool]$BoundParameters['NoHostService'])
         NoConfigGate      = [bool]((& $bound 'NoConfigGate') -and [bool]$BoundParameters['NoConfigGate'])
         CycleDelaySeconds = if ($null -ne $cycleDelay) { [int]$cycleDelay } else { $null }
         logLevel          = if ((& $bound 'logLevel') -and $BoundParameters['logLevel']) { [string]$BoundParameters['logLevel'] } else { $null }
@@ -4126,9 +4128,29 @@ function Read-YurunaRunnerLaunchRecord {
         return [pscustomobject]$out
     }
     $record['explicitlyBound'] = @($record['explicitlyBound'])
+    # A runner started before the host service took that name records the
+    # option as NoStatusService. Every reader gets it under the current name,
+    # so updating or repairing that host keeps its recorded choice; the
+    # runner's command line accepts only the current name.
+    $parameters = $record['parameters']
+    if ($parameters.Contains('NoStatusService') -and -not $parameters.Contains('NoHostService')) {
+        $parameters['NoHostService'] = $parameters['NoStatusService']
+        $parameters.Remove('NoStatusService')
+        $record['explicitlyBound'] = @($record['explicitlyBound'] | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
+    }
     $out.Valid = $true
     $out.Reason = 'ok'
     return [pscustomobject]$out
+}
+
+function Test-YurunaSameConfigPath {
+    [OutputType([bool])]
+    param([string]$Left, [string]$Right, [string]$RepoRoot)
+    if ([string]::IsNullOrWhiteSpace($Left) -or [string]::IsNullOrWhiteSpace($Right)) { return $false }
+    $leftPath = Resolve-YurunaCanonicalPath -Path (Get-YurunaConfigPath -Id test-config -Path $Left -RepoRoot $RepoRoot)
+    $rightPath = Resolve-YurunaCanonicalPath -Path (Get-YurunaConfigPath -Id test-config -Path $Right -RepoRoot $RepoRoot)
+    return ($leftPath.Resolved -and $rightPath.Resolved -and
+        [string]::Equals($leftPath.Path, $rightPath.Path, (Get-YurunaIdentityComparison)))
 }
 
 function Test-YurunaRunnerLaunchSpec {
@@ -4149,7 +4171,7 @@ function Test-YurunaRunnerLaunchSpec {
     .PARAMETER ScriptPath
         The runner script that will be started.
     .PARAMETER RequireExistingConfig
-        The recorded -ConfigPath must name an existing file.
+        The recorded -ConfigPath must name an existing file or the default that the runner can seed.
     .OUTPUTS
         [pscustomobject] @{ Valid; Reason; Parameter }
     #>
@@ -4217,7 +4239,16 @@ function Test-YurunaRunnerLaunchSpec {
     }
     if ($RequireExistingConfig) {
         $config = [string](& $get $parameters 'ConfigPath')
-        if ([string]::IsNullOrWhiteSpace($config) -or -not [System.IO.File]::Exists($config)) {
+        if ([string]::IsNullOrWhiteSpace($config)) { return (& $fail 'config-missing' 'ConfigPath') }
+        try {
+            $checkout = Split-Path -Parent (Split-Path -Parent ([IO.Path]::GetFullPath($ScriptPath)))
+            $resolved = Get-YurunaConfigPath -Id test-config -Path $config -RepoRoot $checkout
+            $default = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $checkout
+            if (-not [IO.File]::Exists($resolved) -and -not (Test-YurunaSameConfigPath -Left $resolved -Right $default -RepoRoot $checkout)) {
+                return (& $fail 'config-missing' 'ConfigPath')
+            }
+        } catch {
+            Write-Verbose 'The recorded configuration path could not be resolved.'
             return (& $fail 'config-missing' 'ConfigPath')
         }
     }
@@ -4255,7 +4286,7 @@ function New-YurunaRunnerResumeArgumentList {
     $get = { param([string]$Name) if ($parameters -is [System.Collections.IDictionary]) { $parameters[$Name] } else { $parameters.$Name } }
     $config = & $get 'ConfigPath'
     if ($config) { '-ConfigPath'; [string]$config }
-    foreach ($switchName in @('NoGitPull', 'NoStatusService', 'NoConfigGate')) {
+    foreach ($switchName in @('NoGitPull', 'NoHostService', 'NoConfigGate')) {
         if ([bool](& $get $switchName)) { "-$switchName" }
     }
     $delay = & $get 'CycleDelaySeconds'
@@ -4570,6 +4601,51 @@ function Invoke-YurunaInstallerState {
     $ErrorActionPreference = 'Stop'
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $repo = [IO.Path]::GetFullPath($RepoRoot).TrimEnd('/', '\')
+    $defaultConfig = Join-Path $repo 'config/current/test.config.yml'
+    $legacyConfig = Join-Path $repo 'test/test.config.yml'
+    $canonicalPath = {
+        param([string]$Path)
+        try {
+            if (-not [IO.Path]::IsPathRooted($Path)) {
+                $Path = [IO.Path]::Combine((Get-Location -PSProvider FileSystem).ProviderPath, $Path)
+            }
+            $separator = [IO.Path]::DirectorySeparatorChar
+            $separators = [char[]]@($separator, [IO.Path]::AltDirectorySeparatorChar)
+            $root = [IO.Path]::GetPathRoot($Path)
+            $current = $root
+            $remaining = $Path.Substring($root.Length)
+            $links = 0
+            $missing = $false
+            # Consume segments in order so .. after a link applies to its target.
+            while ($remaining) {
+                $part, $remaining = $remaining.Split($separators, 2)
+                if ($part -in '', '.') { continue }
+                if ($part -eq '..') {
+                    $current = [IO.Path]::GetDirectoryName($current) ?? $root
+                    continue
+                }
+                $candidate = [IO.Path]::Combine($current, $part)
+                if (-not $missing) {
+                    $target = [IO.FileInfo]::new($candidate).LinkTarget
+                    if ($target) {
+                        if (++$links -gt 40) { return $null }
+                        if ([IO.Path]::IsPathRooted($target)) {
+                            $root = [IO.Path]::GetPathRoot($target)
+                            $current = $root
+                            $target = $target.Substring($root.Length)
+                        }
+                        $remaining = "$target$separator$remaining"
+                        continue
+                    }
+                    $missing = -not ([IO.Directory]::Exists($candidate) -or [IO.File]::Exists($candidate))
+                }
+                $current = $candidate
+            }
+            return $current
+        } catch {
+            return $null
+        }
+    }
     $runtimeExplicit = -not [string]::IsNullOrEmpty($RuntimeDir) -or -not [string]::IsNullOrEmpty($env:YURUNA_RUNTIME_DIR)
     if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'test/status/runtime' } }
     $runtime = [IO.Path]::GetFullPath($RuntimeDir).TrimEnd('/', '\')
@@ -4604,7 +4680,18 @@ function Invoke-YurunaInstallerState {
         if ($Launch.parameters -isnot [Collections.IDictionary] -or $Launch.environment -isnot [Collections.IDictionary]) {
             throw 'Installer launch record has no validated parameters or environment.'
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        # A runner started before the host service took that name records the
+        # option as NoStatusService. Reading it under its current name keeps an
+        # upgrade from refusing that host's own launch evidence; the runner's
+        # command line accepts only the current name.
+        if ($Launch.parameters.Contains('NoStatusService') -and -not $Launch.parameters.Contains('NoHostService')) {
+            $Launch.parameters['NoHostService'] = $Launch.parameters['NoStatusService']
+            $Launch.parameters.Remove('NoStatusService')
+            if ($Launch.Contains('explicitlyBound')) {
+                $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
+            }
+        }
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -4709,9 +4796,17 @@ function Invoke-YurunaInstallerState {
         } elseif ([IO.File]::Exists("$recordPath.prev") -or [IO.File]::Exists((Join-Path $runtime 'runner.pid'))) {
             throw 'Runner launch evidence is missing; choose the configuration and launch options before stopping or upgrading this runner.'
         }
-        $configPath = if ($launch) { [string]$launch.parameters.ConfigPath } else { Join-Path $repo 'test/test.config.yml' }
+        $configPath = $defaultConfig
+        if ($launch) {
+            $configPath = [string]$launch.parameters.ConfigPath
+            $recordedPath = & $canonicalPath $configPath
+            $legacyPath = & $canonicalPath $legacyConfig
+            if ($recordedPath -and $legacyPath -and [string]::Equals($recordedPath, $legacyPath, $comparison)) {
+                $configPath = $defaultConfig
+            }
+        }
         $configs = @()
-        foreach ($path in @($configPath, (Join-Path $repo 'test/test.config.yml')) | Select-Object -Unique) {
+        foreach ($path in @($configPath, $defaultConfig) | Select-Object -Unique) {
             if (-not [IO.File]::Exists($path)) {
                 if ($launch -and $path -eq $configPath) { throw "Recorded configuration is missing: $path" }
                 continue
@@ -4766,7 +4861,8 @@ function Invoke-YurunaInstallerState {
     foreach ($config in @($state.configurations)) {
         $fullConfig = [IO.Path]::GetFullPath([string]$config.path)
         if (-not [string]::Equals($fullConfig, [string]$state.configPath, $comparison) -and
-            -not [string]::Equals($fullConfig, (Join-Path $repo 'test/test.config.yml'), $comparison)) {
+            -not [string]::Equals($fullConfig, $defaultConfig, $comparison) -and
+            -not [string]::Equals($fullConfig, $legacyConfig, $comparison)) {
             throw 'Installer snapshot contains an unrelated configuration path.'
         }
         $bytes = [Convert]::FromBase64String([string]$config.bytes)
@@ -4833,9 +4929,13 @@ function Start-YurunaCapturedRunner {
     }
     $workingDirectory = [string]$record.workingDirectory
     if (-not [IO.Directory]::Exists($workingDirectory)) { throw "Captured working directory is missing: $workingDirectory" }
+    $defaultConfig = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Default
     $arguments = [Collections.Generic.List[string]]::new()
-    foreach ($name in @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')) {
+    foreach ($name in @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')) {
         $value = $record.parameters[$name]
+        if ($name -eq 'ConfigPath') {
+            $value = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $value
+        }
         if ($value -is [bool]) {
             if ($value) { $arguments.Add("-$name") }
         } elseif ($null -ne $value -and [string]$value -ne '') {
@@ -4844,7 +4944,11 @@ function Start-YurunaCapturedRunner {
     }
     $environment = @{}
     foreach ($entry in Get-ChildItem Env:YURUNA_*) { $environment[$entry.Name] = '' }
-    foreach ($name in $record.environment.Keys) { $environment[[string]$name] = [string]$record.environment[$name] }
+    foreach ($name in $record.environment.Keys) {
+        $value = [string]$record.environment[$name]
+        if ($name -eq 'YURUNA_CONFIG_PATH' -and (Test-YurunaSameConfigPath -Left $value -Right $defaultConfig -RepoRoot $RepoRoot)) { continue }
+        $environment[[string]$name] = $value
+    }
     $privateDirectory = Split-Path ([IO.Path]::GetFullPath($SnapshotPath)) -Parent
     if (-not $PSCmdlet.ShouldProcess($scriptPath, 'Start runner with captured configuration and options')) {
         return [pscustomobject]@{ Started = $false; Reason = 'preview'; Pid = $null; StartTimeUnixMs = $null }
@@ -4863,10 +4967,21 @@ function Start-YurunaCapturedRunner {
                 [long]$identity.startTimeUnixMs -ne [long]$record.runner.startTimeUnixMs
             if ($launch.FinalPid -and [int]$identity.pid -ne [int]$launch.FinalPid) { $changed = $false }
             foreach ($name in $record.parameters.Keys) {
-                if ($current.Record.parameters[$name] -cne $record.parameters[$name]) { $changed = $false }
+                if ($name -eq 'ConfigPath') {
+                    if (-not (Test-YurunaSameConfigPath -Left $current.Record.parameters[$name] -Right $record.parameters[$name] -RepoRoot $RepoRoot)) { $changed = $false }
+                } elseif ($current.Record.parameters[$name] -cne $record.parameters[$name]) {
+                    $changed = $false
+                }
             }
             foreach ($name in $record.environment.Keys) {
-                if ($current.Record.environment[$name] -cne $record.environment[$name]) { $changed = $false }
+                $recordedValue = $record.environment[$name]
+                $currentValue = $current.Record.environment[$name]
+                if ($name -eq 'YURUNA_CONFIG_PATH') {
+                    if (-not $currentValue -and (Test-YurunaSameConfigPath -Left $recordedValue -Right $defaultConfig -RepoRoot $RepoRoot)) { continue }
+                    if (-not (Test-YurunaSameConfigPath -Left $currentValue -Right $recordedValue -RepoRoot $RepoRoot)) { $changed = $false }
+                } elseif ($currentValue -cne $recordedValue) {
+                    $changed = $false
+                }
             }
             if ($changed -and $identity.startTimeUnixMs -and
                 (Get-YurunaProcessStartUnixMs -ProcessId ([int]$identity.pid)) -eq [long]$identity.startTimeUnixMs) {

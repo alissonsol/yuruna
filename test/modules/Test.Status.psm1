@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42994da6-e051-4570-a609-afe6e87fdcf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -215,7 +215,7 @@ function Initialize-StatusHostIdentity {
 .SYNOPSIS
     Writes a minimal "running" status.json at the very start of a cycle so the
     dashboard stops showing the previous cycle's pass/fail + per-guest pills
-    while git pull, project clone, status-service restart, module re-imports and
+    while git pull, project clone, host-service restart, module re-imports and
     cycle-plan resolution run before Initialize-StatusDocument.
 .DESCRIPTION
     Preserves only the fields that genuinely span cycles -- history,
@@ -372,7 +372,7 @@ function Reset-StatusDocumentForCycleStart {
     DEPRECATED scalar form of GitCommits. Combined with GitCommit when
     GitCommits is empty. Also persisted into the document's top-level
     `repoUrl` field for legacy-dashboard compat and as the source for
-    Start-StatusService.ps1's bootstrap path.
+    Start-HostService.ps1's bootstrap path.
 .PARAMETER Sequences
     Ordered list of the cycle's top-level sequences (the entries in
     project/test/test.runner.yml), each an ordered hashtable
@@ -502,7 +502,7 @@ function Initialize-StatusDocument {
         labHoldAreas   = @()
         # `gitCommits` is the source of truth. `repoUrl` (top-level) is
         # kept as the framework URL for legacy-dashboard compat and as the
-        # source Start-StatusService.ps1 reads when seeding a fresh
+        # source Start-HostService.ps1 reads when seeding a fresh
         # status.json. We do NOT keep the old top-level `gitCommit` -- the
         # dashboard reads gitCommits[0].sha instead.
         gitCommits     = @($GitCommits)
@@ -867,7 +867,7 @@ function Get-PauseFlagStamp {
     .SYNOPSIS
         The ISO-8601 moment stamped into a pause flag file, or '' when absent.
     .DESCRIPTION
-        The status service writes the request time into the flag file it creates.
+        The host service writes the request time into the flag file it creates.
         Reading it back is what lets a consumer report a hold's age instead of
         only its existence. Absent file, unreadable file and empty file all
         answer '': the flag's presence is the truth about whether a hold is on,
@@ -894,8 +894,8 @@ function Get-PauseFlagStamp {
     Before serializing, refreshes $script:Doc.stepPaused and
     $script:Doc.cyclePaused from the presence of control.step-pause and
     control.cycle-pause in $env:YURUNA_RUNTIME_DIR. Those files are the
-    source of truth for the two UI Pause/Continue buttons: the status
-    server creates/removes them and the runner + Invoke-Sequence poll
+    source of truth for the two UI Pause/Continue buttons: the host
+    service creates/removes them and the runner + Invoke-Sequence poll
     them. Mirroring the flags here keeps the parent's periodic status
     writes from clobbering the server-written values. The moment each
     flag was armed is mirrored alongside it (stepPausedSinceUtc /
@@ -905,8 +905,8 @@ function Get-PauseFlagStamp {
 
     Reads the runtime dir directly from $env:YURUNA_RUNTIME_DIR rather
     than deriving it from the status.json path (Split-Path -Parent
-    $script:File) so every consumer of the pause flags -- status
-    server, runner, sequence interpreter, this module -- uses the same
+    $script:File) so every consumer of the pause flags -- host
+    service, runner, sequence interpreter, this module -- uses the same
     single source of truth. Deriving it from the file path is correct
     only by coincidence; a caller that ever moved status.json outside
     the runtime dir would silently desync.
@@ -933,7 +933,7 @@ function Write-StatusJson {
     $script:Doc.cyclePausedSinceUtc = Get-PauseFlagStamp -Path $cyclePauseFlag
     # The lab hold mirrors the same way and for the same reason: the gate writes
     # the flag from the cycle process while this document is flushed from both
-    # the runner and the status service, so re-reading the file here is what
+    # the runner and the host service, so re-reading the file here is what
     # stops one writer's periodic flush from clobbering the other's value. The
     # area list comes off the flag itself (a comma-joined list the gate writes),
     # not the sidecar, so a torn sidecar read cannot blank the banner.
@@ -947,7 +947,7 @@ function Write-StatusJson {
     } else { @() })
     # See https://yuruna.link/4213a0b3-017f
     # Every write holds the shared status-file lock, so a read-modify-write
-    # by another process (the status service's pause routes, the start-cycle
+    # by another process (the host service's pause routes, the start-cycle
     # worker, a nested run) is never interleaved with this replace.
     $ok = $false
     $lock = Enter-StatusLock -Path $script:File
@@ -1328,7 +1328,7 @@ function Update-StatusDocumentField {
         Set top-level fields of status.json in place: a whole-document
         read-modify-write under the shared status-file lock. $true when written.
     .DESCRIPTION
-        For writers other than the runner that owns the document: the status
+        For writers other than the runner that owns the document: the host
         service's pause routes and the start-cycle worker. Reading fresh and
         replacing under the lock keeps another locked writer's change from
         being overwritten by a copy read before it. Nothing is written, and

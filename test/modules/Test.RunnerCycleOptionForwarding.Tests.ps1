@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421c8f6e-9b0a-4c1d-8e2f-3a4b5c6d7e8f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    All six operator options (-ConfigPath, -NoGitPull, -NoStatusService,
+    All six operator options (-ConfigPath, -NoGitPull, -NoHostService,
     -NoConfigGate, -CycleDelaySeconds, -logLevel) actually reach the
     per-cycle child process, not just -Cycle: an option the dispatch does
     not pass reverts to Invoke-TestCycleRunner.ps1's own default on every
@@ -60,14 +60,14 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
         Restore-YurunaTestEnvironment -Saved $script:PriorRuntimeDir
     }
 
-    It 'forwards -ConfigPath, -NoGitPull, -NoStatusService, -NoConfigGate, -CycleDelaySeconds and -logLevel' {
+    It 'forwards -ConfigPath, -NoGitPull, -NoHostService, -NoConfigGate, -CycleDelaySeconds and -logLevel' {
         $state = @{
             CycleScript       = Join-Path $script:TmpDir 'fake-cycle.ps1'
             PwshExe           = 'pwsh'
             ShutdownState     = @{ Requested = $false }
             ConfigPath        = '/tmp/custom.config.yml'
             NoGitPull         = $true
-            NoStatusService   = $true
+            NoHostService   = $true
             NoConfigGate      = $true
             CycleDelaySeconds = 5
             LogLevel          = 'Debug'
@@ -79,7 +79,7 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
         $capturedArgList | Should -Contain '-ConfigPath'
         ($capturedArgList -join ' ') | Should -Match 'custom\.config\.yml'
         $capturedArgList | Should -Contain '-NoGitPull'
-        $capturedArgList | Should -Contain '-NoStatusService'
+        $capturedArgList | Should -Contain '-NoHostService'
         $capturedArgList | Should -Contain '-NoConfigGate'
         $capturedArgList | Should -Contain '-CycleDelaySeconds'
         $capturedArgList | Should -Contain '5'
@@ -100,7 +100,7 @@ Describe 'Invoke-OuterCycleDispatch -- forwards every operator option to the chi
 
         $capturedArgList = [string[]]$script:CapturedArgs
         $capturedArgList | Should -Not -Contain '-NoGitPull'
-        $capturedArgList | Should -Not -Contain '-NoStatusService'
+        $capturedArgList | Should -Not -Contain '-NoHostService'
         $capturedArgList | Should -Not -Contain '-NoConfigGate'
         $capturedArgList | Should -Not -Contain '-ConfigPath'
         $capturedArgList | Should -Not -Contain '-logLevel'
@@ -158,7 +158,7 @@ param(
     [int]`$Cycle = 1,
     [string]`$ConfigPath = `$null,
     [switch]`$NoGitPull,
-    [switch]`$NoStatusService,
+    [switch]`$NoHostService,
     [switch]`$NoConfigGate,
     [int]`$CycleDelaySeconds = 30,
     [string]`$logLevel

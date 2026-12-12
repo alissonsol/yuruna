@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e220c4-9472-4e35-bf37-59a7e003196b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -323,6 +323,24 @@ Describe 'Ubuntu installer parity' {
         }
         if ($Workload -eq 'k8s') {
             (Get-Content $shared -Raw) | Should -Not -Match '(?m)^[ \t]*build-essential(?:[ \t\\]|$)'
+        }
+    }
+}
+
+Describe 'Guest updater parity' {
+    BeforeAll { Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -DisableNameChecking }
+
+    It 'keeps the standalone Linux network waits aligned with the installed helper' {
+        $library = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'automation/yuruna-retry.sh')
+        $helper = Get-YurunaTestShellFunction -Text $library -Name 'yuruna_wait_network'
+        $body = $helper.Replace("`r`n", "`n") -replace '\A[^\n]+\n', '' -replace '\n\}\z', ''
+
+        foreach ($path in 'guest/shared/ubuntu.update.sh', 'guest/amazon.linux.2023/amazon.linux.2023.update.sh') {
+            $source = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot $path)
+            $wait = [regex]::Match($source, '(?ms)^# --- REGION: Wait for network convergence\r?\n.*?^# --- REGION: Completion\r?\n')
+            $wait.Success | Should -BeTrue -Because "$path names the same terminal phases"
+            $wait.Value.Replace("`r`n", "`n").Contains("`nelse`n$body`nfi`n") | Should -BeTrue `
+                -Because "$path runs the same network wait when the installed helper is unavailable"
         }
     }
 }
@@ -873,9 +891,9 @@ Describe 'Shared source regions' {
         $confirm = $configStop.IndexOf('# --- REGION: Confirm the service operation', [StringComparison]::Ordinal)
         $confirm | Should -BeGreaterOrEqual 0 -Because 'Stop-ConfigService.ps1 follows the same lifecycle opening'
         $configStop.IndexOf('# --- REGION: Initialize service runtime', [StringComparison]::Ordinal) | Should -BeGreaterThan $confirm
-        $statusStop = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'test/service/Stop-StatusService.ps1')
+        $statusStop = Get-ConsistencyWorkflowSource -Path (Join-Path $script:RepoRoot 'test/service/Stop-HostService.ps1')
         $confirm = $statusStop.IndexOf('# --- REGION: Confirm the service operation', [StringComparison]::Ordinal)
-        $confirm | Should -BeGreaterOrEqual 0 -Because 'Stop-StatusService.ps1 follows the same lifecycle opening'
+        $confirm | Should -BeGreaterOrEqual 0 -Because 'Stop-HostService.ps1 follows the same lifecycle opening'
         $statusStop.IndexOf('# --- REGION: Initialize service runtime', [StringComparison]::Ordinal) | Should -BeGreaterThan $confirm
         $statusStop.IndexOf('Remove-Item -LiteralPath $ServiceMarkerFile', [StringComparison]::Ordinal) | Should -BeGreaterThan $confirm -Because 'the marker is removed only after the stop is confirmed'
     }
@@ -884,7 +902,7 @@ Describe 'Shared source regions' {
         # Service-specific regions may sit between these; the shared phases must
         # still appear once each, in this order, in every VM-backed service.
         $phases = @('Confirm the service operation', 'Initialize service runtime',
-            'Storage preflight', 'Resolve the VM builder', 'Start the host status service',
+            'Storage preflight', 'Resolve the VM builder', 'Start the Syzygy service',
             'Verify the framework source', 'Adopt a running VM', 'Create the VM', 'Configure Shared NAT forwarding',
             'Probe service readiness', 'Recover the VM address', 'Evaluate service readiness',
             'Report the deployed source', 'Decide the start outcome',

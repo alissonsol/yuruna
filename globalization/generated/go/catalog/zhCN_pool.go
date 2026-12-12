@@ -103,7 +103,7 @@ const DatazhCNpool = `{
     },
     "台宿主机？"
   ],
-  "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": "向网络中的每个地址查询Yuruna宿主机status service，并将有响应的宿主机\n      添加到监控列表，无论其是否属于池、是否已登记。\n      扫描不会更改宿主机本身。",
+  "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": "向网络中的每个地址查询Yuruna宿主机host service，并将有响应的宿主机\n      添加到监控列表，无论其是否属于池、是否已登记。\n      扫描不会更改宿主机本身。",
   "pool.board": "看板",
   "pool.board_live_numbers_unavailable": [
     "实时数据不可用（",
@@ -264,7 +264,7 @@ const DatazhCNpool = `{
   "pool.detail": "详情",
   "pool.diagnostic_auto_enrollment_assignment": "宿主机自动加入此处，并继续运行各自的项目。",
   "pool.diagnostic_configuration_absent": "没有可检查的配置URL",
-  "pool.diagnostic_configuration_configure": "客户机初始化时，若池NAS上没有可写存储库，则会创建一个；此处为空表示初始化时未挂载NAS。请在/etc/yuruna/pool-control-service.env中设置POOL_CONTROL_CONFIGURATION_GIT_URL（每次请求时重新读取，无需重启），或在重新构建前设置test/test.config.yml中的pool.configurationGitUrl。",
+  "pool.diagnostic_configuration_configure": "客户机初始化时，若池NAS上没有可写存储库，则会创建一个；此处为空表示初始化时未挂载NAS。请在/etc/yuruna/pool-control-service.env中设置POOL_CONTROL_CONFIGURATION_GIT_URL（每次请求时重新读取，无需重启），或在重新构建前设置config/current/test.config.yml中的pool.configurationGitUrl。",
   "pool.diagnostic_configuration_empty": "为空：未从启动参数或配置文件中解析出配置存储库",
   "pool.diagnostic_configuration_initialize": "池NAS存储库在客户机初始化时创建；若NAS挂载较晚，请重新运行初始化脚本，或对该存储库执行git init --bare。",
   "pool.diagnostic_configuration_not_bare": [
@@ -414,7 +414,7 @@ const DatazhCNpool = `{
       "trust": "external"
     }
   ],
-  "pool.diagnostic_revision_corrupt": "修订版本附属文件已损坏，无法验证已部署的提交。请从status service重新获取框架归档包，然后重启pool-control-service.service。",
+  "pool.diagnostic_revision_corrupt": "修订版本附属文件已损坏，无法验证已部署的提交。请从host service重新获取框架归档包，然后重启pool-control-service.service。",
   "pool.diagnostic_revision_git": [
     {
       "arg": "revision",
@@ -423,8 +423,8 @@ const DatazhCNpool = `{
     },
     "（Git检出副本）"
   ],
-  "pool.diagnostic_revision_missing": "检出副本中没有任何内容标明提交，因此无法将此部署关联到已审核的源代码。请从status service重新获取框架归档包，然后重启pool-control-service.service。",
-  "pool.diagnostic_revision_mixed": "检出副本与其修订版本附属文件指向不同的提交；目录树混合了不同来源的内容。请从status service重新获取框架归档包，然后重启pool-control-service.service。",
+  "pool.diagnostic_revision_missing": "检出副本中没有任何内容标明提交，因此无法将此部署关联到已审核的源代码。请从host service重新获取框架归档包，然后重启pool-control-service.service。",
+  "pool.diagnostic_revision_mixed": "检出副本与其修订版本附属文件指向不同的提交；目录树混合了不同来源的内容。请从host service重新获取框架归档包，然后重启pool-control-service.service。",
   "pool.diagnostic_revision_no_source": [
     "没有Git检出副本，也没有",
     {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4264b221-526c-4487-9f9f-8d58b28b11dd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,6 +57,7 @@ if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
     exit 1
 }
 $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
+# --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_0deceeff2eb90b38') -ErrorAction Continue
     exit 1
@@ -152,6 +153,7 @@ try {
     $sshPub = Get-YurunaSshPublicKey
     if (-not $sshPub) { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_6424990f88c7f7bc' -Arguments @{ testSshModule = "$TestSshModule" }) -ErrorAction Continue; exit 1 }
 
+    # --- REGION: Locate cloud-init templates
     # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
     # byte-identical across the three host platforms). Anchor contract:
     # automation/Yuruna.CloudInitTemplate.psm1.
@@ -186,10 +188,10 @@ try {
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
-    # Bake the status-service address reachable through the selected guest network.
+    # Bake the host-service address reachable through the selected guest network.
     $hostIp       = $guestBinding.HostIp
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -Force
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $repoRoot
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
     $hostPort = $_statusSeed.Port
 
     # --- REGION: Render user-data / meta-data
@@ -203,8 +205,8 @@ try {
             USERNAME_PLACEHOLDER           = $Username
             PLAINTEXT_PASSWORD_PLACEHOLDER = $plaintextPassword
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $sshPub
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $hostIp
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $hostPort
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIp
+            YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $hostPort
         } -Confirm:$false
     $metaData = (Get-Content -Raw -LiteralPath $metaDataTemplate).
         Replace('INSTANCE_ID_PLACEHOLDER', $VMName).Replace('HOSTNAME_PLACEHOLDER', $GuestHostname)

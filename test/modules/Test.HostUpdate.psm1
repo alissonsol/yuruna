@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4229b3e5-247e-423a-a9c5-8ffd8e93a5ab
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -3645,7 +3645,7 @@ function Stop-HostUpdateListenerProcess {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$RuntimeDir)
-    $script = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($RuntimeDir, '.status-service.ps1'))
+    $script = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($RuntimeDir, '.host-service.ps1'))
     $record = Get-YurunaRunnerRecordState -PidFile ([System.IO.Path]::Combine($RuntimeDir, 'server.pid')) -MtimeIdentity -ExpectedScriptPath @($script)
     $owned = [string]$record.State -eq 'AliveOwned'
     if (-not $owned -and [string]$record.State -eq 'Unknown' -and [string]$record.Reason -eq 'no-exact-identity' -and $record.Row) {

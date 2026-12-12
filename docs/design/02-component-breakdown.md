@@ -18,13 +18,15 @@ flowchart LR
     new-local-lab-storage-ps1["Storage preparation"]
     test-service["Service launchers"]
     test-lab["Lab administration"]
-    install -->|macOS host settings| enable-test-automation-ps1
-    %% optional: setup.runTests false skips host settings.
+    %% optional: only the macOS bootstrapper applies host settings.
+    install -.->|macOS host settings| enable-test-automation-ps1
+    %% optional: setup.runTests or the worker's final choice can skip host settings.
     setup-ps1 -.-> enable-test-automation-ps1
     enable-test-automation-ps1 --> yuruna-host-setup-psm1
-    %% optional: storage kind none prepares no shares.
+    %% optional: standalone or lab setup prepares storage when configured.
     setup-ps1 -.-> new-local-lab-storage-ps1
-    setup-ps1 --> test-service
+    %% optional: standalone or lab setup launches local services.
+    setup-ps1 -.-> test-service
     %% optional: lab mode only.
     setup-ps1 -.->|lab initialization| test-lab
     %% optional: worker mode only.
@@ -47,18 +49,22 @@ its configured source unless the operator holds it, then through the release's
 own `.deb`, verified against the release's `hashes.sha256` in a directory only
 root can write, then through a pinned installer-owned Microsoft Ubuntu 24.04
 suite for `powershell` alone, removed once another source offers it, and a
-tarball last; `dpkg -V` sends an unheld package whose files no longer match
-back through the `.deb`. macOS installs the brew formula over a `.pkg` copy and
-links the newest `pwsh` into `/usr/local/bin`, upgrades a brew `curl` on every
-run, and lets the cask take over a DMG-installed UTM unless a service VM is
-running. Windows hands the PowerShell upgrade to a hidden Windows PowerShell
-process that runs `winget` after the installer exits and logs beside the
-install log. A powershell-yaml or PSScriptAnalyzer copy older than its pinned,
+tarball last. Native apt sources use the Microsoft signing key for the host
+release. The Ryzen source repair verifies and builds Git upstream when the
+system package falls short or an earlier installer build needs replacement.
+macOS installs Homebrew Python and Node, and promotes updated PowerShell and
+Tesseract for services that resolve tools through `/usr/local/bin`. The cask
+can take over a DMG-installed UTM when service VMs are stopped. The attended
+Windows PowerShell upgrade helper runs `winget` after the installer exits,
+then verifies the active runtime. Windows selects the ADK servicing family
+and uses the current Tesseract WinGet channel. Windows and Ubuntu report
+Tesseract security fixes their selected package sources still lack.
+A powershell-yaml or PSScriptAnalyzer copy older than its pinned,
 hash-checked version gets the pin installed beside it, since an import loads
 the highest version; [Install-TestModule](../../tools/Install-TestModule.ps1)
 holds that pinned installer, which the Windows bootstrapper also embeds.
 Before they update a checkout, they save a private recovery snapshot of a
-running runner's options and stop the runner and status service; when a runner
+running runner's options and stop the runner and host service; when a runner
 was recorded, they print the
 [Start-RecordedTestRunner](../../test/lab/Start-RecordedTestRunner.ps1) command
 that restarts it explicitly after setup.
@@ -70,25 +76,22 @@ modes: a standalone host, a lab beacon, or a pool worker that joins an existing
 Syzygy lab. It creates `test.config.yml` from its template, refreshing an
 existing file only when the run supplies a project URL or NAS storage; a worker
 run keeps an existing file and writes only a project URL from its answer file.
-Every mode then applies host settings through
-[Enable-TestAutomation](../../test/lab/Enable-TestAutomation.ps1), and a
-standalone or lab run continues with storage preparation, the caching-proxy
-launcher, a wait for the pool aggregator, the
-stash launcher, and the Test-Config gate. The download-agent launcher and the lab
-steps follow the gate; all of them are
-[service VM launchers](../../test/service/) or lab scripts. After the caching
-proxy starts, setup points `vmStart.cachingProxyIp` at
+Standalone and lab runs apply host settings through
+[Enable-TestAutomation](../../test/lab/Enable-TestAutomation.ps1) if
+`setup.runTests` is enabled. They continue with storage preparation, the
+caching-proxy launcher, a wait for the pool aggregator, the stash launcher
+when configured, and the Test-Config gate. The download-agent launcher and
+lab steps follow the gate. [Service VM launchers](../../test/service/),
+[configuration gate](../../test/modules/Test.ConfigPreflight.psm1).
+After the caching proxy starts, setup points `vmStart.cachingProxyIp` at
 it and enrolls the proxy's Git mirror verification key under
 `repositories.mirror` through
 [Test.CachingProxyService](../../test/modules/Test.CachingProxyService.psm1),
 leaving a different proxy address that the operator set unchanged.
-`-AnswerFile` runs it unattended; a run without it ends by writing the
-resolved values it used to `install/setup.answers.standalone.yml` or
-`install/setup.answers.lab.yml`, an untracked file the operator feeds back to
-set up the next machine, and `setup.runTests: false` skips host settings for a
-services-only machine. A worker run asks for the lab's dashboard address
-(`syzygy.address`, which accepts the dashboard line Start-Syzygy prints) and
-stops after host settings.
+`-AnswerFile` runs setup unattended. An interactive run can save the resolved
+answers under `config/current/setup.answers.<type>.yml` for reuse, where the
+type is `standalone`, `lab`, or `worker`. A worker run takes the lab's dashboard
+address in `syzygy.address`, which accepts the line Start-Syzygy prints.
 [Test.SyzygyDiscovery](../../test/modules/Test.SyzygyDiscovery.psm1) reads the
 lab's services from the aggregator, and
 [Test.SyzygyWorker](../../test/modules/Test.SyzygyWorker.psm1) lists the local
@@ -96,8 +99,17 @@ service VMs and SMB shares the join retires; setup asks before retiring them
 (`syzygy.retireLocalServices`). Test.SyzygyWorker then converts the host with
 [Convert-ToPoolWorker](../../test/pool/Convert-ToPoolWorker.ps1) and adds it
 to a pool through
-[Test.SyzygyMembership](../../test/modules/Test.SyzygyMembership.psm1);
-[Pool worker join](03-data-flows.md#pool-worker-join) traces the exchange. The host dispatcher uses
+[Test.SyzygyMembership](../../test/modules/Test.SyzygyMembership.psm1).
+After the join, a worker run offers to enable host automation and validates
+the joined configuration with storage expected. An answer file supplies the
+automation choice for an unattended worker. A successful attended run with
+automation enabled and no unmet setup conditions changes into `test/` and
+prints `pwsh -NoProfile -File ./Start-Runner.ps1`. The original shell takes
+that handoff when Windows setup used an elevated child.
+[Setup](../../install/setup.ps1), [runner launcher](../../test/Start-Runner.ps1),
+[pool worker join](03-data-flows.md#pool-worker-join).
+
+The host dispatcher uses
 [Yuruna.HostRedirect](../../automation/Yuruna.HostRedirect.psm1) to select the
 platform script; those scripts import
 [Yuruna.HostSetup](../../automation/Yuruna.HostSetup.psm1).
@@ -108,15 +120,18 @@ NAS path. For a NAS, setup writes the pool and stash share coordinates after a
 backup and a `previous -> new` report, stores an operator-supplied NAS password
 in the authentication vault, then mounts and verifies both shares;
 `storage.onFailure: local` falls back to local shares. Storage is prepared
-before the service guests. Lab administration
+before the service guests. On Windows [Test.PoolStorage](../../test/modules/Test.PoolStorage.psm1)
+creates remote subfolders through a temporary parent-share mount on a spare
+drive. It excludes configured drive letters, live mappings, and disconnected
+mappings Windows saved in the user's registry. Lab administration
 groups [test/lab/](../../test/lab/) and the [test/pool/](../../test/pool/)
 administration scripts, including token initialization, pool creation,
 enrollment, storage administration,
 [Invoke-HostRepair](../../test/lab/Invoke-HostRepair.ps1), and the
 [Start-Syzygy](../../test/lab/Start-Syzygy.ps1) and
 [Stop-Syzygy](../../test/lab/Stop-Syzygy.ps1) controls, which run the four
-service VM scripts in order and in reverse; Stop-Syzygy then stops the host
-config and status services. The pool-control
+service VM scripts in order and in reverse. Stop-Syzygy then stops the
+configuration, Syzygy, and host services. The pool-control
 service invokes the same pool scripts.
 Start-Syzygy first reviews the lab settings through
 [Test.LabStorageSetup](../../test/modules/Test.LabStorageSetup.psm1), with a
@@ -124,11 +139,11 @@ Start-Syzygy first reviews the lab settings through
 (`networkStorage.labFolder`, `syzygy/<host type>` by default) under the local
 or NAS storage parent, so several labs share one NAS. Storage without a
 `LabFolder` is not kept: Start-Syzygy asks for one as for new storage, and a
-run that cannot ask stops. It then starts the host
-status service, names the service VMs and their guest hostnames
-`yuruna-<service>-N` from the last part of the host's LAN address
-([Test.Syzygy](../../test/modules/Test.Syzygy.psm1)), retires a deployment
-named for a previous address, and creates the Syzygy's own pool,
+run that cannot ask stops. Start-Syzygy names the service VMs and their guest
+hostnames `yuruna-<service>-N` from the last part of the host's LAN address
+([Test.Syzygy](../../test/modules/Test.Syzygy.psm1)), starts the Syzygy service
+on the host, retires a deployment named for a previous address, and creates
+the Syzygy's own pool,
 `syzygy-<host type>-N`, when it is missing, in a configuration store it builds
 under the LabFolder share once the pool mount point is proven to hold that
 share. An explicit `pool.configurationGitUrl` outside the LabFolder still wins
@@ -140,9 +155,17 @@ names releases that share in
 [yuruna-nas-credential.sh](../../automation/yuruna-nas-credential.sh) and fails
 its refresh until it is rebuilt; the check reports it as moved, with the
 rebuild command. Stop-Syzygy prefers the names of active local Syzygy VMs.
-[Remove-Syzygy](../../test/lab/Remove-Syzygy.ps1) stops them and the same
-host services after a typed STOP, then deletes a LabFolder's trees after a
-typed DELETE, keeping storage parents, configuration, and credentials.
+When storage preparation creates a tier directory, it writes a `syzygy.tag`
+with the local host ID hash. Existing directories keep their original tag.
+[Local lab storage](../../test/lab/New-Lab.ps1),
+[NAS lab storage](../../test/modules/Test.PoolStorage.psm1).
+
+[Remove-Syzygy](../../test/lab/Remove-Syzygy.ps1) previews the saved
+LabFolder, pool and stash paths, and active service VMs. After confirmation,
+it checks the host ID hash in each storage root's `syzygy.tag`. A missing
+tag or a tag from another host requires a second confirmation. A malformed
+or unreadable tag blocks removal. The approved teardown removes the tier
+roots and their named LabFolder once it is empty.
 [Update-Syzygy](../../test/lab/Update-Syzygy.ps1) asks Start-Syzygy's questions
 first, waits for a new commit on the checkout's upstream, pulls it, and runs
 Start-Syzygy in a new process. [Invoke-HostUpdate](../../test/lab/Invoke-HostUpdate.ps1)
@@ -174,9 +197,9 @@ which runs [the PowerShell shim](../../test/lab/yuruna-host-controller-shim.ps1)
 on macOS, [Enable-TestAutomation](../../host/macos.utm/Enable-TestAutomation.ps1)
 registers nothing, and an ordinary runner start from the desktop session starts
 the shim in a `tmux` or `screen` session named `yuruna-controller`.
-Setup always brings up the cache, and the stash when storage is configured. The
-download agent defaults off in standalone mode and on in lab mode unless
-`downloadAgentService.enabled` says otherwise; lab mode also enrolls the lab
+Standalone and lab setup bring up the cache and start the stash when storage
+is configured. The download-agent defaults off in standalone mode and on in
+lab mode unless `downloadAgentService.enabled` overrides it. Lab mode enrolls the lab
 token and adds the Syzygy's pool and pool-control. Setup adopts any healthy service
 VM, the caching proxy included, unless `-Rebuild` is set; rebuilding applies
 changed provisioning settings. Whenever it runs, the caching-proxy launcher
@@ -253,13 +276,13 @@ flowchart LR
     start-test-runner-ps1["Runner supervision"]
     test-sequence-runner-psm1["Sequence execution"]
     test-ocr-engine-psm1["OCR and diagnostics"]
-    start-status-service-ps1["Status and configuration"]
+    start-host-service-ps1["Host and lab services"]
     test-pool["Pool coordination"]
     test-extension["Extension services"]
     test-notify-psm1["Notifications"]
     start-test-runner-ps1 --> test-sequence-runner-psm1
     test-sequence-runner-psm1 --> test-ocr-engine-psm1
-    start-test-runner-ps1 -->|host status| start-status-service-ps1
+    start-test-runner-ps1 -->|host status| start-host-service-ps1
     start-test-runner-ps1 --> test-pool
     start-test-runner-ps1 --> test-notify-psm1
     test-sequence-runner-psm1 -->|extension calls, probes| test-extension
@@ -271,22 +294,26 @@ Sources and aggregate membership:
 
 | Box | Sources |
 | --- | --- |
-| Runner supervision | [Start-TestRunner](../../test/Start-TestRunner.ps1), [Test.RunnerOuterLoop](../../test/modules/Test.RunnerOuterLoop.psm1), [Invoke-TestCycleRunner](../../test/modules/Invoke-TestCycleRunner.ps1), [Invoke-TestRunnerInnerLoop](../../test/modules/Invoke-TestRunnerInnerLoop.ps1), [Test.RunnerInnerLoop](../../test/modules/Test.RunnerInnerLoop.psm1), [Test.RunnerWatchdog](../../test/modules/Test.RunnerWatchdog.psm1), [Test.ConfigPreflight](../../test/modules/Test.ConfigPreflight.psm1), [Test.RunnerAttemptHistory](../../test/modules/Test.RunnerAttemptHistory.psm1), [Test.SourceSelection](../../test/modules/Test.SourceSelection.psm1), [Test.HostGit](../../test/modules/Test.HostGit.psm1), [Test.FrameworkRing](../../test/modules/Test.FrameworkRing.psm1), [Test.PrivateStateRepair](../../test/modules/Test.PrivateStateRepair.psm1), the one-shot [Invoke-TestProject](../../test/Invoke-TestProject.ps1) and [Debug-TestSequence](../../test/Debug-TestSequence.ps1) entry points, [Test.SingleInstance](../../test/modules/Test.SingleInstance.psm1), and runner identity/recovery modules in [test/modules/](../../test/modules/). |
+| Runner supervision | [Start-Runner](../../test/Start-Runner.ps1), [Start-TestRunner](../../test/Start-TestRunner.ps1), [Test.RunnerOuterLoop](../../test/modules/Test.RunnerOuterLoop.psm1), [Invoke-TestCycleRunner](../../test/modules/Invoke-TestCycleRunner.ps1), [Invoke-TestRunnerInnerLoop](../../test/modules/Invoke-TestRunnerInnerLoop.ps1), [Test.RunnerInnerLoop](../../test/modules/Test.RunnerInnerLoop.psm1), [Test.RunnerWatchdog](../../test/modules/Test.RunnerWatchdog.psm1), [Test.ConfigPreflight](../../test/modules/Test.ConfigPreflight.psm1), [Test.RunnerAttemptHistory](../../test/modules/Test.RunnerAttemptHistory.psm1), [Test.SourceSelection](../../test/modules/Test.SourceSelection.psm1), [Test.HostGit](../../test/modules/Test.HostGit.psm1), [Test.FrameworkRing](../../test/modules/Test.FrameworkRing.psm1), [Test.PrivateStateRepair](../../test/modules/Test.PrivateStateRepair.psm1), the one-shot [Invoke-TestProject](../../test/Invoke-TestProject.ps1) and [Debug-TestSequence](../../test/Debug-TestSequence.ps1) entry points, [Test.SingleInstance](../../test/modules/Test.SingleInstance.psm1), and runner identity/recovery modules in [test/modules/](../../test/modules/). |
 | Sequence execution | [Test.SequenceRunner](../../test/modules/Test.SequenceRunner.psm1), [Test.SequenceEngine](../../test/modules/Test.SequenceEngine.psm1), [Test.SequenceHandler](../../test/modules/Test.SequenceHandler.psm1), [Test.SequencePlanner](../../test/modules/Test.SequencePlanner.psm1), [Test.Orchestrator](../../test/modules/Test.Orchestrator.psm1), [Test.Start-GuestOS](../../test/modules/Test.Start-GuestOS.psm1), [Test.Start-GuestWorkload](../../test/modules/Test.Start-GuestWorkload.psm1), [Test.StepPhrase](../../test/modules/Test.StepPhrase.psm1), [Test.WebHandler](../../test/modules/Test.WebHandler.psm1), [Test.WebSession](../../test/modules/Test.WebSession.psm1), [Test.SequenceSecret](../../test/modules/Test.SequenceSecret.psm1), the [workload MCP server](../../test/service/Start-WorkloadMcpServer.ps1) with its [worker](../../test/service/Invoke-WorkloadSession.ps1) and Test.Workload* modules, [sequences/](../../test/sequences/), and [schemas/](../../test/schemas/). |
 | OCR and diagnostics | [Test.OcrEngine](../../test/modules/Test.OcrEngine.psm1), [Test.OcrMatch](../../test/modules/Test.OcrMatch.psm1), [Test.Tesseract](../../test/modules/Test.Tesseract.psm1), [Test.Ssh](../../test/modules/Test.Ssh.psm1), [Test.Diagnostic](../../test/modules/Test.Diagnostic.psm1), [Test.DiagnosticPreservation](../../test/modules/Test.DiagnosticPreservation.psm1), the [guest](../../test/Invoke-GuestDiagnosticWorker.ps1) and [host](../../test/modules/Invoke-HostDiagnosticWorker.ps1) diagnostic workers, [Get-SystemDiagnostic](../../automation/Get-SystemDiagnostic.ps1), and the [guest stall sampler](../../automation/guest-performance-snapshot.sh). |
-| Status and configuration | [Start-StatusService](../../test/service/Start-StatusService.ps1) and its listener [Invoke-StatusServiceRuntime](../../test/service/Invoke-StatusServiceRuntime.ps1), [Start-ConfigService](../../test/service/Start-ConfigService.ps1), [Repair-PrivateState.py](../../test/service/Repair-PrivateState.py), the [host address beacon](../../test/modules/Invoke-HostAddressBeacon.ps1) sidecar and [Test.HostAddressBeacon](../../test/modules/Test.HostAddressBeacon.psm1), [Test.HostMemoryMetrics](../../test/modules/Test.HostMemoryMetrics.psm1), and [status/](../../test/status/). |
+| Host and lab services | [Start-HostService](../../test/service/Start-HostService.ps1) and its listener [Invoke-HostServiceRuntime](../../test/service/Invoke-HostServiceRuntime.ps1), [Start-SyzygyService](../../test/service/Start-SyzygyService.ps1), [Start-ConfigService](../../test/service/Start-ConfigService.ps1), [Repair-PrivateState.py](../../test/service/Repair-PrivateState.py), the [host address beacon](../../test/modules/Invoke-HostAddressBeacon.ps1) sidecar and [Test.HostAddressBeacon](../../test/modules/Test.HostAddressBeacon.psm1), [Test.HostMemoryMetrics](../../test/modules/Test.HostMemoryMetrics.psm1), and [status/](../../test/status/). |
 | Pool coordination | [Test.PoolWorker](../../test/modules/Test.PoolWorker.psm1), [Test.PoolSync](../../test/modules/Test.PoolSync.psm1), [Test.PoolPush](../../test/modules/Test.PoolPush.psm1), [Test.PoolStorage](../../test/modules/Test.PoolStorage.psm1), [Test.PoolPlanner](../../test/modules/Test.PoolPlanner.psm1), and [Test.PoolAdmin](../../test/modules/Test.PoolAdmin.psm1). |
 | Extension services | [extension/](../../test/extension/) holds authentication, digest, cache management/parser, download-agent, pool aggregator/control, stash, notification, and the shared SDK. The [caching-proxy extension](../../test/extension/caching-proxy-service/) also holds the Git mirror, and [Test.ServiceVm](../../test/modules/Test.ServiceVm.psm1) holds the start pipeline the service launchers share. The pool aggregator runs in the caching-proxy guest and splits polling, the Loki feed, rehydration, routes, extension merge, incidents, and pool state into [internal packages](../../test/extension/pool-aggregator-service/internal/). |
 | Notifications | [Test.Notify](../../test/modules/Test.Notify.psm1), [Test.PoolNotifier](../../test/modules/Test.PoolNotifier.psm1), and configured providers in [notification/](../../test/extension/notification/). |
 
-The outer runner supervises a fresh cycle process, which launches an inner
-sequence process. The outer re-enters its loop after an exception escapes it,
+`Start-Runner.ps1` forwards arguments to `Start-TestRunner.ps1` in a child
+PowerShell process. The runner stays attached to the console and host
+operations recognize its command line. The outer runner supervises a fresh
+cycle process, which launches an inner sequence process. The outer re-enters
+its loop after an exception escapes it,
 bounds each cycle process's working time with `testCycle.maxCycleSeconds`,
 applies the step watchdog's bounds itself when that watchdog stands down, and
 pulls the framework with its own loaded code when cycle processes keep ending
-without an outcome; [Lifecycle state](04-lifecycle-state.md) shows these paths. Each cycle
-starts with the Test-Config gate; its verdict and
-transcript are kept per attempt in a bounded attempt history, so the outer
+without an outcome; [Lifecycle state](04-lifecycle-state.md) shows these paths.
+The [Test-Config gate](../../test/Test-Config.ps1) runs at startup and for each
+cycle unless bypassed or inherited. Its verdict and transcript are kept per
+attempt in a bounded attempt history, so the outer
 runner separates gate refusals from watchdog kills and unexpected exits. The
 gate resolves the framework and project revisions once through
 Test.SourceSelection, and the inner process checks out the pinned project
@@ -300,7 +327,7 @@ GitHub according to the configured mode. A pool's `frameworkRing` block makes
 non-canary members followers: each installs only the newest framework revision
 the pool aggregator reports with enough canary passes, and otherwise stays where
 it is. Canaries and pools without the block install the tip. The runner and
-status service repair
+host service repair
 private startup state before they start. Each runner then records how it was
 started in `runtime/runner.session.json`, and its SIGHUP and SIGTERM handlers
 write the signal to `runtime/runner.exit.json` before the signal ends the
@@ -354,7 +381,14 @@ caching-proxy launcher starts the host status and config services through
 [Test.Prelude](../../test/modules/Test.Prelude.psm1), and the shared service-VM
 start pipeline in [Test.ServiceVm](../../test/modules/Test.ServiceVm.psm1)
 ensures the config service before it builds a stash, download-agent, or
-pool-control guest, which fetches its NAS credential there at first boot.
+pool-control guest that needs a NAS credential. The Syzygy listener uses a
+separate runtime and port for lab discovery and service VM file delivery.
+The host listener serves [the configuration editor](../../test/status/config.html).
+Its control routes read registered document snapshots and enforce revision
+checks on edits. The editor and the NAS credential service have separate
+entry points and contracts. [Host listener](../../test/service/Invoke-HostServiceRuntime.ps1),
+[Syzygy launcher](../../test/service/Start-SyzygyService.ps1),
+[credential service](../../test/service/Start-ConfigService.ps1).
 
 Sequence execution also reads step sentences.
 [Test.StepPhrase](../../test/modules/Test.StepPhrase.psm1) replaces a `step:`
@@ -411,7 +445,7 @@ Host update groups [Test.HostUpdate](../../test/modules/Test.HostUpdate.psm1), t
 host controller's snapshot, journal, locks, and runner gate, and
 [Test.HostUpdateStep](../../test/modules/Test.HostUpdateStep.psm1), the work of
 each phase, with runner supervision as well. Its rows share
-Test.HostOperationJournal with host repair, and the status service's
+Test.HostOperationJournal with host repair, and the host service's
 `POST /control/host-update` route, which the Diagnostics page's **Update host**
 calls from the host itself, queues the same row as the lab command. From
 another machine, the page opens pool-control, whose `POST /api/host/update`
@@ -545,7 +579,7 @@ pool-control seeds carry configuration-service client certificates and
 a NAS password.
 The Ubuntu base seed's early commands also start a recorder that, for at most
 two hours and until the late commands stop it, uploads a bounded snapshot of
-the installer's logs, process wait state, and network to the host status
+the installer's logs, process wait state, and network to the host
 service every minute, so an
 installer that hangs before SSH and before its error hook still leaves evidence;
 [Test.RunnerInnerLoop](../../test/modules/Test.RunnerInnerLoop.psm1) copies the latest
@@ -569,7 +603,7 @@ Caching-proxy, stash, download-agent, and pool-control builders live under each
 provider and reuse the shared seeds; the stash, download-agent, and pool-control
 seeds run their ubuntu.server.26 service scripts, while the caching-proxy seed
 carries its own setup in runcmd and has no guest service script. It fetches
-extension sources from the building host's status service, or GitHub when that
+extension sources from the building host's host service, or GitHub when that
 host is unreachable, and builds only files matching the seeded manifest. The network
 differences are expanded in [Deployment](06-deployment.md).
 
@@ -599,10 +633,10 @@ flowchart LR
     test-runner-yml["Project tests"]
     example --> config
     template --> config
-    config --> resources
-    config --> components
-    config --> workloads
-    example --> test-runner-yml
+    config -->|references| resources
+    config -->|references| components
+    config -->|references| workloads
+    example -->|supplies sequences| test-runner-yml
 ```
 
 Sources in yuruna-project:
@@ -625,7 +659,8 @@ The current deployment examples select localhost, AWS, or Azure; no checked-in
 GCP configuration is present. Examples contain projects below their name;
 template itself contains
 config, resources, components, and workloads without another project-name folder.
-Some examples, including nested.host, supply tests without deployment directories.
+Project-wide sequences can live outside the deployable project roots, as in
+[book/test/](https://github.com/alissonsol/yuruna-project/tree/main/book/test).
 The companion [tools/](https://github.com/alissonsol/yuruna-project/tree/main/tools)
 folder holds the shared example workload helper and build module used by example
 guest and component scripts.
@@ -636,7 +671,7 @@ The authentication vault belongs to the harness, as detailed in
 
 ```mermaid
 flowchart LR
-    yuruna-common-psm1["Common and variables"]
+    yuruna-common-psm1["Shared configuration helpers"]
     fetch-and-execute-sh["Guest shell helpers"]
     yuruna-result-psm1["Results and logging"]
     yuruna-retry-psm1["Retry and credentials"]
@@ -647,6 +682,7 @@ flowchart LR
 
 Sources:
 [Yuruna.Common](../../automation/Yuruna.Common.psm1),
+[Yuruna.Configuration](../../automation/Yuruna.Configuration.psm1),
 [Yuruna.VariableExpansion](../../automation/Yuruna.VariableExpansion.psm1),
 [Import.Yaml](../../automation/Import.Yaml.psm1),
 [fetch-and-execute.sh](../../automation/fetch-and-execute.sh),
@@ -662,9 +698,11 @@ Sources:
 [global/](../../global/), [globalization/](../../globalization/), and
 [tools/](../../tools/).
 
-Seven boxes group related libraries and assets. Common and variables include
-host, network, bounded-process, process-identity, PID-file lock, and canonical-path
-helpers, YAML loading, and variable expansion. The PID-file lock implementation
+Seven boxes group related libraries and assets. Shared configuration helpers
+include host, network, bounded-process, process-identity, PID-file lock, and
+canonical-path helpers, YAML loading, and variable expansion. The configuration
+module registers settings and vault documents, resolves their locations and
+secret references, locks writes, and keeps exact-byte history. The PID-file lock implementation
 in Yuruna.Common is shared by the
 [pool-storage drain](../../test/modules/Test.PoolStorage.psm1) and
 [pool push forwarder](../../test/modules/Invoke-PoolPushForwarder.ps1).
@@ -672,7 +710,7 @@ Guest shell helpers group the scripts that guest seeds and
 guest scripts install or source: fetch-and-execute.sh, yuruna-fetch-context.sh,
 yuruna-retry.sh, yuruna-run.sh, yuruna-web-browser.sh, yuruna-network.sh,
 yuruna-versions.sh, yuruna-service-bringup.sh, yuruna-nas-credential.sh, the
-yuruna-host-locate pair, Test-YurunaHost.ps1, and windows-guest-bootstrap.ps1. When the host status
+yuruna-host-locate pair, Test-YurunaHost.ps1, and windows-guest-bootstrap.ps1. When the host
 service is unreachable, fetch-and-execute.sh reads a pinned commit's files from
 the caching-proxy Git mirror before GitHub, and yuruna-retry.sh provides the
 pinned Git materializer that the guest update scripts also embed, plus the CA
@@ -685,16 +723,18 @@ each SSH command, so a guest restored from an old snapshot still runs the
 current launcher that starts, holds, and stops its browser.
 Results and logging include
 completion manifests, log levels, and entry-point root and transcript resolution in Yuruna.LogLevel.
-Validation, requirement, and deployment-kind modules are imported only by
-deploy-engine code and appear in its checks family. Retry and credentials group the
+The deploy engine groups its validation, requirement, and deployment-kind
+modules with its checks. Bootstrap installers also use the requirement check.
+Retry and credentials group the
 transient-operation helper, the secret redaction that retry labels, workload
 logs, and component output share, and the registry authentication provider
 catalog. The helper takes the same retry window, under which `tofu init` runs,
 and its transient classifier includes etcd's request timeout and leader change
 and the API server's not-serving answers, so kubectl deployments back off and
 retry.
-Global contains config, component, and workload roots; global/resources appears
-under External services. The globalization aggregate includes
+Global includes the shared [component](../../global/components/) and
+[workload](../../global/workloads/) roots. `global/resources/` appears under
+External services. The globalization aggregate includes
 [Yuruna.Globalization](../../automation/Yuruna.Globalization.psm1), the
 [Test.Catalog](../../test/modules/Test.Catalog.psm1) and
 [Test.Locale](../../test/modules/Test.Locale.psm1) runtime it loads, and catalogs;
@@ -774,6 +814,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

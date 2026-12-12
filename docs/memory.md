@@ -403,7 +403,7 @@ same dispatcher and cycle worker.
 
 An earlier `Start-Process -NoNewWindow -Wait -PassThru` launch was observed
 to remain blocked after the inner emitted its final cycle-end line.
-`Start-Process -Wait` waits for the descendant tree, including a status
+`Start-Process -Wait` waits for the descendant tree, including a host
 service intended to outlive the inner. Waiting on the inner process alone
 avoids that descendant-lifetime wait; service launchers must also keep
 long-lived descendants from holding callers' redirected streams open.
@@ -438,7 +438,7 @@ Source:
 
 ### Why the installer's baseline reset removes legacy test VMs?
 
-An install is a "return-to-baseline" operation. Status service +
+An install is a "return-to-baseline" operation. Host service +
 runner processes are killed earlier (`Stop-YurunaProcess`); their VMs
 are not. `Remove-TestVMFiles.ps1` enumerates Hyper-V VMs matching the
 `test-` prefix and stops + removes each. `yuruna-caching-proxy-service`
@@ -484,7 +484,7 @@ Source:
 
 ### Why port-ownership diagnostics live in one module?
 
-`Test.PortOwner.psm1` is shared by Start-StatusService, the test
+`Test.PortOwner.psm1` is shared by Start-HostService, the test
 prelude, the root-artifact scan, the installer, and future health
 checks, so the Windows HTTP.sys / `netsh` versus Unix `lsof` dispatch
 is written once. Every caller asks the same three questions in the
@@ -523,11 +523,11 @@ alone cannot tell them apart.
 orphan pwsh holder this user owns; otherwise it classifies the port as
 `Conflict`, or as `PrivilegeRequired` when nothing holds it and the
 wildcard reservation was refused. Both outcomes refuse to start -- the
-status service binds the same prefix and would fail identically -- but
+host service binds the same prefix and would fail identically -- but
 only one of them has a holder that can be stopped. It returns a
 structured result and never exits or throws, so the caller
-(Start-StatusService) decides how to refuse, and that refusal aborts
-the cycle instead of running blind with no status service.
+(Start-HostService) decides how to refuse, and that refusal aborts
+the cycle instead of running blind with no host service.
 
 `Get-ProcessOwnerName` and `Get-PortHolderServiceInfo` are the
 best-effort identity helpers those classifications report with.
@@ -746,7 +746,7 @@ Source: [`test/modules/Test.Ssh.psm1`](../test/modules/Test.Ssh.psm1).
 
 <a id="42d69dfa-001a"></a>
 
-### Why the status service exposes a /log-upload/ write endpoint?
+### Why the host service exposes a /log-upload/ write endpoint?
 
 Subiquity's `error-commands` block runs **inside the installer
 environment** -- not the half-built target -- when an install aborts, and
@@ -768,7 +768,7 @@ The write surface is scoped narrowly:
 The path is normalized and range-checked against `$logDir` so nothing
 escapes the log mount.
 
-Source: [`test/service/Start-StatusService.ps1`](../test/service/Start-StatusService.ps1).
+Source: [`test/service/Start-HostService.ps1`](../test/service/Start-HostService.ps1).
 
 ---
 
@@ -1417,8 +1417,8 @@ The same rationale applies to the other supported guests:
   winget / Windows Update stages (the analogous stall risks), while
   the git-clone fallback lives in the late "Materialize" section
   because it needs `git`, which winget may only install in the update
-  stage that follows. The host coordinates (`YURUNA_STATUS_SERVICE_IP` /
-  `YURUNA_STATUS_SERVICE_PORT`) come from `C:\ProgramData\yuruna\host.env` -- the
+  stage that follows. The host coordinates (`YURUNA_HOST_SERVICE_IP` /
+  `YURUNA_HOST_SERVICE_PORT`) come from `C:\ProgramData\yuruna\host.env` -- the
   Windows-side equivalent of the Linux `host.env` injection -- written
   when the host driver supports it; when the file or the variables are
   absent the early-extract block soft-fails into a no-op.
@@ -1792,6 +1792,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

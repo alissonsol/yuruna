@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42418995-a462-47f5-816a-8709623807f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -435,7 +435,8 @@ function Save-UbuntuServerImage {
     $baseImageOrigin = Join-Path $DownloadDir "$BaseImageName.txt"
     $downloadFile    = Join-Path $DownloadDir 'downloaded.iso'
 
-    # --- REGION: https://yuruna.link/42ec97cd-0004
+    # --- REGION: Try the download agent
+    # See https://yuruna.link/42ec97cd-0004
     # See https://yuruna.link/42e220c4-0003
     $agentServed       = $false
     $agentLastModified = ''
@@ -570,6 +571,7 @@ function Save-UbuntuServerImage {
         Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_3484688671544ee8' -Arguments @{ previousFile = "$previousFile" }) -InformationAction Continue
     }
 
+    # --- REGION: https://yuruna.link/42ec97cd-0006
     # See https://yuruna.link/42e220c4-0003
     if (Get-Command -Name Test-DownloadAlreadyCurrent -ErrorAction SilentlyContinue) {
         if ($agentServed) {

@@ -24,7 +24,7 @@
       "message": "无法迁移已弃用的配置键“{old}”：需要有效的 YAML 标量。文件未更改。"
     },
     "exceptions.config_naming_save_failed": {
-      "sourceHash": "d892878091e7bc9fcce7c17b23851f687c285ef5a279b66aaab412365e05d3af",
+      "sourceHash": "5f9bb7ea448a1baa32ae23d9721f101ea9ea46cb27ef9030b102f04d75b5feff",
       "message": "无法将配置命名迁移保存到“{configPath}”；原始文件和备份仍然可用。"
     },
     "exceptions.host_1568d9e12a12e190": {

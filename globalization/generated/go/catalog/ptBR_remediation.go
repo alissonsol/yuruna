@@ -208,7 +208,7 @@ const DataptBRremediation = `{
   "remediation.operator_331d83be3f8e49ab": "Parar o suporte pwsh órfão",
   "remediation.operator_36573af397a13ade": "Repair-ScreenshotRing restaura captura; uma repetição é idempotente",
   "remediation.operator_377f2e3910815162": "Conceda o acesso de leitura GH_TOKEN desta máquina ao projeto atribuídoUrl",
-  "remediation.operator_38a152014944599f": "Inspecione test/status/extension/authentication/vault.yml para o convidado afetado",
+  "remediation.operator_38a152014944599f": "Inspecione vault/current/vault.yml para o convidado afetado",
   "remediation.operator_3b44f5cc88984d87": [
     "Invoke-Remediation: ",
     {
@@ -223,7 +223,7 @@ const DataptBRremediation = `{
   "remediation.operator_3f8475af2fbbaf26": "Aposentar hosts mortos com test/pool/Remove-PoolHost.ps1, que também remove sua raiz de arquivo (incluindo qualquer pré-unificação)",
   "remediation.operator_4046c1f6949f7aad": "uma cabine de transporte, não uma resposta errada",
   "remediation.operator_4155d913c9defc45": "Leia a causaDetail.consoleStaticSeconds and consoleFlood in last_failure.json -- uma longa execução estática com uma linha dominante repetida é um convidado estacionado, não um dilúvio ao vivo",
-  "remediation.operator_424dd8ef292c44da": "Resolver por UM de:\n- interromper o serviço de estatuto do outro proprietário (pode pertencer a outra conta de usuário); ou\n- dê a este checkout sua própria porta em test/test.config.yml (statusService.port) e reexecute.",
+  "remediation.operator_424dd8ef292c44da": "Resolver por UM de:\n- interromper o serviço de estatuto do outro proprietário (pode pertencer a outra conta de usuário); ou\n- dê a este checkout sua própria porta em config/current/test.config.yml (hostService.port) e reexecute.",
   "remediation.operator_4398282a54e50a13": [
     "pool_storage_full: o pool share não tem espaço para os resultados do ciclo desta máquina, então a saída do ciclo não pôde ser arquivada. Nada que o corredor possa fazer muda que -- ele não tem arquivos próprios para excluir, e o O ciclo seguinte só produz mais para armazenar. No modo de movimento, o compartilhamento contém a cópia ÚNICA dos resultados de um ciclo, então o arquivamento não é opcional e os ciclos ficam em pausa até que haja espaço.",
     {
@@ -254,7 +254,7 @@ const DataptBRremediation = `{
   ],
   "remediation.operator_5a4aff635afbeff4": "Reiniciar test/Start-TestRunner.ps1; seu portão de elevação de inicialização confirma o host antes do primeiro ciclo",
   "remediation.operator_5c64242438df86ec": [
-    "Um serviço de status Yuruna já está respondendo no porto ",
+    "Um serviço do hospedeiro Yuruna já está respondendo no porto ",
     {
       "arg": "port",
       "type": "detail",
@@ -390,7 +390,7 @@ const DataptBRremediation = `{
   ],
   "remediation.operator_7d87024301324c31": "o titular está fora do alcance desta conta e elevação estava indisponível -- sudo não tem autorização ao vivo e esta execução não pode pedir uma (run 'sudo -v', então re-run)",
   "remediation.operator_7db5a2977e4790b2": "Corrigir a extensão e repetir o ciclo",
-  "remediation.operator_7fb881306771c597": "Recusar o início: um segundo serviço de status não pode vincular a mesma porta e executar o\nciclo sem ninguém esconde o painel ao vivo / controles de ponto de interrupção (um estado difícil de depurar).",
+  "remediation.operator_7fb881306771c597": "Recusar o início: um segundo serviço do hospedeiro não pode vincular a mesma porta e executar o\nciclo sem ninguém esconde o painel ao vivo / controles de ponto de interrupção (um estado difícil de depurar).",
   "remediation.operator_807e58f44f8a5743": "Tente novamente o passo de instrumentação falhando.",
   "remediation.operator_82a3c5762fc4648e": "Diagnose o erro do script subjacente",
   "remediation.operator_85eda07f90b4d887": "Corrigir o que está repetindo em vez de repetir a espera -- um tempo de espera mais longo não pode tornar uma superfície de auto-sobreposição legível",
@@ -527,7 +527,7 @@ const DataptBRremediation = `{
   ],
   "remediation.operator_b9e5f8c44bec51fc": "uma etapa excedeu o seu orçamento; a próxima tentativa começa a partir de um ciclo limpo",
   "remediation.operator_ba08eed1519e3ec9": [
-    "Porta de status-serviço ",
+    "Porta do serviço do hospedeiro ",
     {
       "arg": "port",
       "type": "detail",
@@ -641,7 +641,7 @@ const DataptBRremediation = `{
     "); esperado um objeto JSON."
   ],
   "remediation.operator_e12111b50564c2b8": [
-    "Porta de status-serviço ",
+    "Porta do serviço do hospedeiro ",
     {
       "arg": "port",
       "type": "detail",
@@ -689,7 +689,7 @@ const DataptBRremediation = `{
     },
     ": o subsistema snapshot em si está quebrado. A recuperação automática não pode prosseguir sem uma restauração de trabalho primitiva."
   ],
-  "remediation.operator_efc4491d25c27bc3": "Recusando-se a iniciar para que o ciclo não funcione sem os controles do painel de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nstatusService.port em test/test.config.yml e reexecução.",
+  "remediation.operator_efc4491d25c27bc3": "Recusando-se a iniciar para que o ciclo não funcione sem os controles do painel de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nhostService.port em config/current/test.config.yml e reexecução.",
   "remediation.operator_f0a29d5f6e38b4ec": "Para executar sem ele, acerte um endereço com $env:YURUNA EXTENSION HOST <AREA>, ou set testCycle.labHealth. habilitado a false para parar de segurar para qualquer serviço",
   "remediation.operator_f0fd4b357ed63f38": "Confirmar o ciclo anterior liberado CPU / memória da máquina (sem recursos de retenção de VM órfão)",
   "remediation.operator_f170c655d3aa9ec7": "Se a falha se repetir, capturar artefatos de tela+OCR sob a pasta de ciclo e pausar para inspeção",
@@ -708,7 +708,7 @@ const DataptBRremediation = `{
     ": SSH / probe nunca chegou pronto. Tipicamente transitório -- um breve backoff (5-30 s) o limpa sem ação do operador."
   ],
   "remediation.operator_fc7632bc7d328be6": [
-    "Porta de status-serviço ",
+    "Porta do serviço do hospedeiro ",
     {
       "arg": "port",
       "type": "detail",
@@ -720,7 +720,7 @@ const DataptBRremediation = `{
       "type": "detail",
       "trust": "external"
     },
-    "/.\nEssa é uma reserva de URL HTTP.sys: fazer uma necessidade de elevação.\no porto -- este é um problema de privilégio, não um conflito de porto.\nRecusando-se a iniciar: o serviço de estado liga o mesmo prefixo de caracteres especiais (de modo que os convidados\npode alcançá-lo no LAN IP do host, não apenas localhost) e falharia de forma idêntica.\nResolver por UM de:\n- executar esta shell como Administrador; ou\n- reserve o URL uma vez, em seguida, reexecute unelevated:"
+    "/.\nEssa é uma reserva de URL HTTP.sys: fazer uma necessidade de elevação.\no porto -- este é um problema de privilégio, não um conflito de porto.\nRecusando-se a iniciar: o serviço do hospedeiro liga o mesmo prefixo de caracteres especiais (de modo que os convidados\npode alcançá-lo no LAN IP do host, não apenas localhost) e falharia de forma idêntica.\nResolver por UM de:\n- executar esta shell como Administrador; ou\n- reserve o URL uma vez, em seguida, reexecute unelevated:"
   ],
   "remediation.operator_fe73e80924c46670": "No console, instale o drop-in do corredor: a mensagem de falha carrega a regra exata /etc/sudoers.d/yuruna-runner",
   "remediation.operator_fe77fdc3a8c79bc8": "Continuar o ciclo uma vez que o script está correto",
@@ -733,7 +733,7 @@ const DataptBRremediation = `{
     }
   ],
   "remediation.port_holder": [
-    "A porta de serviço de estado ",
+    "A porta do serviço do hospedeiro ",
     {
       "arg": "port",
       "type": "detail",
@@ -754,7 +754,7 @@ const DataptBRremediation = `{
     ")."
   ],
   "remediation.port_holder_owned": [
-    "O porto de Status-Service ",
+    "O porto de Host-Service ",
     {
       "arg": "port",
       "type": "detail",
@@ -796,7 +796,7 @@ const DataptBRremediation = `{
     },
     " retornou sem saída"
   ],
-  "remediation.port_root_listener": "Na maioria das vezes, este é um serviço de status deixado em execução como ROOT por um\nconfiguração ou programa de execução. Confirme e limpe-o com:",
+  "remediation.port_root_listener": "Na maioria das vezes, este é um serviço do hospedeiro deixado em execução como ROOT por um\nconfiguração ou programa de execução. Confirme e limpe-o com:",
   "remediation.port_still_held_help": [
     "Recusando-se a iniciar. Inspecione com 'lsof -iTCP:",
     {
@@ -804,7 +804,7 @@ const DataptBRremediation = `{
       "type": "detail",
       "trust": "external"
     },
-    " -sTCP:LISTEN' (ou 'netsh http show servicestate'),\nliberte a porta ou defina um statusService.port diferente em test/test.config.yml e reexecute."
+    " -sTCP:LISTEN' (ou 'netsh http show servicestate'),\nliberte a porta ou defina um hostService.port diferente em config/current/test.config.yml e reexecute."
   ],
   "remediation.port_stop_command": [
     {

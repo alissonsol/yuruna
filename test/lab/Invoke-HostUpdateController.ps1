@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4200c0e5-3caa-4228-ae7d-cbd3cb6ac10c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -46,6 +46,7 @@ param(
     [Parameter(Mandatory)][ValidateScript({ [System.IO.Path]::IsPathRooted($_) })][string]$Checkout
 )
 
+$env:YURUNA_ROOT = $Checkout
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $env:YURUNA_NONINTERACTIVE = '1'
 $ConfirmPreference = 'None'

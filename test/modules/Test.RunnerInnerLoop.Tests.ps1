@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422a68fe-a953-4858-a4d5-e3de9fbbbaf8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@
     Guards the regression-prone mechanics the inner runner depends on:
       * the reloadable-knob resolution rules (defaults, int coercion, the
         0/absent-falls-back-to-default behavior, the -CycleDelaySeconds fallback);
-      * Sync-RunnerCycleConfig's mtime parse-cache, its keep-previous-on-failure
+      * Sync-RunnerCycleConfig's revision-based refresh, its keep-previous-on-failure
         contract, and the by-reference $State mutation the wrapped cycle body
         will rely on (the scope-collapse risk);
       * the pure config-merge / template-shape / secret-hiding contracts.
@@ -510,7 +510,7 @@ function Invoke-GuestRebuildScenario {
             $RepoRoot = 'r'; $HostType = 'h'; $ModulesDir = 'm'; $LogFile = 'l'; $SequencesDir = 's'; $ScreenshotsDir = 'sc'
             $hasScreenshots = $false; $hasExtensions = $true; $cachingProxyUrl = ''; $ConfigPath = 'c'; $GitCommit = 'c1'; $ProjectGitCommit = 'p1'
             $FailedGuests = [System.Collections.Generic.HashSet[string]]::new(); $ShutdownState = $global:__gr.Shutdown
-            $skippedGuests = [System.Collections.Generic.List[string]]::new()
+            $skippedGuests = [System.Collections.Generic.List[string]]::new(); $preLoopFailureClass = @{}
             $cfg = @{ Config = @{}; StopOnFailure = $global:__gr.StopOnFailure; VmStartTimeoutSeconds = 1; VmBootDelaySeconds = 0
                 GetImageRefreshSeconds = 1; CycleDelaySeconds = 0; WarmResumeEnabled = $false
                 GuestQuarantineEnabled = $true; GuestQuarantineFailures = 3; GuestQuarantineSkipCycles = 2 }
@@ -518,7 +518,7 @@ function Invoke-GuestRebuildScenario {
             $guestIterState = $null
             # Named here because only the lifted text reads them.
             $null = $GuestList, $VMNames, $RepoRoot, $HostType, $ModulesDir, $LogFile, $SequencesDir, $ScreenshotsDir, $hasScreenshots, $hasExtensions,
-                $cachingProxyUrl, $ConfigPath, $GitCommit, $ProjectGitCommit, $FailedGuests, $ShutdownState, $skippedGuests
+                $cachingProxyUrl, $ConfigPath, $GitCommit, $ProjectGitCommit, $FailedGuests, $ShutdownState, $skippedGuests, $preLoopFailureClass
             try {
                 if ($global:__gr.DirectBag) {
                     # One call of the iteration with the caller's own bag, as a
@@ -679,12 +679,10 @@ Describe 'Get-RunnerReloadableConfig' {
 }
 
 Describe 'New-RunnerConfigState' {
-    It 'seeds cache slots null and knobs to defaults' {
+    It 'seeds a null config and default knobs' {
         $s = New-RunnerConfigState -CmdLineLogLevel 'Debug' -CycleDelaySecondsFallback 42
         Assert-Equal -Expected 'Debug' -Actual $s.CmdLineLogLevel -Because 'cmdline level captured'
         Assert-Equal -Expected 42      -Actual $s.CycleDelaySecondsFallback -Because 'fallback captured'
-        Assert-True ($null -eq $s.CachedConfigMtime) 'mtime cache empty'
-        Assert-True ($null -eq $s.CachedConfigValue) 'value cache empty'
         Assert-True ($null -eq $s.Config) 'config empty'
         Assert-Equal -Expected 120 -Actual $s.VmStartTimeoutSeconds -Because 'knob default seeded'
         Assert-Equal -Expected 42  -Actual $s.CycleDelaySeconds -Because 'CycleDelaySeconds seeded to fallback'
@@ -708,17 +706,30 @@ Describe 'Sync-RunnerCycleConfig' {
             Assert-Equal -Expected 300   -Actual $alias.VmStartTimeoutSeconds -Because 'the other reference sees the same mutation'
         } finally { Remove-Item $p -Force -ErrorAction SilentlyContinue }
     }
-    It 'returns the cached Config object on an unchanged file (no re-parse)' {
-        $yaml = "vmStart:`n  startTimeoutSeconds: 150`n"
-        $p = New-TempConfigFile -Content $yaml
+    It 'uses cached content without sharing the mutable parse with the cycle' {
+        $path = New-TempConfigFile -Content "vmStart: {startTimeoutSeconds: 150}"
         try {
-            $s = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
-            $null = Sync-RunnerCycleConfig -State $s -ConfigPath $p
-            $first = $s.Config
-            $null = Sync-RunnerCycleConfig -State $s -ConfigPath $p   # unchanged mtime -> cache hit
-            $second = $s.Config
-            Assert-True ([object]::ReferenceEquals($first, $second)) 'unchanged file returns the same cached parse object'
-        } finally { Remove-Item $p -Force -ErrorAction SilentlyContinue }
+            $state = New-RunnerConfigState -CycleDelaySecondsFallback 30
+            Assert-Equal 'resolved' (Sync-RunnerCycleConfig -State $state -ConfigPath $path)
+            $first = $state.Config
+            $first.vmStart.startTimeoutSeconds = 900
+            Assert-Equal 'resolved' (Sync-RunnerCycleConfig -State $state -ConfigPath $path)
+            Assert-False ([object]::ReferenceEquals($first, $state.Config))
+            Assert-Equal 150 $state.VmStartTimeoutSeconds
+        } finally { Remove-Item -LiteralPath $path -Force }
+    }
+    It 'reloads changed content when a writer preserves the file timestamp' {
+        $path = New-TempConfigFile -Content "vmStart: {startTimeoutSeconds: 150}"
+        try {
+            $mtime = [IO.File]::GetLastWriteTimeUtc($path)
+            $state = New-RunnerConfigState -CycleDelaySecondsFallback 30
+            Assert-Equal 'resolved' (Sync-RunnerCycleConfig -State $state -ConfigPath $path)
+            Assert-Equal 150 $state.VmStartTimeoutSeconds
+            [IO.File]::WriteAllText($path, "vmStart: {startTimeoutSeconds: 175}")
+            [IO.File]::SetLastWriteTimeUtc($path, $mtime)
+            Assert-Equal 'resolved' (Sync-RunnerCycleConfig -State $state -ConfigPath $path)
+            Assert-Equal 175 $state.VmStartTimeoutSeconds
+        } finally { Remove-Item -LiteralPath $path -Force }
     }
     It 'keeps previously resolved values and returns failed when a later read fails' {
         $yaml = "vmStart:`n  startTimeoutSeconds: 175`n"
@@ -748,8 +759,11 @@ Describe 'Sync-RunnerCycleConfig' {
         $p = New-TempConfigFile -Content "just-a-scalar-string"
         try {
             $s = New-RunnerConfigState -CmdLineLogLevel $null -CycleDelaySecondsFallback 30
+            $prior = @{ testCycle = @{ cycleDelaySeconds = 48 } }
+            $s.Config = $prior
             $status = Sync-RunnerCycleConfig -State $s -ConfigPath $p
             Assert-Equal -Expected 'nondict' -Actual $status -Because 'scalar config -> nondict'
+            Assert-True ([object]::ReferenceEquals($prior, $s.Config)) 'the scalar cannot replace the usable config'
         } finally { Remove-Item $p -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -829,11 +843,10 @@ Describe 'Inner-cycle child-script import discipline' {
     # from inside the Test.RunnerInnerLoop module must import the host contract /
     # driver with -Global, or a -Force import pulls it out of the global table
     # and a later contract call from a foreign module (Invoke-Sequence) fails.
-    # AST-based so here-string content (the detached status-service child) is not
-    # mis-scanned -- only real Import-Module calls are checked.
+    # Inspect Import-Module command nodes to keep quoted script text outside the scan.
     It 'host-contract/driver -Force imports in the &-invoked cycle scripts use -Global' {
         $testRoot = Split-Path -Parent $here
-        foreach ($rel in @('Remove-TestVMFiles.ps1', 'service/Start-StatusService.ps1')) {
+        foreach ($rel in @('Remove-TestVMFiles.ps1', 'service/Start-HostService.ps1')) {
             $path = Join-Path $testRoot $rel
             $name = Split-Path -Leaf $rel
             Assert-True (Test-Path $path) "cycle script exists: $name"
@@ -894,8 +907,8 @@ Describe 'gitCommits array-shape (double-wrap regression guard)' {
         Assert-True (-not ($src -match '=\s*@\(\s*New-CycleGitCommitList')) `
             'New-CycleGitCommitList must NOT be wrapped in @() -- that double-wraps gitCommits to [[...]]'
     }
-    # An orchestration cycle skipped the helper, so its status document carried
-    # no source provenance for any commit.
+    # Build commit provenance before choosing the cycle branch so orchestration
+    # can publish the same source fields as guest cycles.
     It 'builds the list for an orchestration cycle too and hands it to the orchestrator' {
         $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'Test.RunnerInnerLoop.psm1'), [ref]$null, [ref]$null)
         $assignment = $ast.Find({ param($node)
@@ -1727,17 +1740,18 @@ Describe 'Inner-cycle control-flow shape (guest dispatch + single-pass invariant
     # early exit or a step-failure arm. The helper signals the caller through
     # $IterState.Control instead of a break/continue that would (wrongly) return from
     # the whole cycle; these assertions pin that discipline.
-    It 'runs the cycle body once via do{...}while($false): 19 unlabeled breaks, 0 continues' {
-        # Three of the nineteen are the runner gate sites (cycle start,
+    It 'runs the cycle body once via do{...}while($false): 20 unlabeled breaks, 0 continues' {
+        # Three of the twenty are the runner gate sites (cycle start,
         # before the pull, before the cycle-start VM sweep): each ends the
         # cycle before any change while a host operation holds the runner. One
         # more is the hypervisor control gate, which ends the cycle before any
         # guest when the hypervisor no longer acts on lifecycle verbs, and one
         # the OCR known-answer read, which ends it when no engine can read.
         # Storage admission also ends the attempt before cycle accounting can
-        # start.
+        # start. Reconciliation ends the cycle when it drops a populated value
+        # after saving the previous configuration for recovery.
         $f = Get-InnerCycleControlFlow -Psm1Path (Join-Path $here 'Test.RunnerInnerLoop.psm1')
-        Assert-True ($f.DoWhileBreaks -eq 19) "do/while must have 19 break arms, found $($f.DoWhileBreaks)"
+        Assert-True ($f.DoWhileBreaks -eq 20) "do/while must have 20 break arms, found $($f.DoWhileBreaks)"
         Assert-True ($f.DoWhileContinues -eq 0) "do/while must have 0 continue arms (a continue would re-run the single-pass body), found $($f.DoWhileContinues)"
         Assert-True ($f.LabeledFlow -eq 0) "inner cycle must have 0 labeled break/continue, found $($f.LabeledFlow)"
     }
@@ -1782,8 +1796,11 @@ Describe 'Inner-cycle status-document lifetime (the orchestration-cycle window)'
     }
     It 'stamps the Get-Image refresh window only when the cycle actually had guests' {
         $src = Get-Content -LiteralPath (Join-Path $here 'Test.RunnerInnerLoop.psm1') -Raw
-        Assert-True ($src -match 'if\s*\(\s*\$OverallPassed\s+-and\s+\$GuestList\.Count\s+-gt\s+0\s*\)') `
-            'Set-LastGetImageTime must be gated on a non-empty guest list'
+        # The guests the quarantine skips fetch nothing, so they do not count
+        # toward the guests that make a stamp true; with none skipped the guard
+        # is a non-empty guest list.
+        Assert-True ($src -match 'if\s*\(\s*\$OverallPassed\s+-and\s+\$GuestList\.Count\s+-gt\s+\$quarantineSkipGuests\.Count\s*\)') `
+            'Set-LastGetImageTime must be gated on a guest that fetched an image'
         Assert-True ($src -notmatch 'if\s*\(\s*\$OverallPassed\s*\)\s*\{\s*\r?\n\s*Set-LastGetImageTime') `
             'an ungated stamp opens a fresh refresh window for images an orchestration cycle never fetched'
     }
@@ -2077,6 +2094,195 @@ Describe 'Guest rebuild dispatch shape (the loop repeats the iteration and nothi
     }
 }
 
+# A quarantined guest is skipped and its cycle ends degraded, with no failure
+# pause. The image stage runs before the quarantine gate, so it must leave such
+# a guest alone: a missing image would otherwise fail every cycle the skip is
+# meant to end degraded.
+Describe 'Get-Image and the guest quarantine' {
+    BeforeAll {
+        # The image stage of Invoke-RunnerInnerCycle: every statement after the
+        # folder-check abort up to and including the Get-Image refresh/existence
+        # branch. Lifted by those two anchors, so whatever the stage prepares before it
+        # fetches runs too.
+        function Get-GetImageStageText {
+            $cycle = Get-YurunaTestFunctionAst -Path (Join-Path $PSScriptRoot 'Test.RunnerInnerLoop.psm1') -Name 'Invoke-RunnerInnerCycle'
+            $stage = $cycle.Find({ param($n) $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq '$needGetImage' }, $true)
+            if (-not $stage) { throw 'no Get-Image stage found' }
+            $statements = @($stage.Parent.Statements)
+            $end = [array]::IndexOf($statements, $stage)
+            $start = -1
+            for ($i = 0; $i -lt $end; $i++) {
+                if ($statements[$i] -is [System.Management.Automation.Language.IfStatementAst] -and
+                    $statements[$i].Clauses[0].Item1.Extent.Text -eq '$StopOnFailure -and -not $OverallPassed') { $start = $i + 1 }
+            }
+            if ($start -lt 0) { throw 'no folder-check abort precedes the Get-Image stage' }
+            return (@($statements[$start..$end] | ForEach-Object { $_.Extent.Text }) -join "`n")
+        }
+
+        # Runs the production image stage and then the production guest foreach, with
+        # the real quarantine module on a temporary runtime folder and the real
+        # Invoke-GuestProvisionIteration for a guest that failed before the loop. Each
+        # guest in -Quarantined is quarantined at -QuarantinedAtCommit with a skip
+        # budget of 2; the cycle runs at commit c1. -ImageFails maps a guest to the
+        # failure class its Get-Image returns ('' returns none); any other guest's
+        # Get-Image succeeds. No image is cached on disk. A guest that reaches its
+        # build passes it.
+        function Invoke-GetImageQuarantineScenario {
+            param(
+                [string[]]$GuestList = @('g1', 'g2'), [string[]]$Quarantined = @(), [string]$QuarantinedAtCommit = 'c1',
+                [hashtable]$ImageFails = @{}, [switch]$WithinRefreshWindow, [switch]$DisableQuarantineAfterImages
+            )
+            $tmp = New-YurunaTestTempDir -Prefix 'yrn-getimage'
+            $runtime = Join-Path $tmp 'runtime'; $log = Join-Path $tmp 'log'
+            $null = New-Item -ItemType Directory -Path $runtime, $log -Force
+            $savedEnv = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR', 'YURUNA_RUNTIME_DIR'
+            $hadQuarantine = [bool](Get-Module Test.GuestQuarantine)
+            try {
+                $env:YURUNA_LOG_DIR = $log; $env:YURUNA_RUNTIME_DIR = $runtime
+                Import-Module (Join-Path $PSScriptRoot 'Test.GuestQuarantine.psm1') -Force -Global -DisableNameChecking
+                function global:Send-CycleEventSafely { param($EventRecord) $null = $EventRecord }
+                foreach ($g in $Quarantined) {
+                    $null = Register-GuestQuarantineOutcome -RuntimeDir $runtime -GuestKey $g -Outcome 'fail' -FailureClass 'plan_invalid' `
+                        -GitCommit $QuarantinedAtCommit -ProjectGitCommit 'p1' -FailuresToQuarantine 1 -SkipCycles 2
+                }
+                $global:__gq = @{
+                    GuestList = $GuestList; ImageFails = $ImageFails; Window = [bool]$WithinRefreshWindow; Image = (Join-Path $tmp 'absent.img')
+                    DisableAfterImages = [bool]$DisableQuarantineAfterImages
+                    Fetched = [System.Collections.Generic.List[string]]::new(); Provisioned = [System.Collections.Generic.List[string]]::new()
+                    Infra = [System.Collections.Generic.List[string]]::new(); Stamps = 0
+                    Stage = (Get-GetImageStageText); Dispatch = (Get-GuestDispatchForeach).Extent.Text; Out = $null
+                }
+                function global:Get-LastGetImageTime {
+                    param($StatusFilePath) $null = $StatusFilePath
+                    if ($global:__gq.Window) { (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture) } else { $null }
+                }
+                function global:Get-Image {
+                    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSupportsShouldProcess', '',
+                        Justification = '-Confirm is a plain pass-through switch in the host-contract signature being mirrored.')]
+                    param($GuestKey, $RepoRoot, [switch]$Force, [switch]$Confirm) $null = $RepoRoot, $Force, $Confirm
+                    $global:__gq.Fetched.Add([string]$GuestKey)
+                    if (-not $global:__gq.ImageFails.ContainsKey($GuestKey)) { return @{ success = $true } }
+                    $r = @{ success = $false; errorMessage = "no image for $GuestKey" }
+                    if ($global:__gq.ImageFails[$GuestKey]) { $r.failureClass = [string]$global:__gq.ImageFails[$GuestKey] }
+                    return $r
+                }
+                function global:Get-ImagePath { param($GuestKey) $null = $GuestKey; $global:__gq.Image }
+                function global:Set-LastGetImageTime { $global:__gq.Stamps++ }
+                function global:Set-GuestStatus { param($GuestKey, $Status) $null = $GuestKey, $Status }
+                function global:Set-GuestQuarantine { param($GuestKey, $Quarantined, $UntilCommit) $null = $GuestKey, $Quarantined, $UntilCommit }
+                InModuleScope Test.RunnerInnerLoop {
+                    Mock Write-CycleInfraFailure { $global:__gq.Infra.Add("${GuestKey}:${Stage}:$FailureClass") }
+                    # A guest that failed before the loop reaches the real iteration,
+                    # which hands it back with 'continue'; any other guest builds and passes.
+                    $global:__gq.RealIteration = (Get-Command Invoke-GuestProvisionIteration -CommandType Function).ScriptBlock
+                    Mock Invoke-GuestProvisionIteration {
+                        if ($FailedGuests.Contains($GuestKey)) {
+                            & $global:__gq.RealIteration -GuestKey $GuestKey -IterState $IterState -VMNames $VMNames -cfg $cfg `
+                                -FailedGuests $FailedGuests -ShutdownState $ShutdownState
+                            return
+                        }
+                        $global:__gq.Provisioned.Add([string]$GuestKey); $IterState.Control = 'proceed'
+                    }
+                    # The names the lifted statements read and write in Invoke-RunnerInnerCycle.
+                    $GuestList = $global:__gq.GuestList; $VMNames = @{ g1 = 'vm1'; g2 = 'vm2' }
+                    $RepoRoot = 'r'; $HostType = 'h'; $ModulesDir = 'm'; $LogFile = 'l'; $SequencesDir = 's'; $ScreenshotsDir = 'sc'; $StatusFile = 'st'
+                    $hasScreenshots = $false; $hasExtensions = $false; $cachingProxyUrl = ''; $ConfigPath = 'c'; $GitCommit = 'c1'; $ProjectGitCommit = 'p1'
+                    $StopOnFailure = $false; $GetImageRefreshSeconds = 86400
+                    $FailedGuests = [System.Collections.Generic.HashSet[string]]::new(); $preLoopFailureClass = @{}
+                    $ShutdownState = @{ Requested = $false }; $skippedGuests = [System.Collections.Generic.List[string]]::new()
+                    $cfg = @{ Config = @{}; StopOnFailure = $false; VmStartTimeoutSeconds = 1; GetImageRefreshSeconds = 86400; CycleDelaySeconds = 0
+                        GuestQuarantineEnabled = $true; GuestQuarantineFailures = 3; GuestQuarantineSkipCycles = 2 }
+                    $OverallPassed = $true; $FailedGuest = $null; $FailedStep = $null; $FailureMessage = $null
+                    $null = $GuestList, $VMNames, $RepoRoot, $HostType, $ModulesDir, $LogFile, $SequencesDir, $ScreenshotsDir, $StatusFile, $hasScreenshots, $hasExtensions,
+                        $cachingProxyUrl, $ConfigPath, $GitCommit, $ProjectGitCommit, $StopOnFailure, $GetImageRefreshSeconds, $FailedGuests, $preLoopFailureClass,
+                        $ShutdownState, $skippedGuests, $cfg, $FailureMessage
+                    $null = @(. ([scriptblock]::Create($global:__gq.Stage)) 3>$null 6>$null)
+                    # A config reload between the Get-Image stage and the guest loop.
+                    if ($global:__gq.DisableAfterImages) { $cfg.GuestQuarantineEnabled = $false }
+                    $null = @(. ([scriptblock]::Create($global:__gq.Dispatch)) 3>$null 6>$null)
+                    $verdict = Resolve-CycleVerdict -FinalStatus $(if ($OverallPassed) { 'pass' } else { 'fail' }) -SkippedGuestCount $skippedGuests.Count
+                    $global:__gq.Out = @{ OverallPassed = $OverallPassed; FailedGuest = $FailedGuest; FailedStep = $FailedStep
+                        Skipped = @($skippedGuests); Verdict = [string]$verdict.Verdict }
+                }
+                return @{
+                    Out = $global:__gq.Out; Fetched = @($global:__gq.Fetched); Provisioned = @($global:__gq.Provisioned)
+                    Infra = @($global:__gq.Infra); Stamps = $global:__gq.Stamps
+                    Ledger = (Read-GuestQuarantineState -Path (Join-Path $runtime 'runner.quarantine.json')).guests
+                }
+            } finally {
+                Remove-Item -Path Function:\Get-LastGetImageTime, Function:\Get-Image, Function:\Get-ImagePath, Function:\Set-LastGetImageTime,
+                    Function:\Set-GuestStatus, Function:\Set-GuestQuarantine, Function:\Send-CycleEventSafely -ErrorAction SilentlyContinue
+                if (-not $hadQuarantine) { Remove-Module Test.GuestQuarantine -Force -ErrorAction SilentlyContinue }
+                Remove-Variable __gq -Scope Global -ErrorAction SilentlyContinue
+                Restore-YurunaTestEnvironment -Saved $savedEnv
+                Remove-YurunaTestTempDir $tmp
+            }
+        }
+    }
+
+    It 'fetches no image for a quarantined guest and ends the cycle degraded (<Case>)' -ForEach @(
+        @{ Case = 'refresh due'; Window = $false }
+        @{ Case = 'within the refresh window'; Window = $true }
+    ) {
+        $r = Invoke-GetImageQuarantineScenario -Quarantined 'g1' -ImageFails @{ g1 = 'plan_invalid' } -WithinRefreshWindow:$Window
+        Assert-Equal -Expected 'g2' -Actual ($r.Fetched -join ',') -Because 'only the guest the gate runs fetches an image'
+        Assert-Equal -Expected 0 -Actual $r.Infra.Count -Because 'the skipped guest records no Get-Image failure'
+        Assert-Equal -Expected $true -Actual $r.Out.OverallPassed
+        Assert-True ([string]::IsNullOrEmpty($r.Out.FailedGuest)) 'no guest failed'
+        Assert-Equal -Expected 'g1' -Actual ($r.Out.Skipped -join ',') -Because 'the gate still skips the guest in the guest loop'
+        Assert-Equal -Expected 'g2' -Actual ($r.Provisioned -join ',')
+        Assert-Equal -Expected 'degraded' -Actual $r.Out.Verdict
+        Assert-Equal -Expected 1 -Actual ([int]$r.Ledger['g1'].skipCyclesRemaining) -Because 'the gate, not the image stage, spends the skip budget, once'
+        Assert-Equal -Expected $true -Actual ([bool]$r.Ledger['g1'].quarantined)
+    }
+
+    It 'stamps the refresh window only when a guest fetched an image' {
+        $both = Invoke-GetImageQuarantineScenario -Quarantined 'g1'
+        Assert-Equal -Expected 1 -Actual $both.Stamps -Because 'a skipped guest does not hold the stamp back for the guest that fetched'
+        $none = Invoke-GetImageQuarantineScenario -GuestList @()
+        Assert-Equal -Expected 0 -Actual $none.Stamps -Because 'a cycle with no guests in its plan refreshed nothing'
+        $alone = Invoke-GetImageQuarantineScenario -GuestList 'g1' -Quarantined 'g1'
+        Assert-Equal -Expected 0 -Actual $alone.Fetched.Count
+        Assert-Equal -Expected 0 -Actual $alone.Stamps -Because 'nothing was refreshed when the quarantine skipped every guest'
+        Assert-Equal -Expected 'degraded' -Actual $alone.Out.Verdict
+    }
+
+    It 'fetches the image of a guest the gate releases, in the cycle that releases it' {
+        $r = Invoke-GetImageQuarantineScenario -Quarantined 'g1' -QuarantinedAtCommit 'c0' -WithinRefreshWindow
+        Assert-Equal -Expected 'g1,g2' -Actual ($r.Fetched -join ',') -Because 'a new commit releases the guest before its image is checked'
+        Assert-Equal -Expected 'g1,g2' -Actual ($r.Provisioned -join ',')
+        Assert-Equal -Expected 0 -Actual $r.Out.Skipped.Count
+        Assert-Equal -Expected 'passed' -Actual $r.Out.Verdict
+        Assert-True (-not $r.Ledger.Contains('g1')) 'the release and the pass leave no entry'
+    }
+
+    It 'still skips a guest it fetched no image for when a reload turns the quarantine off' {
+        $r = Invoke-GetImageQuarantineScenario -Quarantined 'g1' -DisableQuarantineAfterImages
+        Assert-Equal -Expected 'g2' -Actual ($r.Fetched -join ',')
+        Assert-Equal -Expected 'g2' -Actual ($r.Provisioned -join ',') -Because 'g1 has no image from this cycle to build from'
+        Assert-Equal -Expected 'g1' -Actual ($r.Out.Skipped -join ',')
+        Assert-Equal -Expected 'degraded' -Actual $r.Out.Verdict
+    }
+
+    It 'registers every Get-Image failure of the cycle with its own class (<Branch>)' -TestCases @(
+        @{ Branch = 'refresh due'; Window = $false }
+        @{ Branch = 'missing image within the refresh window'; Window = $true }
+    ) {
+        # Each branch records the class at its own failure site, so each one
+        # is exercised: the scenario's image is always absent.
+        $r = Invoke-GetImageQuarantineScenario -ImageFails @{ g1 = 'source_integrity'; g2 = '' } -WithinRefreshWindow:$Window
+        Assert-Equal -Expected 'g1:GetImage:source_integrity,g2:GetImage:network_timeout' -Actual ($r.Infra -join ',')
+        Assert-Equal -Expected 'g1' -Actual $r.Out.FailedGuest -Because 'the cycle still names its first failure'
+        Assert-Equal -Expected 'failed' -Actual $r.Out.Verdict
+        Assert-Equal -Expected 0 -Actual $r.Provisioned.Count
+        foreach ($case in @(@{ Guest = 'g1'; Class = 'source_integrity' }, @{ Guest = 'g2'; Class = 'network_timeout' })) {
+            Assert-True $r.Ledger.Contains($case.Guest) "$($case.Guest) is counted"
+            Assert-Equal -Expected $case.Class -Actual ([string]$r.Ledger[$case.Guest].failureClass)
+            Assert-Equal -Expected 1 -Actual ([int]$r.Ledger[$case.Guest].consecutiveFailures)
+        }
+    }
+}
+
 Describe 'Warm-resume restart point (call-site wiring)' {
 
     # The pure rewind is covered in Test.WarmResume; what cannot be asserted
@@ -2241,7 +2447,6 @@ Describe 'Runner config and exit safety' {
             Sync-RunnerStepConfig -State $state -ConfigPath $path
             Assert-False $state.GuestQuarantineEnabled
             Set-Content -LiteralPath $path -Value ' ' -NoNewline
-            $state.CachedConfigMtime = $null
             Assert-Equal 'failed' (Sync-RunnerCycleConfig -State $state -ConfigPath $path)
             Assert-Equal 17 $state.Config.testCycle.recentDisplayCount
             Assert-False $state.GuestQuarantineEnabled
@@ -2366,7 +2571,7 @@ Describe 'Post-sync storage refusal preserves the completed cycle' {
         $state = @{
             RepoRoot=$repo;TestRoot=(Join-Path $repo 'test');SequencesDir='sequences';ScreenshotsDir='screenshots'
             StatusFile=$statusPath;ConfigPath='fixture.yml';TemplatePath='template.yml';HostType='host.windows.hyper-v';ModulesDir=$here
-            NoGitPull=$true;NoProjectClone=$NoClone;NoConfigGate=$Skip;NoStatusService=$true;CycleDelaySeconds=0
+            NoGitPull=$true;NoProjectClone=$NoClone;NoConfigGate=$Skip;NoHostService=$true;CycleDelaySeconds=0
             CachingProxyServiceUrl='';StartScript='fixture.ps1';StepHeartbeatFile=(Join-Path $env:YURUNA_RUNTIME_DIR 'heartbeat')
             ShutdownState=@{Requested=$false};RunnerCfgState=@{StopOnFailure=$true;GetImageRefreshSeconds=0;CycleDelaySeconds=0}
             Config=@{repositories=@{projectUrl='fixture://project'}}
@@ -3226,6 +3431,47 @@ Describe 'A pooled cycle hands its repositories to the guest seeds it renders' {
         $config.repositories.projectUrl | Should -BeExactly 'https://github.com/host/project'
         (Test-Path -LiteralPath 'Env:YURUNA_POOL_FRAMEWORK_URL') | Should -BeFalse
         (Test-Path -LiteralPath 'Env:YURUNA_POOL_PROJECT_URL') | Should -BeFalse
+    }
+}
+
+Describe 'The framework is pulled at every cycle unless -NoGitPull says otherwise' {
+    It 'pulls by default' {
+        $plan = InModuleScope Test.RunnerInnerLoop { Get-InnerFrameworkPullPlan -NoGitPull $false -SourceHandoff $null }
+        $plan.Pull | Should -BeTrue
+        $plan.Warning | Should -BeExactly ''
+    }
+    It 'reports no skipped pull when the outer runner pulled and handed the selection over' {
+        $plan = InModuleScope Test.RunnerInnerLoop { Get-InnerFrameworkPullPlan -NoGitPull $false -SourceHandoff @{ framework = @{ sha = 'a' * 40 } } }
+        $plan.Pull | Should -BeFalse -Because 'a second moving-tip pull would run code the preflight did not describe'
+        $plan.Warning | Should -BeExactly '' -Because 'the outer runner pulled at the start of this cycle'
+    }
+    It 'warns only when -NoGitPull left the cycle with no pull' {
+        foreach ($handoff in @($null, @{ framework = @{ sha = 'a' * 40 } })) {
+            $plan = InModuleScope Test.RunnerInnerLoop -Parameters @{ Handoff = $handoff } { param($Handoff) Get-InnerFrameworkPullPlan -NoGitPull $true -SourceHandoff $Handoff }
+            $plan.Pull | Should -BeFalse
+            $plan.Warning | Should -BeExactly 'Git pull was skipped (-NoGitPull).'
+        }
+    }
+    It 'pulls and warns in the cycle only as the plan says' {
+        $fileAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'Test.RunnerInnerLoop.psm1'), [ref]$null, [ref]$null)
+        $cycle = @($fileAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-RunnerInnerCycle' }, $true))[0]
+        $cycle.Body.Extent.Text | Should -Not -Match 'Git pull was skipped' -Because 'the skipped-pull warning comes only from Get-InnerFrameworkPullPlan'
+        $pull = @($cycle.Body.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-GitPull' }, $true))
+        $pull.Count | Should -Be 1
+        $guard = $pull[0].Parent
+        while ($guard -and $guard -isnot [System.Management.Automation.Language.IfStatementAst]) { $guard = $guard.Parent }
+        while ($guard -and $guard.Clauses[0].Item1.Extent.Text -notmatch 'frameworkPull') {
+            $guard = $guard.Parent
+            while ($guard -and $guard -isnot [System.Management.Automation.Language.IfStatementAst]) { $guard = $guard.Parent }
+        }
+        $guard.Clauses[0].Item1.Extent.Text | Should -BeExactly '$frameworkPull.Pull'
+    }
+    It 'runs the runner with the pull on unless the operator passes -NoGitPull' {
+        $runnerAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Split-Path -Parent $here) 'Start-TestRunner.ps1'), [ref]$null, [ref]$null)
+        $parameter = @($runnerAst.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'NoGitPull' })
+        $parameter.Count | Should -Be 1
+        $parameter[0].StaticType | Should -Be ([switch])
+        $parameter[0].DefaultValue | Should -BeNullOrEmpty -Because 'the switch is off unless the operator passes it'
     }
 }
 

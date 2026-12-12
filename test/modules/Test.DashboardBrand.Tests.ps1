@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42536ec8-4d7e-4727-b52e-55f7f0ca8688
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -124,7 +124,7 @@ fit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fit)
 fit.DASHBOARD = sys.argv[2]
 hosts = int(sys.argv[3])
-if len(sys.argv) > 4:
+if len(sys.argv) > 4 and sys.argv[4] == "split-pools":
     inventory = [(str(i), "default" if i % 3 == 0 else "assigned") for i in range(hosts)]
     historical = inventory + [(host, "default") for host, pool in inventory if pool != "default"]
     extensions = [("extension", "default")] * 4
@@ -140,6 +140,21 @@ if len(sys.argv) > 4:
         return len({host for host, pool in rows}) if "by (hostId)" in expr else len(rows)
 
     fit.query = query
+elif len(sys.argv) > 4:
+    counts = json.loads(sys.argv[4])
+
+    def query(url, expr):
+        for metric, key in [
+            ("yuruna_pool_host_extension", "extensions"),
+            ("yuruna_pool_host_status", "timeline"),
+            ("yuruna_pool_host_info", "hosts"),
+            ("yuruna_pool_collector_up", "collector"),
+        ]:
+            if metric in expr:
+                return counts[key]
+        raise ValueError("unexpected dashboard count query: " + expr)
+
+    fit.query = query
 else:
     fit.query = lambda url, expr: hosts
 sys.exit(fit.main())
@@ -149,10 +164,12 @@ function Invoke-Fitter {
     param(
         [Parameter(Mandatory)][string]$DashboardPath,
         [int]$Hosts = 3,
-        [switch]$SplitPools
+        [switch]$SplitPools,
+        [hashtable]$Counts
     )
     $arguments = @($script:FitDriverPath, $script:FitterPath, $DashboardPath, "$Hosts")
     if ($SplitPools) { $arguments += 'split-pools' }
+    if ($Counts) { $arguments += ($Counts | ConvertTo-Json -Compress) }
     & $script:Python.Source @arguments 2>&1 | Out-String
 }
 
@@ -177,7 +194,7 @@ function Invoke-Brander {
     param(
         [Parameter(Mandatory)][string]$DashboardDir,
         [string]$Name = 'Yurunadev',
-        [string]$Version = '2026.12.07',
+        [string]$Version = '2026.12.11',
         [switch]$NoEnvFile
     )
     $envFile = Join-Path $DashboardDir '..' | Join-Path -ChildPath 'brand.env'
@@ -317,7 +334,7 @@ Describe 'the brand banner is one line across the top of the dashboards this VM 
         # A line that broke would need a taller banner to be legible, which is
         # the whole cost the layout was chosen to avoid.
         $dir = Get-DashboardFixture -Dashboard $script:RealDashboards
-        Invoke-Brander -DashboardDir $dir -Name 'Yurunadev' -Version '2026.12.07' | Out-Null
+        Invoke-Brander -DashboardDir $dir -Name 'Yurunadev' -Version '2026.12.11' | Out-Null
 
         foreach ($name in $script:RealDashboards.Keys) {
             $doc = Get-Content -Raw (Join-Path $dir "$name.json") | ConvertFrom-Json
@@ -326,7 +343,7 @@ Describe 'the brand banner is one line across the top of the dashboards this VM 
             # nothing, so it is not part of the line being measured.
             $rendered = ($content -replace '(?s)^.*?-->\s*', '')
             Assert-True ($rendered -notmatch '[\r\n]') -Because "$name's banner must be a single line: got [$rendered]"
-            Assert-Equal -Expected ("**Yurunadev**" + $script:Separator + '`v2026.12.07`') -Actual $rendered `
+            Assert-Equal -Expected ("**Yurunadev**" + $script:Separator + '`v2026.12.11`') -Actual $rendered `
                 -Because "$name's banner must hold the name and version apart with non-breaking spaces"
         }
     }
@@ -429,7 +446,7 @@ Describe 'the brand banner is safe to re-run' {
         # The version is a variable, not a literal repeated in the assertion.
         # Written twice, the two copies drift the first time the version moves,
         # and the assertion then checks for a string the test never asked for.
-        $version = '2026.12.07'
+        $version = '2026.12.11'
 
         $dir = Get-DashboardFixture -Dashboard $script:RealDashboards
         Invoke-Brander -DashboardDir $dir -Name 'Yurunadev' -Version $version | Out-Null
@@ -544,6 +561,51 @@ Describe 'the brand banner leaves a layout it did not write alone' {
 }
 
 Describe 'the panel autofit stacks below the banner' {
+
+    It 'fits Extension hosts as service rows come and go without any Pool workers' {
+        if (-not $script:Python) { Set-ItResult -Skipped -Because 'python3 is not installed on this host'; return }
+        $dir = Get-DashboardFixture -Dashboard @{ 'pool' = $script:RealDashboards['pool'] }
+        $pool = Join-Path $dir 'pool.json'
+        Invoke-Brander -DashboardDir $dir | Out-Null
+        $before = Get-Content -Raw $pool | ConvertFrom-Json
+        foreach ($scenario in @(@{ Hosts = 0; Extensions = 4; Height = 7 }, @{ Hosts = $null; Extensions = 1; Height = 4 })) {
+            $fitOutput = Invoke-Fitter -DashboardPath $pool -Counts @{
+                hosts = $scenario.Hosts; extensions = $scenario.Extensions; timeline = 0; collector = 1
+            }
+            Assert-Equal 0 $LASTEXITCODE $fitOutput
+            $doc = Get-Content -Raw $pool | ConvertFrom-Json
+            $extension = @($doc.panels | Where-Object id -EQ 17)[0]
+            Assert-Equal -Expected $scenario.Height -Actual $extension.gridPos.h `
+                -Because "the Extension hosts table must show $($scenario.Extensions) service rows"
+            foreach ($id in 6, 7) {
+                $was = @($before.panels | Where-Object id -EQ $id)[0]
+                $current = @($doc.panels | Where-Object id -EQ $id)[0]
+                Assert-Equal -Expected $was.gridPos.h -Actual $current.gridPos.h `
+                    -Because "panel $id retains its height without a Pool worker count"
+            }
+            Assert-Equal 0 @(Get-GridOverlap -Dashboard $doc).Count
+        }
+    }
+
+    It 'sizes Extension hosts for <Scenario>' -ForEach @(
+        @{ Scenario = 'an empty healthy lab'; Hosts = 0; Extensions = 0; Collector = 1; Height = 3 }
+        @{ Scenario = 'an unavailable collector'; Hosts = 0; Extensions = 0; Collector = 0; Height = 6 }
+        @{ Scenario = 'a failed extension query'; Hosts = 5; Extensions = $null; Collector = 1; Height = 6 }
+    ) {
+        if (-not $script:Python) { Set-ItResult -Skipped -Because 'python3 is not installed on this host'; return }
+        $dir = Get-DashboardFixture -Dashboard @{ 'pool' = $script:RealDashboards['pool'] }
+        $pool = Join-Path $dir 'pool.json'
+        $fitOutput = Invoke-Fitter -DashboardPath $pool -Hosts 3
+        Assert-Equal 0 $LASTEXITCODE $fitOutput
+        $scenarioOutput = Invoke-Fitter -DashboardPath $pool -Counts @{
+            hosts = $Hosts; extensions = $Extensions; timeline = 0; collector = $Collector
+        }
+        Assert-Equal 0 $LASTEXITCODE $scenarioOutput
+        $doc = Get-Content -Raw $pool | ConvertFrom-Json
+        $extension = @($doc.panels | Where-Object id -EQ 17)[0]
+        Assert-Equal -Expected $Height -Actual $extension.gridPos.h
+        Assert-Equal 0 @(Get-GridOverlap -Dashboard $doc).Count
+    }
 
     It 'fits all <Hosts> inventory hosts without counting a historical pool row twice' -ForEach @(
         @{ Hosts = 1 }, @{ Hosts = 13 }, @{ Hosts = 60 }, @{ Hosts = 61 }

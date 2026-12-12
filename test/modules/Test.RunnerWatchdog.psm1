@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42547b68-a60f-4a35-be1d-21d02f08f7bf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -DisableNameC
 
       runner.phase PRESENT -> PreambleTimeoutSeconds. The inner is still
         in its preamble (bootstrap, host detection, the caching-proxy
-        gate and its port-map refresh, status-service start). None of
+        gate and its port-map refresh, host-service start). None of
         that is legitimately slow, so the tight bound applies.
       runner.phase ABSENT  -> StepTimeoutSeconds. Either the inner cleared
         it for a legitimately long stretch (the weekly base-image

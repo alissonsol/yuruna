@@ -5,7 +5,7 @@
 // Package beacon self-announces an extension service's presence to the
 // pool-aggregator service. See
 // ../../../../docs/pool-admin.md#architecture for why this has to keep
-// working independently of the owning host's status service. -- beacon.go
+// working independently of the owning host's host service. -- beacon.go
 package beacon
 
 import (

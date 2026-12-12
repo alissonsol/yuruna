@@ -131,7 +131,7 @@ persistent UI-edited key, probed first) and $env:YURUNA_CACHING_PROXY_SERVICE_IP
 absent or fails), keeps the first whose HTTP proxy port is reachable,
 and clears the env when none answers. Debug-TestSequence runs the SAME
 Resolve-CachingProxyServiceEndpoint so a syntactically valid but dead IP
-configured via the status service's Edit-config page can't survive into
+configured via the host service's Edit-config page can't survive into
 guest cidata here either. When neither source is set, the resolver is
 a no-op and the local-discovery path in Test-CachingProxyServiceAvailable
 below runs unchanged.
@@ -269,7 +269,7 @@ owns it. Debug-TestSequence is a dev entry point: it does not coordinate the
 runner state machine, so a concurrent run would race the runner's pidfile,
 status.json registrations, and VM operations. The claim sits right after the
 config gate, ahead of the checkout refresh that replaces `<RepoRoot>/project`
-and the status-service restart, both of which a live cycle depends on.
+and the host-service restart, both of which a live cycle depends on.
 
 Initialize-YurunaOneShotEntryPoint (Test.Prelude) publishes the runtime and
 log directories, takes the one-shot lease (`oneshot.pid` + `oneshot.start`,
@@ -373,7 +373,7 @@ host-action step re-entering us in a child pwsh (e.g. Set-Resource.ps1 fanning
 out per-stage guest builds) -- it inherits the owner's cycle-context handle
 ($env:YURUNA_CYCLE_CONTEXT). Its presence means THIS run is NESTED: it attaches
 a node to the owner's ONE status.json cycle instead of owning its own. A nested
-run must NOT reset status.json, restart the status service, take the single-
+run must NOT reset status.json, restart the host service, take the single-
 instance lock, sweep the owner's control flags, allocate a top-level cycle
 number, or finalize the cycle -- all owner-only. Absence of the handle ==
 standalone owner, the unchanged classic behavior. See Test.Status.psm1
@@ -405,7 +405,7 @@ dispatcher of Start-TestRunner's loop, with a cycle state that names the
 per-cycle script (`Invoke-TestCycleRunner.ps1`), the configuration path, the
 shared Ctrl+C flag and a fresh cycle generation. `-NoGitPull` is always set:
 Invoke-TestProject tests the project against the framework as installed, and
-a mid-test framework update would conflate signals. `-NoStatusService` and
+a mid-test framework update would conflate signals. `-NoHostService` and
 `-NoConfigGate` are forwarded as the operator gave them, and logLevel only when
 the operator passed it on this script's command line (PSBoundParameters), so
 the inner falls back to its config-file default otherwise. The inner runs the
@@ -754,10 +754,10 @@ first-sign-in scheduled task when -NoPassword or -ForcePasswordChange
 rules a logon out.
 
 The same logical account name is registered in the runtime
-authentication mapping, status/extension/authentication/users.yml,
+authentication mapping, config/current/users.yml,
 with empty corporate / vault fields so the entry behaves as a
 purely-local Yuruna user (cf.
-test/extension/authentication/users.yml.template). A host whose
+config/template/users.yml.template). A host whose
 runtime file does not exist yet gets one seeded from the committed
 template first; the template itself is never written to, so
 registering a machine-local account never dirties a tracked file.
@@ -1081,7 +1081,7 @@ elevation. A run without -SetHostProxy is a read-only probe and never prompts.
 
 Priority mirrors Start-TestRunner's cycle-start resolution:
   -CacheIp parameter            (explicit override, this script only)
-  vmStart.cachingProxyIp        (test/test.config.yml, probed first)
+  vmStart.cachingProxyIp        (config/current/test.config.yml, probed first)
   $Env:YURUNA_CACHING_PROXY_SERVICE_IP  (probed when config absent/unreachable)
   local discovery via Test-CachingProxyServiceAvailable
 The config/env legs run through Resolve-CachingProxyServiceEndpoint -- the SAME
@@ -1201,19 +1201,17 @@ reads this before a cycle spends its budget discovering the same thing.
 
 <a id="42010605-0048"></a>
 
-### ACTIVE write-path pre-flight: the stash share is configured as a SUBFOLDER ('\\server\share\yuruna.s
+### Stash share: credential and server checked, never mounted
 
 `yuruna/test/Test-Config.ps1`
 
-ACTIVE write-path preflight: the stash share is configured as a SUBFOLDER
-('\\server\share\yuruna.stash'); New-SmbMapping to a missing subfolder fails
-with a vague "network name cannot be found", so ensure the target folder
-exists (create it via the parent share when missing), then verify an actual
-mount of it. Advisory throughout -- the stash is optional and Start-StashServiceVM
-hard-fails at build time -- but this catches the "reachable NAS, credential
-stored, yet the mount still fails because the folder was never created" class
-the passive checks above cannot see. Only attempted when a credential is
-stored AND the server answered, so a merely-offline NAS stays the WARN above.
+The stash share is checked here and never mounted: only the stash service VM
+mounts it, inside the VM. A host that kept the share mounted would hold the
+lab's folders open on the server, and a server cannot finish deleting a folder
+that a client holds open, so removing the lab would fail. The checks above, a
+stored credential and a server that answers on port 445, are advisory: the
+stash is optional, and Start-StashServiceVM fails at build time when the share
+is misconfigured.
 
 <a id="42010605-0049"></a>
 
@@ -1239,8 +1237,10 @@ per-host folder '<localPath>/hosts/<hostId>'. This is the check that catches
 the "reachable NAS, paths configured, but replication silently never
 happens" class -- a wrong SMB password, a share-name typo, missing
 Linux passwordless sudo, or a read-only share -- which the passive
-reachability probe above cannot see (the host-side drain runs detached
-and only records the failure in the ledger, where no operator sees it).
+reachability probe above cannot see (the archiving at cycle end only
+records the failure in the ledger, where no operator sees it). The check
+holds a lease on the share while it runs, so a share it mounts outside a
+cycle is released when it ends.
 Only attempted when a credential is configured AND the server is
 reachable, so a merely-offline NAS stays the transient WARN above.
 FAIL (block the cycle) when moveLogsToPoolStorage is on; advisory WARN when off.
@@ -1426,7 +1426,7 @@ No .git -- could be the in-tree project layout (files committed to
 the framework repo) OR an empty or damaged project directory.
 Update-ProjectClone now clones beside the previous checkout and verifies
 the replacement, so a failed clone leaves the previous checkout in place.
-When no archive can be served, the status service 404s
+When no archive can be served, the host service 404s
 /yuruna-project-archive.tar.gz and guests fall through to their
 own clone, which can fail for the same repository-access problem.
 
@@ -1685,7 +1685,7 @@ from pwsh (no powershell.exe shim), runs on Windows/macOS/Linux, and does
 not depend on any Windows Runtime API.
 
 Install Tesseract via any of:
-  winget install UB-Mannheim.TesseractOCR
+  winget install --id tesseract-ocr.tesseract --exact --source winget
   choco install tesseract
   scoop install tesseract
   brew install tesseract          (macOS)
@@ -2159,7 +2159,7 @@ system drive). The eight numbered steps then run in this order:
      NTLM loopback exemption and EnableLinkedConnections.
   6. Vault. Each password is mapped to a vaultKey in users.yml and stored,
      so the harness never auto-generates a password the share would reject.
-  7. Config. The six networkStorage keys in test/test.config.yml.
+  7. Config. The six networkStorage keys in config/current/test.config.yml.
   8. Mount. Both shares, at the platform's conventional mount points --
      after the config, so what mounts is what the runner will later read.
      A share already standing at one of those points is unmounted first,
@@ -2305,7 +2305,7 @@ The Yuruna hosts dashboard (Grafana on the caching-proxy service) shows a "Lab
 token" tile with a 6-character code that rotates about once a minute.
 This script redeems that code at the pool-aggregator service's
 POST /api/v1/lab-token, receives the internal authentication key, and stores it
-in this host's vault -- enabling the status-service control routes (the
+in this host's vault -- enabling the host-service control routes (the
 Grafana deep-link control proofs) and cross-host config-sync. The secret
 itself never has to be read off the proxy or typed by the operator.
 
@@ -2379,7 +2379,7 @@ per-host script's own preferences, not its -Verbose-gated output.
 
 Elevation before anything happens. Invoke-YurunaHostScript makes the same
 check, but only at line-of-delegation -- by then this redirector has already
-rewritten the vault's internal-auth-key and bounced the status service (a wait of
+rewritten the vault's internal-auth-key and bounced the host service (a wait of
 up to three minutes), so an unelevated Windows operator pays for work that
 cannot finish. Test-IsAdministrator lives in Yuruna.Common: Yuruna.HostRedirect
 imports it into its own scope only, so this entry point imports it too.
@@ -2395,7 +2395,7 @@ for sudo themselves, per operation, with a reason.
 
 SupportsShouldProcess is load-bearing, not decoration: this script performs a
 state change of its own (storing the internal-auth-key in the vault and bouncing
-the status service) before delegating. Without it, -WhatIf binds to
+the host service) before delegating. Without it, -WhatIf binds to
 -RemainingArguments as a plain string instead of a common parameter, so the
 rehearsal reaches only the per-host script -- and the vault write it was meant
 to rehearse happens for real.
@@ -2511,7 +2511,7 @@ freshness gate exactly as an operator running the sync by hand would.
 the sync would find it again, but passing it makes the value this script
 preflighted the value the sync uses, so the two cannot disagree about which
 token the run is built on. Supplying it also makes the sync store it in this
-host's vault and bounce the status service, which is what a converting host
+host's vault and bounce the host service, which is what a converting host
 needs: a worker that syncs a pool config but holds no token accepts control
 only from loopback, and the dashboard's deep link into it answers 403.
 
@@ -2680,7 +2680,7 @@ consumer never has to distinguish "missing" from "unset".
 
 The "Yuruna hosts" panel is the pool-aggregator-service's in-memory view (Prometheus
 yuruna_pool_host_info), NOT the NAS records above -- a host it discovered by
-POLLING status services lingers there for the aggregator's host TTL (-host-ttl, default 24h) after last contact, so the
+POLLING host services lingers there for the aggregator's host TTL (-host-ttl, default 24h) after last contact, so the
 deletions so far do not clear it. When an internal authentication key + caching-proxy-service are
 configured, ask the aggregator to forget the host NOW. Opt-in + best-effort: a
 missing token, unknown proxy, or unreachable aggregator is a silent skip (pull +
@@ -3061,7 +3061,7 @@ Tried in order, first one that actually looks like a checkout wins:
      always beats discovery.
   2. $env:YURUNA_ROOT, for a host whose layout matches nothing below.
   3. $env:YURUNA_CONFIG_PATH -- the runner publishes the resolved
-     '<root>/test/test.config.yml' before every step and the host
+     '<root>/config/current/test.config.yml' before every step and the host
      action inherits it, which makes this exact in-cycle.
   4. <this file>/../.. -- the cycle clones the project to
      '<root>/project', so the project's test/ dir sits two levels
@@ -3106,7 +3106,7 @@ private half there. Only the public half is read out (over SSH with the
 harness key, the channel every other harness action on a guest uses) and
 written into each edge's authorized_keys the same way. Nothing private is
 ever copied, uploaded or served, and nothing about the key travels over
-the status service's HTTP.
+the host service's HTTP.
 
 Ordering is why this runs here and not inside the edge sequences: the
 edges are provisioned before vm-core exists, so the key they must trust
@@ -3122,13 +3122,13 @@ so printing here would silently drop the report that explains a stop.
 
 <a id="42010605-00ab"></a>
 
-### Delete a core->edge demo key that an earlier lab run left in the status service's served tree
+### Delete a core->edge demo key that an earlier lab run left in the host service's served tree
 
 `amisad.dev/test/AmisAd.Lab.psm1`
 
 A host that ran an older version of this lab holds the demo keypair
 under test/status/handoff: that design generated it on the host and had
-the guests download it, private half included, from the status service,
+the guests download it, private half included, from the host service,
 which hands its files to every machine that can reach the port. A key
 that sat there is exposed no matter how long ago it was made, so it is
 deleted rather than kept for reuse; vm-core generates its own pair
@@ -3274,7 +3274,7 @@ vm-core generated the keypair during its deploy, after the edges were built, so
 the edges could not be given the key when they were provisioned. Only the PUBLIC
 half moves, read out of vm-core and written into each edge's authorized_keys
 over the harness SSH channel (the one every other guest action uses); the
-private half stays in vm-core, and nothing about the key touches the status
+private half stays in vm-core, and nothing about the key touches the host
 service's HTTP. The login is then proved from vm-core, for the same reason the
 edges' IP reports are awaited above: a scenario cannot report a missing trust
 usefully, only fail at its first ssh to an edge.
@@ -3312,7 +3312,7 @@ Assumes the host is already clean (Clear-Lab.ps1 ran) and <RepoRoot>/project
 is already cloned (Debug-TestSequence, running the orchestration sequence, clones
 once, so guest builds run with -NoProjectClone). Stages, in order:
 
-  0. Delete a demo private key that sits in the status service's served
+  0. Delete a demo private key that sits in the host service's served
      tree (it is exposed; vm-core generates its own pair and keeps the
      private half).
   1. Resolve the stash service and publish its address for the cycle
@@ -3437,7 +3437,7 @@ the invoking user's utmctl session instead.
 `amisad.dev/poc/test/workload.guest.ubuntu.server.24.amisad-edge-a.baseline.yml`
 
 AmisAd POC - vm-edge-a (region A slice VM): install a boot-time IP reporter
-(posts <hostname>.ip.txt to the host status service) so amisad-core can locate
+(posts <hostname>.ip.txt to the host service) so amisad-core can locate
 this edge. Snapshotted as "amisad-edge-a"; slice-runtime itself is delivered
 per scenario run. The core->edge demo key is not installed here: vm-core
 generates it after the edges exist, and the lab driver authorizes its public
@@ -3467,7 +3467,7 @@ issued before either is awaited so the two roll in parallel.
 `amisad.dev/poc/test/ubuntu.server.24/ubuntu.server.24.amisad-core.s001.fulfillment.sh`
 
 AmisAd POC - s001.fulfillment run on amisad-core: start slice-runtime on
-the real edge (amisad-edge-a, resolved via its status-service IP report),
+the real edge (amisad-edge-a, resolved via its host-service IP report),
 seed Elena's offers, drive Maya's auto-close happy path, and assert the FULL
 Target Verification Point. The ten services are already deployed (amisad-core
 snapshot); the prebuilt binaries are on disk from the deploy step.
@@ -3618,7 +3618,7 @@ support - s008; dana analyst - s009; ingrid auditor - s010) and
 generate the core->edge demo SSH keypair for the admin so scenario scripts
 can scp/ssh slice-runtime to the edge VMs. The keypair is created HERE and the
 private key never leaves this VM: it is not fetched from, or uploaded to, the
-host status service (which serves its files to the whole LAN). Only the public
+host service (which serves its files to the whole LAN). Only the public
 half crosses to the edges, carried by the host over the harness SSH channel
 once both exist (test/AmisAd.Lab.psm1 Sync-AmisAdDemoKey). Passwords are set by
 a separate sensitive sshExec sequence step (vault-rendered, masked), never
@@ -3645,7 +3645,7 @@ between a renumber and the next scenario needing the address.
 `amisad.dev/poc/test/ubuntu.server.24/ubuntu.server.24.amisad-edge.setup.sh`
 
 AmisAd POC - edge VM setup (shared by amisad-edge-a/b): install a boot-time IP
-reporter that posts <hostname>.ip.txt to the host status service so
+reporter that posts <hostname>.ip.txt to the host service so
 amisad-core can locate this edge. The slice runtime itself is delivered per
 scenario run - the edge VM stays stateless.
 
@@ -3653,7 +3653,7 @@ The core->edge demo key is NOT installed here. vm-core generates that keypair
 (after the edges are built) and keeps the private half; the host then
 authorizes the PUBLIC half in this VM's authorized_keys over the harness SSH
 channel (test/AmisAd.Lab.psm1 Sync-AmisAdDemoKey). Nothing about the key is
-fetched over the status service's HTTP, where an answer from anything on the
+fetched over the host service's HTTP, where an answer from anything on the
 LAN would be believed.
 
 <a id="42010605-0008"></a>
@@ -3793,7 +3793,7 @@ Kubernetes Secret the pods build DATABASE_URL from - see poc/test.md),
 listen_addresses '*', pg_hba for the pod and node networks.
 The role gets NO UPDATE/DELETE on ledger tables - the
 database itself enforces append-only. The schema is fetched from the host
-status service into a private directory and fed to psql on stdin, because the
+host service into a private directory and fed to psql on stdin, because the
 postgres user cannot read the login user's 0750 home and a world-readable
 copy in /tmp could be swapped after its digest was checked.
 AMISAD_SCHEMA_SHA256: the SHA-256 of poc/db/schema.sql as the host serves it.

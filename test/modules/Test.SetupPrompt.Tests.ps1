@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421b14e8-b8b1-46e2-825f-79867b90bd73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,10 +82,22 @@ BeforeAll {
     function Get-YurunaSyzygyConversionState {
         param([string]$RepoRoot, [string]$HostType)
         $null = $RepoRoot, $HostType
+        $script:WorkerOrder.Add('conversion')
         $script:SyzygyConversionState
     }
+    function Initialize-SetupElevation {
+        param([string[]]$Reason = @(), [switch]$QuestionsFollow)
+        $null = $Reason
+        $script:WorkerOrder.Add("elevation QuestionsFollow=$([bool]$QuestionsFollow)")
+        $true
+    }
+    function Start-SudoKeepAlive {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Recording stand-in starts nothing.')]
+        param()
+        $script:WorkerOrder.Add('keepalive')
+    }
     function Import-Extension { param([string]$Area, [switch]$RequireSingle) $null = $Area, $RequireSingle; $script:AuthenticationImports++; 'default' }
-    function Read-TestConfig { param([string]$Path, [switch]$NoCache) $null = $Path, $NoCache; $script:Config }
+    function Get-YurunaConfigContent { param([string]$Id, [string]$Path, [switch]$NoCache) $null = $Id, $Path, $NoCache; $script:Config }
     function Test-YurunaCanPrompt { $script:CanPrompt }
     function Test-PoolStorageHostResolvable { param([string]$ServerName) $script:Resolvable -contains $ServerName }
     function Read-Host {
@@ -128,13 +140,14 @@ BeforeAll {
         $script:Resolvable = @('ypool-nas', 'ystash-nas')
         $script:Answers = $null
         $script:DiscoveredSyzygy = ''
+        $script:WorkerOrder = [Collections.Generic.List[string]]::new()
         $script:SyzygyConversionState = [pscustomobject]@{ RequiresConsent = $false; ServiceVMs = @(); Shares = @() }
         $script:Config = [ordered]@{ networkStorage = [ordered]@{
             poolStorageNetworkPath = '//ypool-nas/work'; poolStorageNetworkUser = 'yuruna-pool'; poolStorageLocalPath = '/custom/pool'
             stashStorageNetworkPath = ''; stashStorageNetworkUser = ''; stashStorageLocalPath = ''
         } }
         $script:FixtureConfigPath = Join-Path $TestDrive 'test.config.yml'
-        [IO.File]::WriteAllText($script:FixtureConfigPath, '# Fixture existence; Read-TestConfig supplies the parsed document.')
+        [IO.File]::WriteAllText($script:FixtureConfigPath, '# Fixture existence; Get-YurunaConfigContent supplies the parsed document.')
     }
     function Invoke-QuestionnaireFixture {
         param([switch]$PrepareCredentials)
@@ -205,6 +218,11 @@ Describe 'setup Syzygy join questionnaire' {
         $script:SyzygyConversionState.RequiresConsent = $true
         foreach ($reply in @('1', 'http://192.0.2.42/', '1')) { $script:Replies.Enqueue($reply) }
         Assert-True (Invoke-QuestionnaireFixture).RetireLocalServices
+    }
+    It 'takes the run''s explained sudo ask before the conversion probe, which may need root' {
+        foreach ($reply in @('1', 'http://192.0.2.42/')) { $script:Replies.Enqueue($reply) }
+        $null = Invoke-QuestionnaireFixture
+        Assert-Equal 'elevation QuestionsFollow=True|keepalive|conversion' ($script:WorkerOrder -join '|')
     }
     It 'requires explicit retirement consent in an unattended worker answer file' {
         $script:Unattended = $true; $script:CanPrompt = $false

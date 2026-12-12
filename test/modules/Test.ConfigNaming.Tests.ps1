@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42acc4f5-2748-4b33-95f6-25b431645860
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@
     The cases that matter are the ones a naive implementation gets wrong:
 
       * A leaf name alone is ambiguous. `enabled` lives under pool, guestQuarantine,
-        warmResume, perfLog, statusService and configService; detection has to match
+        warmResume, perfLog, hostService and configService; detection has to match
         the whole dotted path or `pool.enabled` reads as `statusService.isEnabled`.
       * `cachingProxyIP` and `cachingProxyIp` differ only in acronym casing. The YAML
         parser returns case-INSENSITIVE dictionaries, so detection has to be
@@ -54,6 +54,7 @@ $script:MigrateTool = Join-Path $repoRoot 'tools/Update-TestConfigNaming.ps1'
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 Import-Module $modulePath -Force -DisableNameChecking -ErrorAction SilentlyContinue
+Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 # A config in the retired form, with the sibling `enabled` keys that make
 # leaf-only detection wrong and the acronym key that makes a case-insensitive
@@ -174,7 +175,7 @@ Describe 'Test-RetiredConfigKeyLine (whole-path, case-sensitive)' {
 Describe 'Get-RetiredConfigKeyPresent' {
     It 'reports every retired key with its replacement and conversion factor' {
         $found = @(Get-RetiredConfigKeyPresent -Text $script:OldConfig)
-        Assert-Equal -Expected 13 -Actual $found.Count -Because 'every retired key in the fixture'
+        Assert-Equal -Expected 14 -Actual $found.Count -Because 'every retired key in the fixture'
         $step = $found | Where-Object { $_.Old -eq 'testCycle.stepTimeoutMinutes' }
         Assert-Equal -Expected 'testCycle.stepTimeoutSeconds' -Actual $step.New -Because 'replacement named'
         Assert-Equal -Expected 60 -Actual $step.Factor -Because 'minutes -> seconds'
@@ -182,7 +183,7 @@ Describe 'Get-RetiredConfigKeyPresent' {
         Assert-Equal -Expected 'testCycle.autoRemediation.enabled' -Actual $nested.New -Because 'flat key moves into the block'
     }
     It 'reports nothing for a config already in the current form' {
-        $current = "statusService:`n  enabled: true`ntestCycle:`n  stepTimeoutSeconds: 2700`n"
+        $current = "hostService:`n  enabled: true`ntestCycle:`n  stepTimeoutSeconds: 2700`n"
         Assert-Equal -Expected 0 -Actual (@(Get-RetiredConfigKeyPresent -Text $current)).Count -Because 'nothing retired'
     }
 }
@@ -195,7 +196,7 @@ Describe 'Update-TestConfigNaming.ps1 (converts, then no-ops)' {
         $script:Doc  = Get-Content -Raw -LiteralPath $script:Cfg
     }
     AfterAll {
-        Remove-Item -LiteralPath $script:Cfg, "$($script:Cfg).pre-renaming" -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $script:Cfg, "$($script:Cfg).previous" -Recurse -Force -ErrorAction SilentlyContinue
     }
 
     It 'exits clean and leaves no retired key behind' {
@@ -215,9 +216,12 @@ Describe 'Update-TestConfigNaming.ps1 (converts, then no-ops)' {
         Assert-True ($script:Doc -match '(?m)^\s+ghToken:\s*"?tok"?\s*$') 'token carried under the new key'
         Assert-True ($script:Doc -match '(?m)^\s+cachingProxyIp:\s*192\.168\.7\.42\s*$') 'acronym-cased key carries the address'
     }
-    It 'leaves the previous file alongside, not in the .backup the runner owns' {
-        Assert-True (Test-Path -LiteralPath "$($script:Cfg).pre-renaming") 'migration backup written'
-        Assert-False (Test-Path -LiteralPath "$($script:Cfg).backup") 'the runner reconciliation backup is untouched'
+    It 'keeps the previous copy in shared history without creating a legacy sibling' {
+        $history = @(Get-YurunaConfigHistory -Id test-config -Path $script:Cfg)
+        $history.Count | Should -Be 1
+        $history[0].Writer | Should -BeExactly 'config-naming'
+        Test-Path -LiteralPath "$($script:Cfg).pre-renaming" | Should -BeFalse
+        Test-Path -LiteralPath "$($script:Cfg).backup" | Should -BeFalse
     }
     It 'is a no-op on the second run' {
         $before = Get-Content -Raw -LiteralPath $script:Cfg
@@ -236,7 +240,7 @@ Describe 'Update-TestConfigNaming.ps1 (refuses to guess)' {
             $doc.pool.configurationGitUrl | Should -Be 'https://example.invalid/custom/pool-intent.git'
             $doc.pool.ContainsKey('intentGitUrl') | Should -BeFalse
         } finally {
-            Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming" -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 
@@ -250,11 +254,11 @@ Describe 'Update-TestConfigNaming.ps1 (refuses to guess)' {
             $run = Invoke-MigrateTool -ConfigPath $cfg
             Assert-Equal -Expected 1 -Actual $run.ExitCode -Because 'ambiguous input is an operator decision'
             Assert-Equal -Expected $onDisk -Actual (Get-Content -Raw -LiteralPath $cfg) -Because 'nothing rewritten'
-            Assert-False (Test-Path -LiteralPath "$cfg.pre-renaming") 'no backup taken when nothing was written'
+            Assert-Equal -Expected 0 -Actual (@(Get-YurunaConfigHistory -Id test-config -Path $cfg).Count) -Because 'no backup taken when nothing was written'
         } finally {
             # The backup too: a regression that does write one fails the assert
             # above, and must not then leave it behind.
-            Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming" -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -272,12 +276,12 @@ Describe 'Update-TestConfigNaming.ps1 (under the config lock)' {
             $doc = Get-Content -Raw -LiteralPath $cfg
             Assert-Equal -Expected 0 -Actual (@(Get-RetiredConfigKeyPresent -Text $doc)).Count -Because 'the conversion landed after the other writer, not under it'
             Assert-True ($doc -match '(?m)^\s+networkReplicate:\s*false\s*$') 'the other process''s edit survives the conversion'
-            $entries = @(Get-ChildItem -LiteralPath "$cfg.journal" -Filter '*-config-naming.backup' -File -ErrorAction SilentlyContinue)
-            Assert-Equal -Expected 1 -Actual $entries.Count -Because 'one journal entry under the tool''s writer name'
+            $entries = @(Get-ChildItem -LiteralPath "$cfg.previous" -Filter '*-config-naming.yml' -File -ErrorAction SilentlyContinue)
+            Assert-Equal -Expected 1 -Actual $entries.Count -Because 'one previous version under the tool''s writer name'
             Assert-Equal -Expected $edited -Actual ([IO.File]::ReadAllText($entries[0].FullName)) -Because 'the entry holds the bytes read after the holder released the lock'
         } finally {
             $job | Remove-Job -Force -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming", "$cfg.journal", $ready -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $cfg, "$cfg.previous", $ready -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -362,10 +366,12 @@ Describe 'naming tool recovery of an already reconciled configuration' {
             $doc.pool.configurationGitUrl | Should -BeExactly 'https://Example.invalid/Custom/pool-intent.git'
             $firstText | Should -Match '#   unregistered.savedPath: /mnt/keep-me'
             $firstText | Should -Not -Match '#   pool.intentGitUrl:'
-            [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -BeExactly $inputText
+            $history = @(Get-YurunaConfigHistory -Id test-config -Path $cfg)
+            $history.Count | Should -Be 1
+            [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $inputText
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 0
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $firstText
-        } finally { Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming" -Force -ErrorAction SilentlyContinue }
+        } finally { Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It 'leaves conflicting parked values untouched with no migration backup' {
@@ -374,8 +380,8 @@ Describe 'naming tool recovery of an already reconciled configuration' {
             $inputText = [IO.File]::ReadAllText($cfg)
             (Invoke-MigrateTool -ConfigPath $cfg).ExitCode | Should -Be 1
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $inputText
-            Test-Path "$cfg.pre-renaming" | Should -BeFalse
-        } finally { Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming" -Force -ErrorAction SilentlyContinue }
+            @(Get-YurunaConfigHistory -Id test-config -Path $cfg).Count | Should -Be 0
+        } finally { Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -388,7 +394,7 @@ Describe 'naming tool preservation of YAML scalar content' {
             $after = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             $after.repositories.ghToken | Should -BeExactly $before.repositories.GH_TOKEN
             [IO.File]::ReadAllText($cfg) | Should -Match '#   unregistered.keep: evidence'
-        } finally { Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming" -Force -ErrorAction SilentlyContinue }
+        } finally { Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -401,7 +407,7 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
     BeforeAll {
         Import-Module powershell-yaml -ErrorAction Stop
         Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -DisableNameChecking
-        $script:KnobTemplate = Join-Path $repoRoot 'test/test.config.yml.template'
+        $script:KnobTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Template
         $templateText = [IO.File]::ReadAllText($script:KnobTemplate)
         if ($templateText -notmatch '(?m)^  autoRepairAfterStalls: 0\s*$') { throw 'The template no longer carries testCycle.autoRepairAfterStalls with its default 0.' }
         $script:KnobSeed = $templateText -replace '(?m)^  autoRepairAfterStalls: 0(\s*)$', '  autoRefreshAfterStalls: 3$1'
@@ -412,7 +418,6 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
             $doc = ConvertFrom-Yaml -Yaml $text -Ordered
             $doc.testCycle.autoRepairAfterStalls | Should -Be 3 -Because 'the operator value survives on disk under the new key'
             Test-RetiredConfigKeyLine -Text $text -DottedPath 'testCycle.autoRefreshAfterStalls' | Should -BeFalse
-            [IO.File]::ReadAllText("$ConfigPath.pre-renaming") | Should -BeExactly $script:KnobSeed -Because 'the previous file is kept beside the config'
         }
     }
 
@@ -423,47 +428,30 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
         $found[0].Factor | Should -Be 1
     }
 
-    It 'survives the cycle-start template refresh, reported before the write with the backup named' {
-        $cfg = New-TempConfig ''
+    It 'retains the previous version and reports a renamed knob before writing it for <Writer>' -ForEach @(
+        @{ Writer = 'template-overlay' }, @{ Writer = 'validator' }
+    ) {
+        $fixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $template = Get-YurunaConfigPath -Id test-config -RepoRoot $fixtureRoot -Template
+        $cfg = Get-YurunaConfigPath -Id test-config -RepoRoot $fixtureRoot
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $template))
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $cfg))
+        [IO.File]::Copy($script:KnobTemplate, $template)
         [IO.File]::WriteAllText($cfg, $script:KnobSeed)
         $script:KnobSeen = [System.Collections.Generic.List[object]]::new()
         $script:KnobPath = $cfg
-        Mock -ModuleName Test.ConfigNaming Write-Warning {
+        Mock -ModuleName Yuruna.Configuration Write-Warning {
             $script:KnobSeen.Add([pscustomobject]@{ Message = [string]$Message; OnDisk = [IO.File]::ReadAllText($script:KnobPath) })
         }
-        try {
-            $null = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $script:KnobTemplate 6>$null
-            Confirm-KnobMigrated -ConfigPath $cfg
-            $report = @($script:KnobSeen | Where-Object { $_.Message.Contains($script:KnobReport) })
-            $report.Count | Should -Be 1 -Because "the rename is reported as previous -> new; saw: $(@($script:KnobSeen.Message) -join ' | ')"
-            $report[0].OnDisk | Should -BeExactly $script:KnobSeed -Because 'the report comes before the file changes'
-            $report[0].Message | Should -Match ([regex]::Escape("$cfg.pre-renaming")) -Because 'the report says where the previous file is kept'
-        } finally {
-            Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming", "$cfg.backup", "$cfg.journal" -Recurse -Force -ErrorAction SilentlyContinue
-        }
-    }
 
-    It 'survives the validator reconciliation, reported before the write' {
-        $cfg = New-TempConfig ''
-        [IO.File]::WriteAllText($cfg, $script:KnobSeed)
-        $script:KnobSeen = [System.Collections.Generic.List[object]]::new()
-        $script:KnobPath = $cfg
-        Mock -ModuleName Test.ConfigNaming Write-Warning {
-            $script:KnobSeen.Add([pscustomobject]@{ Message = [string]$Message; OnDisk = [IO.File]::ReadAllText($script:KnobPath) })
-        }
-        try {
-            $template = ConvertFrom-Yaml -Yaml ([IO.File]::ReadAllText($script:KnobTemplate)) -Ordered
-            $current = ConvertFrom-Yaml -Yaml $script:KnobSeed -Ordered
-            $result = Sync-TestConfigToTemplate -Template $template -Current $current -ConfigPath $cfg -TemplatePath $script:KnobTemplate
-            $result.Wrote | Should -BeTrue
-            $result.BackupPath | Should -Be "$cfg.pre-renaming"
-            Confirm-KnobMigrated -ConfigPath $cfg
-            $report = @($script:KnobSeen | Where-Object { $_.Message.Contains($script:KnobReport) })
-            $report.Count | Should -Be 1 -Because "the rename is reported as previous -> new; saw: $(@($script:KnobSeen.Message) -join ' | ')"
-            $report[0].OnDisk | Should -BeExactly $script:KnobSeed -Because 'the report comes before the file changes'
-        } finally {
-            Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming", "$cfg.backup", "$cfg.journal" -Recurse -Force -ErrorAction SilentlyContinue
-        }
+        $result = Update-YurunaConfigDocument -Id test-config -RepoRoot $fixtureRoot -Writer $Writer -Confirm:$false
+        $result.Wrote | Should -BeTrue
+        [IO.File]::ReadAllText($result.PreviousPath) | Should -BeExactly $script:KnobSeed
+        Confirm-KnobMigrated -ConfigPath $cfg
+        $report = @($script:KnobSeen | Where-Object { $_.Message.Contains($script:KnobReport) })
+        $report.Count | Should -Be 1 -Because "the rename is reported as previous -> new; saw: $(@($script:KnobSeen.Message) -join ' | ')"
+        $report[0].OnDisk | Should -BeExactly $script:KnobSeed -Because 'the report comes before the file changes'
+        $report[0].Message | Should -Match ([regex]::Escape($result.PreviousPath)) -Because 'the report identifies the previous version'
     }
 
     It 'survives tools/Update-TestConfigNaming.ps1, which reports the rename and the backup' {
@@ -474,11 +462,13 @@ Describe 'testCycle.autoRefreshAfterStalls -> testCycle.autoRepairAfterStalls ke
             $run.ExitCode | Should -Be 0 -Because $run.Output
             $doc = ConvertFrom-Yaml -Yaml ([IO.File]::ReadAllText($cfg)) -Ordered
             $doc.testCycle.autoRepairAfterStalls | Should -Be 3
-            [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -BeExactly $script:KnobSeed
+            $history = @(Get-YurunaConfigHistory -Id test-config -Path $cfg)
+            $history.Count | Should -Be 1
+            [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $script:KnobSeed
             $run.Output | Should -Match ([regex]::Escape($script:KnobReport))
-            $run.Output | Should -Match ([regex]::Escape("$cfg.pre-renaming"))
+            $run.Output | Should -Match ([regex]::Escape($history[0].Path))
         } finally {
-            Remove-Item -LiteralPath $cfg, "$cfg.pre-renaming", "$cfg.journal" -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $cfg, "$cfg.previous" -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
 }
@@ -489,39 +479,50 @@ Describe 'validator reconciliation before retired-key validation' {
         $script:ValidatorNamingRoot = New-YurunaTestTempDir -Prefix 'yrn-validator-naming'
         $script:ValidatorNamingHarness = Join-Path $script:ValidatorNamingRoot 'gate-sections.ps1'
         $script:ValidatorNamingModules = $here
-        $script:ValidatorNamingTemplate = Join-Path $repoRoot 'test/test.config.yml.template'
+        $realTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Template
+        $script:ValidatorNamingTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $script:ValidatorNamingRoot -Template
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ValidatorNamingTemplate))
+        [IO.File]::Copy($realTemplate, $script:ValidatorNamingTemplate)
         $production = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/Test-Config.ps1'))
         $start = $production.IndexOf('# --- REGION: Section 2a:')
         $end = $production.IndexOf('# --- REGION: Section 3:')
         if ($start -lt 0 -or $end -le $start) { throw 'Validator configuration section boundaries are missing.' }
+        $ast = [Management.Automation.Language.Parser]::ParseInput($production, [ref]$null, [ref]$null)
+        $secretCheck = (Get-YurunaTestFunctionAst -Ast $ast -Name 'Get-ConfigSecretForValidation').Extent.Text
         $header = @'
-param([string]$ConfigPath, [string]$TemplatePath, [string]$ReportPath, [string]$ModulesDir)
+param([string]$ConfigPath, [string]$RepoRoot, [string]$TemplatePath, [string]$ReportPath, [string]$ModulesDir)
 $ErrorActionPreference = 'Stop'
 $script:ModulesDir = $ModulesDir
 Import-Module powershell-yaml -DisableNameChecking
 Import-Module (Join-Path $ModulesDir '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $ModulesDir '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.Output.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -DisableNameChecking
 Initialize-OutputState
-$Config = Read-TestConfig -Path $ConfigPath -ThrowOnError
+$Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
 $ApplyConfigMigration = $false
 $OnConfigSchemaDrift = 'Fail'
 '@
         $footer = @'
 $state = Get-OutputState
-$report = @{ failCount = $state.FailCount; failures = $state.Failures; configuredUrl = $Config.pool.configurationGitUrl }
+$report = @{
+    failCount = $state.FailCount; failures = $state.Failures
+    configuredUrl = $Config.pool.configurationGitUrl
+    previousPath = $res.PreviousPath
+}
 [IO.File]::WriteAllText($ReportPath, ($report | ConvertTo-Json -Depth 10))
 if ($state.FailCount -gt 0) { exit 1 }
 exit 0
 '@
         # Exercise the production blocks in their actual order in a fresh child;
         # host provisioning and network validation are outside these boundaries.
-        [IO.File]::WriteAllText($script:ValidatorNamingHarness, $header + "`n" + $production.Substring($start, $end - $start) + "`n" + $footer)
+        $sections = $production.Substring($start, $end - $start)
+        [IO.File]::WriteAllText($script:ValidatorNamingHarness, (@($header, $secretCheck, $sections, $footer) -join "`n"))
         function Invoke-ValidatorNamingGate {
             param([string]$ConfigPath)
             $reportPath = "$ConfigPath.gate-report.json"
             $output = & ([Environment]::ProcessPath) -NoProfile -File $script:ValidatorNamingHarness `
-                -ConfigPath $ConfigPath -TemplatePath $script:ValidatorNamingTemplate `
+                -ConfigPath $ConfigPath -RepoRoot $script:ValidatorNamingRoot -TemplatePath $script:ValidatorNamingTemplate `
                 -ReportPath $reportPath -ModulesDir $script:ValidatorNamingModules 2>&1
             $exitCode = $LASTEXITCODE
             $report = if (Test-Path -LiteralPath $reportPath) { Get-Content -Raw $reportPath | ConvertFrom-Json -AsHashtable } else { $null }
@@ -544,7 +545,7 @@ exit 0
         $first.ExitCode | Should -Be 0 -Because $first.Output
         $first.Report.failCount | Should -Be 0
         $first.Report.configuredUrl | Should -BeExactly 'https://Example.invalid/Operator/pool-intent.git'
-        [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -BeExactly $inputText
+        [IO.File]::ReadAllText($first.Report.previousPath) | Should -BeExactly $inputText
         $landed = [IO.File]::ReadAllText($cfg)
         (Invoke-ValidatorNamingGate -ConfigPath $cfg).ExitCode | Should -Be 0
         [IO.File]::ReadAllText($cfg) | Should -BeExactly $landed
@@ -563,7 +564,7 @@ exit 0
         $first.ExitCode | Should -Be 0 -Because $first.Output
         $first.Report.failCount | Should -Be 0
         $first.Report.configuredUrl | Should -BeExactly 'https://Example.invalid/Original/pool-intent.git'
-        [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -BeExactly $inputText
+        [IO.File]::ReadAllText($first.Report.previousPath) | Should -BeExactly $inputText
     }
 
     It 'fails conflicting active values without changing the file or creating a backup' {
@@ -580,7 +581,6 @@ exit 0
         $result.Report.failCount | Should -BeGreaterThan 0
         ($result.Report.failures.Message -join ' ') | Should -Match 'conflict'
         [IO.File]::ReadAllText($cfg) | Should -BeExactly $inputText
-        Test-Path "$cfg.pre-renaming" | Should -BeFalse
-        Test-Path "$cfg.backup" | Should -BeFalse
+        Test-Path "$cfg.previous" | Should -BeFalse
     }
 }

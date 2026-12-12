@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c1f7a0-6b2e-4d55-9f18-3ac6d0e41b72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -90,7 +90,7 @@ $ExitOk        = Get-EntryPointExitCode -Outcome Ok
 $ExitFailure   = Get-EntryPointExitCode -Outcome Failure
 $ExitCannotRun = Get-EntryPointExitCode -Outcome CannotRun
 
-if (-not $TemplatePath) { $TemplatePath = Join-Path $Root 'test/test.config.yml.template' }
+if (-not $TemplatePath) { $TemplatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $Root -Template }
 if (-not $ReferencePath) { $ReferencePath = Join-Path $Root 'docs/test-config.md' }
 $SyncModule = Join-Path $Root 'test/modules/Test.ConfigSync.psm1'
 
@@ -124,7 +124,7 @@ if (-not (Get-Command -Name 'ConvertTo-MergedHashtable' -ErrorAction SilentlyCon
 }
 
 $template = $null
-try { $template = Get-Content -Raw -LiteralPath $TemplatePath | ConvertFrom-Yaml -Ordered }
+try { $template = Get-YurunaConfigContent -Id test-config -RepoRoot $Root -Path $TemplatePath -ThrowOnError }
 catch {
     Write-Error -ErrorAction Continue `
         -Message ("Cannot evaluate the locale seed: the template does not parse as YAML: {0}" -f $_.Exception.Message)
@@ -139,7 +139,7 @@ if ($template -isnot [System.Collections.IDictionary]) {
 # --- REGION: Validate seed
 $seedValue = $null
 if (-not $template.Contains($LocaleKey)) {
-    Add-Finding ("test/test.config.yml.template has no top-level '{0}' key, so reconciliation cannot " -f $LocaleKey +
+    Add-Finding ("$TemplatePath has no top-level '$LocaleKey' key, so reconciliation cannot " +
         'seed one and no host configuration can name a language')
 } else {
     $seedValue = $template[$LocaleKey]
@@ -222,7 +222,7 @@ if (-not $section.Success) {
 # --- REGION: Result
 if ($findings.Count -eq 0) {
     if (-not $Quiet) {
-        Write-Output ("PASS  test/test.config.yml.template seeds {0}: {1}" -f $LocaleKey, $seedValue)
+        Write-Output ("PASS  {0} seeds {1}: {2}" -f $TemplatePath, $LocaleKey, $seedValue)
         Write-Output 'PASS  reconciliation adds the seed and preserves an operator lock'
         Write-Output 'PASS  docs/test-config.md lists and explains the key'
     }
@@ -233,7 +233,7 @@ if ($findings.Count -eq 0) {
 Write-Warning ("Test-ConfigLocaleSeed: {0} finding(s):" -f $findings.Count)
 foreach ($finding in $findings) { Write-Warning ("  FINDING: {0}" -f $finding) }
 Write-Warning ''
-Write-Warning ("Fix: keep '{0}: {1}' as a top-level key in test/test.config.yml.template and keep" -f $LocaleKey, $AutoValue)
+Write-Warning ("Fix: keep '{0}: {1}' as a top-level key in {2} and keep" -f $LocaleKey, $AutoValue, $TemplatePath)
 Write-Warning "  docs/test-config.md listing it among the top-level sections with a section that says"
 Write-Warning ("  what '{0}' means. Reconciliation can only offer a key the template carries." -f $AutoValue)
 exit $ExitFailure

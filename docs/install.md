@@ -43,8 +43,8 @@ offers a newer version, with the reason the run did not upgrade it, and
 `unknown` for a lookup that did not answer. The floor checks omit tools the
 installer cannot advance. Windows excludes its in-box curl, which Windows Update
 owns; a run under pwsh hands the PowerShell upgrade to a Windows PowerShell
-process that runs it after the installer exits, because the MSI would end the
-running installer. Ubuntu's AMD platform preserves its ABI-bound system Python.
+process that runs it after the installer exits and verifies the active version.
+Ubuntu's AMD platform preserves its ABI-bound system Python.
 macOS repairs PATH precedence and Homebrew copies in two passes before reporting
 remaining issues.
 See the [Ubuntu floor policy](https://yuruna.link/429fb30b-0035) and
@@ -224,13 +224,12 @@ so self-relaunches (UAC elevation, PS5->PS7 bootstrap) do not re-prompt.
 ### Stop running Yuruna processes before updating
 
 Re-runs of the installer must be able to upgrade installed packages and
-the repository in place. An active Yuruna test run or status service
-would fight with the upgrade for the working tree and port 8080. The
-installer force-stops the outer runner, its per-cycle inner pwsh, the
-detached status HTTP server with its host-address beacon, and the config
-service, then WAITS for them to exit before the
-repo update renames the checkout aside -- the rename fails while any of
-them still holds a handle inside the tree.
+the repository in place. An active Yuruna test run or service can hold open
+files in the working tree or occupy a service port. The installer force-stops
+the outer runner, its per-cycle inner `pwsh`, the detached status HTTP server
+with its host-address beacon, the Syzygy service, and the configuration service.
+It waits for them to exit before the repository update renames the checkout.
+The rename fails while any of them still holds a handle inside the tree.
 
 Targets are collected from three channels, union-ed so a service is
 caught even when one channel misses it:
@@ -244,15 +243,17 @@ caught even when one channel misses it:
    it; the pidfile does not.
 2. Command-line pattern match -- catches an ad-hoc runner started
    outside the managed runtime dir, whose pidfile location can't be
-   predicted. The patterns: `Start-TestRunner.ps1`,
+   predicted. The patterns are `Start-TestRunner.ps1`,
    `Invoke-TestRunnerInnerLoop.ps1`, `Debug-TestSequence.ps1`,
-   `Start-StatusService.ps1`, plus the detached server's generated
-   script name `.status-service.ps1`, which does NOT contain
-   "Start-StatusService.ps1", then `Invoke-HostAddressBeacon.ps1` and
-   `Start-ConfigService.ps1`, which write no pidfile the installer reads.
-3. The status port's listening owner (the configured port plus the
-   8080 default), so port 8080 is freed even if the status service was
-   started some other way.
+   `Start-HostService.ps1`, `.host-service.ps1`, `Start-SyzygyService.ps1`,
+   `.syzygy-service.ps1`, `Invoke-HostAddressBeacon.ps1`, and
+   `Start-ConfigService.ps1`. The generated `.host-service.ps1` and
+   `.syzygy-service.ps1` scripts have their own patterns so the installer catches
+   detached instances. The beacon and configuration service write no pidfile
+   the installer reads.
+3. The processes listening on the configured host-service port, the default
+   host-service port `8080`, and the default Syzygy service port `8081`. Checking
+   the listeners also finds services started outside the runner.
 
 The wait covers only the PIDs actually stopped, not every candidate.
 A candidate that was already gone, or that identity validation (below)
@@ -279,7 +280,7 @@ Candidate PIDs are deduplicated, the installer's own PID is dropped,
 and each survivor is identity-validated before anything is killed:
 only PIDs whose executable is a PowerShell interpreter
 (`pwsh` / `powershell`) are stopped, because every real target -- the
-outer runner, the per-cycle inner runner, the detached status service --
+outer runner, the per-cycle inner runner, the detached host service --
 is a PowerShell process.
 
 Two ways an innocent PID reaches the candidate list:
@@ -314,7 +315,7 @@ belong to its owner: the process runs one of the channel-2 scripts, or
 it started, within two seconds, when the `.start` record beside the
 pidfile says (`runner.start` from the outer runner, `inner.start` from
 the inner loop, both ISO-8601 UTC). `server.pid` has no start record,
-so the status service is matched by its command line alone. Windows
+so the host service is matched by its command line alone. Windows
 reads the command line from one `Win32_Process` listing, which also
 serves channel 2, and the start time from `Get-Process`; the bash
 installers read `ps -o args=` and `ps -o lstart=`.
@@ -443,8 +444,8 @@ checkout aside as a timestamped `<dir>.backup.<stamp>` and re-clones
 fresh rather than leaving a half-updated state. The final-summary block
 surfaces the backup path loudly so the operator can
 salvage local edits before deleting it. Once the fresh clone is in place,
-the `test/status` runtime state is moved into it from the backup (see
-below), so cycle history survives this path.
+the installer moves runtime state, active configuration and vault files,
+and their previous versions into the new checkout (see below).
 
 <a id="429fb30b-0011"></a>
 
@@ -455,7 +456,7 @@ type a Linux guest reads -- `*.sh`, `*.yml`, `user-data`, `meta-data`,
 etc. Adding `.gitattributes` does NOT rewrite files already in the
 working tree: without this step a developer who cloned with
 `core.autocrlf=true` still has `fetch-and-execute.sh` on disk as CRLF,
-the host status service serves those bytes byte-faithfully to the guest,
+the host service serves those bytes byte-faithfully to the guest,
 and the guest's bash chokes with `$'\r': command not found` on line 2.
 The installer forces a one-shot rebuild of the working tree from the
 index so every file picks up the `eol=` rules.
@@ -502,17 +503,17 @@ anyway is left alone rather than nested inside. A subdir that does not
 move is reported as an install issue and is still in the backup. A clone
 that cannot finish puts the moved checkout back, with its state inside.
 
-All harness runtime state lives under `test/status/<sub>/`:
-`runtime/`, `perf/`, `log/`,
-`extension/`, `captures/`, `ssh/`. A re-clone carries every subdir,
-so cycle history, perf JSONL, vault state, training/sequence captures,
-and the generated SSH key pair all survive it.
+A re-clone carries the runtime subdirectories under `test/status/`, including
+cycle history, performance logs, captures, and generated SSH keys. It also
+carries `config/current/`, `config/previous/`, `vault/current/`, and
+`vault/previous/`. These directories hold the host's active settings,
+credentials, and previous versions. See [configuration and vault files](../config/README.md).
 
 <a id="429fb30b-0013"></a>
 
 ### Baseline reset removes test-* VMs
 
-An install is a return-to-baseline operation. Status service + runner
+An install is a return-to-baseline operation. Host service + runner
 processes are killed earlier (`stop_yuruna_processes` / `Stop-YurunaProcess`);
 their VMs are not. `test/Remove-TestVMFiles.ps1` enumerates VMs matching
 the `test-` prefix and stops + removes each. The `yuruna-caching-proxy-service`
@@ -600,8 +601,8 @@ bootstraps.
 ### Pester install
 
 The host installers run [`tools/Install-TestModule.ps1`](../tools/Install-TestModule.ps1),
-which installs the newest Pester **6.x** for the CurrentUser scope; 6.2.0 is the
-documented version. The suite runner loads that line (see
+which installs the newest Pester **6.x** for the CurrentUser scope. The suite
+runner loads that line (see
 [Running the suites](test-harness.md#running-the-suites)), and the pre-commit
 test pass requires it on the host.
 
@@ -610,17 +611,16 @@ selected: `tools/Invoke-TestSuite.ps1` and `tools/_InvokeOneSuite.ps1` import
 the newest 6.x by its resolved path. A bare `Invoke-Pester` loads the newest
 installed copy, whichever line it is on, so run the suites through the runner.
 
-PSScriptAnalyzer is installed alongside them when it is absent, at its pinned
-version and after the same SHA-512 check against the gallery's published hash;
-an installed copy stays whatever version it is. A failure reaches the
-installer's closing summary, and the installer keeps going.
+The installer adds the current pin when PSScriptAnalyzer is absent or older
+than the pin. It verifies the package against the gallery's published SHA-512
+and leaves installed copies in place. A failure reaches the installer's
+closing summary.
 
 A commit that stages a test file is refused from a host that has `pwsh` but no
-Pester 6.x. The refusal names the command that installs the documented version
-by hand:
+Pester 6.x. To install the current 6.x release manually, run
 
 ```
-Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -SkipPublisherCheck
+Install-Module Pester -MinimumVersion 6.0.0 -MaximumVersion 6.999.999 -Scope CurrentUser -SkipPublisherCheck
 ```
 
 ---
@@ -720,19 +720,21 @@ ternary / chain ops) -- the whole file is parsed up front, and even one
 PS 7-only token would keep the file from loading on 5.1 before this
 check can run.
 
-A run under pwsh cannot upgrade the pwsh it runs in: winget's PowerShell
-MSI closes every process holding pwsh's files, the installer included.
-When `winget list` shows a newer `Microsoft.PowerShell`, the run leaves
-the upgrade to a hidden Windows PowerShell process. Its script goes into a
-new folder under `%ProgramData%\yuruna` that only Administrators and
-SYSTEM can write, for the reason the elevated stage runs from one. That
-process waits up to two hours for the installer to exit, runs `winget
-upgrade --id Microsoft.PowerShell`, and writes each step, ending with a
-`RESULT:` line, to `<install log>.pwsh-upgrade.log` beside the install
-log; the run's last lines name that file, and the next run prints its
-`RESULT:` line. The same MSI would close the pwsh window the installer
-opens for the next steps, so that window opens once the upgrade is done,
-and any other open pwsh window closes during it.
+An active pwsh can block package activation or be closed during replacement.
+When WinGet offers a newer `Microsoft.PowerShell`, a hidden Windows PowerShell
+process waits up to two hours for the installer to exit, runs `winget upgrade
+--id Microsoft.PowerShell`, and checks the version `pwsh` actually runs. Its
+script lives in a new folder under `%ProgramData%\yuruna` writable only by
+Administrators and SYSTEM. It writes a final `RESULT:` line to
+`<install log>.pwsh-upgrade.log`, which the next run reads. The handoff window
+opens after the upgrade attempt.
+
+WinGet delivers PowerShell 7.7 and later as MSIX. If provisioning fails or an
+older copy still comes first on PATH, the installer reports the problem and
+gives the machine-wide MSIX recovery steps. For the Windows ADK, WinGet uses
+one package ID for devices on different servicing lines. The installer selects
+the newest applicable 26100 patch for general use and keeps an existing 28000
+installation on its servicing line.
 
 Return (not exit) is used at every relaunch site. `exit` at the script's
 top level terminates the hosting PowerShell process, which would close
@@ -759,6 +761,12 @@ machine-wide until a host shows that its installer runs unelevated and
 where it puts the files. With `-AllUsers`,
 Git and the GitHub CLI are installed with `--scope machine`; without a
 scope winget picks one, and both publish a user-scope installer.
+
+WinGet serves current Tesseract packages under `tesseract-ocr.tesseract`.
+The installer preserves older installations that WinGet cannot match to
+that package. It warns when the active version is unverified or lacks the
+fixes in the [5.5.5 release](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5).
+WinGet's available version can lag that security release.
 
 An attended run without `-AllUsers` first asks whether anything it does
 needs an Administrator token: winget lists PowerShell 7, the ADK, QEMU and
@@ -1021,6 +1029,10 @@ formula is the one build the installer adds. A copy from the `.pkg` stays
 installed, and the version floor region below makes the newest copy the
 one `pwsh` runs.
 
+The installer also keeps Homebrew's current `python` formula and the
+`node@24` formula updated. Node 24 matches the LTS line used by the guest
+workloads and supplies `npm` as part of the same package.
+
 A formula the installer adds only to meet a floor (`curl`, when the
 system's is below it) is upgraded on every later run like the others,
 through `brew_upgrade_if_installed`; it is never installed just for being
@@ -1051,7 +1063,8 @@ neither is visible in what `brew upgrade` prints:
   `$(brew --prefix curl)` and deliberately does not link it, so the name
   keeps resolving to Apple's copy -- which never advances past what
   shipped with the OS. `brew install curl` alone changes nothing that
-  `curl --version` says.
+  `curl --version` says. The `node@24` keg likewise needs working `node` and
+  `npm` links when their resolved versions are missing or below the floor.
 - **a tool installed twice.** Microsoft's PowerShell build (the `.pkg`)
   and the Homebrew formula advance independently, and `pwsh` resolves to
   whichever directory comes first on PATH. `brew upgrade` then succeeds,
@@ -1061,7 +1074,7 @@ A floor is judged on what the tool prints when it is invoked BY NAME, so
 both are repaired the same way: find the newest copy this Mac carries
 and make the name resolve to it. The link goes into `PATH_LINK_DIR`
 (`/usr/local/bin`) for the reason `utmctl` does -- the stock
-`/etc/paths` lists it, so the runner, the status service and an
+`/etc/paths` lists it, so the runner, the host service and an
 `ssh host command` all see the same tool. A Homebrew-linked copy that is
 older than the best one is unlinked (`brew unlink`; the keg stays
 installed), because `brew shellenv` puts brew's bin ahead of
@@ -1075,6 +1088,8 @@ the formula is upgraded in place, but a link Microsoft's `.pkg` put in
 `brew shellenv` until it is replaced there. So the promotion also checks
 the link itself, and relinks it when it answers older than the newest
 copy, even when this shell already resolves the newest one.
+Tesseract uses the same link check on every run, so the runner can reach
+the updated Homebrew copy after its package is upgraded.
 
 The second pass retries what the first left short, such as an upgrade
 that failed once. AES-GCM is a property of the runtime rather than a tool
@@ -1115,8 +1130,10 @@ to automate.
 
 ### sudo announcement + keepalive
 
-Every Yuruna script that needs elevation says so up front. Before it
-asks, the installer lists the steps it needs root for: always the host
+Every Yuruna script that needs elevation says so up front. The
+announcement and sudo's own password prompt are yellow, and the prompt
+says why root is needed and that it wants the login password of the
+account on this machine. Before it asks, the installer lists the steps it needs root for: always the host
 settings (`host/macos.utm/Enable-TestAutomation.ps1` needs root for the
 settings a cycle cannot start without, and only running it tells whether
 one is unmet), and Homebrew, UTM or the `utmctl` link when they are
@@ -1141,6 +1158,13 @@ mid-install while brew is running its own internal sudo calls.
 file), a transient `sudo -n true` failure -- e.g. brief timestamp-lock
 contention while brew/cask post-install runs its own sudo -- would
 otherwise kill the subshell.
+
+The keepalive's standard streams go to `/dev/null`, which is load-bearing
+too. Stopping the keepalive ends its subshell, but not a `sleep 30` that the
+subshell has already started, and that `sleep` would keep the installer's
+output open for up to 30 seconds after the run ends. Anything reading that
+output, such as a `| tee` log or a test fixture, would wait that long for its
+end. The loop prints nothing, so no output is lost.
 
 A single `EXIT` trap (`yuruna_install_cleanup`) releases the sudo
 keepalive AND removes the run's temporary paths on every exit path: normal
@@ -1421,9 +1445,10 @@ The report lists every managed tool whose source offers a newer version than
 the one installed after the run -- the apt Candidate, GitHub's latest release
 for any PowerShell but a snap (a package that no apt source carries is its own
 Candidate), snapd, the pinned module versions, and kernel.org for the AMD
-platform's Git -- with the reason the run did not upgrade it. `gh` and the AMD
-platform's Git are installed only when absent and at the floor, so they are
-reported rather than upgraded. A lookup that does not answer reads `unknown`,
+platform's Git -- with the reason the run did not upgrade it. When the
+installer has sudo access, an existing apt-managed `gh` can upgrade to a
+newer installable Candidate. An apt hold or a copy outside apt stays with its
+current owner. A lookup that does not answer reads `unknown`,
 never current, and the report never fails the run. An installed package
 other than PowerShell whose only origin is dpkg's own record reads
 `unknown (no configured apt source offers <package>)` too, because apt cannot
@@ -1433,10 +1458,18 @@ the report never calls current what the floor check calls old, and a
 PowerShell the run could not move carries the reason even when GitHub did
 not answer.
 
+Ubuntu 24.04 and 26.04 provide the Tesseract fixes in
+[USN-9221-1](https://ubuntu.com/security/notices/USN-9221-1) through
+Ubuntu Pro ESM Apps. The affected Ubuntu libraries keep their existing
+Tesseract version banner, so the installer checks the installed apt revision
+when it finds the distribution package.
+
 The AMD Ryzen AI Developer Platform uses Debian trixie. Its base archive cannot
 reach every Ubuntu-based floor. The installer takes curl and qemu-img from
-trixie-backports and builds Git from a verified release rather than replacing
-the base C library. Python must remain the platform's system interpreter: ROCm
+trixie-backports and builds Git from a verified source release when a source
+build is needed. The source target is Git 2.56.1 and the repair also upgrades
+the previous installer-built 2.53.0 in `/usr/local/bin`. Python must remain the
+platform's system interpreter: ROCm
 packages pin its ABI, and libvirt and desktop tools need its installed `libvirt`
 and `gi` modules. That platform's closing floor check omits Python rather than
 promising a repair the installer cannot safely perform.
@@ -1541,6 +1574,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

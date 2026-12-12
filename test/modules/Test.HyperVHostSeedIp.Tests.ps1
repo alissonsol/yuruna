@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4250adff-0991-409e-81bf-56dfdf1149db
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -276,7 +276,7 @@ Describe 'hyper-v-guest-new-vm-switch-fallback' {
         # all is the resolver the bootstrap carries, which re-finds the host
         # when the seeded address has moved -- the seed alone would bake in an
         # address a 30-minute lease can invalidate before Setup finishes.
-        Assert-True ('guest.windows.11' -in $seedBuilder) 'the Windows guest resolves the status-service address like the others'
+        Assert-True ('guest.windows.11' -in $seedBuilder) 'the Windows guest resolves the host-service address like the others'
         $windowsGuest = Get-Content -Raw -LiteralPath (Get-GuestNewVmScriptPath -GuestName 'guest.windows.11')
         Assert-True ($windowsGuest -match 'New-WindowsGuestBootstrap') 'and hands it to the bootstrap builder that embeds the resolver'
     }
@@ -369,8 +369,8 @@ Describe 'Windows first-logon bootstrap transport on every host family' {
     BeforeAll {
         $script:SeedRepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         Import-Module (Join-Path $script:SeedRepoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
-        $script:SeedBundle = New-WindowsGuestBootstrap -RepoRoot $script:SeedRepoRoot -StatusServiceIp '192.0.2.10' `
-            -StatusServicePort '8080' -HostId '00000000-0000-0000-0000-000000000001' -CachingProxyIp '192.0.2.20' `
+        $script:SeedBundle = New-WindowsGuestBootstrap -RepoRoot $script:SeedRepoRoot -HostServiceIp '192.0.2.10' `
+            -HostServicePort '8080' -HostId '00000000-0000-0000-0000-000000000001' -CachingProxyIp '192.0.2.20' `
             -FrameworkUrl 'https://github.com/example/framework' -ProjectUrl 'https://github.com/example/project' -GhToken 'fixture-token'
         $script:SeedLauncher = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:SeedBundle.EncodedCommand))
     }
@@ -379,6 +379,8 @@ Describe 'Windows first-logon bootstrap transport on every host family' {
         $script:SeedBundle.Files.Count | Should -Be 2
         $script:SeedBundle.Files['yuruna-host-locate.ps1'] | Should -Be ([IO.File]::ReadAllText((Join-Path $script:SeedRepoRoot 'automation/yuruna-host-locate.ps1')))
         $script:SeedBundle.Files['yuruna-bootstrap.ps1'] | Should -Match 'YURUNA_HOST_ID=00000000-0000-0000-0000-000000000001'
+        $script:SeedBundle.Files['yuruna-bootstrap.ps1'] | Should -Match 'YURUNA_HOST_SERVICE_IP=192\.0\.2\.10'
+        $script:SeedBundle.Files['yuruna-bootstrap.ps1'] | Should -Match 'YURUNA_HOST_SERVICE_PORT=8080'
         $script:SeedBundle.Files['yuruna-bootstrap.ps1'] | Should -Match 'YURUNA_FRAMEWORK_URL=https://github.com/example/framework'
         $script:SeedBundle.Files['yuruna-bootstrap.ps1'] | Should -Match 'YURUNA_PROJECT_URL=https://github.com/example/project'
         $script:SeedBundle.Files['yuruna-bootstrap.ps1'] | Should -Match "token = 'fixture-token'"
@@ -456,10 +458,9 @@ Describe 'Windows first-logon bootstrap transport on every host family' {
                 $autoTemplate = $AnswerFileTemplate
                 $VMName = 'fixture-windows'
                 $YurunaHostIp = '192.0.2.10'; $YurunaHostPort = '8080'
-                $YurunaHostId = '00000000-0000-0000-0000-000000000001'; $YurunaCacheIp = '192.0.2.20'
                 $ghSource = @{ Token = 'fixture-token'; FrameworkUrl = 'https://github.com/example/framework'; ProjectUrl = 'https://github.com/example/project' }
                 function Get-YurunaGitHubSource { param($RepoRoot) $null = $RepoRoot; @{ Token = 'fixture-token'; FrameworkUrl = 'https://github.com/example/framework'; ProjectUrl = 'https://github.com/example/project' } }
-                $null = $_utmRepoRoot, $_kvmRepoRoot, $autoTemplate, $VMName, $YurunaHostIp, $YurunaHostPort, $YurunaHostId, $YurunaCacheIp, $ghSource, $autoSrc
+                $null = $_utmRepoRoot, $_kvmRepoRoot, $autoTemplate, $VMName, $YurunaHostIp, $YurunaHostPort, $ghSource, $autoSrc
                 . $Code
                 if ($Family -eq 'ubuntu.kvm') { $autoSrc } else { $SeedDir }
             } $seedCode $TestDrive $script:SeedRepoRoot $family

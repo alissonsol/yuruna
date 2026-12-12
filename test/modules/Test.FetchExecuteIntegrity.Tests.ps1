@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 425ba29c-8d06-4e43-bef3-ad4d3ee670fd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,9 +64,10 @@ function Get-GitHubSourceFixture {
     #>
     param([string]$RemoteUrl, [string]$FrameworkUrl, [string]$ProjectUrl = '')
     $dir = New-YurunaTestTempDir -Prefix 'yuruna-ghsrc'
-    New-Item -ItemType Directory -Force -Path (Join-Path $dir 'test') | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $dir 'test'), (Join-Path $dir 'config/current') | Out-Null
     $projectLine = if ($ProjectUrl) { "  projectUrl: $ProjectUrl`n" } else { '' }
-    Set-Content -LiteralPath (Join-Path $dir 'test/test.config.yml') -Value "repositories:`n  frameworkUrl: $FrameworkUrl`n$projectLine  ghToken: `"`"`n"
+    [IO.File]::WriteAllText((Join-Path $dir 'test/Start-TestRunner.ps1'), '')
+    Set-Content -LiteralPath (Join-Path $dir 'config/current/test.config.yml') -Value "repositories:`n  frameworkUrl: $FrameworkUrl`n$projectLine  ghToken: `"`"`n"
     Set-Content -LiteralPath (Join-Path $dir 'seed.txt') -Value 'seed'
     $null = New-YurunaTestGitRepository -Path $dir -Remote $RemoteUrl -AddExisting -CommitMessage 'seed'
     return $dir
@@ -269,8 +270,9 @@ Describe 'Get-FetchExecutionContext (host-side integrity binding)' {
                 $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target)
                 Copy-Item -LiteralPath (Join-Path $repoRoot $relative) -Destination $target
             }
-            $null = New-Item -ItemType Directory -Force -Path (Join-Path $dir 'test')
-            Set-Content -LiteralPath (Join-Path $dir 'test/test.config.yml') -Value "repositories:`n  frameworkUrl: https://github.com/example/framework`n  ghToken: `"$token`"`n"
+            $null = New-Item -ItemType Directory -Force -Path (Join-Path $dir 'test'), (Join-Path $dir 'config/current')
+            [IO.File]::WriteAllText((Join-Path $dir 'test/Start-TestRunner.ps1'), '')
+            Set-Content -LiteralPath (Join-Path $dir 'config/current/test.config.yml') -Value "repositories:`n  frameworkUrl: https://github.com/example/framework`n  ghToken: `"$token`"`n"
             $null = New-YurunaTestGitRepository -Path $dir -Remote 'https://github.com/example/framework' -AddExisting -CommitMessage 'seed'
             (Get-YurunaGitHubSource -RepoRoot $dir).Token | Should -BeExactly $token -Because 'the fixture must actually configure the token'
             $context = @{ Step = @{}; RepoRoot = $dir; StepInvocationId = 'step-123'; SequenceInvocationId = 'sequence-456' }
@@ -514,8 +516,8 @@ Describe 'Project payloads keep their own pinned fallback identity' {
 
     It 'uses the project checkout remote even when its clone configuration names another repository' {
         $fixture = New-FetchProjectFixture -Root (Join-Path $TestDrive 'remote') -ProjectRemote 'git@github.com:fixture/actual-project.git'
-        $null = New-Item -ItemType Directory -Path (Join-Path $fixture.ProjectRoot 'test') -Force
-        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'test/test.config.yml'), "repositories:`n  frameworkUrl: https://github.com/fixture/configured-mirror`n", [Text.UTF8Encoding]::new($false))
+        $null = New-Item -ItemType Directory -Path (Join-Path $fixture.ProjectRoot 'config/current') -Force
+        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'config/current/test.config.yml'), "repositories:`n  frameworkUrl: https://github.com/fixture/configured-mirror`n", [Text.UTF8Encoding]::new($false))
         $result = Get-FetchExecutionContext -Context @{ Step = @{}; RepoRoot = $fixture.Root } -CommandLine "fetch-and-execute.sh $($fixture.RelativePath)" -WarningAction SilentlyContinue
         $result.Fields.E_PROJECT_REPO | Should -BeExactly 'fixture/actual-project'
         $result.Fields.E_PROJECT_REF | Should -BeExactly $fixture.ProjectRef
@@ -549,8 +551,8 @@ Describe 'Project payloads keep their own pinned fallback identity' {
         @{ Name='non-github'; Remote='https://example.invalid/fixture/project.git' }
     ) {
         $fixture = New-FetchProjectFixture -Root (Join-Path $TestDrive "unproven-$Name") -ProjectRemote $Remote
-        [void][IO.Directory]::CreateDirectory((Join-Path $fixture.ProjectRoot 'test'))
-        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'test/test.config.yml'), "repositories:`n  frameworkUrl: https://github.com/fixture/framework`n", [Text.UTF8Encoding]::new($false))
+        [void][IO.Directory]::CreateDirectory((Join-Path $fixture.ProjectRoot 'config/current'))
+        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'config/current/test.config.yml'), "repositories:`n  frameworkUrl: https://github.com/fixture/framework`n", [Text.UTF8Encoding]::new($false))
         $result = Get-FetchExecutionContext -Context @{Step=@{};RepoRoot=$fixture.Root} -CommandLine "fetch-and-execute.sh $($fixture.RelativePath)" -WarningAction SilentlyContinue
         $result.Fields.Contains('E_PROJECT_REPO') | Should -BeFalse
         $result.Fields.Contains('E_PROJECT_REF') | Should -BeFalse
@@ -570,8 +572,9 @@ Describe 'Project payloads keep their own pinned fallback identity' {
     It 'keeps synthetic project credentials out of the transferable context' {
         $fixture = New-FetchProjectFixture -Root (Join-Path $TestDrive 'private')
         $token = 'ghp_' + ('Fixture9' * 5)
-        $null = New-Item -ItemType Directory -Path (Join-Path $fixture.ProjectRoot 'test') -Force
-        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'test/test.config.yml'), "repositories:`n  ghToken: $token`n", [Text.UTF8Encoding]::new($false))
+        $null = New-Item -ItemType Directory -Path (Join-Path $fixture.ProjectRoot 'config/current') -Force
+        [IO.File]::WriteAllText((Join-Path $fixture.ProjectRoot 'config/current/test.config.yml'), "repositories:`n  ghToken: $token`n", [Text.UTF8Encoding]::new($false))
+        (Get-YurunaGitHubSource -RepoRoot $fixture.ProjectRoot).Token | Should -BeExactly ''
         $result = Get-FetchExecutionContext -Context @{ Step = @{}; RepoRoot = $fixture.Root } -CommandLine "fetch-and-execute.sh $($fixture.RelativePath)"
         $result.Fields.E_PROJECT_REPO | Should -BeExactly 'fixture/project'
         $result.Command | Should -Not -Match ([regex]::Escape($token))
@@ -728,7 +731,7 @@ Describe 'Get-YurunaGitHubSource / ConvertTo-GitHubRepoSlug' {
     }
 }
 
-# A guest that cannot reach the host's status service clones from the URLs its
+# A guest that cannot reach the host's host service clones from the URLs its
 # seed baked into host.env. In a pooled cycle those must name the pool's pair of
 # repositories, the ones the cycle tests, not the pair this host's own
 # configuration names; outside a pooled cycle they name this host's own pair.
@@ -759,8 +762,8 @@ Describe 'host.env carries the clone URLs of the repositories the cycle tests' {
                 @{ RetryLib = ''; VersionsLib = ''; FetchAndExecute = ''; FetchContext = ''; NetworkLib = ''; HostLocate = ''; NasCredential = '' }
             }
             $rendered = New-CloudInitUserData -BasePath $script:HostEnvBase -OverlayPath $script:HostEnvOverlay -RepoRoot $script:HostEnvCheckout -Replacement @{
-                YURUNA_STATUS_SERVICE_IP_PLACEHOLDER = '192.0.2.1'
-                YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER = '8080'
+                YURUNA_HOST_SERVICE_IP_PLACEHOLDER = '192.0.2.1'
+                YURUNA_HOST_SERVICE_PORT_PLACEHOLDER = '8080'
                 YURUNA_HOST_ID_PLACEHOLDER = 'fixture-host'
                 YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER = '192.0.2.2'
                 YURUNA_CA_SHA256_PLACEHOLDER = ''
@@ -771,6 +774,52 @@ Describe 'host.env carries the clone URLs of the repositories the cycle tests' {
     AfterAll { Remove-YurunaTestTempDir $script:HostEnvCheckout }
     BeforeEach { $script:SavedPoolEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_POOL_FRAMEWORK_URL', 'YURUNA_POOL_PROJECT_URL' }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedPoolEnvironment }
+
+    It 'bakes a resolved GitHub token using the raw vault entry and never creates a missing entry' {
+        $dir = $script:HostEnvCheckout
+        $config = Join-Path $dir 'config/current/test.config.yml'
+        $before = Get-Content -Raw -LiteralPath $config
+        $beforeTemplate = Get-Content -Raw -LiteralPath $script:HostEnvBase
+        $vault = Join-Path $dir 'vault/current/vault.yml'
+        $authTemplate = Join-Path $dir 'config/template/authentication.config.yml.template'
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $authTemplate))
+        [void][IO.Directory]::CreateDirectory((Join-Path $dir 'test/extension/authentication'))
+        [IO.File]::WriteAllText($authTemplate, 'active: default')
+        [IO.File]::WriteAllText($config, $before.Replace('ghToken: ""', 'ghToken: vault:fixture-raw-key'))
+        # If resolution consults users.yml, it will return the wrong credential.
+        Set-Content -LiteralPath (Join-Path $dir 'config/current/users.yml') -Value @'
+users:
+  fixture-raw-key:
+    vaultKey: mapped-elsewhere
+'@
+        try {
+            [IO.File]::WriteAllText($script:HostEnvBase, "YURUNA_TEST_TOKEN=GH_TOKEN_PLACEHOLDER")
+            (Get-HostEnvFixture).YURUNA_TEST_TOKEN | Should -BeExactly ''
+            Test-Path -LiteralPath $vault | Should -BeFalse
+
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $vault))
+            Set-Content -LiteralPath $vault -Value @'
+users:
+  fixture-raw-key:
+    password: ghp_fixture_raw
+  mapped-elsewhere:
+    password: ghp_fixture_mapped
+'@
+            (Get-HostEnvFixture).YURUNA_TEST_TOKEN | Should -BeExactly 'ghp_fixture_raw'
+
+            # Corrupt YAML is reported without turning document bytes into a warning.
+            [IO.File]::WriteAllText($vault, 'users: [fixture-undisclosed')
+            $source = Get-YurunaGitHubSource -RepoRoot $dir -WarningAction SilentlyContinue -WarningVariable warnings
+            $source.Token | Should -BeExactly ''
+            $warnings.Count | Should -BeGreaterThan 0
+            $warnings -join "`n" | Should -Not -Match 'fixture-undisclosed|vault:fixture-raw-key'
+            (Get-HostEnvFixture).YURUNA_TEST_TOKEN | Should -BeExactly ''
+        } finally {
+            [IO.File]::WriteAllText($config, $before)
+            Remove-Item -LiteralPath $vault, $authTemplate, (Join-Path $dir 'config/current/users.yml') -ErrorAction SilentlyContinue
+            [IO.File]::WriteAllText($script:HostEnvBase, $beforeTemplate, [Text.UTF8Encoding]::new($false))
+        }
+    }
 
     It 'bakes this host''s own pair when the cycle is not pooled' {
         $env:YURUNA_POOL_FRAMEWORK_URL = $null
@@ -965,7 +1014,7 @@ scenario github_override present $gh_repo $gh_ref EXEC_ALLOW_UNVERIFIED=1
 unset E_SHA EXEC_SHA256 E_RETRY_SHA EXEC_RETRY_SHA256 EXEC_REQUIRE_SHA256 EXEC_ALLOW_UNVERIFIED \
       E_FB_REPO E_FB_REF EXEC_FALLBACK_REPO EXEC_FALLBACK_REF YURUNA_GITHUB_REPO YURUNA_GITHUB_REF \
       EXEC_BASE_URL EXEC_QUERY_PARAMS YurunaCacheContent GH_TOKEN E_SI E_QI \
-      YURUNA_STATUS_SERVICE_IP YURUNA_STATUS_SERVICE_PORT
+      YURUNA_HOST_SERVICE_IP YURUNA_HOST_SERVICE_PORT
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/bin" "$work/lib"
@@ -1247,8 +1296,8 @@ Describe 'host.env is read as data, never sourced' -Skip:($IsWindows -or -not (G
     It 'reads a value that spells shell literally and runs nothing' {
         $marker = Join-Path $TestDrive 'ran'
         $envFile = Join-Path $TestDrive 'host.env'
-        [IO.File]::WriteAllText($envFile, "YURUNA_STATUS_SERVICE_IP=192.168.1.5`nYURUNA_PROJECT_URL=file:///x`$(touch $marker)`nYURUNA_GITHUB_REPO='owner/repo'`nYURUNA_HOST_ID=`"42abc`"`r`nPATH=/nowhere`n# comment`n")
-        $body = @($script:EnvReader, "yuruna_read_env_file '$envFile'", 'printf "ip=%s\nurl=%s\nrepo=%s\nid=%s\npath=%s\n" "$YURUNA_STATUS_SERVICE_IP" "$YURUNA_PROJECT_URL" "$YURUNA_GITHUB_REPO" "$YURUNA_HOST_ID" "$PATH"') -join "`n"
+        [IO.File]::WriteAllText($envFile, "YURUNA_HOST_SERVICE_IP=192.168.1.5`nYURUNA_PROJECT_URL=file:///x`$(touch $marker)`nYURUNA_GITHUB_REPO='owner/repo'`nYURUNA_HOST_ID=`"42abc`"`r`nPATH=/nowhere`n# comment`n")
+        $body = @($script:EnvReader, "yuruna_read_env_file '$envFile'", 'printf "ip=%s\nurl=%s\nrepo=%s\nid=%s\npath=%s\n" "$YURUNA_HOST_SERVICE_IP" "$YURUNA_PROJECT_URL" "$YURUNA_GITHUB_REPO" "$YURUNA_HOST_ID" "$PATH"') -join "`n"
         $run = Invoke-YurunaTestShell -Body $body
         $run.ExitCode | Should -Be 0
         $lines = $run.Output -split "`n"
@@ -1280,7 +1329,7 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
         $script:UpdaterText = $updater
         $ast = [Management.Automation.Language.Parser]::ParseInput($updater, [ref]$null, [ref]$null)
         $script:GuestArchiveFn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-GuestHostArchive' }, $true).Extent.Text
-        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-StatusServiceRuntime.ps1') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
         $rast = [Management.Automation.Language.Parser]::ParseInput($runtime, [ref]$null, [ref]$null)
         $script:DigestFn = $rast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Send-ArchiveDigest' }, $true).Extent.Text
     }
@@ -1290,7 +1339,7 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
             . ([scriptblock]::Create($script:DigestFn))
             $script:Repo = Join-Path $TestDrive 'framework'
             $null = New-Item -ItemType Directory -Path (Join-Path $script:Repo 'docs') -Force
-            Set-Content -LiteralPath (Join-Path $script:Repo 'VERSION') -Value '2026.12.07'
+            Set-Content -LiteralPath (Join-Path $script:Repo 'VERSION') -Value '2026.12.11'
             Set-Content -LiteralPath (Join-Path $script:Repo 'docs/x.md') -Value 'excluded'
             $null = New-YurunaTestGitRepository -Path $script:Repo -AddExisting -CommitMessage 'seed'
             $script:Commit = ([string](Invoke-YurunaTestGit -Path $script:Repo -Argument @('rev-parse', 'HEAD'))).Trim()
@@ -1402,7 +1451,8 @@ Describe 'the Windows updater verifies host archives through the guest channel' 
 Describe 'the updaters take clone URLs only from a test-config answer that proves the guest-channel key' {
     BeforeAll {
         Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-        Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+        Import-Module (Join-Path $repoRoot 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
         $script:TcKey = 'e6' * 32
         $script:TcOtherKey = 'f7' * 32
         $script:TcHost = '42eeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
@@ -1419,22 +1469,25 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
         # slice and hands it a request: a route that stops reading the nonce
         # from the request then answers these cases without guestChannel, as
         # it would answer every keyed guest.
-        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-StatusServiceRuntime.ps1') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
         $runtimeAst = [Management.Automation.Language.Parser]::ParseInput($runtime, [ref]$null, [ref]$null)
         $proofFn = $runtimeAst.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TestConfigChannelProof' }, $true)
-        $getStart = $runtime.IndexOf('$doc  = Read-TestConfig -Path $testConfigFile -ThrowOnError', [StringComparison]::Ordinal)
-        $getEnd = $runtime.IndexOf('$bytes = [System.Text.Encoding]::UTF8.GetBytes($json)', $getStart, [StringComparison]::Ordinal)
-        if ($getStart -lt 0 -or $getEnd -le $getStart) { throw 'the /control/test-config GET read was not found' }
         $routeStart = $runtime.IndexOf('# --- REGION: /control/test-config', [StringComparison]::Ordinal)
+        if ($routeStart -lt 0) { throw 'the /control/test-config route was not found' }
+        $getStart = $runtime.IndexOf('$snapshot = Get-YurunaConfigDocument -Id test-config -RepoRoot $repoRoot -Path $testConfigFile', $routeStart, [StringComparison]::Ordinal)
+        if ($getStart -lt 0) { throw 'the /control/test-config GET read was not found' }
+        $getEnd = $runtime.IndexOf('$bytes = [System.Text.Encoding]::UTF8.GetBytes($json)', $getStart, [StringComparison]::Ordinal)
+        if ($getEnd -le $getStart) { throw 'the /control/test-config JSON body was not found' }
         $nonceRead = @($runtimeAst.FindAll({ param($n)
                     $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Extent.StartOffset -gt $routeStart -and
                     $n.Extent.EndOffset -le $getStart -and $n.Right.Extent.Text -match '\$req\.QueryString\[''nonce''\]' }, $true))
-        if ($routeStart -lt 0 -or $nonceRead.Count -ne 1) { throw 'the /control/test-config read of ?nonce= was not found' }
+        if ($nonceRead.Count -ne 1) { throw 'the /control/test-config read of ?nonce= was not found' }
         $script:TestConfigAnswer = [scriptblock]::Create((@(
                     'param([string]$testConfigFile, $req, [string]$FixtureKey, [string]$FixtureHostId)'
                     'function Get-YurunaGuestChannelKey { if ($FixtureKey -ceq ''throw'') { throw ''fixture key read failure'' }; $FixtureKey }'
                     'function Get-ArchiveHostId { $FixtureHostId }'
                     'function Write-ServerErr { param($Message) [void]$Message }'
+                    '$res = @{ Headers = [Net.WebHeaderCollection]::new() }'
                     $(if ($proofFn) { $proofFn.Extent.Text } else { '' })
                     $nonceRead[0].Extent.Text
                     $runtime.Substring($getStart, $getEnd - $getStart)
@@ -1507,7 +1560,7 @@ Describe 'the updaters take clone URLs only from a test-config answer that prove
                 $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
                 $null = New-Item -ItemType Directory -Path $root
                 [IO.File]::WriteAllText((Join-Path $root 'body.json'), (Get-TestConfigBody $Mode))
-                [IO.File]::WriteAllText((Join-Path $root 'host.env'), "YURUNA_STATUS_SERVICE_IP=192.0.2.10`nYURUNA_STATUS_SERVICE_PORT=8080`nYURUNA_HOST_ID=$($script:TcHost)`nYURUNA_FRAMEWORK_URL=https://seeded.invalid/framework.git`nYURUNA_PROJECT_URL=file:///seeded/project`n")
+                [IO.File]::WriteAllText((Join-Path $root 'host.env'), "YURUNA_HOST_SERVICE_IP=192.0.2.10`nYURUNA_HOST_SERVICE_PORT=8080`nYURUNA_HOST_ID=$($script:TcHost)`nYURUNA_FRAMEWORK_URL=https://seeded.invalid/framework.git`nYURUNA_PROJECT_URL=file:///seeded/project`n")
                 $source = Get-Content -LiteralPath (Join-Path $repoRoot $File) -Raw
                 $start = $source.IndexOf('# --- REGION: Resolve framework and project URLs', [StringComparison]::Ordinal)
                 $end = $source.IndexOf('# --- REGION: Keep git non-interactive', $start, [StringComparison]::Ordinal)
@@ -1528,7 +1581,7 @@ if [ "${FIXTURE_NO_WGET:-}" = 1 ]; then
 fi
 yuruna_host_env() {
     . "$FIXTURE_ROOT/host.env"
-    [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]
+    [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]
 }
 . "$FIXTURE_ROOT/host.env"
 
@@ -1660,7 +1713,7 @@ cat "$FIXTURE_ROOT/requests" 2>/dev/null || true
             $start = $script:TcUpdaterText.IndexOf('# --- REGION: Resolve framework and project URLs', [StringComparison]::Ordinal)
             $end = $script:TcUpdaterText.IndexOf('# --- REGION: Keep git non-interactive', $start, [StringComparison]::Ordinal)
             $region = $script:TcUpdaterText.Substring($start, $end - $start).
-                Replace('$env:YURUNA_STATUS_SERVICE_IP', '$script:TcAddress').Replace('$env:YURUNA_STATUS_SERVICE_PORT', '$script:TcPort').
+                Replace('$env:YURUNA_HOST_SERVICE_IP', '$script:TcAddress').Replace('$env:YURUNA_HOST_SERVICE_PORT', '$script:TcPort').
                 Replace('$env:YURUNA_HOST_ID', '$script:TcHost').
                 Replace('$env:YURUNA_FRAMEWORK_URL', '$script:TcSeededFramework').Replace('$env:YURUNA_PROJECT_URL', '$script:TcSeededProject')
             . ([scriptblock]::Create($script:TcUrlFn.Replace('''C:\ProgramData\yuruna\guest-channel.key''', "'$($script:TcWindowsKeyFile)'")))

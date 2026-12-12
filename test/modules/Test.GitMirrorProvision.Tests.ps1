@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42064213-0b2d-4567-9d5d-580219d8c1fb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,7 +57,7 @@ BeforeAll {
 Describe 'Own proxy enrollment during setup' {
     BeforeEach {
         $script:configPath = Join-Path $TestDrive 'test.config.yml'
-        Copy-Item (Join-Path $script:repo 'test/test.config.yml.template') ($script:configPath+'.template')
+        Copy-Item (Join-Path $script:repo 'config/template/test.config.yml.template') ($script:configPath+'.template')
         $script:config = Get-Content ($script:configPath+'.template') -Raw | ConvertFrom-Yaml -Ordered
         $script:config.repositories.projectUrl = 'file:///operator/project.git'
         $script:config.repositories.mirror.mode = 'fallback'
@@ -77,7 +77,9 @@ Describe 'Own proxy enrollment during setup' {
     It 'enrolls an already bound proxy once without replacing operator configuration' {
         $before = [IO.File]::ReadAllText($script:configPath)
         Set-CachingProxyGitMirrorEnrollment -ConfigPath $script:configPath -ProxyIp '192.0.2.8' -Confirm:$false | Should -BeTrue
-        [IO.File]::ReadAllText($script:configPath+'.backup') | Should -BeExactly $before
+        $previous = @(Get-ChildItem -LiteralPath "$script:configPath.previous" -Filter '*.yml' -File)
+        $previous.Count | Should -Be 1
+        [IO.File]::ReadAllText($previous[0].FullName) | Should -BeExactly $before
         $report = @($script:enrollmentReports | Where-Object text -Like 'repositories.mirror.verificationPublicKeys:*')
         $report.Count | Should -Be 1
         $report[0].text | Should -Match (' -> ' + (Get-ConfigMirrorKeyId -Value @($script:publicKey)))

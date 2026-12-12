@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f8ff71-cc4f-4733-9053-e7da990ffeb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,6 +37,11 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Failure records
+# A failure this script can name is recorded for the runner before it exits:
+# https://yuruna.link/42820e91-000a
+Import-Module (Join-Path $GuestScriptRoot '../../modules/Yuruna.HostProvision.psm1') -DisableNameChecking
+
 # --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey) -ErrorAction Continue
@@ -48,7 +53,12 @@ $arch = (& uname -m).Trim()
 switch ($arch) {
     'x86_64'  { $hostArch = 'amd64' }
     'aarch64' { $hostArch = 'arm64' }
-    default   { Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }) -ErrorAction Continue; exit 1 }
+    default {
+        $message = Format-YurunaOperatorMessage -Key 'host.operator_fdfd0961eabd7db1' -Arguments @{ arch = "$arch" }
+        Write-YurunaProvisionResult -Kind unsupported -Message $message
+        Write-Error $message -ErrorAction Continue
+        exit 1
+    }
 }
 
 # --- REGION: Configuration

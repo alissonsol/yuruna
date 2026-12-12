@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d64c35-2931-4e2a-aa8a-75a10025ea5a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -465,8 +465,8 @@ Describe 'Linux host conditions name each refusal' {
 
 Describe 'A refused host condition reaches the failure record' {
     It 'the preamble files the verdict before it exits' {
-        # The script cannot run here; its order is pinned instead. The refusal
-        # used to exit with no record at all.
+        # Inspect the preamble without running host checks. A refusal must
+        # write the verdict to the failure record before exiting.
         $ast = Get-YurunaTestFileAst -Path (Join-Path (Split-Path -Parent $here) 'modules/Invoke-TestRunnerInnerLoop.ps1')
         $branch = $ast.Find({ param($n)
             $n -is [System.Management.Automation.Language.IfStatementAst] -and
@@ -504,7 +504,7 @@ Describe 'A refused host condition reaches the failure record' {
                 RepoRoot = $TestDrive; TestRoot = (Join-Path $TestDrive 'test'); SequencesDir = 'sequences'; ScreenshotsDir = 'screenshots'
                 StatusFile = (Join-Path $runtime 'status.json'); ConfigPath = 'fixture.yml'; TemplatePath = 'template.yml'
                 HostType = 'host.windows.hyper-v'; ModulesDir = $here; NoGitPull = $true; NoProjectClone = $true; NoConfigGate = $true
-                NoStatusService = $true; CycleDelaySeconds = 0; CachingProxyServiceUrl = ''; StartScript = 'fixture.ps1'
+                NoHostService = $true; CycleDelaySeconds = 0; CachingProxyServiceUrl = ''; StartScript = 'fixture.ps1'
                 StepHeartbeatFile = (Join-Path $runtime 'heartbeat'); ShutdownState = @{ Requested = $false }
                 RunnerCfgState = @{ StopOnFailure = $true; GetImageRefreshSeconds = 0; CycleDelaySeconds = 0 }; Config = @{}
             }

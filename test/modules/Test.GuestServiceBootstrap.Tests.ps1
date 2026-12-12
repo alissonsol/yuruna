@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a28f50-90bf-4aa0-a8f6-cda286b79d39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -115,7 +115,7 @@ yuruna_service_wait_active() {
         $prefix = @'
 set -u
 mkdir -p "$FIXTURE_ROOT/etc/yuruna" "$FIXTURE_ROOT/checkout" "$FIXTURE_ROOT/payload"
-printf 'YURUNA_STATUS_SERVICE_IP=192.0.2.1\nYURUNA_STATUS_SERVICE_PORT=8080\n' > "$FIXTURE_ROOT/etc/yuruna/host.env"
+printf 'YURUNA_SYZYGY_SERVICE_IP=192.0.2.1\nYURUNA_SYZYGY_SERVICE_PORT=8081\n' > "$FIXTURE_ROOT/etc/yuruna/host.env"
 case "$FIXTURE_MODE" in
     lan-*) printf 'YURUNA_CACHING_PROXY_SERVICE_IP=192.0.2.2\nYURUNA_GITHUB_REPO=example/repo\nYURUNA_GITHUB_REF=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' >> "$FIXTURE_ROOT/etc/yuruna/host.env" ;;
     *) printf 'YURUNA_GITHUB_REF=cccccccccccccccccccccccccccccccccccccccc\n' >> "$FIXTURE_ROOT/etc/yuruna/host.env" ;;
@@ -267,8 +267,8 @@ REAL_USER=fixture
 USER=fixture
 FRAMEWORK_URL=https://example.invalid/framework
 PROJECT_URL=''
-YURUNA_STATUS_SERVICE_IP=192.0.2.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=192.0.2.1
+YURUNA_HOST_SERVICE_PORT=8080
 getent() { printf 'fixture:x:1000:1000::%s:/bin/bash\n' "$FIXTURE_ROOT"; }
 dscl() { printf 'NFSHomeDirectory: %s\n' "$FIXTURE_ROOT"; }
 id() { [ "$*" = "-gn $REAL_USER" ] && printf 'staff\n'; }

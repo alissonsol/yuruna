@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42008bcd-66da-4584-84a4-c4454a7f8958
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -182,9 +182,9 @@ if ($IsMacOS) {
                                "sudo has no live authorization. Run 'sudo -v' and re-run, or stop it by hand. Continuing without it.")
             }
         } else {
-            Write-Output "  Root-owned legacy forwarder detected -- caching sudo credentials (you may be prompted for your password)..."
-            & sudo -v
-            if ($LASTEXITCODE -ne 0) {
+            Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
+            $notice = @('  Root-owned legacy forwarder detected -- stopping it needs sudo (you may be prompted for your password)...')
+            if (-not (Request-YurunaSudoAuthorization -Reason 'stop the root-owned legacy port 80 forwarder' -Notice $notice)) {
                 Write-Warning "  sudo -v failed -- legacy port 80 forwarder may not be stopped cleanly."
             }
         }

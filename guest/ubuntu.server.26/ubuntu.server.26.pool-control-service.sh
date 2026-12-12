@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 426b4671-5d78-44e6-b6d7-77924967ec88
@@ -28,10 +28,10 @@ esac
 # --- REGION: Load retry helpers
 # Optional on service guests before the update workload has run.
 if [ -r /usr/local/lib/yuruna/yuruna-retry.sh ]; then
-  # --- REGION: https://yuruna.link/4220a755-0003
+  # See https://yuruna.link/4220a755-0003
   . /usr/local/lib/yuruna/yuruna-retry.sh
-  # See https://yuruna.link/4220a755-0005
-  # Package transactions stay unbounded, including with an older baked retry library.
+  # --- REGION: https://yuruna.link/4220a755-0005
+  # Re-asserted here because a baked retry lib may still carry a wall-clock bound.
   export YURUNA_APT_STALL_TIMEOUT_SECONDS=0
 fi
 

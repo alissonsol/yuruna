@@ -5,7 +5,7 @@
 # Guia de administração de grupos do Yuruna -- atribua sequências de teste a um grupo de hospedeiros
 
 > **Público deste guia.** Um **administrador / operador de grupo** que executa vários hospedeiros de teste
-> do Yuruna e quer que eles compartilhem trabalho e apresentem relatórios juntos. Este *não* é um guia para escrever
+> do Yuruna e quer que eles executem o mesmo trabalho e apresentem relatórios em conjunto. Este *não* é um guia para escrever
 > sequências de teste ou código do ambiente de testes e pressupõe que as **sequências de teste já existam** (as
 > que um único hospedeiro executa a partir de `test.runner.yml`); sua tarefa aqui é direcionar um conjunto de
 > hospedeiros para o projeto que as executa.
@@ -45,9 +45,10 @@ o ciclo e resolve, por conta própria, o plano do `test.runner.yml` desse projet
 como um hospedeiro independente resolve o seu. Os membros não coordenam nem dividem
 o trabalho: cada um executa o plano inteiro. `guests.compatibility.yml` também não restringe
 o plano -- `Test-PoolConfiguration.ps1` valida esse arquivo, e nenhum executor o lê.
-A mudança apenas acrescenta essa possibilidade e faz o melhor esforço -- um grupo sem repositórios,
-ou um manifesto de grupo que o executor não consegue ler, mantém o hospedeiro em seus próprios
-repositórios configurados, em vez de gerar uma exceção ou interromper o laço.
+O uso dos repositórios do grupo é opcional. Em um grupo sem repositórios,
+ou quando o executor não consegue ler o manifesto do grupo, o hospedeiro
+continua usando seus repositórios configurados sem lançar uma exceção ou
+interromper o laço.
 
 **A própria busca** é uma pequena estrutura Git, opcional e desabilitada por padrão: um hospedeiro
 com `pool.enabled: false`, ou cujo armazenamento de configuração está inacessível, simplesmente
@@ -72,7 +73,7 @@ um laço interativo.
    `/mnt/ypool-nas/pool-configuration.git` e o disponibiliza **somente para leitura por HTTP** em
    `http://<proxy>/pool-configuration.git`. Isso é configurado automaticamente quando o caching-proxy-service é
    provisionado.
-2. **Cada hospedeiro habilitou a participação.** No `test/test.config.yml` de cada hospedeiro, defina o bloco `pool`:
+2. **Cada hospedeiro habilitou a participação.** No `config/current/test.config.yml` de cada hospedeiro, defina o bloco `pool`:
    ```yaml
    pool:
      enabled: true
@@ -470,7 +471,7 @@ portanto a interface e a linha de comando não podem divergir.
   o motivo. Colunas: **Host ID** (link para a página de status desse hospedeiro),
   **Hostname**, **Type** (o tipo de hospedeiro sem seu prefixo `host.`, por exemplo,
   `ubuntu.kvm`), **Memory**, **Cores**, **Total storage** e **Free storage**
-  (o relatório de hardware do próprio hospedeiro, lido de seu status service),
+  (o relatório de hardware do próprio hospedeiro, lido de seu host service),
   **Control** (o valor transmitido: `ready` / `none` / `mismatch` /
   `skew`), **Framework** e **Project** (abaixo), **Runner** (o commit que o
   executor residente do hospedeiro carregou e desde quando, que só um reinício
@@ -513,7 +514,7 @@ da Etapa 4, portanto os membros se comportam exatamente como no caminho da CLI d
 ### Framework e Project -- quais repositórios cada hospedeiro usa?
 
 As duas colunas de repositório em `/hosts` são o relato do próprio hospedeiro sobre o que ele
-executa: o checkout do **framework** a partir do qual seu status service é executado e o
+executa: o checkout do **framework** a partir do qual seu host service é executado e o
 clone do **projeto** ao lado dele. Cada célula informa o nome do repositório -- o último segmento
 de `remote.origin.url` desse clone, portanto `https://github.com/alius-git/amisad.dev`
 é exibido como `amisad.dev` --, o que torna a tabela um inventário de todo o laboratório: uma olhada mostra
@@ -778,8 +779,8 @@ depende de ele estar ativo. Projeto completo:
 [o README do próprio agregador](../../test/extension/pool-aggregator-service/README.md).
 
 **Por que cada serviço de extensão se anuncia (beacons) independentemente do
-hospedeiro.** O status service do próprio hospedeiro também informa esse serviço em seu
-registro de cadastro, mas o painel lê esse registro *por meio* do status service
+hospedeiro.** O host service do próprio hospedeiro também informa esse serviço em seu
+registro de cadastro, mas o painel lê esse registro *por meio* do host service
 do hospedeiro -- portanto, assim que esse processo está inativo, algo que uma reinicialização de hospedeiro
 costuma deixar para trás, a linha Extension hosts desaparece mesmo que o
 próprio serviço ainda esteja ativo e atendendo. O beacon (`POST /announce`, uma saudação
@@ -850,7 +851,7 @@ todas estas condições sejam atendidas:
 - o hospedeiro instalou sua própria chave de verificação;
 - o hospedeiro executa em uma plataforma qualificada para reparo remoto -- atualmente,
   apenas Ubuntu KVM; hospedeiros macOS e Windows informam `unqualified`;
-- o status service do hospedeiro anuncia o reparo como disponível, e o agregador
+- o host service do hospedeiro anuncia o reparo como disponível, e o agregador
   do grupo leu esse anúncio recentemente (o objeto `repair` do hospedeiro na
   página Hosts e em `/api/hosts`).
 
@@ -1185,14 +1186,14 @@ manual, use **Clear** na página Pools ou
 ### Varredura de rede -- encontre hospedeiros que ninguém cadastrou
 
 Um hospedeiro chega às páginas do grupo ao se cadastrar no agregador. Uma máquina
-que executa um status service do Yuruna, mas nunca se inscreveu, é, portanto,
+que executa um host service do Yuruna, mas nunca se inscreveu, é, portanto,
 invisível em todas as interfaces de grupos, mesmo quando está na mesma sub-rede respondendo
 a consultas. A página **Scan** consulta a rede.
 
 **O que ela faz.** Cada endereço da rede informada é consultado em
-`/livecheck` na porta do status-service do hospedeiro (8080 por padrão,
+`/livecheck` na porta do host-service do hospedeiro (8080 por padrão,
 `--scan-port`). Um endereço só conta como hospedeiro Yuruna quando essa resposta
-*se identifica* como `yuruna-status-service` &mdash; um 200 de algum outro servidor
+*se identifica* como `yuruna-host-service` &mdash; um 200 de algum outro servidor
 web na mesma porta não basta. Depois, cada hospedeiro que responde é consultado para obter
 seu próprio registro de cadastro, de onde vêm seu ID de hospedeiro, nome de máquina e tipo;
 um hospedeiro que não informa seu nome ainda é registrado, pelo endereço.
@@ -1462,6 +1463,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

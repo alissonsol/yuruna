@@ -4642,6 +4642,57 @@
       ]
     },
     {
+      "path": "automation/Yuruna.Configuration.psm1",
+      "line": 357,
+      "sink": "operator-terminal-error",
+      "key": "runner.config_corrupt_restore",
+      "arguments": [
+        "path",
+        "previousPath"
+      ]
+    },
+    {
+      "path": "automation/Yuruna.Configuration.psm1",
+      "line": 950,
+      "sink": "Write-Warning",
+      "key": "runner.config_document_value_replaced_no_history",
+      "arguments": [
+        "document",
+        "path",
+        "previous",
+        "current",
+        "writer"
+      ]
+    },
+    {
+      "path": "automation/Yuruna.Configuration.psm1",
+      "line": 956,
+      "sink": "Write-Warning",
+      "key": "runner.config_document_value_replaced",
+      "arguments": [
+        "document",
+        "path",
+        "previous",
+        "current",
+        "writer",
+        "previousPath"
+      ]
+    },
+    {
+      "path": "automation/Yuruna.Configuration.psm1",
+      "line": 969,
+      "sink": "Write-Warning",
+      "key": "runner.config_naming_change",
+      "arguments": [
+        "configPath",
+        "old",
+        "new",
+        "previous",
+        "current",
+        "backupPath"
+      ]
+    },
+    {
       "path": "automation/Yuruna.CredentialProvider.psm1",
       "line": 109,
       "sink": "Write-Warning",
@@ -5107,6 +5158,34 @@
       ]
     },
     {
+      "path": "automation/Yuruna.SingleFlightLock.psm1",
+      "line": 546,
+      "sink": "ShouldProcess-prompt",
+      "key": "runner.operator_2e0381db6ffe9be1",
+      "arguments": []
+    },
+    {
+      "path": "automation/Yuruna.StateFile.psm1",
+      "line": 75,
+      "sink": "ShouldProcess-prompt",
+      "key": "runner.operator_918cd3bc5faa52b6",
+      "arguments": []
+    },
+    {
+      "path": "automation/Yuruna.StateFile.psm1",
+      "line": 187,
+      "sink": "ShouldProcess-prompt",
+      "key": "runner.operator_258aa0a2968ed154",
+      "arguments": []
+    },
+    {
+      "path": "automation/Yuruna.StateFile.psm1",
+      "line": 305,
+      "sink": "ShouldProcess-prompt",
+      "key": "runner.operator_40eeaa317b25e65f",
+      "arguments": []
+    },
+    {
       "path": "automation/Yuruna.Validation.psm1",
       "line": 136,
       "sink": "Write-Information",
@@ -5338,6 +5417,15 @@
       "sink": "Write-Warning",
       "key": "host.operator_2679edd915af22f8",
       "arguments": []
+    },
+    {
+      "path": "host/macos.utm/Disable-TestAutomation.ps1",
+      "line": 85,
+      "sink": "Write-Information",
+      "key": "host.operator_97b7a77dbbb6e9c9",
+      "arguments": [
+        "capturedUtc"
+      ]
     },
     {
       "path": "host/macos.utm/Disable-TestAutomation.ps1",
@@ -8999,8 +9087,8 @@
     },
     {
       "path": "host/macos.utm/modules/Yuruna.Host.psm1",
-      "line": 2931,
-      "sink": "Write-Information",
+      "line": 2953,
+      "sink": "Write-Verbose",
       "key": "host.operator_d4f53d6a06fdcc8f",
       "arguments": [
         "svc"
@@ -10552,7 +10640,7 @@
       "sink": "ShouldProcess-prompt",
       "key": "host.operator_88043c49f7b71195",
       "arguments": [
-        "statusPort"
+        "hostServicePort"
       ]
     },
     {
@@ -12817,7 +12905,7 @@
     },
     {
       "path": "host/ubuntu.kvm/modules/Get-UbuntuServerImage.ps1",
-      "line": 51,
+      "line": 59,
       "sink": "Write-Error",
       "key": "host.operator_fdfd0961eabd7db1",
       "arguments": [
@@ -14745,6 +14833,13 @@
     },
     {
       "path": "host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1",
+      "line": 69,
+      "sink": "Write-Output",
+      "key": "host.operator_3e3de8bf7b8f6ba1",
+      "arguments": []
+    },
+    {
+      "path": "host/windows.hyper-v/guest.amazon.linux.2023/New-VM.ps1",
       "line": 88,
       "sink": "Write-Output",
       "key": "host.operator_84177e952e2487af",
@@ -16361,6 +16456,13 @@
     },
     {
       "path": "host/windows.hyper-v/guest.windows.11/New-VM.ps1",
+      "line": 66,
+      "sink": "Write-Output",
+      "key": "host.operator_3e3de8bf7b8f6ba1",
+      "arguments": []
+    },
+    {
+      "path": "host/windows.hyper-v/guest.windows.11/New-VM.ps1",
       "line": 68,
       "sink": "Write-Output",
       "key": "host.operator_73905e18abf967cb",
@@ -16432,7 +16534,7 @@
     },
     {
       "path": "host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1",
-      "line": 60,
+      "line": 68,
       "sink": "Write-Error",
       "key": "host.operator_1f5a3a41f93d6b9f",
       "arguments": [
@@ -16459,7 +16561,7 @@
     },
     {
       "path": "host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1",
-      "line": 70,
+      "line": 80,
       "sink": "Write-Output",
       "key": "host.operator_84177e952e2487af",
       "arguments": [
@@ -16498,6 +16600,13 @@
       "line": 87,
       "sink": "Write-Output",
       "key": "host.operator_73905e18abf967cb",
+      "arguments": []
+    },
+    {
+      "path": "host/windows.hyper-v/modules/New-UbuntuServerVM.ps1",
+      "line": 88,
+      "sink": "Write-Output",
+      "key": "host.operator_3e3de8bf7b8f6ba1",
       "arguments": []
     },
     {
@@ -18064,8 +18173,8 @@
     },
     {
       "path": "host/windows.hyper-v/modules/Yuruna.Host.psm1",
-      "line": 1547,
-      "sink": "Write-Information",
+      "line": 1690,
+      "sink": "Write-Verbose",
       "key": "host.operator_06397ff6173863e8",
       "arguments": []
     },
@@ -18925,6 +19034,16 @@
       "sink": "Write-SetupMessage",
       "key": "automation.operator_e52adc6735b99987",
       "arguments": []
+    },
+    {
+      "path": "install/setup.ps1",
+      "line": 3205,
+      "sink": "Add-UnmetCondition",
+      "key": "runner.config_reconciliation_dropped",
+      "arguments": [
+        "keys",
+        "previousPath"
+      ]
     },
     {
       "path": "install/setup.ps1",
@@ -19849,6 +19968,13 @@
     },
     {
       "path": "test/lab/Clear-LocalLabStorage.ps1",
+      "line": 119,
+      "sink": "Write-Error",
+      "key": "runner.operator_9065276ad8ccddb6",
+      "arguments": []
+    },
+    {
+      "path": "test/lab/Clear-LocalLabStorage.ps1",
       "line": 174,
       "sink": "Write-Information",
       "key": "runner.operator_247d842524300420",
@@ -20189,13 +20315,6 @@
         "envelopeIterations",
         "envelopeLabel"
       ]
-    },
-    {
-      "path": "test/lab/New-Lab.ps1",
-      "line": 136,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_258aa0a2968ed154",
-      "arguments": []
     },
     {
       "path": "test/lab/New-Lab.ps1",
@@ -21086,6 +21205,34 @@
       ]
     },
     {
+      "path": "test/modules/Invoke-TestRunnerInnerLoop.ps1",
+      "line": 325,
+      "sink": "Write-Warning",
+      "key": "runner.operator_bd2bb274eb562e76",
+      "arguments": [
+        "templatePath"
+      ]
+    },
+    {
+      "path": "test/modules/Invoke-TestRunnerInnerLoop.ps1",
+      "line": 330,
+      "sink": "Write-Output",
+      "key": "runner.config_reconciliation_seeded",
+      "arguments": [
+        "path"
+      ]
+    },
+    {
+      "path": "test/modules/Invoke-TestRunnerInnerLoop.ps1",
+      "line": 334,
+      "sink": "Write-Warning",
+      "key": "runner.config_reconciliation_dropped",
+      "arguments": [
+        "keys",
+        "previousPath"
+      ]
+    },
+    {
       "path": "test/modules/Test.RecoveryContract.psm1",
       "line": 755,
       "sink": "Write-Warning",
@@ -21176,6 +21323,15 @@
       "sink": "Write-Output",
       "key": "runner.operator_5a205d60747de8fa",
       "arguments": []
+    },
+    {
+      "path": "test/modules/Test.RunnerInnerLoop.psm1",
+      "line": 915,
+      "sink": "Write-Warning",
+      "key": "runner.operator_bd2bb274eb562e76",
+      "arguments": [
+        "templatePath"
+      ]
     },
     {
       "path": "test/modules/Test.RunnerInnerLoop.psm1",
@@ -21765,13 +21921,6 @@
       "line": 181,
       "sink": "ShouldProcess-prompt",
       "key": "runner.operator_8f30e6a5ba1ca262",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.Config.psm1",
-      "line": 283,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_3253a16415bb3bf0",
       "arguments": []
     },
     {
@@ -22578,7 +22727,7 @@
       "key": "runner.operator_885ea33d3fbe29cb",
       "arguments": [
         "referenceHost",
-        "statusPort"
+        "hostServicePort"
       ]
     },
     {
@@ -23042,81 +23191,9 @@
     },
     {
       "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 258,
-      "sink": "Write-Warning",
-      "key": "runner.operator_bd2bb274eb562e76",
-      "arguments": [
-        "templatePath"
-      ]
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 262,
-      "sink": "Write-Information",
-      "key": "runner.operator_ed3fe1ac669aaff0",
-      "arguments": [
-        "configPath"
-      ]
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 321,
+      "line": 826,
       "sink": "Write-Warning",
       "key": "runner.operator_9a76ef7358172f67",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 365,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_3139f133d03a7df6",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 369,
-      "sink": "Write-Warning",
-      "key": "runner.operator_8959000a9a75ed6e",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 374,
-      "sink": "Write-Warning",
-      "key": "runner.operator_7fa12fa1ab73deb3",
-      "arguments": [
-        "backupPath",
-        "list"
-      ]
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 379,
-      "sink": "Write-Information",
-      "key": "runner.operator_bd50f33ae3c9b31e",
-      "arguments": [
-        "backupPath"
-      ]
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 384,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_785dae69f36c4993",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 385,
-      "sink": "Write-Information",
-      "key": "runner.operator_58f8689005f6559c",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.ConfigSync.psm1",
-      "line": 719,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_1f50cc08b8dd3984",
       "arguments": []
     },
     {
@@ -26987,7 +27064,7 @@
       "sink": "Write-Warning",
       "key": "runner.operator_bdf3488a7845a3ea",
       "arguments": [
-        "statusPort"
+        "hostServicePort"
       ]
     },
     {
@@ -26996,7 +27073,7 @@
       "sink": "operator-report-list",
       "key": "runner.operator_025b1d211de4d9b7",
       "arguments": [
-        "statusPort"
+        "hostServicePort"
       ]
     },
     {
@@ -30402,16 +30479,7 @@
     },
     {
       "path": "test/modules/Test.PoolStorage.psm1",
-      "line": 953,
-      "sink": "display-result-Detail",
-      "key": "runner.operator_0a49d84adf649a98",
-      "arguments": [
-        "result"
-      ]
-    },
-    {
-      "path": "test/modules/Test.PoolStorage.psm1",
-      "line": 958,
+      "line": 951,
       "sink": "display-result-Detail",
       "key": "runner.operator_66aa988d9b33c94c",
       "arguments": []
@@ -34543,6 +34611,25 @@
     },
     {
       "path": "test/modules/Test.RunnerInnerLoop.psm1",
+      "line": 3869,
+      "sink": "Write-Output",
+      "key": "runner.config_reconciliation_seeded",
+      "arguments": [
+        "path"
+      ]
+    },
+    {
+      "path": "test/modules/Test.RunnerInnerLoop.psm1",
+      "line": 3872,
+      "sink": "Write-Warning",
+      "key": "runner.operator_7fa12fa1ab73deb3",
+      "arguments": [
+        "backupPath",
+        "list"
+      ]
+    },
+    {
+      "path": "test/modules/Test.RunnerInnerLoop.psm1",
       "line": 3874,
       "sink": "Write-Warning",
       "key": "runner.operator_c72668179e602cdf",
@@ -35155,16 +35242,6 @@
       "arguments": [
         "cycle",
         "psWarn"
-      ]
-    },
-    {
-      "path": "test/modules/Test.RunnerOuterLoop.psm1",
-      "line": 1972,
-      "sink": "Write-Warning",
-      "key": "runner.operator_42325e069d98407d",
-      "arguments": [
-        "cycle",
-        "message"
       ]
     },
     {
@@ -37175,13 +37252,6 @@
       ]
     },
     {
-      "path": "test/modules/Test.SingleFlightLock.psm1",
-      "line": 593,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_2e0381db6ffe9be1",
-      "arguments": []
-    },
-    {
       "path": "test/modules/Test.SingleInstance.psm1",
       "line": 188,
       "sink": "ShouldProcess-prompt",
@@ -37660,20 +37730,6 @@
         "port",
         "timeoutSeconds"
       ]
-    },
-    {
-      "path": "test/modules/Test.StateFile.psm1",
-      "line": 57,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_918cd3bc5faa52b6",
-      "arguments": []
-    },
-    {
-      "path": "test/modules/Test.StateFile.psm1",
-      "line": 136,
-      "sink": "ShouldProcess-prompt",
-      "key": "runner.operator_40eeaa317b25e65f",
-      "arguments": []
     },
     {
       "path": "test/modules/Test.Status.psm1",
@@ -39826,7 +39882,7 @@
       "key": "runner.operator_0b5b89a98217c515",
       "arguments": [
         "referenceHost",
-        "statusPort",
+        "hostServicePort",
         "message"
       ]
     },
@@ -40507,7 +40563,7 @@
     },
     {
       "path": "test/pool/Set-PoolRepository.ps1",
-      "line": 127,
+      "line": 132,
       "sink": "Write-Error",
       "key": "runner.operator_f1dc62bfb0f61720",
       "arguments": [
@@ -40527,7 +40583,7 @@
     },
     {
       "path": "test/pool/Set-PoolRepository.ps1",
-      "line": 141,
+      "line": 168,
       "sink": "Write-Information",
       "key": "runner.operator_c11b4fa818b922ab",
       "arguments": [
@@ -40954,7 +41010,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 230,
       "sink": "Write-Warning",
       "key": "runner.operator_b679e6af39104f7b",
@@ -40963,7 +41019,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 263,
       "sink": "Write-Output",
       "key": "runner.operator_7d154137c3c42ce0",
@@ -40972,7 +41028,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 266,
       "sink": "Write-Warning",
       "key": "runner.operator_605eb1849fd039c2",
@@ -40981,7 +41037,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 356,
       "sink": "Write-Output",
       "key": "runner.operator_804eb754aac66717",
@@ -40991,7 +41047,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 372,
       "sink": "Write-Output",
       "key": "runner.operator_0c4975f10de7b90a",
@@ -41002,14 +41058,14 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 373,
       "sink": "Write-Output",
       "key": "runner.operator_1ab8b41c49078fda",
       "arguments": []
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 384,
       "sink": "Write-Output",
       "key": "runner.status_restart_unknown_head",
@@ -41018,7 +41074,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 386,
       "sink": "Write-Output",
       "key": "runner.status_restart_missing_pin",
@@ -41027,7 +41083,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 388,
       "sink": "Write-Output",
       "key": "runner.status_restart_changed_head",
@@ -41038,7 +41094,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 471,
       "sink": "Write-Warning",
       "key": "runner.operator_c60b9cd85c0b5307",
@@ -41047,7 +41103,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 494,
       "sink": "Write-Output",
       "key": "runner.operator_d930446c8044b6fe",
@@ -41056,7 +41112,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 497,
       "sink": "Write-Warning",
       "key": "runner.operator_d697f222c6bc539a",
@@ -41065,7 +41121,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 585,
       "sink": "Write-Output",
       "key": "runner.operator_e009e767fbf24bd9",
@@ -41075,7 +41131,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 587,
       "sink": "Write-Warning",
       "key": "runner.operator_da36587ee2ba9291",
@@ -41084,7 +41140,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 601,
       "sink": "Write-Warning",
       "key": "runner.operator_8028cfa409a3186a",
@@ -41093,21 +41149,21 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 643,
       "sink": "Write-Output",
       "key": "runner.operator_c369c06124066bbe",
       "arguments": []
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 782,
       "sink": "Write-Output",
       "key": "runner.operator_6e9385fec86f1e3d",
       "arguments": []
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 905,
       "sink": "Write-Output",
       "key": "runner.operator_05564109830bf14c",
@@ -41116,7 +41172,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 917,
       "sink": "Write-Output",
       "key": "runner.operator_8b6ee3aa9ee2accc",
@@ -41126,7 +41182,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 920,
       "sink": "Write-Output",
       "key": "runner.operator_7b24fa88b4b5c43b",
@@ -41135,7 +41191,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 928,
       "sink": "Write-Output",
       "key": "runner.operator_d1a8b606d415b200",
@@ -41145,7 +41201,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 931,
       "sink": "Write-Output",
       "key": "runner.operator_4e4329f6b3a6f23d",
@@ -41154,14 +41210,14 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 935,
       "sink": "Write-Warning",
       "key": "runner.operator_aabcbb7e32e7daf7",
       "arguments": []
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 938,
       "sink": "Write-Warning",
       "key": "runner.operator_8de82fa7556a6dc9",
@@ -41170,17 +41226,17 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4706,
       "sink": "Write-Warning",
       "key": "runner.operator_d938ab5118c5d2c1",
       "arguments": [
         "port",
-        "statusServiceReadyTimeoutSeconds"
+        "hostServiceReadyTimeoutSeconds"
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4707,
       "sink": "Write-Warning",
       "key": "runner.operator_f8a43d6f86299328",
@@ -41189,7 +41245,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4797,
       "sink": "Write-Warning",
       "key": "runner.status_beacon_start_failed",
@@ -41199,7 +41255,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4831,
       "sink": "Write-Output",
       "key": "runner.operator_22a9eb2cecee6010",
@@ -41209,7 +41265,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4864,
       "sink": "Write-Warning",
       "key": "runner.operator_79a383bb842b92af",
@@ -41218,7 +41274,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4884,
       "sink": "Write-Output",
       "key": "runner.operator_be11a610adef5489",
@@ -41227,7 +41283,7 @@
       ]
     },
     {
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "line": 4886,
       "sink": "Write-Warning",
       "key": "runner.operator_298b29b58a48d4d4",
@@ -41770,31 +41826,6 @@
     },
     {
       "path": "test/Test-Config.ps1",
-      "line": 250,
-      "sink": "Write-Info",
-      "key": "runner.operator_6b771250445f1e80",
-      "arguments": [
-        "configSyncMod"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 268,
-      "sink": "Write-Info",
-      "key": "runner.operator_b1f8d0c2e7161b4e",
-      "arguments": []
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 270,
-      "sink": "Write-Pass",
-      "key": "runner.operator_3ea856621a49f7a4",
-      "arguments": [
-        "backupPath"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
       "line": 284,
       "sink": "Write-Pass",
       "key": "runner.operator_f1c4363daf483d7c",
@@ -41820,10 +41851,13 @@
     },
     {
       "path": "test/Test-Config.ps1",
-      "line": 292,
-      "sink": "Write-Info",
-      "key": "runner.operator_9d70cd3adcc52aa8",
-      "arguments": []
+      "line": 301,
+      "sink": "Write-Warn",
+      "key": "runner.config_reconciliation_dropped",
+      "arguments": [
+        "keys",
+        "previousPath"
+      ]
     },
     {
       "path": "test/Test-Config.ps1",
@@ -41832,6 +41866,16 @@
       "key": "runner.operator_588f793a5bce2c4e",
       "arguments": [
         "message"
+      ]
+    },
+    {
+      "path": "test/Test-Config.ps1",
+      "line": 318,
+      "sink": "Write-Warn",
+      "key": "runner.config_owner_only_warning",
+      "arguments": [
+        "path",
+        "command"
       ]
     },
     {
@@ -43509,55 +43553,6 @@
       "key": "runner.operator_5aeee726766bfcc2",
       "arguments": [
         "stashSrv"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 1876,
-      "sink": "Write-Pass",
-      "key": "runner.operator_2d081dc4f844e0a1",
-      "arguments": [
-        "networkPath"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 1878,
-      "sink": "Write-Pass",
-      "key": "runner.operator_8c146a9b7bdc38e4",
-      "arguments": [
-        "networkPath"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 1882,
-      "sink": "Write-Pass",
-      "key": "runner.operator_f269de2ad6ee350e",
-      "arguments": [
-        "localPath",
-        "networkPath"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 1884,
-      "sink": "Write-Warn",
-      "key": "runner.operator_f333ab0d208b4279",
-      "arguments": [
-        "localPath",
-        "networkPath",
-        "networkUser"
-      ]
-    },
-    {
-      "path": "test/Test-Config.ps1",
-      "line": 1889,
-      "sink": "Write-Warn",
-      "key": "runner.operator_f16b33065df96aff",
-      "arguments": [
-        "networkPath",
-        "error"
       ]
     },
     {

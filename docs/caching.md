@@ -225,7 +225,7 @@ at a dead address forever.
 
 HTTPS reaches the cache through Squid's ssl-bump on `:3129`, which needs
 the bump CA in the guest's trust store. Nothing seeds it there, so the
-script calls `yuruna_ca_selfheal` to fetch it from the host status service
+script calls `yuruna_ca_selfheal` to fetch it from the host service
 over the plain-HTTP path the bump is not in front of. When that cannot be
 made to verify, HTTPS falls back to the CONNECT port on `:3128` --
 uncached, but working.
@@ -1143,7 +1143,7 @@ The published reading, on `http://<cache>/cache-health` and as
 the live resolver and will differ by run):
 
 ```
-Warm sets, last warmed <UTC timestamp> (versions resolved via local host status service):
+Warm sets, last warmed <UTC timestamp> (versions resolved via local host service):
   Workload support image set (mirror.gcr.io/library/registry:2.8.3):
     resident                 : 1 of 1 held
       answered from storage  : 1
@@ -1239,14 +1239,18 @@ config blob. It runs when zot is installed, after every warm run, and on demand.
 When zot refuses a probe, the self-test asks the upstream registry for the same
 manifest. Only a refusal of an image the upstream serves is a verdict against
 zot, so an upstream outage reads as no verdict rather than as an incompatible
-release. zot's own log line is quoted, including the `http.compat` mode it asks
-for.
+release. zot answers HTTP 503 both when its release cannot handle an image and
+when one on-demand sync failed on the way, so a refusal whose log line names no
+`http.compat` mode is asked again up to three times, 15 seconds apart, and
+counts only if it repeats. A probe that synced on a later attempt is listed
+under `OK`. zot's own log line is quoted, including the `http.compat` mode it
+asks for.
 
 | Verdict | Meaning |
 |---|---|
 | `OK` | Every probe image synced. |
 | `OK AFTER REPAIR` | zot asked for an `http.compat` mode the shipped configuration lacks. The self-test added it to `/etc/zot/config.json` (the original stays as `config.json.before-selftest`), restarted zot, and every probe then synced. Every rebuild repeats the repair until a release ships the mode. |
-| `INCOMPATIBLE` | zot refused an image its upstream serves. Every guest pulling from that registry gets the same refusal; a re-run does not help. |
+| `INCOMPATIBLE` | zot refused an image its upstream serves after the applicable rechecks and any attempted compatibility repair. Guests pulling that image cannot proceed while the refusal persists. |
 | `PROBE IMAGE GONE` | The upstream no longer publishes a probe image. This says nothing about zot. |
 | `NO VERDICT` | zot, or an upstream, did not answer. |
 
@@ -1275,7 +1279,7 @@ last lines of the build's cloud-init readiness summary. From there it reaches:
    verdict. By hand: add the mode to the `compat` list in the `http` block of
    `/etc/zot/config.json`, run `sudo systemctl restart zot`, then
    `sudo /usr/local/bin/zot-sync-selftest.py`.
-2. Install a release that works. In `test/test.config.yml` on the host that
+2. Install a release that works. In `config/current/test.config.yml` on the host that
    builds the cache, set `vmStart.cachingProxyZotVersion` to its tag (for
    example `v2.1.21`) and `vmStart.cachingProxyZotSha256` to the SHA-256 of
    `zot-linux-amd64` (`zot-linux-arm64` on an ARM64 host) from that release's
@@ -1602,8 +1606,8 @@ suppresses ubuntu creation):
 - **Password** -- managed by the authentication extension
   (code at
   [`test/extension/authentication/`](../test/extension/authentication/);
-  per-cycle vault.yml at
-  `test/status/extension/authentication/vault.yml`). Cross-cycle
+  the persistent vault at
+  `vault/current/vault.yml`). Cross-cycle
   persistence lives in `test/status/runtime/yuruna-caching-proxy-service.yml`
   (host-agnostic), kept aligned with the vault as described in
   [Cache-VM password persistence](#cache-vm-password-persistence).
@@ -1633,7 +1637,7 @@ ssh -p 8022 caching-proxy-service-admin@<host-lan-ip>     # -> cache VM :22
 Port 8022 (not 22) avoids colliding with the host's own sshd. Managed
 the same way as :80 / :3000 -- netsh portproxy + Yuruna firewall rule on
 Windows, detached pwsh TcpListener on macOS -- re-applied by every caller
-of `Add-PortMap` (test runner, status service, repair script).
+of `Add-PortMap` (test runner, host service, repair script).
 
 <a id="42f6b05f-002c"></a>
 
@@ -1778,7 +1782,7 @@ Implementation:
   and by the Windows branches of
   [`Start-CachingProxyServiceVM.ps1`](../test/service/Start-CachingProxyServiceVM.ps1),
   [`Start-TestRunner.ps1`](../test/Start-TestRunner.ps1), and
-  [`Start-StatusService.ps1`](../test/service/Start-StatusService.ps1).
+  [`Start-HostService.ps1`](../test/service/Start-HostService.ps1).
 
 The console password isn't a secret: Squid's `http_access` ACL restricts
 proxy use to RFC1918. The VM is most often debugged before cloud-init
@@ -1792,7 +1796,7 @@ console fallback via `vmconnect` is the normal path during that window.
 The cache VM is independent of the test harness -- **not** created or
 destroyed by [Start-TestRunner.ps1](../test/Start-TestRunner.ps1).
 
-The bring-up script starts the host status service before creating the guest.
+The bring-up script starts the host service before creating the guest.
 Status startup holds an exclusive file handle and releases it in `finally`,
 including when the operation is canceled. A `held-elsewhere` startup error
 means that handle is still held; the lock file's existence alone does not
@@ -1987,14 +1991,15 @@ test cycles do not have to generate new traffic for recovery to find their hosts
 Existing verification keys, mirror mode/URL, repository URLs, secrets, and CA
 pins remain intact. Each replacement is reported before it is requested, as
 `<hostId> repositories.mirror.verificationPublicKeys: [<previous key ids>] -> [<new key ids>]`
-with the host's address; a host that accepts it keeps its previous file as
-`test.config.yml.backup`. Hosts explicitly using another proxy are skipped.
+with the host's address. A host that accepts the change archives the prior
+bytes under `config/previous/test.config.yml/`. Hosts explicitly using another
+proxy are skipped.
 Each failed host gets one warning that says whether its `test.config.yml`
 changed (unchanged, or unconfirmed when the write got no clear answer), names
 the cause the builder could establish, and gives the next step when the
 builder can name one. When the host refuses the read or the save with an HTTP
 error that is not a control refusal, the builder keeps only the status; the
-host's status service logs the reason in its `test/status/runtime/server.err`,
+host's host service logs the reason in its `test/status/runtime/server.err`,
 which that warning points to.
 A closing line counts the hosts checked, enrolled, already enrolled, using
 another proxy, previewed and failed. Partial recovery fails an explicitly
@@ -2022,7 +2027,7 @@ it rebuilds the proxy again and preserves already enrolled keys. An empty host
 inventory is incomplete for explicitly requested recovery; retry after the
 aggregator has discovered the hosts. Do not delete pins
 or disable verification. Hosts must share the builder's internal authentication key and
-have a reachable status service for remote enrollment.
+have a reachable host service for remote enrollment.
 
 Recovery stops before it changes any pool host, and the start fails while the
 rebuilt proxy keeps running, when the builder's local `git-mirror-public-key.json`
@@ -2033,22 +2038,23 @@ the proxy build warns when it could not store one), or no earlier inventory was
 kept and the rebuilt aggregator did not answer in time
 (`proxy-ca-repair-aggregator-unavailable`; inside the proxy VM,
 `journalctl -u pool-aggregator-service -n 50` shows why). The error names the
-proxy's address and the stop, and `Start-Syzygy.ps1` still prints the lab
-dashboard line. Correct the cause, then repeat the start.
+proxy's address and the stop. `Start-Syzygy.ps1` does not print the lab
+dashboard line, because joining hosts cannot discover a lab whose other
+services did not start. Correct the cause, then repeat the start.
 
 When a host refuses the `host-config-write` with `proof-invalid` or
 `proof-expired`, the builder reads that host's public `/control/control-status`
 once and compares it with its own state, so the warning names the cause. A
 different `tokenTag` means the host holds another internal authentication key:
 on that host, run
-`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -BounceStatusService`
+`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -BounceHostService`
 with the current Lab token, then repeat the start on the builder. `host-token-missing`
 means the host holds no key, with the same remedy. When the builder's own key
 holds whitespace or a quote, the proxy build refuses it and bakes no key, so
 the proxy shows no Lab token: the warning then sends the operator to the
 builder's vault instead of the host. A different `hostId` means the
 inventory row is out of date or an older listener holds a stale identity:
-restart it with `pwsh test/service/Start-StatusService.ps1 -Restart`. A `utcNow`
+restart it with `pwsh test/service/Start-HostService.ps1 -Restart`. A `utcNow`
 outside the proof's window means clock skew. When the reply settles nothing, as
 with a listener too old to serve the route, the warning asks for that comparison
 by hand. The listener reads the current `runtime/host.uuid` for each audience
@@ -2071,7 +2077,7 @@ pins `pool-ca.crt`, which is the same certificate, the same way. Guest
 An empty CA placeholder omits the explicit HTTPS apt stanza, but the seed
 still sets the HTTPS proxy environment to `:3129`. Missing trust can therefore
 fail certificate verification rather than send HTTPS direct. The guest retry
-helper can repair trust from the host status service's CA endpoint, but only
+helper can repair trust from the host service's CA endpoint, but only
 with the CA `YURUNA_CA_SHA256` names: that endpoint answers over plain HTTP, so a
 fetched CA with another fingerprint, or a guest whose `host.env` names none, is
 never installed. When the seeded CA is already trusted the helper leaves it, and
@@ -2295,7 +2301,7 @@ host-networking impact and rollback recipe.
 
 ### Cache VM sizing
 
-The cache VM is built with **8 GB RAM** by default, and with **12 GB**
+The cache VM is built with **8 GiB RAM** by default, and with **12 GiB**
 on a lab beacon (`Start-CachingProxyServiceVM.ps1 -Lab`, which `setup.ps1`
 passes for a `lab` setup type). The sizes are matched explicitly across
 Hyper-V, macOS UTM, and Ubuntu KVM, so a cache rebuilt on any host has the
@@ -2521,7 +2527,7 @@ cleanly, passes `apache2ctl configtest`, and then silently never fires.
 vhost's own `DocumentRoot`. In that context the match is relative to the
 directory, which is why the empty string is the request for `/`.
 
-**Every link the page emits is plain http**, whatever scheme the daemon was
+**Every link the page emits is plain HTTP**, whatever scheme the daemon was
 configured with. The aggregator answers both on one dual-protocol listener and
 its TLS leaf is signed by the squid CA -- which the VMs trust and an operator's
 browser does not -- so an https link raises a certificate warning in front of a
@@ -2589,7 +2595,7 @@ shared by `Invoke-TestRunnerInnerLoop.ps1` and
 [Invoke-TestProject.ps1](../test/Invoke-TestProject.ps1) both funnel into the
 former. In priority order:
 
-1. `vmStart.cachingProxyIp` in `test/test.config.yml` -- persistent key,
+1. `vmStart.cachingProxyIp` in `config/current/test.config.yml` -- persistent key,
    editable on the status page (which also probe-validates it at save
    time). Probed first; wins when its squid HTTP port `:3128` answers.
 2. `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` -- session-scope env var, probed only
@@ -2607,7 +2613,7 @@ export YURUNA_CACHING_PROXY_SERVICE_IP=10.0.0.5
 
 The winner (from either source) is published into
 `$Env:YURUNA_CACHING_PROXY_SERVICE_IP` for the rest of the cycle, so
-[Start-StatusService.ps1](../test/service/Start-StatusService.ps1) and every
+[Start-HostService.ps1](../test/service/Start-HostService.ps1) and every
 downstream consumer route through the remote IP. Guest `New-VM.ps1`
 inherits the URL, fetches the CA from
 `http://<remote>/yuruna-squid-ca.crt`, and configures apt with:
@@ -2688,7 +2694,7 @@ publishes a redundant NAT path in front of a cache that already has a
 real LAN IP -- losing the real client IP branch 2 exists to preserve, so
 squid logs the host address for every LAN client. A false `$true` costs
 only a missing forwarder. The discriminator is also read from more than
-one process (the runner and the host status service), a second reason
+one process (the runner and the host service), a second reason
 not to key it on a single live probe of a value that churns while VMs
 start and stop.
 
@@ -2964,7 +2970,7 @@ It ends by printing the guidance to **go to the clients and switch
 them to the new cache VM**:
 
 - Harness machines: set `vmStart.cachingProxyIp: <new>` in
-  `test/test.config.yml` (or the status page's Config menu entry). That key
+  `config/current/test.config.yml` (or the status page's Config menu entry). That key
   is probed **first** at cycle start, and while the warm-up hierarchy
   runs the old cache still answers -- so a stale old IP persisted there
   keeps winning no matter what the env var says. Only machines whose
@@ -3224,6 +3230,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

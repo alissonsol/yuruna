@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42dda4ab-eeef-4463-b75b-b245fb068a0f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     tool command strings. The workload phase used to write that expanded string
     as the header of every <tool>.stderr.log section, as the retry events, as
     the console line of a failure and as the result manifest's error message;
-    those files reach cycle folders that the status service serves to the LAN.
+    those files reach cycle folders that the host service serves to the LAN.
     These cases run the real retry helper and the real workload deployment
     against a stand-in kubectl that echoes the secret back, and the diagnostic
     collector's own copy of the rule, which it needs because it runs alone.

@@ -29,7 +29,7 @@ hospedeiro, `host/<platform>/Enable-TestAutomation.ps1`.
 ## Configuração guiada
 
 O instalador acima coloca os pacotes e o repositório na máquina. O
-[setup.ps1](../../../install/setup.ps1) configura um **hospedeiro de pool**,
+[setup.ps1](../../../install/setup.ps1) configura um **hospedeiro de grupo**,
 um **hospedeiro autônomo** ou um **laboratório**.
 
 ```
@@ -41,9 +41,9 @@ pwsh install/setup.ps1 -logLevel Debug    # everything the run and its children 
 
 | Modo | O que ele configura |
 |------|-----------------|
-| **Hospedeiro de pool** (Pool worker) | Entra em um laboratório Syzygy existente pelo endereço do caching proxy. Descobre os serviços do laboratório, cadastra o hospedeiro e o adiciona ao pool Syzygy do laboratório se ele ainda estiver sem pool. Um laboratório configurado antes dos pools Syzygy o adiciona ao pool `default`. Sem nenhum dos dois, o hospedeiro fica sem pool e a configuração emite um aviso. |
+| **Hospedeiro de grupo** (Pool worker) | Entra em um laboratório Syzygy existente pelo endereço do caching proxy. Descobre os serviços do laboratório, cadastra o hospedeiro e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a um grupo. Um laboratório configurado antes dos grupos Syzygy o adiciona ao grupo `default`. Sem nenhum dos dois, o hospedeiro fica sem grupo e a configuração emite um aviso. |
 | **Hospedeiro autônomo** (Standalone host) | Uma máquina que executa os testes sozinha: configurações do hospedeiro, armazenamento, o caching-proxy-service e o serviço stash. |
-| **Laboratório** (Lab) | Um ponto de descoberta ao qual outras máquinas se conectam: armazenamento compartilhado, o caching-proxy-service, os serviços stash, pool-control e download-agent, este hospedeiro cadastrado e o pool próprio do Syzygy, `syzygy-<tipo de hospedeiro>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
+| **Laboratório** (Lab) | Um ponto de descoberta ao qual outras máquinas se conectam: armazenamento compartilhado, o caching-proxy-service, os serviços stash, pool-control e download-agent, este hospedeiro cadastrado e o grupo próprio do Syzygy, `syzygy-<host type>-N` (por exemplo, `syzygy-macos-159`), em que `N` é o sufixo dos nomes das VMs de serviço. |
 
 Para entrar no Syzygy, responda **Yes** (Sim) à primeira pergunta da
 configuração e informe a URL da página inicial do caching proxy, por exemplo
@@ -55,11 +55,11 @@ Se a máquina tiver VMs de serviço ou compartilhamentos SMB locais, a
 configuração lista esses recursos e pede confirmação antes de removê-los.
 Os dados dos compartilhamentos permanecem no disco após a remoção.
 
-Para configurar um hospedeiro de pool sem interação, use `setup.type: worker`
+Para configurar um hospedeiro de grupo sem interação, use `setup.type: worker`
 e `syzygy.address` no arquivo de respostas. Defina
 `syzygy.retireLocalServices: true` para autorizar a conversão de um hospedeiro
 que já fornece serviços locais. Os arquivos de respostas gerados para
-hospedeiros de pool definem esse valor como `false` para a próxima máquina.
+hospedeiros de grupo definem esse valor como `false` para a próxima máquina.
 
 Hospedeiros autônomos e laboratórios podem usar **compartilhamentos SMB
 locais** ou **compartilhamentos NAS existentes**. Crie os compartilhamentos
@@ -67,9 +67,9 @@ NAS e suas contas antes da configuração. O modo autônomo usa
 compartilhamentos locais por padrão e também oferece **nenhum** para dispensar
 o armazenamento e o serviço stash.
 
-A configuração do NAS configura e verifica **o armazenamento do pool e do
+A configuração do NAS prepara e verifica **o armazenamento do grupo e do
 stash**. Nos arquivos de respostas, `storage.networkPath` e
-`storage.networkUser` mantêm seu significado atual como coordenadas do pool;
+`storage.networkUser` continuam identificando o caminho e a conta do grupo.
 `storage.stashStorageNetworkPath` e `storage.stashStorageNetworkUser`
 identificam o compartilhamento e a conta do stash. Valores omitidos usam a
 configuração `networkStorage.*` existente, oferecida como padrão nas perguntas
@@ -83,7 +83,7 @@ Enter mantém o padrão existente exibido entre colchetes. Um caminho NAS
 obrigatório sem padrão precisa ser informado; uma resposta em branco repete
 imediatamente a mesma pergunta. Informe o compartilhamento e a conta reais de
 cada camada. Os caminhos de exemplo mostram a sintaxe; a configuração não
-deduz um local ausente do stash a partir do pool.
+deduz um local ausente do stash a partir do grupo.
 
 Antes de iniciar as operações de backend, a configuração interativa do NAS
 solicita a senha de cada conta SMB sem exibir o que é digitado. Pressione Enter
@@ -130,7 +130,7 @@ mesmo arquivo.
 O log recebe tudo isso independentemente do que diga `-logLevel` -- o nível
 decide quanto disso também chega ao terminal e quanto os scripts filhos
 dizem ali. É a [cascata compartilhada](../../loglevels.md): de `Error` a
-`Debug`, obtida de `logLevel:` em `test/test.config.yml` quando o parâmetro
+`Debug`, obtida de `logLevel:` em `config/current/test.config.yml` quando o parâmetro
 é omitido, e repassada a todos os scripts que a execução inicia --
 incluindo os construtores de imagem e de VM de cada convidado -- de modo
 que `-logLevel Debug` é a configuração indicada para uma preparação que falhou
@@ -158,7 +158,7 @@ TCC do macOS, o cofre de credenciais, repositórios e imagens clonados e
 tudo o que o questionário de armazenamento gravou são **relatados, na
 maioria das vezes com o comando a executar** em vez de removidos --
 desmontar tudo isso em um "desativar configurações" é uma surpresa. Em um
-hospedeiro habilitado por uma compilação anterior à captura, só é removido o que
+hospedeiro habilitado por uma versão anterior à captura, só é removido o que
 é comprovadamente nosso -- a regra de firewall da porta de status e a regra
 ICMP do Yuruna no Windows, a regra `ufw` da porta de status no Ubuntu, e
 **absolutamente nada no macOS**, que não acrescenta objetos próprios. Todas
@@ -374,7 +374,7 @@ bloco é uma única instrução, então uma verificação que falha o interrompe
 quando o console executa as linhas coladas uma de cada vez:
 
 ```
-& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
+& { $ErrorActionPreference='Stop'; $base='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11'; $t=Join-Path $env:TEMP ('yuruna-install-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $t|Out-Null
 'install/windows.hyper-v.ps1','install/install.sha256','install/install.sha256.sig','install/keys/yuruna-release-signing.pub.xml'|%{ irm "$base/$_" -OutFile (Join-Path $t (Split-Path $_ -Leaf)) }
 $k=New-Object System.Security.Cryptography.RSACryptoServiceProvider; $k.FromXmlString((Get-Content "$t\yuruna-release-signing.pub.xml" -Raw))
 if(-not $k.VerifyData([IO.File]::ReadAllBytes("$t\install.sha256"),'SHA256',[IO.File]::ReadAllBytes("$t\install.sha256.sig"))){throw 'SIGNATURE INVALID -- do not run'}
@@ -386,7 +386,7 @@ $ErrorActionPreference='Continue'; & "$t\windows.hyper-v.ps1" }
 defina `S=install/ubuntu.kvm.sh` na primeira linha:
 
 ```
-BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07'; S=install/macos.utm.sh
+BASE='https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11'; S=install/macos.utm.sh
 t=$(mktemp -d); for f in "$S" install/install.sha256 install/install.sha256.sig install/keys/yuruna-release-signing.pub.pem; do curl -fsSL "$BASE/$f" -o "$t/$(basename "$f")" || { echo "DOWNLOAD FAILED: $f -- do not run"; exit 1; }; done
 openssl dgst -sha256 -verify "$t/yuruna-release-signing.pub.pem" -signature "$t/install.sha256.sig" "$t/install.sha256" || { echo 'SIGNATURE INVALID -- do not run'; exit 1; }
 got=$(openssl dgst -sha256 -r "$t/$(basename "$S")" | cut -d' ' -f1); want=$(awk -v p="$S" 'NF == 2 && $2 == p { print $1; n++ } END { if (n != 1) exit 1 }' "$t/install.sha256") || want=''
@@ -426,7 +426,7 @@ ocupa a posição de `$0` que o `bash -c` dá ao texto do script, para que
 `--repair` chegue como argumento:
 
 ```
-YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.07/install/macos.utm.sh')" _ --repair
+YURUNA_REPAIR=1 /bin/bash -c "$(curl -fsSL 'https://raw.githubusercontent.com/alissonsol/yuruna/refs/tags/2026.12.11/install/macos.utm.sh')" _ --repair
 ```
 
 Forma verificada: execute o bloco **macOS UTM / Ubuntu KVM** de **Instalação
@@ -481,6 +481,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11
 
 Voltar para [Yuruna](../../../README.md)

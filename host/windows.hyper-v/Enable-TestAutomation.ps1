@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4256c18e-dd7e-400d-aa57-445e74e55994
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,6 +31,11 @@
     Run as Administrator. After a display-scale change, sign out and back in
     before testing so the compositor uses the new scale.
 
+.PARAMETER SkipPoolStorage
+    Settings-only run: skip the interactive networkStorage questionnaire at the
+    end. install/setup.ps1 configures storage itself, in its own order, and
+    would otherwise ask the same questions twice.
+
 .PARAMETER NoOperatorPrompt
     Apply the settings with nobody at the keyboard, as the enable phase of a
     host update runs it. Nothing is asked: no PSGallery install and no
@@ -56,9 +61,6 @@
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    # Settings-only run: skip the interactive networkStorage questionnaire at the
-    # end. install/setup.ps1 configures storage itself, in its own order, and
-    # would otherwise ask the same questions twice.
     [switch]$SkipPoolStorage,
     [switch]$NoOperatorPrompt,
     [switch]$ReportConditions
@@ -99,7 +101,6 @@ $unmet = [System.Collections.Generic.List[string]]::new()
 try {
 
 # --- REGION: Initialize host setup
-# See https://yuruna.link/42e5cdfd-000b
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.HostSetup.psm1') -Force
 if ($NoOperatorPrompt) {
@@ -142,6 +143,7 @@ if ($SkipPoolStorage) {
     Invoke-PoolStorageSetupAndReclaim -RepoRoot $RepoRoot
 }
 
+# --- REGION: Virtual display
 # See https://yuruna.link/42e220c4-0004
 if (Test-YurunaVirtualDisplayEnabled) {
     Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_05f01e441da81178')
@@ -151,14 +153,8 @@ if (Test-YurunaVirtualDisplayEnabled) {
 
 # --- REGION: Host controller
 # See https://yuruna.link/42f909ad-002b
-# The host controller runs under a scheduled task of this account, outside the
-# runner and the listener, so a host update can stop and start both. The task
-# starts Windows PowerShell on the shim at each logon, with the highest
-# privileges the account has, and the shim starts the controller. The task's
-# definition is rendered from the template on every run; it is registered
-# again only when it differs from the one this script last registered, which
-# is kept in the controller root. A module imported inside another one is not
-# visible here, so each module this region calls is imported by name.
+# Keep the controller outside the runner and listener it updates. Re-register
+# the logon task only when its rendered definition changes.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking

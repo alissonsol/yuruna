@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 423fa2cf-8cb7-4089-aefb-b4a549083ecb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,16 +26,18 @@ Describe 'Syzygy worker enrollment and conversion consent' {
     BeforeEach {
         $script:lab = @{
             ProxyBaseUrl = 'http://192.0.2.42'; AggregatorBaseUrl = 'https://192.0.2.42:9400'
-            ReferenceHost = '192.0.2.41'; StatusPort = 8080; PoolControlBaseUrl = 'http://192.0.2.43'
+            ReferenceHost = '192.0.2.41'; ReferencePort = 8080; PoolControlBaseUrl = 'http://192.0.2.43'
         }
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString())
         $testRoot = Join-Path $root 'test'
         $convert = Join-Path $testRoot 'pool/Convert-ToPoolWorker.ps1'
         [void](New-Item -Path (Split-Path $convert) -ItemType Directory -Force)
-        Set-Content -LiteralPath (Join-Path $testRoot 'test.config.yml') -Value 'statusService: {enabled: false}'
+        $config = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
+        Set-Content -LiteralPath $config -Value 'hostService: {enabled: false}'
         Set-Content -LiteralPath $convert -Value @'
 [CmdletBinding(SupportsShouldProcess)]
-param($ReferenceHost, $StatusPort, $SyzygyProxyBaseUrl, [switch]$RetireLocalServices, [switch]$NonInteractive, [switch]$SkipValidation)
+param($ReferenceHost, $ReferencePort, $SyzygyProxyBaseUrl, [switch]$RetireLocalServices, [switch]$NonInteractive, [switch]$SkipValidation)
 $PSBoundParameters | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'converted.json')
 exit 0
 '@
@@ -46,7 +48,7 @@ exit 0
         Mock -ModuleName Test.SyzygyWorker Request-LabTokenExchange { @{ Ok = $true; Token = 'fixture-key' } }
         Mock -ModuleName Test.SyzygyWorker Set-InternalAuthKey { @{ ok = $true } }
         Mock -ModuleName Test.SyzygyWorker Get-YurunaHostId { '42000000000000000000000000000001' }
-        Mock -ModuleName Test.SyzygyWorker Invoke-StatusServiceBounce { throw 'A disabled status listener must stay disabled.' }
+        Mock -ModuleName Test.SyzygyWorker Invoke-HostServiceBounce { throw 'A disabled status listener must stay disabled.' }
         Mock -ModuleName Test.SyzygyWorker Add-YurunaSyzygyDefaultMembership { [pscustomobject]@{ PoolId = 'default'; Added = $true } }
     }
 
@@ -102,7 +104,7 @@ Describe 'Syzygy host configuration' {
     }
 
     It 'preserves unrelated operator settings on disk and reports each replaced binding with its backup' {
-        $configPath = Join-Path $TestDrive 'test/test.config.yml'
+        $configPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $TestDrive
         [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
         @'
 repositories:
@@ -139,11 +141,13 @@ guestSequence:
             RepoRoot = $TestDrive; ReferenceHost = 'reference'; SyzygyProxyBaseUrl = 'http://192.0.2.42'
             NonInteractive = $true; AcceptMirrorKey = $true; RequireReferenceCredential = $true; SkipValidation = $true; Confirm = $false
         }
-        $result = @(Sync-HostConfiguration @arguments 6>&1)
-        ($result | Out-String) | Should -Match 'pool.configurationGitUrl: file:///old-pool-config -> http://192.0.2.42/pool-configuration.git \(backup:'
-        ($result | Out-String) | Should -Match 'networkStorage.poolStorageNetworkPath: //old/pool -> //lab/pool \(backup:'
-        ($result | Out-String) | Should -Match 'repositories.mirror.url: http://old-mirror -> http://192.0.2.42 \(backup:'
-        $backup = Get-Content -LiteralPath "$configPath.backup" -Raw | ConvertFrom-Yaml -Ordered
+        $result = @(Sync-HostConfiguration @arguments 6>&1 3>&1)
+        ($result | Out-String) | Should -Match 'pool.configurationGitUrl: file:///old-pool-config -> http://192.0.2.42/pool-configuration.git .*config-sync\.yml'
+        ($result | Out-String) | Should -Match 'networkStorage.poolStorageNetworkPath: //old/pool -> //lab/pool .*config-sync\.yml'
+        ($result | Out-String) | Should -Match 'repositories.mirror.url: http://old-mirror -> http://192.0.2.42 .*config-sync\.yml'
+        $history = @(Get-YurunaConfigHistory -Id test-config -Path $configPath -RepoRoot $TestDrive)
+        $history.Count | Should -Be 1
+        $backup = Get-Content -LiteralPath $history[0].Path -Raw | ConvertFrom-Yaml -Ordered
         $backup.pool.configurationGitUrl | Should -Be 'file:///old-pool-config'
         $null = Sync-HostConfiguration @arguments
         $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Yaml -Ordered
@@ -160,9 +164,43 @@ guestSequence:
         Should -Invoke -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential -Exactly -Times 2 -ParameterFilter { $Direct }
     }
 
+    It 'joins with a warning, copying no key, when the Syzygy offers no valid mirror key' {
+        foreach ($offered in @(@(), @('not-a-key'))) {
+            $root = Join-Path $TestDrive ([guid]::NewGuid().ToString())
+            $configPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+            [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
+            Set-Content -LiteralPath $configPath -Value 'repositories: {projectUrl: "file:///operator/custom-project"}'
+            $script:offeredKeys = $offered
+            Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
+            Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+                @{
+                    repositories = @{ mirror = @{ verificationPublicKeys = @($script:offeredKeys) } }
+                    networkStorage = @{
+                        poolStorageNetworkPath = '//lab/pool'; poolStorageNetworkUser = 'lab-pool'
+                        stashStorageNetworkPath = '//lab/stash'; stashStorageNetworkUser = 'lab-stash'
+                    }
+                }
+            }
+            Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncHostAlias {}
+            Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+                foreach ($user in 'lab-pool', 'lab-stash') { [pscustomobject]@{ User = $user; Converged = $true } }
+            }
+            Mock -ModuleName Test.ConfigServiceSync Set-PoolStorageSudoers { @{ Action = 'present'; Message = 'fixture' } }
+            $warnings = $null
+            $null = Sync-HostConfiguration -RepoRoot $root -ReferenceHost reference -SyzygyProxyBaseUrl 'http://192.0.2.42' `
+                -NonInteractive -AcceptMirrorKey -RequireReferenceCredential -SkipValidation -Confirm:$false `
+                -WarningVariable warnings -WarningAction SilentlyContinue 6>$null
+            $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Yaml -Ordered
+            $config.pool.configurationGitUrl | Should -Be 'http://192.0.2.42/pool-configuration.git' -Because 'the join completed'
+            @($config.repositories.mirror.verificationPublicKeys | Where-Object { $_ }).Count | Should -Be 0 -Because 'an invalid key is never copied'
+            ($warnings -join "`n") | Should -BeLike '*no enrolled Git mirror signing key*'
+            if ($offered.Count) { ($warnings -join "`n") | Should -BeLike '*not valid; they were not copied*' }
+        }
+    }
+
     It 'keeps the current config and pins if a lab credential is unavailable' {
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString())
-        $configPath = Join-Path $root 'test/test.config.yml'
+        $configPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
         [void](New-Item -ItemType Directory -Path (Split-Path $configPath) -Force)
         Set-Content -LiteralPath $configPath -Value 'repositories: {projectUrl: "file:///operator/custom-project"}'
         $before = Get-Content -LiteralPath $configPath -Raw
@@ -184,6 +222,7 @@ guestSequence:
                 -NonInteractive -AcceptMirrorKey -RequireReferenceCredential -SkipValidation -Confirm:$false
         } | Should -Throw '*verified NAS credentials for lab-stash*'
         Get-Content -LiteralPath $configPath -Raw | Should -BeExactly $before
+        @(Get-YurunaConfigHistory -Id test-config -Path $configPath -RepoRoot $root).Count | Should -Be 0
         Test-Path -LiteralPath "$configPath.backup" | Should -BeFalse
     }
 }

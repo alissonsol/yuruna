@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4227f6df-0fe0-4a7d-b85b-64c7c2f5ede7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,7 +68,7 @@ BeforeAll {
         $tree = Join-Path $base 'tree'
         Push-Location -LiteralPath $script:RepoRoot
         try {
-            $files = @(git ls-files --cached --others --exclude-standard -- automation globalization host 'test/modules' 'test/*.ps1' 'test/*.yml*' 'test/sequences' 'test/status' 'test/service' VERSION 2>$null)
+            $files = @(git ls-files --cached --others --exclude-standard -- automation globalization host 'config/template' 'test/modules' 'test/*.ps1' 'test/*.yml*' 'test/sequences' 'test/status' 'test/service' VERSION 2>$null)
         } finally { Pop-Location }
         foreach ($relative in $files) {
             $source = Join-Path $script:RepoRoot $relative
@@ -82,7 +82,7 @@ BeforeAll {
             Bin = (Join-Path $base 'bin'); GitLog = (Join-Path $base 'git.log'); Config = (Join-Path $base 'custom.config.yml')
         }
         $null = New-Item -ItemType Directory -Path $f.Home, $f.Runtime, $f.Log, $f.Bin -Force
-        Copy-Item -LiteralPath (Join-Path $tree 'test/test.config.yml.template') -Destination $f.Config
+        Copy-Item -LiteralPath (Join-Path $tree 'config/template/test.config.yml.template') -Destination $f.Config
         [System.IO.File]::WriteAllText((Join-Path $f.Bin 'git'), @"
 #!/bin/bash
 printf '%s\n' "`$*" >> '$($f.GitLog)'
@@ -374,15 +374,15 @@ AfterAll {
 }
 
 Describe 'Case A: every operator option crosses outer -> cycle -> inner' -Skip:(-not $script:CanRunChain) {
-    It 'binds all six options in the real inner param block, with no pull and no status service' {
+    It 'binds all six options in the real inner param block, with no pull and no host service' {
         $f = New-ChainTree -StubInner
         $runner = $null
         try {
-            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate', '-CycleDelaySeconds', '7', '-logLevel', 'Debug')
+            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate', '-CycleDelaySeconds', '7', '-logLevel', 'Debug')
             $seen = Wait-Capture -F $f -Runner $runner
             Assert-NotNull $seen (Get-ChainDiagnostic -F $f)
             Assert-Equal -Expected $f.Config -Actual $seen.configPath
-            foreach ($name in @('NoGitPull', 'NoStatusService', 'NoConfigGate')) {
+            foreach ($name in @('NoGitPull', 'NoHostService', 'NoConfigGate')) {
                 Assert-True ([bool]$seen.bound.$name) "$name reached the inner"
             }
             Assert-Equal -Expected 7 -Actual ([int]$seen.bound.CycleDelaySeconds)
@@ -398,12 +398,12 @@ Describe 'Case A: every operator option crosses outer -> cycle -> inner' -Skip:(
             Assert-Equal -Expected "$($runner.Id)" -Actual (Get-Content -LiteralPath (Join-Path $f.Runtime 'runner.pid') -Raw).Trim()
             $gitCalls = if (Test-Path -LiteralPath $f.GitLog) { Get-Content -LiteralPath $f.GitLog -Raw } else { '' }
             Assert-False ($gitCalls -match '(^|\s)(pull|fetch)(\s|$)') "no pull or fetch under -NoGitPull: $gitCalls"
-            Assert-False (Test-Path -LiteralPath (Join-Path $f.Runtime 'server.pid')) 'no status service under -NoStatusService'
+            Assert-False (Test-Path -LiteralPath (Join-Path $f.Runtime 'server.pid')) 'no host service under -NoHostService'
             $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $f.Runtime -PrivateRoot (Join-Path $f.Home '.yuruna/host-repair')
             Assert-True $launch.Valid "launch record ($($launch.Reason))"
             $p = $launch.Record['parameters']
             Assert-Equal -Expected $f.Config -Actual $p['ConfigPath']
-            Assert-True ($p['NoGitPull'] -and $p['NoStatusService'] -and $p['NoConfigGate']) 'switches recorded'
+            Assert-True ($p['NoGitPull'] -and $p['NoHostService'] -and $p['NoConfigGate']) 'switches recorded'
             Assert-Equal -Expected 7 -Actual $p['CycleDelaySeconds']
             Assert-Equal -Expected 'Debug' -Actual $p['logLevel']
         } finally {
@@ -419,7 +419,7 @@ Describe 'Case A2: a runner started by a relative path from its checkout is that
         $runner = $null
         try {
             $root = Initialize-ChainPrivateRoot -F $f
-            $runner = Start-ChainRunner -F $f -Relative -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+            $runner = Start-ChainRunner -F $f -Relative -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $seen = Wait-Capture -F $f -Runner $runner
             Assert-NotNull $seen (Get-ChainDiagnostic -F $f)
             $commandLine = ((Get-Content -LiteralPath "/proc/$($runner.Id)/cmdline" -Raw) -replace [char]0, ' ').Trim()
@@ -448,7 +448,7 @@ Describe 'Case B: a handoff resume keeps the controls and admits only its prefli
             Set-Content -LiteralPath (Join-Path $f.Runtime 'runner.start') -Value $dead.Start.ToString('o') -Encoding utf8NoBOM
             foreach ($name in @('control.cycle-pause', 'control.lab-hold')) { Set-Content -LiteralPath (Join-Path $f.Runtime $name) -Value 'x' -Encoding utf8NoBOM }
             $token = New-ChainHandoff -F $f -Root $root -Reclaimed @{ outer = @{ pid = $dead.Pid; startTimeUnixMs = ([DateTimeOffset]$dead.Start).ToUnixTimeMilliseconds() } }
-            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate',
+            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate',
                 '-HandoffResume', '-HandoffToken', $token.TokenId)
             $preflight = Wait-Capture -F $f -Runner $runner
             Assert-NotNull $preflight (Get-ChainDiagnostic -F $f)
@@ -490,7 +490,7 @@ Describe 'Case B: a handoff resume keeps the controls and admits only its prefli
             $liveState = '{"current":"in-cycle","since":"2026-09-25T00:00:00Z","runId":"live-runner","writerPid":' + $standIn.Id + ',"history":[]}'
             [System.IO.File]::WriteAllText($statePath, $liveState)
             $token = New-ChainHandoff -F $f -Root $root
-            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate',
+            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate',
                 '-HandoffResume', '-HandoffToken', $token.TokenId)
             Assert-True ($runner.WaitForExit(180000)) 'the resumed runner exits'
             Assert-Equal -Expected 1 -Actual $runner.ExitCode -Because (Get-ChainDiagnostic -F $f)
@@ -519,7 +519,7 @@ Describe 'Case D: a startup refusal ends the launch record cleanly' -Skip:(-not 
             # A stand-in gate script that refuses every configuration.
             [System.IO.File]::WriteAllText((Join-Path $f.Tree 'test/Test-Config.ps1'),
                 "[CmdletBinding()]`nparam([switch]`$SkipSend, [string]`$ConfigPath, [switch]`$ExpectStorageConfigured)`nexit 1`n")
-            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService')
+            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService')
             Assert-True ($runner.WaitForExit(180000)) 'the refused runner exits'
             Assert-Equal -Expected 1 -Actual $runner.ExitCode -Because (Get-ChainDiagnostic -F $f)
             $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $f.Runtime -PrivateRoot $root
@@ -542,7 +542,7 @@ Describe 'Case C: the real inner runs only its preflight and acknowledges it' -S
         try {
             $root = Initialize-ChainPrivateRoot -F $f
             $token = New-ChainHandoff -F $f -Root $root
-            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate',
+            $runner = Start-ChainRunner -F $f -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate',
                 '-HandoffResume', '-HandoffToken', $token.TokenId)
             $ready = Wait-YurunaRunnerReadiness -TokenId $token.TokenId -Deadline (New-YurunaDeadline -TotalMilliseconds 240000) -PrivateRoot $root
             Assert-True ($ready.State -in @('ready', 'failed')) "acknowledged: $($ready.State) $($ready.Reason) $(Get-ChainDiagnostic -F $f)"
@@ -586,7 +586,7 @@ Describe 'Chaos: a fault inside the real chain ends as a scored non-pass and the
         try {
             $null = New-Item -ItemType File -Path (Join-Path $f.Runtime 'fault-injection.enabled')
             $runner = Start-ChainRunner -F $f -Environment @{ YURUNA_FAULT_POINTS = 'cycle-import' } `
-                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $row = Wait-ChainCycleRow -F $f -Runner $runner
             Assert-NotNull $row (Get-ChainDiagnostic -F $f)
             Assert-True ($row.outcome -in @('cycle-aborted', 'outcome-unrecorded')) "a dead cycle process is never a pass: $($row.outcome)"
@@ -608,7 +608,7 @@ Describe 'Chaos: a fault inside the real chain ends as a scored non-pass and the
         try {
             $null = New-Item -ItemType File -Path (Join-Path $f.Runtime 'fault-injection.enabled')
             $runner = Start-ChainRunner -F $f -Environment @{ YURUNA_FAULT_POINTS = 'before-inner-pid' } `
-                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $row = Wait-ChainCycleRow -F $f -Runner $runner
             Assert-NotNull $row (Get-ChainDiagnostic -F $f)
             Assert-Equal -Expected 'fail' -Actual $row.outcome -Because "the cycle process recorded the inner's exit: $(Get-ChainDiagnostic -F $f)"
@@ -644,7 +644,7 @@ Describe 'Chaos: a fault inside the real chain ends as a scored non-pass and the
         try {
             $null = New-Item -ItemType File -Path (Join-Path $f.Runtime 'fault-injection.enabled')
             $runner = Start-ChainRunner -F $f -Environment @{ YURUNA_FAULT_POINTS = 'inner-import' } `
-                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $row = Wait-ChainCycleRow -F $f -Runner $runner
             Assert-NotNull $row (Get-ChainDiagnostic -F $f)
             # The cycle process outlived its inner and recorded the exit, so the
@@ -683,7 +683,7 @@ Describe 'Chaos: a fault inside the real chain ends as a scored non-pass and the
             # The first heartbeat write follows inner.pid immediately, so the
             # inner leaves its record behind with nothing live to clean it up.
             $runner = Start-ChainRunner -F $f -Environment @{ YURUNA_FAULT_POINTS = 'step-heartbeat:exit' } `
-                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $row = Wait-ChainCycleRow -F $f -Runner $runner
             Assert-NotNull $row (Get-ChainDiagnostic -F $f)
             Assert-Equal -Expected 'fail' -Actual $row.outcome -Because "an inner that ended before any work is never a pass: $(Get-ChainDiagnostic -F $f)"
@@ -719,7 +719,7 @@ Describe 'Chaos: a fault inside the real chain ends as a scored non-pass and the
             # floor. The hang outlasts the case, so only a kill can end it.
             Set-ChainStepTimeout -F $f -Seconds 10
             $runner = Start-ChainRunner -F $f -Environment @{ YURUNA_FAULT_POINTS = 'step-heartbeat:hang'; YURUNA_FAULT_HANG_SECONDS = '900' } `
-                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $row = Wait-ChainCycleRow -F $f -Runner $runner
             Assert-NotNull $row (Get-ChainDiagnostic -F $f)
             Assert-Equal -Expected 'fail' -Actual $row.outcome -Because "a killed inner is never a pass: $(Get-ChainDiagnostic -F $f)"
@@ -782,7 +782,7 @@ Describe 'Chaos: a fault inside the real chain ends as a scored non-pass and the
             # loop; the supervisor records it as a script error, holds, and
             # re-enters, so the resident outlives its own fault.
             $runner = Start-ChainRunner -F $f -Environment @{ YURUNA_FAULT_POINTS = 'inner-import,ledger-read' } `
-                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoStatusService', '-NoConfigGate')
+                -Arguments @('-ConfigPath', $f.Config, '-NoGitPull', '-NoHostService', '-NoConfigGate')
             $row = Wait-ChainCycleRow -F $f -Runner $runner
             Assert-NotNull $row (Get-ChainDiagnostic -F $f)
             Assert-Equal -Expected 'fail' -Actual $row.outcome -Because "the inner's exit was recorded: $(Get-ChainDiagnostic -F $f)"

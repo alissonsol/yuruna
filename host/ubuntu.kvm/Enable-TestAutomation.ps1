@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4202d0ff-c419-4c17-bf82-ec1f841f72c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,6 +29,11 @@
     systemd-journal group membership requires a new login session before the
     test runner can use it.
 
+.PARAMETER SkipPoolStorage
+    Settings-only run: skip the interactive networkStorage questionnaire at the
+    end. install/setup.ps1 configures storage itself, in its own order, and
+    would otherwise ask the same questions twice.
+
 .PARAMETER NoOperatorPrompt
     Apply the settings with nobody at the keyboard, as the enable phase of a
     host update runs it. Nothing is asked: no package offer, no PSGallery
@@ -51,9 +56,6 @@
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    # Settings-only run: skip the interactive networkStorage questionnaire at the
-    # end. install/setup.ps1 configures storage itself, in its own order, and
-    # would otherwise ask the same questions twice.
     [switch]$SkipPoolStorage,
     [switch]$NoOperatorPrompt
 )
@@ -86,7 +88,6 @@ if ($NoOperatorPrompt) {
 try {
 
 # --- REGION: Initialize host setup
-# See https://yuruna.link/42e5cdfd-000b
 # Prime sudo before module installation so a long wait cannot hide the prompt.
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Import-Module (Join-Path $RepoRoot 'automation/Yuruna.HostSetup.psm1') -Force
@@ -282,15 +283,15 @@ if ($missingPkgs.Count -gt 0) {
     $canPrompt = Test-YurunaCanPrompt
     $installed = $false
     if ($canPrompt -and -not $WhatIfPreference) {
-        $ans = Read-Host (Format-YurunaOperatorMessage -Key 'host.operator_29aa1547e4e4c25c')
-        if ($ans -match '^\s*(y|yes)\s*$') {
+        if (Read-YurunaYesNo -Question (Format-YurunaOperatorMessage -Key 'host.operator_29aa1547e4e4c25c')) {
             # The one place a sudo password prompt is legitimate: this branch is
             # reached only after a person answered a question at this terminal,
             # so they can see the prompt and type into it. sudo is invoked
             # directly (not through Invoke-HostSudo) for the same reason -- its
             # prompt and apt's progress both belong on that terminal.
-            & sudo apt-get update -q
-            & sudo apt-get install -y @($missingPkgs | ForEach-Object { $_.Package })
+            $sudoPrompt = Get-YurunaSudoPrompt -Reason 'install the missing host packages with apt-get'
+            & sudo -p $sudoPrompt apt-get update -q
+            & sudo -p $sudoPrompt apt-get install -y @($missingPkgs | ForEach-Object { $_.Package })
             if ($LASTEXITCODE -eq 0) {
                 $installed   = $true
                 $missingPkgs = @(Get-MissingHostPackage)
@@ -362,17 +363,17 @@ if (-not $libvirtReady) {
     }
 }
 
-# --- REGION: Status-service LAN reachability (host firewall)
+# --- REGION: Host-service LAN reachability (host firewall)
 # See https://yuruna.link/42e5cdfd-0021
-$statusPort = 8080
+$hostServicePort = 8080
 $statusTc = $null
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Config.psm1') -Force
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Prelude.psm1') -Force
-$statusConfigPath = Join-Path $RepoRoot 'test/test.config.yml'
+$statusConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $statusConfigPath) {
     try {
-        $statusTc = Read-TestConfig -Path $statusConfigPath
-        if ($statusTc -and $statusTc.statusService -and $statusTc.statusService.port) { $statusPort = [int]$statusTc.statusService.port }
+        $statusTc = Get-YurunaConfigContent -Id test-config -Path $statusConfigPath
+        if ($statusTc -and $statusTc.hostService -and $statusTc.hostService.port) { $hostServicePort = [int]$statusTc.hostService.port }
     } catch { Write-Verbose "status port read: $($_.Exception.Message)" }
 }
 # Service guests fetch their NAS credential from the config service. Its
@@ -382,8 +383,8 @@ if (Test-Path -LiteralPath $statusConfigPath) {
 # starts that service on.
 $configPort = (Resolve-ConfigServiceStart -Config $statusTc).Port
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.StatusFirewall.psm1') -Force
-Invoke-Step -Description "Allow inbound TCP :$statusPort (status service) through the host firewall (ufw)" -Action {
-    $fwResult = Set-YurunaStatusFirewallRule -Port $statusPort -NonInteractive:$NoOperatorPrompt
+Invoke-Step -Description "Allow inbound TCP :$hostServicePort (host service) through the host firewall (ufw)" -Action {
+    $fwResult = Set-YurunaStatusFirewallRule -Port $hostServicePort -NonInteractive:$NoOperatorPrompt
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_5bd7d6a7c4fb4e88' -Arguments @{ message = "$($fwResult.Message)" })
 }
 Invoke-Step -Description "Allow inbound TCP :$configPort (config service) through the host firewall (ufw)" -Action {
@@ -416,14 +417,14 @@ foreach ($d in @($imgDir, $vmDir)) {
 
 # --- REGION: networkStorage pool SMB mount point (optional NAS replication target)
 # See https://yuruna.link/42e5cdfd-0023
-$cfgPath = Join-Path $RepoRoot 'test/test.config.yml'
+$cfgPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $cfgPath) {
     $modulesDir = Join-Path $RepoRoot 'test/modules'
     Import-Module (Join-Path $modulesDir 'Test.Config.psm1')      -Force
     Import-Module (Join-Path $modulesDir 'Test.PoolStorage.psm1') -Force
     $poolCfg = $null
     try {
-        $poolConfigDoc = Read-TestConfig -Path $cfgPath
+        $poolConfigDoc = Get-YurunaConfigContent -Id test-config -Path $cfgPath
         # Prepare the mount point whenever the three pool paths are populated:
         # that is the opt-in to archiving, so the mount is needed either way.
         # Returns $null (skip) when they are not all set.
@@ -553,12 +554,9 @@ if ($SkipPoolStorage) {
 
 # --- REGION: Host controller
 # See https://yuruna.link/42f909ad-002b
-# The host controller runs as a system unit, outside the runner and the
-# listener, so a host update can stop and start both. The unit is generated
-# from the template on every run and replaced when it differs; an operator's
-# own settings belong in a drop-in under yuruna-host-controller.service.d/,
-# which this script never touches. A module imported inside another one is
-# not visible here, so each module this region calls is imported by name.
+# Keep the controller outside the runner and listener it updates. Replace the
+# system unit only when it differs from the generated text; operator settings
+# belong in a drop-in under yuruna-host-controller.service.d/.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking

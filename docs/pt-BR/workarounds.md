@@ -14,7 +14,7 @@ hospedeiro ficam na documentação de hospedeiro: [Windows Hyper-V](../host-hype
 ## Conectividade
 
 **A conexão com <http://localhost> falha** -- no Windows, pare o HTTP e
-os processos relacionados. Descubra o que retém a porta 80 com
+os processos relacionados. Identifique o processo que está usando a porta 80 com
 `netstat -nao | find ":80"` e então `net stop http`. Quando isso for
 bloqueado por
 [Os serviços HTTP não podem ser parados quando o Microsoft Web Deployment Service está instalado](https://learn.microsoft.com/en-us/troubleshoot/iis/http-service-fail-stopped),
@@ -41,7 +41,7 @@ exemplo** -- execute, limpe e, se a porta 80 ainda estiver ocupada, saia
 do Docker e comece de novo. Verifique as portas expostas com
 `kubectl get svc --all-namespaces`.
 
-**O registro local não funciona no macOS** -- confirme que a porta 5000
+**O registro local de contêineres não funciona no macOS** -- confirme que a porta 5000
 não está em uso
 ([Stack Overflow](https://stackoverflow.com/questions/69818376/localhost5000-unavailable-in-macos-v12-monterey)):
 `lsof -nP -iTCP -sTCP:LISTEN | grep 5000`.
@@ -118,7 +118,7 @@ vem sem `ping`:
 apt-get update && apt-get install -y iputils-ping
 ```
 
-Compilar fora do contêiner com `dotnet restore` pode exigir o
+A preparação da compilação fora do contêiner com `dotnet restore` pode exigir o
 [`nuget`](https://learn.microsoft.com/en-us/nuget/install-nuget-client-tools)
 no PATH; às vezes `nuget restore <name>.proj` precisa rodar antes de
 `dotnet restore <name>.proj`. Depuração de ingress:
@@ -180,9 +180,9 @@ compartilhado afeta todos os chamadores de cada convidado.
 
 Criar um pwsh filho com qualquer fluxo padrão redirecionado (inclusive
 `& pwsh ... *> $null`)
-liga a herança de handles para esse filho. `Invoke-StatusServiceBounce` em
+liga a herança de handles para esse filho. `Invoke-HostServiceBounce` em
 [`test/modules/Test.ConfigServiceSync.psm1`](../../test/modules/Test.ConfigServiceSync.psm1)
-executa `Start-StatusService.ps1 -Restart` em um pwsh filho, e o serviço
+executa `Start-HostService.ps1 -Restart` em um pwsh filho, e o serviço
 de status que ele inicia é um neto que sobrevive ao reinício por design.
 Com a herança ligada, esse serviço herda a ponta de escrita do pipe de
 stdout do chamador e a mantém aberta por toda a sua vida: a leitura nunca
@@ -201,7 +201,7 @@ acompanha esse arquivo enquanto espera. O `-NonInteractive` vai no filho
 para que um prompt falhe rápido em vez de bloquear em uma janela oculta
 que ninguém pode responder. A espera precisa usar
 `Process.WaitForExit(ms)` apenas no filho -- `Start-Process -Wait` espera
-por toda a árvore de descendentes, o que inclui o serviço de status,
+por toda a árvore de descendentes, o que inclui o serviço do hospedeiro,
 reintroduzindo a espera sem limite pelo outro lado.
 
 O Unix não tem `ShellExecute`, mas seu serviço desanexado roda sob
@@ -231,7 +231,7 @@ A armadilha dispara nos dois sentidos:
   instante em que `Initialize-YurunaHost` roda.
 - **Módulos alheios perdem a deles.** Um script invocado com `&` a partir
   de um contexto de módulo (o executor de ciclo interno chamando
-  `Remove-TestVMFiles.ps1`, ou o serviço de status chamando o contrato de
+  `Remove-TestVMFiles.ps1`, ou o serviço do hospedeiro chamando o contrato de
   hospedeiro) que faz uma importação `-Force` *sem* `-Global` tira o módulo da
   tabela global para todo módulo não relacionado, de modo que uma chamada
   posterior ao contrato vinda de `Test.SequenceEngine` não resolve. Essa é
@@ -244,20 +244,20 @@ a partir de um contexto de módulo importar um módulo compartilhado.
 
 Locais que dependem dessa ordem: `test/service/Start-CachingProxyServiceVM.ps1`,
 `test/service/Stop-CachingProxyServiceVM.ps1`, `test/service/Repair-CachingProxyServiceForwarder.ps1`,
-`test/Test-CachingProxyService.ps1`, `test/service/Start-StatusService.ps1`,
+`test/Test-CachingProxyService.ps1`, `test/service/Start-HostService.ps1`,
 `test/Remove-TestVMFiles.ps1`, `test/lab/Set-LabToken.ps1`.
 
 Os sintomas de uma reimportação faltando são silenciosos, porque o `try`
 ao redor normalmente engole o erro de resolução:
 
-- `Start-StatusService.ps1` deixa `runtime/caching-proxy-service.txt` com o
+- `Start-HostService.ps1` deixa `runtime/caching-proxy-service.txt` com o
   que a execução anterior escreveu, então o banner da página de status
   informa "not detected" enquanto o banner do próprio executor -- rodando
   na sessão do `Yuruna.Host`, onde `Read-CachingProxyServiceState` *está*
   visível -- informa corretamente "detected".
 - `Start-CachingProxyServiceVM.ps1` deixa de persistir o IP de cache
   descoberto, então os provisionadores de convidado e o caminho rápido do
-  serviço de status refazem a descoberta completa a cada ciclo.
+  serviço do hospedeiro refazem a descoberta completa a cada ciclo.
 
 <a id="42aaf735-0007"></a>
 
@@ -405,6 +405,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

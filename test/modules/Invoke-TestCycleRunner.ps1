@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b78fbd-8036-4aa8-93eb-161e72bdba4a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -65,7 +65,7 @@
     test.config.yml path. Defaults to the resolved canonical path.
 .PARAMETER NoGitPull
     Skip the framework repo pull for this cycle.
-.PARAMETER NoStatusService
+.PARAMETER NoHostService
     Forwarded to the inner runner.
 .PARAMETER NoConfigGate
     Forwarded to the inner runner: skip this cycle's Test-Config.ps1
@@ -89,7 +89,7 @@ param(
     [int]$Cycle = 1,
     [string]$ConfigPath = $null,
     [switch]$NoGitPull,
-    [switch]$NoStatusService,
+    [switch]$NoHostService,
     [switch]$NoConfigGate,
     [int]$CycleDelaySeconds = 30,
     [ValidateSet('Error', 'Warning', 'Information', 'Verbose', 'Debug', IgnoreCase = $true)]
@@ -109,7 +109,7 @@ $TestRoot   = $paths.TestRoot
 $RepoRoot   = $paths.RepoRoot
 $ModulesDir = $paths.ModulesDir
 $ConfigPath = $paths.ConfigPath
-$env:YURUNA_CONFIG_PATH = $ConfigPath
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 
 $InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
 if (-not (Test-Path -LiteralPath $InnerScript)) {
@@ -124,7 +124,7 @@ if (-not (Test-Path -LiteralPath $InnerScript)) {
 Initialize-YurunaEntryPointModuleSet -For Outer -ModulesDir $ModulesDir
 # -logLevel, else test.config.yml's logLevel, for this process and the watchdog
 # job and workers it starts (published in YURUNA_LOG_LEVEL).
-$cycleConfig = Read-TestConfig -Path $ConfigPath
+$cycleConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
 $null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel }) `
     -ConfigLevel $(if ($cycleConfig -is [System.Collections.IDictionary]) { [string]$cycleConfig['logLevel'] })
 # Chaos tests only (Test.FaultInjection): a fault once the module set loaded.
@@ -159,7 +159,7 @@ $shutdownState = @{ Requested = $false; ExitAfterLabel = 'cycle' }
 
 $forwardEnvSnapshot = @{}
 foreach ($n in @('YURUNA_CACHING_PROXY_SERVICE_IP','YURUNA_RUNTIME_DIR','YURUNA_LOG_DIR',
-                 'YURUNA_LOG_LEVEL','YURUNA_OCR_COMBINE','YURUNA_CONFIG_PATH',
+                 'YURUNA_LOG_LEVEL','YURUNA_OCR_COMBINE','YURUNA_ROOT','YURUNA_CONFIG_PATH',
                  'YURUNA_STATUS_PUBLIC_URL')) {
     $v = [Environment]::GetEnvironmentVariable($n)
     if ($null -ne $v -and $v -ne '') { $forwardEnvSnapshot[$n] = $v }

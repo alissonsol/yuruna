@@ -77,9 +77,9 @@ type HostView struct {
 	RunnerStopped bool `json:"runnerStopped,omitempty"`
 	// RunnerLostMidCycle is true when that stopped runner died inside a cycle (a
 	// closed terminal, a dropped SSH session, a kill) while the host and its
-	// status service stayed up: its lifecycle state still reads in-cycle and its
+	// host service stayed up: its lifecycle state still reads in-cycle and its
 	// pid file was left behind. A host restart never reads here, because the
-	// restart takes the runner-started status service down too and the host reads
+	// restart takes the runner-started host service down too and the host reads
 	// unreachable. An operator's Ctrl+C ends the runner through its orderly
 	// shutdown, which removes the pid file, so it stays "stopped". Refreshed and
 	// kept together with RunnerStopped.
@@ -255,6 +255,34 @@ type AnnounceView struct {
 	// entry was rehydrated from a target-less Loki line, which then accepts
 	// any goodbye rather than pinning a stale address.
 	SourceIP string `json:"-"`
+}
+
+// SyzygyView is the Syzygy machine as this aggregator last read it: the
+// machine that builds the lab's service VMs, reached at the address the
+// caching-proxy VM's host.env names. The Syzygy service exposes no runner
+// state. Treating this view as a host row would invent a stopped runner,
+// count it against the pool gate, and add it to the scrape document. Only its
+// registration is shared with the hosts', through the extension merge, so the
+// service VMs it registers stay resolvable.
+//
+// Configured is false when host.env names no usable address. Reachable is
+// whether the last poll confirmed the service's identity. BaseURL is where it
+// answered and ConfiguredBaseURL the address host.env names; the two differ
+// when the poll found a Syzygy that moved. The identity
+// and the registration survive an unanswered poll, the way a host row keeps
+// its extensions while it is unreachable, until the host TTL passes.
+type SyzygyView struct {
+	Configured        bool
+	Reachable         bool
+	HostId            string
+	HostType          string
+	Version           string
+	BaseURL           string
+	ConfiguredBaseURL string
+	LastSeenUnixMs    int64
+	LastError         string
+	ActiveExtensions  []string
+	ExtensionTargets  map[string]string
 }
 
 // ExtHealthView is this aggregator's own verdict on one advertised extension

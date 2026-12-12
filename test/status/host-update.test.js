@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 424c712c-0915-4223-b5a1-d7e83e12002e
-  Version: 2026.12.07
+  Version: 2026.12.11
 
   Framework-free checks for the Diagnostics page's host update (Update host) in
   test/status/yuruna.common.js, and for how the repair (Repair host) and

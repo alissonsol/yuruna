@@ -1,5 +1,5 @@
 #!/bin/sh
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 428cdad4-4a57-490f-85af-e49d42b2179d

@@ -88,7 +88,7 @@ After the installer finishes:
 
 1. Open a **new** shell so PATH updates apply.
 2. Windows only: reboot if `Microsoft-Hyper-V-All` was just enabled.
-3. Edit `test/test.config.yml` for your environment.
+3. Edit `config/current/test.config.yml` for your environment.
 4. Launch the hypervisor UI once (Hyper-V Manager / UTM) to surface
    first-run dialogs.
 5. macOS only: grant the terminal app Accessibility **and** Screen
@@ -162,6 +162,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

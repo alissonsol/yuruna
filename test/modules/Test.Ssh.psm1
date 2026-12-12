@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4292b140-f5e0-474e-8de4-bb7e802db56d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1136,8 +1136,8 @@ System.Boolean. $true if SSH became ready, $false on timeout.
     # final one is usually killed rather than answered, and a killed probe
     # reports only that it was killed.
     $lastAnsweredError = ''
-    # Per-probe wall-clock cap; ssh has no timeout of its own past TCP setup.
     # --- REGION: https://yuruna.link/42d69dfa-0019
+    # Per-probe wall-clock cap; ssh has no timeout of its own past TCP setup.
     $probeCapSeconds = 15
     # Adaptive backoff: first 3 attempts at 1 s catch the typical sshd-
     # becomes-ready window (1-2 s on a healthy guest) without sleeping

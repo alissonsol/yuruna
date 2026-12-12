@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424e6b7b-ee0a-4ebd-a491-d47db10eedbc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,7 +59,7 @@ function Get-RetiredConfigKeyMap {
     $map['vmCommunication.characterDelayMs']             = @{ New = 'vmCommunication.charDelayMs';                   Factor = 1 }
     # Booleans: bare adjective or verb phrase, no is/should prefix, no Enabled suffix.
     $map['configService.isEnabled']                      = @{ New = 'configService.enabled';                         Factor = 1 }
-    $map['statusService.isEnabled']                      = @{ New = 'statusService.enabled';                         Factor = 1 }
+    $map['statusService.isEnabled']                      = @{ New = 'hostService.enabled';                           Factor = 1 }
     $map['testCycle.shouldStopOnFailure']                = @{ New = 'testCycle.stopOnFailure';                       Factor = 1 }
     $map['testCycle.autoRemediationEnabled']             = @{ New = 'testCycle.autoRemediation.enabled';             Factor = 1 }
     $map['testCycle.autoRemediationMaxAttemptsPerCycle'] = @{ New = 'testCycle.autoRemediation.maxAttemptsPerCycle'; Factor = 1 }
@@ -78,6 +78,10 @@ function Get-RetiredConfigKeyMap {
     # The repair the threshold starts is a host repair; "refresh" names
     # neither host operation.
     $map['testCycle.autoRefreshAfterStalls']             = @{ New = 'testCycle.autoRepairAfterStalls';               Factor = 1 }
+    # The per-host HTTP service is the host service; the Syzygy's own service
+    # for joining hosts and service VMs is the Syzygy service.
+    $map['statusService.enabled']                        = @{ New = 'hostService.enabled';                           Factor = 1 }
+    $map['statusService.port']                           = @{ New = 'hostService.port';                              Factor = 1 }
     return $map
 }
 
@@ -101,7 +105,7 @@ function Test-RetiredConfigKeyLine {
     if ([string]::IsNullOrEmpty($Text)) { return $false }
     # The full path has to be matched, not just the leaf: `enabled` alone lives
     # under half a dozen blocks, so a leaf-only match would read `pool.enabled`
-    # as `statusService.enabled`. Walk the file keeping a stack of the enclosing
+    # as `hostService.enabled`. Walk the file keeping a stack of the enclosing
     # keys, indent by indent, and compare the composed path.
     $stack = [System.Collections.Generic.List[string]]::new()
     foreach ($line in ($Text -split "`r?`n")) {
@@ -419,47 +423,4 @@ function ConvertTo-ConfigNamingMigration {
     return [pscustomobject]@{ Config = $copy; Obsolete = $obsolete; Changes = [object[]]@($changes) }
 }
 
-function New-ConfigNamingBackup {
-    <#
-    .SYNOPSIS
-        Preserve the exact migration input without overwriting an earlier
-        backup, and report what the migration is about to change.
-    .DESCRIPTION
-        Every writer of a migrated file calls this before its write, so the
-        report lands before the file changes: each migrated key as
-        `old: previous -> new: current`, naming the backup that keeps the
-        previous file. Once the file is rewritten the run reads only the new
-        name, so this line is where an operator can still compare the two.
-    .PARAMETER ConfigPath
-        The configuration file about to be rewritten.
-    .PARAMETER Change
-        The Changes records of ConvertTo-ConfigNamingMigration.
-    .OUTPUTS
-        [string] the backup path, or $null under -WhatIf.
-    #>
-    [CmdletBinding(SupportsShouldProcess)]
-    [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][string]$ConfigPath,
-        [AllowEmptyCollection()][object[]]$Change = @()
-    )
-    $backupPath = "$ConfigPath.pre-renaming"
-    if (Test-Path -LiteralPath $backupPath) { $backupPath += '.' + [guid]::NewGuid().ToString('N') }
-    if (-not $PSCmdlet.ShouldProcess($ConfigPath, (Format-YurunaOperatorMessage -Key 'runner.config_naming_backup' -Arguments @{ backupPath = $backupPath }))) { return $null }
-    Copy-Item -LiteralPath $ConfigPath -Destination $backupPath -ErrorAction Stop
-    # A credential is named, never printed: the report goes to logs.
-    $show = {
-        param([string]$Path, $Value)
-        if (($Path -split '\.')[-1] -match '(?i)token|password|secret|credential|apikey') { return '<redacted>' }
-        if ($null -eq $Value -or "$Value" -eq '') { return "''" }
-        return [string]$Value
-    }
-    foreach ($item in @($Change | Where-Object { $null -ne $_ })) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.config_naming_change' -Arguments @{
-                configPath = $ConfigPath; old = [string]$item.Old; new = [string]$item.New
-                previous = (& $show $item.Old $item.Previous); current = (& $show $item.New $item.Value); backupPath = $backupPath })
-    }
-    return $backupPath
-}
-
-Export-ModuleMember -Function Get-RetiredConfigKeyMap, Test-RetiredConfigKeyLine, Get-RetiredConfigKeyPresent, Update-RetiredConfigKey, ConvertTo-ConfigNamingMigration, New-ConfigNamingBackup
+Export-ModuleMember -Function Get-RetiredConfigKeyMap, Test-RetiredConfigKeyLine, Get-RetiredConfigKeyPresent, Update-RetiredConfigKey, ConvertTo-ConfigNamingMigration

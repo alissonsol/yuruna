@@ -166,7 +166,7 @@ type Options struct {
 	HTTPClient *http.Client
 }
 
-// Client talks to host status services.
+// Client talks to host services.
 type Client struct{ http *http.Client }
 
 // New builds a Client.
@@ -185,7 +185,7 @@ func New(opts Options) *Client {
 		// control POST has no redirect to follow either.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		// The same trusted-LAN posture the pool read and the beacon take: a
-		// host status service answers plain http, and the aggregator's TLS leaf
+		// host service answers plain http, and the aggregator's TLS leaf
 		// is signed by the pool CA that no service VM has a trust-store entry
 		// for, so demanding a verifiable certificate would disable this
 		// outright.
@@ -220,7 +220,7 @@ var reasonText = map[string]string{
 	"proof-invalid":        "the host holds a different internal authentication key (re-enroll it against this lab)",
 	"proof-expired":        "the host's clock is behind this service's (fix time sync on the host)",
 	"proof-missing":        "the host received no control proof",
-	"verifier-unavailable": "the host's status service could not load its proof verifier",
+	"verifier-unavailable": "the host's host service could not load its proof verifier",
 }
 
 // Apply puts one host into the requested state, presenting proof on each call.

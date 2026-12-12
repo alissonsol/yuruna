@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42875271-1829-42b3-b731-1d7a16616cfd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1148,11 +1148,11 @@ Describe 'the beacon keeps announcing whatever the census does' -Skip:$IsWindows
         $run = Invoke-BeaconRun -Script (Join-Path $script:RepoRoot 'test/modules/Invoke-HostAddressBeacon.ps1') -HomeDir $homeDir -RuntimeDir $runtime
         $run.Finished | Should -BeTrue
         $run.ExitCode | Should -Be 0
-        $run.Output | Should -Match 'status service is gone|runner\.operator_ff5d44dc6a9f0d66'
+        $run.Output | Should -Match 'host service is gone|runner\.operator_ff5d44dc6a9f0d66'
         Test-Path -LiteralPath (Join-Path $homeDir '.yuruna/host-repair/service-census.record') | Should -BeTrue
     }
 
-    It 'keeps looping, and ends only on the status-service signal, when the census cannot load' {
+    It 'keeps looping, and ends only on the host-service signal, when the census cannot load' {
         if ($IsWindows) { Set-ItResult -Skipped -Because 'the stand-in home relies on HOME, which Windows does not read'; return }
         $homeDir = Join-Path $TestDrive 'home-broken'
         $runtime = Join-Path $TestDrive 'runtime-broken'
@@ -1160,7 +1160,7 @@ Describe 'the beacon keeps announcing whatever the census does' -Skip:$IsWindows
         $run = Invoke-BeaconRun -Script (Join-Path $script:Mirror 'test/modules/Invoke-HostAddressBeacon.ps1') -HomeDir $homeDir -RuntimeDir $runtime
         $run.Finished | Should -BeTrue
         $run.ExitCode | Should -Be 0
-        $run.Output | Should -Match 'status service is gone|runner\.operator_ff5d44dc6a9f0d66'
+        $run.Output | Should -Match 'host service is gone|runner\.operator_ff5d44dc6a9f0d66'
         Test-Path -LiteralPath (Join-Path $homeDir '.yuruna/host-repair/service-census.record') | Should -BeFalse
     }
 }

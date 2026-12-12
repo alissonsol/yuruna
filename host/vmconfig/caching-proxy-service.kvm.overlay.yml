@@ -10,6 +10,7 @@
 # === YURUNA_OVERLAY_NIC_OFFLOAD ===
 # === YURUNA_OVERLAY_RUNCMD_NET ===
 # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
+  # --- REGION: Start the QEMU guest agent
   # Belt-and-braces: the postinst usually enables the agent already, but an
   # explicit enable keeps the IP-discovery path deterministic.
   - systemctl enable qemu-guest-agent.service || true

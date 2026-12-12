@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a7b68b-0145-4180-9461-1dd7c9bbb69a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -66,8 +66,7 @@ $testRuntimeScript = Join-Path -Path $PSScriptRoot -ChildPath "Test-Runtime.ps1"
 $runtimeOutput = @(& $testRuntimeScript -logLevel $logLevel)
 $runtimeOk = ($runtimeOutput.Count -gt 0) -and ($runtimeOutput[-1] -is [bool]) -and $runtimeOutput[-1]
 if (-not $runtimeOk) {
-    # A missing prerequisite must return a nonzero process exit.
-    Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_acfdc6c69e5739b9')
+    Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_acfdc6c69e5739b9') -WarningAction Continue
     exit 1
 }
 
@@ -75,7 +74,7 @@ if (-not $runtimeOk) {
 # See https://yuruna.link/42e220c4-0019
 $roots = Resolve-YurunaRootSet -ScriptRoot $PSScriptRoot -ProjectRoot $project_root -ConfigSubfolder $config_subfolder
 if (-not $roots) {
-    Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_19fa10611ea08e8b')
+    Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_19fa10611ea08e8b') -WarningAction Continue
     exit 1
 }
 $yuruna_root = $roots.YurunaRoot

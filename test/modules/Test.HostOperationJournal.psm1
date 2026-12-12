@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d4e5f6-7a8b-49c0-8d1e-2f3a4b5c6d7e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2853,7 +2853,10 @@ function Get-HostUpdateControllerRoot {
     [CmdletBinding()]
     [OutputType([string])]
     param([switch]$NoCreate)
-    if ($IsWindows) { return (Get-HostUpdateWindowsControllerRoot -NoCreate:$NoCreate) }
+    # The scratch home seam keeps the Windows root under the private root as
+    # well: the machine-wide folder is outside every scratch home, and a test
+    # that reached it would stage snapshots the scheduled task runs elevated.
+    if ($IsWindows -and -not $script:HostOperationHomePath) { return (Get-HostUpdateWindowsControllerRoot -NoCreate:$NoCreate) }
     $leaf = Get-HostOperationPrivateFile -Name 'current' -Subdirectory $script:HostUpdateControllerDirName -NoCreate:$NoCreate
     if (-not $leaf) { return $null }
     return [System.IO.Path]::GetDirectoryName($leaf)

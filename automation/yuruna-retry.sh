@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 426a6ad8-45b3-4008-972c-5b67700fa245
@@ -89,9 +89,8 @@ _yuruna_retry() {
     local _yuruna_retry_http_status='' detail="${window_field}${url_field}"
     local stall="${YURUNA_RETRY_STALL_TIMEOUT_SECONDS:-0}"
     local attempt=1 rc=0
-    # See https://yuruna.link/4220a755-0004
-    # Keep diagnostics off stdout because download output may feed Bash.
     # --- REGION: https://yuruna.link/4220a755-0004
+    # Keep diagnostics off stdout because download output may feed Bash.
     case "$stall" in
         ''|*[!0-9]*)
             echo "!! ${label}: YURUNA_RETRY_STALL_TIMEOUT_SECONDS='$stall' is not a whole number of seconds; running unbounded" >&2
@@ -194,9 +193,8 @@ _yuruna_retry_run() {
     esac
 }
 
-# See https://yuruna.link/4220a755-0005
-# Package transactions run unbounded; env inside sudo preserves noninteractive settings.
 # --- REGION: https://yuruna.link/4220a755-0005
+# Package transactions run unbounded; env inside sudo preserves noninteractive settings.
 apt_retry() {
     local -a cmd=()
     if [ "${1:-}" = "sudo" ]; then
@@ -388,7 +386,7 @@ yuruna_ca_selfheal() {
     # YURUNA_HOST_ENV_FILE is the override yuruna-host-locate.sh honors for fixtures.
     local host_env="${YURUNA_HOST_ENV_FILE:-/etc/yuruna/host.env}"
     yuruna_read_env_file "$host_env" || true
-    if [ -z "${YURUNA_STATUS_SERVICE_IP:-}" ] || [ -z "${YURUNA_STATUS_SERVICE_PORT:-}" ]; then
+    if [ -z "${YURUNA_HOST_SERVICE_IP:-}" ] || [ -z "${YURUNA_HOST_SERVICE_PORT:-}" ]; then
         echo "CA self-heal: bump HTTPS untrusted and no host.env coordinates; cannot recover CA." >&2
         return 2
     fi
@@ -400,11 +398,11 @@ yuruna_ca_selfheal() {
         echo "CA self-heal: bump HTTPS untrusted, and host.env names no CA fingerprint; a CA fetched over HTTP is not installed without one." >&2
         return 2
     fi
-    echo "CA self-heal: bump HTTPS untrusted; fetching CA from host status service ..." >&2
+    echo "CA self-heal: bump HTTPS untrusted; fetching CA from host service ..." >&2
     local ca_tmp rc=2 got anchor backup=''
     ca_tmp=$(mktemp) || return 2
     if wget --no-proxy --timeout=10 --tries=2 -qO "$ca_tmp" \
-            "http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/ca.crt" \
+            "http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/ca.crt" \
        && [ -s "$ca_tmp" ] && grep -q 'BEGIN CERTIFICATE' "$ca_tmp"; then
         got=$(_yuruna_ca_sha256 "$ca_tmp")
         anchor=$(_yuruna_ca_anchor_path)
@@ -434,7 +432,7 @@ yuruna_ca_selfheal() {
             [ -n "$backup" ] && rm -f "$backup"
         fi
     else
-        echo "CA self-heal: host status service served no usable CA (cache may still be unreachable); HTTPS through the bump will still fail." >&2
+        echo "CA self-heal: host service served no usable CA (cache may still be unreachable); HTTPS through the bump will still fail." >&2
     fi
     rm -f "$ca_tmp"
     return "$rc"
@@ -575,7 +573,7 @@ _yuruna_pwsh_attempt() {
 # Guest update bootstrap shared by Ubuntu and Amazon Linux.
 yuruna_host_env() {
     yuruna_read_env_file /etc/yuruna/host.env || return 1
-    [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]
+    [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]
 }
 
 # --- REGION: yuruna_host_relocate
@@ -587,19 +585,20 @@ yuruna_host_relocate() {
     yuruna_host_env
 }
 
-# Ask the host status service whether it is up the way fetch-and-execute.sh
+# --- REGION: yuruna_host_livecheck
+# Ask the host service whether it is up the way fetch-and-execute.sh
 # does: four 2s asks, 3s apart. The service answers one request at a time, so
 # an ask that lands behind a slow request waits for it, and a single ask reads
 # that as a dead host and sends the guest to GitHub, which cannot serve a
 # private repository. The host is on the LAN: it is asked --no-proxy whatever
 # proxy the guest's other downloads use.
 yuruna_host_livecheck() {
-    local livecheck_url="http://${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}/livecheck"
+    local livecheck_url="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/livecheck"
     local rounds=4 gap=3 round=1
     while [ "$round" -le "$rounds" ]; do
         if wget --no-proxy --tries=1 --timeout=2 -qO /dev/null "$livecheck_url" 2>/dev/null; then
             if [ "$round" -gt 1 ]; then
-                echo "yuruna: host status service answered on probe ${round}/${rounds} at ${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}"
+                echo "yuruna: host service answered on probe ${round}/${rounds} at ${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}"
             fi
             return 0
         fi
@@ -776,7 +775,7 @@ if [ ! -d "$REAL_HOME/yuruna" ]; then
     else
       yuruna_host_env || break
     fi
-    TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-archive.tar.gz"
+    TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-archive.tar.gz"
     if yuruna_host_livecheck; then
       echo "yuruna: fetching committed tarball from $TARBALL_URL"
       mkdir -p "$REAL_HOME/yuruna"
@@ -830,9 +829,9 @@ if [ ! -d "$REAL_HOME/yuruna/project" ]; then
     else
       yuruna_host_env || break
     fi
-    PROJECT_TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-project-archive.tar.gz"
+    PROJECT_TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-project-archive.tar.gz"
     if ! yuruna_host_livecheck; then
-      echo "yuruna: host status service did not answer at ${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}"
+      echo "yuruna: host service did not answer at ${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}"
       continue
     fi
     echo "yuruna: trying project tarball at $PROJECT_TARBALL_URL"
@@ -861,6 +860,7 @@ if [ ! -d "$REAL_HOME/yuruna/project" ]; then
   fi
 fi
 
+# --- REGION: Restore operator file ownership
 # Tarball extraction and any sudo'd cleanup may have left root-owned files.
 sudo chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/yuruna" 2>/dev/null || true
 
@@ -868,27 +868,26 @@ sudo chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/yuruna" 2>/dev/null || true
 
 # --- REGION: yuruna_wait_network
 yuruna_wait_network() {
-if systemctl is-active --quiet NetworkManager && command -v nm-online >/dev/null 2>&1; then
-  nm-online -q -t 30 || echo "WARNING: nm-online did not report 'online' within 30s; continuing."
-elif systemctl is-active --quiet systemd-networkd; then
-  # See https://yuruna.link/4220a755-0014
-  # Resolve the non-PATH wait tool; --any waits for the single guest NIC.
-  networkd_wait=""
-  for cand in /usr/lib/systemd/systemd-networkd-wait-online /lib/systemd/systemd-networkd-wait-online; do
-    if [ -x "$cand" ]; then
-      networkd_wait="$cand"
-      break
+  if systemctl is-active --quiet NetworkManager && command -v nm-online >/dev/null 2>&1; then
+    nm-online -q -t 30 || echo "WARNING: nm-online did not report 'online' within 30s; continuing."
+  elif systemctl is-active --quiet systemd-networkd; then
+    # See https://yuruna.link/4220a755-0014
+    # Resolve the non-PATH wait tool; --any waits for the single guest NIC.
+    networkd_wait=""
+    for cand in /usr/lib/systemd/systemd-networkd-wait-online /lib/systemd/systemd-networkd-wait-online; do
+      if [ -x "$cand" ]; then
+        networkd_wait="$cand"
+        break
+      fi
+    done
+    if [ -n "$networkd_wait" ]; then
+      "$networkd_wait" --any --timeout=30 || echo "WARNING: systemd-networkd-wait-online did not report 'online' within 30s; continuing."
+    else
+      echo "WARNING: systemd-networkd active but systemd-networkd-wait-online not found; continuing."
     fi
-  done
-  if [ -n "$networkd_wait" ]; then
-    "$networkd_wait" --any --timeout=30 || echo "WARNING: systemd-networkd-wait-online did not report 'online' within 30s; continuing."
   else
-    echo "WARNING: systemd-networkd active but systemd-networkd-wait-online not found; continuing."
+    echo "WARNING: no active NetworkManager/systemd-networkd to wait on; continuing."
   fi
-else
-  echo "WARNING: no active NetworkManager/systemd-networkd to wait on; continuing."
-fi
-
 }
 
 # --- REGION: _yuruna_verify_key_fpr
@@ -959,7 +958,7 @@ yuruna_install_pwsh_tarball() (
     sudo chmod +x /opt/microsoft/powershell/7/pwsh || return 1
     sudo ln -sf /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh
 )
-export -f yuruna_host_env yuruna_host_relocate yuruna_fetch_archive yuruna_materialize_framework_pin yuruna_materialize_repositories yuruna_wait_network _yuruna_verify_key_fpr yuruna_verify_sha256 yuruna_install_pwsh_tarball
+export -f yuruna_read_env_file yuruna_host_env yuruna_host_relocate yuruna_host_livecheck yuruna_fetch_archive yuruna_materialize_framework_pin yuruna_materialize_repositories yuruna_wait_network _yuruna_verify_key_fpr yuruna_verify_sha256 yuruna_install_pwsh_tarball
 
 # --- REGION: https://yuruna.link/4220a755-0003
 # Child Bash payloads need the wrappers and every helper they call.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4264d5c7-e082-4c67-a5f9-915f2f84141e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -594,7 +594,7 @@ Describe 'Start-CachingProxyServiceVM.ps1 refuses with its exit code under a cal
     ) {
         $source = Get-Content -LiteralPath $script:startCp -Raw
         $begin = $source.IndexOf('# --- REGION: Acquire the base image')
-        $end = $source.IndexOf('# --- REGION: Start the host status service', $begin)
+        $end = $source.IndexOf('# --- REGION: Start the Syzygy service', $begin)
         $region = Join-Path $TestDrive 'acquire-base-image.ps1'
         Set-Content -LiteralPath $region -Value ('param([string]$GetImageScript, [string]$ImageFile)' + "`n" + $source.Substring($begin, $end - $begin))
         $fetch = Join-Path $TestDrive 'Get-Image.ps1'
@@ -982,7 +982,7 @@ Describe 'Syzygy reviews complete settings before asking for credentials' {
     ) {
         Mock -ModuleName Test.LabStorageSetup Import-LabStorageDependency { }
         Mock -ModuleName Test.LabStorageSetup Get-LabStorageGap { if (-not $Configured) { 'missing settings' } }
-        Mock -ModuleName Test.LabStorageSetup Read-TestConfig {
+        Mock -ModuleName Test.LabStorageSetup Get-YurunaConfigContent {
             @{ networkStorage = @{
                 labFolder = 'syzygy/ubuntu'
                 poolStorageNetworkPath = '//fixture/work/pool'
@@ -1096,9 +1096,14 @@ function Invoke-SyzygyServiceVmStop {
         & (Join-Path $RepoRoot 'test/service' $deployment.StopScript) @parameters
     }
 }
-function Stop-SyzygyHostService {
+function Confirm-SyzygyGitHubToken {
+    param([string]$RepoRoot)
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), (@{ Name = 'Confirm-SyzygyGitHubToken' } | ConvertTo-Json -Compress) + "`n")
+    $false
+}
+function Stop-SyzygyLocalService {
     param([string]$RepoRoot, [hashtable]$StopParameters)
-    $row = @{ Name = 'Stop-SyzygyHostService'; Preview = [bool]$StopParameters['WhatIf']; ConfirmBound = $StopParameters.ContainsKey('Confirm') }
+    $row = @{ Name = 'Stop-SyzygyLocalService'; Preview = [bool]$StopParameters['WhatIf']; ConfirmBound = $StopParameters.ContainsKey('Confirm') }
     [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
 }
 '@
@@ -1127,7 +1132,10 @@ function Confirm-LabServiceStorage {
             Set-Content -LiteralPath (Join-Path $root 'modules/Test.LabStorageSetup.psm1') -Value $storage
             # The Syzygy pool step: pool storage with a local path, and a pool
             # that already exists. Test.Syzygy.Tests.ps1 covers that step.
-            Set-Content -LiteralPath (Join-Path $root 'modules/Test.Config.psm1') -Value 'function Read-TestConfig { param([string]$Path, [switch]$NoCache) @{} }'
+            Set-Content -LiteralPath (Join-Path $automation 'Yuruna.Configuration.psm1') -Value @'
+function Get-YurunaConfigPath { param([string]$Id, [string]$RepoRoot) Join-Path $RepoRoot 'test/test.config.yml' }
+function Get-YurunaConfigContent { param([string]$Id, [string]$RepoRoot, [string]$Path, [switch]$NoCache) @{} }
+'@
             Set-Content -LiteralPath (Join-Path $root 'modules/Test.PoolStorage.psm1') -Value @'
 function Get-YurunaPoolStorageConfig {
     [CmdletBinding()]
@@ -1143,12 +1151,33 @@ function Connect-YurunaPoolStorage {
             Set-Content -LiteralPath (Join-Path $root 'pool/New-Pool.ps1') -Value 'param([string]$PoolId, [switch]$IfMissing, [string]$ConfigurationGitUrl)'
             $status = @'
 [CmdletBinding()]
-param([switch]$PublishHostIdentity)
-$row = @{Name='Start-StatusService.ps1';PublishHostIdentity=[bool]$PublishHostIdentity}
-[IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), ($row | ConvertTo-Json -Compress) + "`n")
+param()
+[IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), (@{Name='Start-SyzygyService.ps1'} | ConvertTo-Json -Compress) + "`n")
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../status-failed')) { exit 7 }
 '@
-            Set-Content -LiteralPath (Join-Path $root 'service/Start-StatusService.ps1') -Value $status
+            Set-Content -LiteralPath (Join-Path $root 'service/Start-SyzygyService.ps1') -Value $status
+            # The caching proxy's address, and the enrollment of its Git mirror key
+            # that follows the proxy start.
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.CachingProxyService.psm1') -Value @'
+function Get-CachingProxyServiceStateIp { '192.0.2.170' }
+function Set-CachingProxyGitMirrorEnrollment {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$ConfigPath, [string]$ProxyIp)
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), (@{ Name = 'Set-CachingProxyGitMirrorEnrollment'; ProxyIp = $ProxyIp } | ConvertTo-Json -Compress) + "`n")
+    $true
+}
+'@
+            # The discovery a joining host runs: it records what the start waited
+            # for, and fails when the fixture names a lab hosts cannot discover.
+            Set-Content -LiteralPath (Join-Path $root 'modules/Test.SyzygyDiscovery.psm1') -Value @'
+function Wait-YurunaSyzygyLabDiscoverable {
+    [CmdletBinding()]
+    param([string]$Address, [string[]]$RequiredService)
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), (@{ Name = 'Wait-YurunaSyzygyLabDiscoverable'; Address = $Address; RequiredService = @($RequiredService) } | ConvertTo-Json -Compress) + "`n")
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../lab-undiscoverable')) { throw 'Joining hosts cannot discover this lab after 300 s: fixture-discovery-reason' }
+    @{ ProxyBaseUrl = 'http://192.0.2.170' }
+}
+'@
             $child = @'
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$VMName, [string]$MacAddress, [switch]$AllowPseudoLocale, [switch]$RepairPoolCaTrust = $true, [ref]$DashboardLine, [switch]$SkipGitMirrorTokenPrompt, [switch]$ForceRebuild)
@@ -1226,14 +1255,16 @@ if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference 
         $root = New-SyzygyFixture
         & (Join-Path $root 'lab/Start-Syzygy.ps1') -WhatIf:$Preview -Confirm:$Confirmation
         $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
-        # A preview starts no host listener and builds no VM with a share to check.
-        $statusStart = if ($Preview) { '' } else { ',Start-StatusService.ps1' }
+        # A preview checks no token, starts no listener, enrolls no key and builds
+        # no VM with a share to check.
+        $syzygyStart = if ($Preview) { '' } else { ',Confirm-SyzygyGitHubToken,Start-SyzygyService.ps1' }
+        $enroll = if ($Preview) { '' } else { ',Set-CachingProxyGitMirrorEnrollment' }
         $check = if ($Preview) { '' } else { ',Confirm-LabServiceStorage' }
-        @($rows.Name) -join ',' | Should -BeExactly "Initialize-SyzygyConfiguration$statusStart,Start-CachingProxyServiceVM.ps1,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1$check"
+        @($rows.Name) -join ',' | Should -BeExactly "Initialize-SyzygyConfiguration$syzygyStart,Start-CachingProxyServiceVM.ps1$enroll,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1$check"
         $rows[0].Preview | Should -Be $Preview
         $rows[0].ConfirmBound | Should -BeTrue
         if (-not $Preview) {
-            $rows[1].PublishHostIdentity | Should -BeTrue
+            ($rows | Where-Object Name -eq 'Set-CachingProxyGitMirrorEnrollment').ProxyIp | Should -BeExactly '192.0.2.170'
             $rows[-1].SkipCredentialPrompt | Should -BeTrue
         }
         $services = @($rows | Where-Object Name -Like 'Start-*ServiceVM.ps1')
@@ -1270,7 +1301,7 @@ if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference 
         & (Join-Path $root 'lab/Stop-Syzygy.ps1') -WhatIf -Confirm:$false
         $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
         @($rows | Where-Object Name -Like 'Stop-*ServiceVM.ps1').VMName -join ',' | Should -BeExactly 'yuruna-download-agent-159,yuruna-pool-control-159,yuruna-stash-159,yuruna-caching-proxy-159'
-        $rows[-1].Name | Should -BeExactly 'Stop-SyzygyHostService'
+        $rows[-1].Name | Should -BeExactly 'Stop-SyzygyLocalService'
         foreach ($row in $rows) { $row.Preview | Should -BeTrue }
     }
     It 'prefers live Syzygy names and retains the recorded fallback for the other roles' {
@@ -1282,11 +1313,11 @@ if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference 
         @($rows | Where-Object Name -Like 'Stop-*ServiceVM.ps1').VMName -join ',' | Should -BeExactly 'yuruna-download-agent-159,yuruna-pool-control-159,yuruna-stash-42,yuruna-caching-proxy-159'
         foreach ($row in $rows) { $row.ConfirmBound | Should -BeTrue }
     }
-    It 'stops the host config and status services after every service VM' {
+    It 'stops the host config and host services after every service VM' {
         $root = New-SyzygyFixture
         & (Join-Path $root 'lab/Stop-Syzygy.ps1') -Confirm:$false
         $rows = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json)
-        @($rows.Name) -join ',' | Should -BeExactly 'Stop-DownloadAgentServiceVM.ps1,Stop-PoolControlServiceVM.ps1,Stop-StashServiceVM.ps1,Stop-CachingProxyServiceVM.ps1,Stop-SyzygyHostService'
+        @($rows.Name) -join ',' | Should -BeExactly 'Stop-DownloadAgentServiceVM.ps1,Stop-PoolControlServiceVM.ps1,Stop-StashServiceVM.ps1,Stop-CachingProxyServiceVM.ps1,Stop-SyzygyLocalService'
         $rows[-1].Preview | Should -BeFalse
         $rows[-1].ConfirmBound | Should -BeTrue
     }
@@ -1341,18 +1372,18 @@ if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference 
         { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*fixture-storage-missing*'
         @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration'
     }
-    It 'starts no VM if the host status service fails' {
+    It 'starts no VM if the Syzygy service fails' {
         $root = New-SyzygyFixture
         Set-Content -LiteralPath (Join-Path $root 'status-failed') -Value ''
-        { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*status service*'
-        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration,Start-StatusService.ps1'
+        { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*Syzygy service failed*'
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration,Confirm-SyzygyGitHubToken,Start-SyzygyService.ps1'
     }
     It 'fails after every service start when a service VM has not mounted its share' {
         $root = New-SyzygyFixture
         Set-Content -LiteralPath (Join-Path $root 'shares-missing') -Value ''
         { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw '*could not verify all service NAS mounts*'
         @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' |
-            Should -BeExactly 'Initialize-SyzygyConfiguration,Start-StatusService.ps1,Start-CachingProxyServiceVM.ps1,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1,Confirm-LabServiceStorage'
+            Should -BeExactly 'Initialize-SyzygyConfiguration,Confirm-SyzygyGitHubToken,Start-SyzygyService.ps1,Start-CachingProxyServiceVM.ps1,Set-CachingProxyGitMirrorEnrollment,Start-StashServiceVM.ps1,Start-PoolControlServiceVM.ps1,Start-DownloadAgentServiceVM.ps1,Confirm-LabServiceStorage'
     }
     It 'prints the dashboard last in <Color> after <Outcome>' -ForEach @(
         @{ Outcome = 'a clean startup'; Color = 'Green'; ServiceDiagnostic = ''; VisibleDiagnostic = ''; Fatal = $false }
@@ -1380,6 +1411,40 @@ if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference 
         $priorOutput = $records[0..($records.Count - 3)] -join "`n"
         $priorOutput | Should -Match 'fixture-final-startup-message'
         if ($VisibleDiagnostic) { $priorOutput | Should -Match ([regex]::Escape($VisibleDiagnostic)) }
+        $wait = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json | Where-Object Name -eq 'Wait-YurunaSyzygyLabDiscoverable')
+        $wait | Should -HaveCount 1 -Because 'the address is shown only after a joining host could discover the lab'
+        $wait[0].Address | Should -BeExactly 'Lab dashboard (LAN-direct cache VM): http://192.0.2.170/'
+        $priorOutput | Should -Match 'Waiting until joining hosts can discover the lab\.'
+    }
+    It 'waits for every service that started, <Case>' -ForEach @(
+        @{ Case = 'all of them'; Failed = ''; Required = 'stash-service,download-agent-service' }
+        @{ Case = 'without a stash that failed'; Failed = 'Stash'; Required = 'download-agent-service' }
+        @{ Case = 'without a download agent that failed'; Failed = 'DownloadAgent'; Required = 'stash-service' }
+    ) {
+        $root = New-SyzygyFixture -PublishDashboard
+        if ($Failed) { Add-Content -LiteralPath (Join-Path $root "service/Start-${Failed}ServiceVM.ps1") -Value 'exit 7' }
+        $records = @(& (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false *>&1)
+        $wait = @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json | Where-Object Name -eq 'Wait-YurunaSyzygyLabDiscoverable')
+        $wait | Should -HaveCount 1
+        @($wait[0].RequiredService) -join ',' | Should -BeExactly $Required
+        $records[-1].MessageData.Message | Should -BeExactly 'Lab dashboard (LAN-direct cache VM): http://192.0.2.170/'
+    }
+    It 'withholds the dashboard address and fails when joining hosts cannot discover the lab' {
+        $root = New-SyzygyFixture -PublishDashboard
+        Set-Content -LiteralPath (Join-Path $root 'lab-undiscoverable') -Value ''
+        $records = @(& (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false *>&1)
+        $LASTEXITCODE | Should -Be 1
+        @($records | Where-Object { "$_" -like '*Lab dashboard (LAN-direct*' }) | Should -HaveCount 0
+        ($records -join "`n") | Should -Match ([regex]::Escape('The lab dashboard address is not shown because joining hosts cannot discover the lab: Joining hosts cannot discover this lab after 300 s: fixture-discovery-reason'))
+    }
+    It 'withholds the dashboard address without waiting when the pool-control service did not start' {
+        $root = New-SyzygyFixture -PublishDashboard
+        Add-Content -LiteralPath (Join-Path $root 'service/Start-PoolControlServiceVM.ps1') -Value 'exit 7'
+        $records = @(& (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false *>&1)
+        $LASTEXITCODE | Should -Be 1
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json | Where-Object Name -eq 'Wait-YurunaSyzygyLabDiscoverable') | Should -HaveCount 0
+        @($records | Where-Object { "$_" -like '*Lab dashboard (LAN-direct*' }) | Should -HaveCount 0
+        ($records -join "`n") | Should -Match 'the pool-control service did not start, and joining hosts find the lab through it'
     }
     It 'gives -Verbose to the service starts and their builders for its own run only, <Outcome>' -ForEach @(
         @{ Outcome = 'after a start that completes'; Marker = ''; Level = 'Information'; Seen = 'Verbose' }
@@ -1429,7 +1494,7 @@ if ($row.Name -eq 'Start-CachingProxyServiceVM.ps1' -and -not $WhatIfPreference 
         $root = New-SyzygyFixture
         Set-Content -LiteralPath (Join-Path $root 'service/Start-CachingProxyServiceVM.ps1') -Value $Body
         { & (Join-Path $root 'lab/Start-Syzygy.ps1') -Confirm:$false } | Should -Throw
-        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration,Start-StatusService.ps1'
+        @(Get-Content -LiteralPath (Join-Path $root 'calls.jsonl') | ConvertFrom-Json).Name -join ',' | Should -BeExactly 'Initialize-SyzygyConfiguration,Confirm-SyzygyGitHubToken,Start-SyzygyService.ps1'
     }
 }
 

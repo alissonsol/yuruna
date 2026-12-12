@@ -81,7 +81,7 @@ const (
 	// neither of which costs the host anything, and the cycles that started
 	// since are the collector's.
 	hostListingInterval = time.Hour
-	// A host's status service is one PowerShell listener that serves a single
+	// A host's host service is one PowerShell listener that serves a single
 	// request at a time, and a guest gives it a few seconds to answer a
 	// livecheck. A listing request that took longer than this kept every guest
 	// of that host waiting, so the host is asked for nothing at all for
@@ -412,7 +412,7 @@ func (b *backfiller) pushAll(ctx context.Context, payloads []map[string]any) err
 	return nil
 }
 
-// hostGet is one paced request to a host's status service, and how long the host
+// hostGet is one paced request to a host's host service, and how long the host
 // took to answer it. A host that was slow to answer is left alone for twice as
 // long as the answer took.
 func (b *backfiller) hostGet(ctx context.Context, p *pacer, u string, limit int64) ([]byte, time.Duration, error) {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4250f9af-bcc6-41b0-85fb-2c2f4e968e7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,25 +40,15 @@
     config -- the verb signals "redacting from a logged view" not "deleting".
 #>
 
-# The atomic test.config.yml rewrites below route through Test.StateFile's
-# Write-YurunaStateFile. Import it here so EVERY consumer of this module has the
-# primitive in scope -- both the per-cycle Inner runner and the operator validator
-# Test-Config.ps1 -- not only callers that happen to load the full runner module set.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -Force -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
+# Maintenance callers that import this module also use the shared state writer.
+Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.ConfigNaming.psm1') -DisableNameChecking
-Import-Module (Join-Path $PSScriptRoot 'Test.SingleFlightLock.psm1') -DisableNameChecking
 
-# Top-level keys dropped without a trace on every reconcile: removing one from
-# the template must not make the shape check trip on every existing file, nor
-# park a long-dead setting as an obsolete entry.
+$script:ConfigSyncRepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+# Remove a framework setting that no current consumer reads.
 $script:DeprecatedTopConfigKey = @('hostSshServer')
-# Same-process depth of the config write lock per resolved config path: a
-# writer that already holds it (a reconcile, a caller's Use-TestConfigLock block)
-# calls the documented writer, which takes it again.
-$script:TestConfigLockDepth = @{}
-# How many earlier versions each config keeps in its journal.
-$script:TestConfigJournalKeep = 20
 
 function Get-ConfigMirrorKeyId {
     <# .SYNOPSIS
@@ -262,16 +252,6 @@ function Copy-HashtableWithoutSecretNode {
     return $copy
 }
 
-# True when the merged/canonical config differs from the on-disk config OUTSIDE the
-# 'secrets' subtree: strip the secrets node from both, serialize each to YAML, and
-# compare the strings. One predicate so the two reconciliation write gates cannot drift.
-function Test-ConfigDiffersOutsideSecretNode {
-    param($A, $B)
-    $aYaml = (ConvertTo-SortedConfig (Copy-HashtableWithoutSecretNode $A)) | ConvertTo-Yaml
-    $bYaml = (ConvertTo-SortedConfig (Copy-HashtableWithoutSecretNode $B)) | ConvertTo-Yaml
-    return ($aYaml -cne $bYaml)
-}
-
 <#
 .SYNOPSIS
     Returns $true when $Current has the same nested node shape as $Template.
@@ -406,172 +386,58 @@ function ConvertTo-ConfigLeafText {
 }
 
 function Use-TestConfigLock {
-    <#
-    .SYNOPSIS
-        Run a read-modify-write of a config file while holding its write lock.
-    .DESCRIPTION
-        The cycle-start reconcile, the validator, the status page's editor and
-        the enrollment helpers all read test.config.yml, change it and write it
-        back. Unserialized, two of them interleave and the later write drops the
-        earlier one's change with no trace. Every writer in this module takes
-        the lock, and a caller whose read and write are separate statements
-        wraps both in this function.
-
-        The lock is a held-open file beside the config (<config>.lock), shared
-        by every process. It is reentrant within a process, so a block that
-        holds it may call Write-DocumentedTestConfig. A lock another process
-        holds past the wait refuses the write (config-lock-busy) rather than
-        letting it race; a file system that cannot lock, or a lock file that
-        cannot be created, leaves the block running unserialized, as every
-        write ran before the lock existed, with a verbose note.
-
-        A plain function on purpose: an advanced one would define its own
-        $PSCmdlet and parameter variables, which the caller's block would then
-        read in place of its own.
-    .PARAMETER Path
-        The config file. It need not exist yet; its folder must.
-    .PARAMETER Action
-        The block to run. Its output is returned.
-    .PARAMETER WaitMilliseconds
-        How long to wait for another process's write.
+    <# .SYNOPSIS
+        Run an operation under the test configuration's reentrant write lock.
     #>
     param([string]$Path, [scriptblock]$Action, [int]$WaitMilliseconds = 30000)
-    if (-not $Path -or -not $Action) { throw 'Use-TestConfigLock: -Path and -Action are required.' }
-    $full = [IO.Path]::GetFullPath($Path)
-    if ($script:TestConfigLockDepth.ContainsKey($full)) {
-        $script:TestConfigLockDepth[$full]++
-        try { return (& $Action) } finally { $script:TestConfigLockDepth[$full]-- }
-    }
-    $lock = Enter-YurunaSingleFlightLock -Path "$full.lock" -WaitMilliseconds $WaitMilliseconds -Metadata @{ purpose = 'test-config-write' }
-    if (-not $lock.Held) {
-        if ($lock.Reason -eq 'held-elsewhere') {
-            throw "config-lock-busy: another process held $full.lock for over $([int]($WaitMilliseconds / 1000)) s; the configuration was not written."
-        }
-        Write-Verbose "Use-TestConfigLock: $full.lock not held ($($lock.Reason)); writing unserialized."
-    }
-    $script:TestConfigLockDepth[$full] = 1
-    try {
-        return (& $Action)
-    } finally {
-        [void]$script:TestConfigLockDepth.Remove($full)
-        if ($lock.Held) { Exit-YurunaSingleFlightLock -Lock $lock }
-    }
+    return Use-YurunaConfigLock -Id test-config -RepoRoot $script:ConfigSyncRepoRoot -Path $Path `
+        -Action $Action -WaitMilliseconds $WaitMilliseconds
 }
 
 function Get-TestConfigJournalPath {
-    <#
-    .SYNOPSIS
-        The journal folder of one config file: <config>.journal beside it.
-    .DESCRIPTION
-        Beside the config, like <config>.backup, because a journal entry holds
-        the same credentials the config does: the folder is git-ignored, the
-        status service serves only what git lists, and every entry ends in
-        .backup, a name the service also refuses.
+    <# .SYNOPSIS
+        Locate the journal beside the test configuration.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$ConfigPath)
-    return ([IO.Path]::GetFullPath($ConfigPath) + '.journal')
+    return (Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot -Previous)
 }
 
 function Save-TestConfigJournalEntry {
-    <#
-    .SYNOPSIS
-        Keep the current bytes of a config as a new journal entry before a
-        writer replaces them.
-    .DESCRIPTION
-        One <config>.backup slot was shared by every writer, so a second write
-        overwrote the copy the first one kept. Each journal entry is a new file,
-        <UTC time>-<writer>.backup, and only the oldest beyond the newest
-        $script:TestConfigJournalKeep are pruned. Owner-only on POSIX: an entry
-        holds the config's credentials. Nothing is kept when the file does not
-        exist or already holds the bytes about to be written.
-    .PARAMETER NewContent
-        The text about to be written, to skip an entry for a write that changes
-        nothing.
-    .OUTPUTS
-        [string] the entry path, or $null when nothing was kept.
+    <# .SYNOPSIS
+        Retain the current test configuration bytes before an external replacement.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
         [string]$Writer = 'write',
-        [AllowNull()][string]$NewContent
+        [AllowNull()][AllowEmptyString()][string]$NewContent
     )
-    $full = [IO.Path]::GetFullPath($ConfigPath)
-    if (-not [IO.File]::Exists($full)) { return $null }
-    $bytes = [IO.File]::ReadAllBytes($full)
-    if ($null -ne $NewContent -and [string]::Equals([Text.Encoding]::UTF8.GetString($bytes), $NewContent, [StringComparison]::Ordinal)) { return $null }
-    $dir = Get-TestConfigJournalPath -ConfigPath $full
-    if (-not [IO.Directory]::Exists($dir)) {
-        $null = [IO.Directory]::CreateDirectory($dir)
-        if (-not $IsWindows) { [IO.File]::SetUnixFileMode($dir, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
-    }
-    $label = ($Writer -replace '[^A-Za-z0-9_.-]', '-')
-    $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ', [Globalization.CultureInfo]::InvariantCulture)
-    $entry = Join-Path $dir "$stamp-$label.backup"
-    for ($n = 2; [IO.File]::Exists($entry); $n++) { $entry = Join-Path $dir "$stamp-$label-$n.backup" }
-    $stream = [IO.File]::Open($entry, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
-    try {
-        if (-not $IsWindows) { [IO.File]::SetUnixFileMode($entry, [IO.UnixFileMode]'UserRead, UserWrite') }
-        $stream.Write($bytes, 0, $bytes.Length)
-        $stream.Flush($true)
-    } finally { $stream.Dispose() }
-    $entries = @(Get-ChildItem -LiteralPath $dir -Filter '*.backup' -File | Sort-Object Name -Descending)
-    foreach ($old in @($entries | Select-Object -Skip $script:TestConfigJournalKeep)) {
-        Remove-Item -LiteralPath $old.FullName -Force -ErrorAction SilentlyContinue
-    }
-    return $entry
+    $arguments = @{ Id = 'test-config'; Path = $ConfigPath; RepoRoot = $script:ConfigSyncRepoRoot; Writer = $Writer; Confirm = $false }
+    if ($PSBoundParameters.ContainsKey('NewContent')) { $arguments.NewText = $NewContent }
+    return (Save-YurunaConfigVersion @arguments)
 }
 
 function Get-TestConfigJournal {
-    <#
-    .SYNOPSIS
-        A config's journal entries, newest first, each with whether it holds a
-        configuration mapping.
-    .OUTPUTS
-        [pscustomobject[]] Path, TimeUtc, Writer, Parses.
+    <# .SYNOPSIS
+        List earlier versions of the test configuration, newest first.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject[]], [object[]])]
     param([Parameter(Mandatory)][string]$ConfigPath)
-    $dir = Get-TestConfigJournalPath -ConfigPath $ConfigPath
-    if (-not [IO.Directory]::Exists($dir)) { return @() }
-    return @(foreach ($file in @(Get-ChildItem -LiteralPath $dir -Filter '*.backup' -File | Sort-Object Name -Descending)) {
-        $parses = $false
-        try { $parses = ((ConvertFrom-Yaml -Yaml ([IO.File]::ReadAllText($file.FullName)) -Ordered) -is [System.Collections.IDictionary]) } catch { $parses = $false }
-        $time = $null
-        $writer = ''
-        if ($file.BaseName -match '^(\d{8}T\d{9}Z)-(.+)$') {
-            $time = [DateTime]::ParseExact($Matches[1], 'yyyyMMddTHHmmssfffZ', [Globalization.CultureInfo]::InvariantCulture,
-                [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
-            $writer = $Matches[2]
-        }
-        [pscustomobject]@{ Path = $file.FullName; TimeUtc = $time; Writer = $writer; Parses = $parses }
-    })
+    Get-YurunaConfigHistory -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot |
+        Select-Object Path, TimeUtc, Writer, Parses
 }
 
 function Restore-TestConfigFromJournal {
-    <#
-    .SYNOPSIS
-        Put a journal entry back as the config: the newest one that holds a
-        configuration mapping (the last known good), or the one named.
-    .DESCRIPTION
-        An operator action, never automatic: a cycle that meets a config that
-        does not parse refuses to run on it, and this is the way back. The
-        file being replaced is journaled first, so a restore is itself
-        undoable, and every value the restore changes is reported as
-        path: previous -> restored before the file is written.
-    .PARAMETER EntryPath
-        A journal entry to restore instead of the newest good one.
-    .OUTPUTS
-        [pscustomobject] Restored (entry path or $null), Saved (journal entry
-        of the replaced file or $null), Wrote.
+    <# .SYNOPSIS
+        Restore a named version or the most recent configuration that parses.
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject])]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-TestConfigLock, which the rule does not follow.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'The locked action reads the entry path.')]
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
         [string]$EntryPath
@@ -580,30 +446,26 @@ function Restore-TestConfigFromJournal {
     return Use-TestConfigLock -Path $ConfigPath -Action {
         $result = [pscustomobject]@{ Restored = $null; Saved = $null; Wrote = $false }
         $entry = if ($EntryPath) {
-            Get-Item -LiteralPath $EntryPath -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Parses = $true } }
+            Get-Item -LiteralPath $EntryPath -ErrorAction Stop
         } else {
-            @(Get-TestConfigJournal -ConfigPath $ConfigPath | Where-Object { $_.Parses }) | Select-Object -First 1
+            Get-TestConfigJournal -ConfigPath $ConfigPath | Where-Object Parses | Select-Object -First 1
         }
         if (-not $entry) {
-            Write-Warning "Restore-TestConfigFromJournal: $(Get-TestConfigJournalPath -ConfigPath $ConfigPath) holds no entry with a configuration mapping; nothing was restored."
+            Write-Warning "Restore-TestConfigFromJournal: $(Get-TestConfigJournalPath -ConfigPath $ConfigPath) holds no entry with a configuration mapping."
             return $result
         }
-        $text = [IO.File]::ReadAllText($entry.Path)
-        $restored = ConvertFrom-Yaml -Yaml $text -Ordered
-        if ($restored -isnot [System.Collections.IDictionary]) { throw "config-corrupt: $($entry.Path) does not hold a configuration mapping." }
-        if (-not $cmdlet.ShouldProcess($ConfigPath, "Restore $($entry.Path)")) { return $result }
-        $current = $null
-        if (Test-Path -LiteralPath $ConfigPath) {
-            try { $current = ConvertFrom-Yaml -Yaml ([IO.File]::ReadAllText([IO.Path]::GetFullPath($ConfigPath))) -Ordered } catch { $current = $null }
+        $source = if ($EntryPath) { $entry.FullName } else { $entry.Path }
+        if (-not $cmdlet.ShouldProcess($ConfigPath, "Restore $source")) { return $result }
+        try {
+            $restored = Restore-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot `
+                -LegacyEntryPath $source -Writer 'before-restore' -Confirm:$false
+            $result.Saved = $restored.PreviousPath
+            $result.Wrote = $restored.Wrote
+            if ($restored.Wrote) { $result.Restored = $source }
+        } catch {
+            if ($_.Exception.Message -notlike 'config-write-failed:*') { throw }
+            Write-Verbose $_.Exception.Message
         }
-        if ($current -is [System.Collections.IDictionary]) {
-            foreach ($change in @(Get-ConfigLeafChange -Current (Copy-HashtableWithoutSecretNode $current) -Merged (Copy-HashtableWithoutSecretNode $restored))) {
-                Write-Warning "$ConfigPath $($change.Path): $($change.Previous) -> $($change.Current) (restored from $($entry.Path))"
-            }
-        }
-        $result.Saved = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer 'before-restore' -NewContent $text
-        $result.Wrote = [bool](Write-YurunaStateFile -Path $ConfigPath -Content $text -Confirm:$false)
-        if ($result.Wrote) { $result.Restored = $entry.Path }
         return $result
     }
 }
@@ -613,12 +475,6 @@ function Get-TestConfigReconciliation {
     .SYNOPSIS
         The one template reconciliation behind both the cycle-start overlay
         and the validator: what the file becomes, and what that changes.
-    .DESCRIPTION
-        Update-TestConfigFromTemplate and Sync-TestConfigToTemplate used to
-        compute this each in its own way and had drifted: only the overlay
-        dropped deprecated keys and reported a replaced value, only the
-        validator backed up a dropped nested value. Both now start here and
-        differ only in what they do with the answer.
     .OUTPUTS
         [pscustomobject] Migration, Config (merged, canonical, secrets kept),
         ShapeMatches, Added, Dropped, Obsolete, Replaced and Rendered (the
@@ -657,164 +513,6 @@ function Get-TestConfigReconciliation {
         Migration = $migration; Config = $merged; ShapeMatches = [bool]$shapeMatches
         Added = [string[]]@($added | Sort-Object); Dropped = [string[]]@($dropped | Sort-Object)
         Obsolete = $obsolete; Replaced = $replaced; Rendered = $rendered
-    }
-}
-
-function Save-ReconciledTestConfig {
-    <#
-    .SYNOPSIS
-        Write a reconciled config with the backups a reconcile owes: the naming
-        backup after a key migration, <config>.backup when a populated value
-        was dropped or the shape changed, and a journal entry always.
-    .OUTPUTS
-        [pscustomobject] Wrote, BackupPath.
-    #>
-    [CmdletBinding()]
-    [OutputType([pscustomobject])]
-    param(
-        [Parameter(Mandatory)][string]$ConfigPath,
-        [Parameter(Mandatory)][string]$Content,
-        [Parameter(Mandatory)]$Reconciliation,
-        [switch]$Backup,
-        [string]$Writer = 'reconcile'
-    )
-    $backupPath = $null
-    $migrated = @($Reconciliation.Migration.Changes).Count -gt 0
-    if ($migrated) { $backupPath = New-ConfigNamingBackup -ConfigPath $ConfigPath -Change @($Reconciliation.Migration.Changes) -Confirm:$false }
-    if ($Backup -and (Test-Path -LiteralPath $ConfigPath)) {
-        Copy-Item -LiteralPath $ConfigPath -Destination "$ConfigPath.backup" -Force
-        if (-not $migrated) { $backupPath = "$ConfigPath.backup" }
-    }
-    $null = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer $Writer -NewContent $Content
-    # Atomic temp+rename: the status service serves this working tree, so a
-    # non-atomic write would let a concurrent reader catch a torn file.
-    $wrote = [bool](Write-YurunaStateFile -Path $ConfigPath -Content $Content -Confirm:$false)
-    if (-not $wrote) {
-        if ($migrated) { throw (Format-YurunaOperatorMessage -Key 'exceptions.config_naming_save_failed' -Arguments @{ configPath = $ConfigPath }) }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8959000a9a75ed6e')
-    }
-    return [pscustomobject]@{ Wrote = $wrote; BackupPath = $backupPath }
-}
-
-<#
-.SYNOPSIS
-    Reconcile the on-disk test.config.yml against its template and return the merged config.
-.DESCRIPTION
-    Bootstraps the config from the template when missing, drops deprecated
-    top-level keys, then overlays the live values on the template (template shape
-    wins). When the on-disk shape no longer matches the template, the previous
-    file is backed up and the value-preserving merge is written; if any populated
-    field genuinely no longer maps to the new schema the run is stopped so the
-    operator can hand-migrate from the backup. Legacy notification credentials
-    that have moved to a separate transports file are warned about, never
-    auto-moved. The file is rewritten only when the merge differs from disk
-    outside the 'secrets' subtree.
-.PARAMETER ConfigPath
-    Path to the live test.config.yml to reconcile (and rewrite in place).
-.PARAMETER TemplatePath
-    Path to the shipped template that defines the current schema.
-#>
-function Update-TestConfigFromTemplate {
-    [CmdletBinding(SupportsShouldProcess)]
-    param(
-        [Parameter(Mandatory)] [string]$ConfigPath,
-        [Parameter(Mandatory)] [string]$TemplatePath
-    )
-
-    if (-not (Test-Path $TemplatePath)) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bd2bb274eb562e76' -Arguments @{ templatePath = "$TemplatePath" })
-        return (Get-Content -Raw $ConfigPath | ConvertFrom-Yaml -Ordered)
-    }
-    $templateText = [string](Get-Content -Raw -LiteralPath $TemplatePath)
-    $template = ConvertFrom-Yaml -Yaml $templateText -Ordered
-    $mirrorFailures = @(Test-ConfigMirrorSetting -Config $template)
-    if ($mirrorFailures.Count -gt 0) { throw "$($mirrorFailures[0].Cause): $($mirrorFailures[0].Path)" }
-    $cmdlet = $PSCmdlet
-    # Read, merge and write under the config's write lock, so a change another
-    # writer made in between is read here rather than overwritten.
-    return Use-TestConfigLock -Path $ConfigPath -Action {
-        if (-not (Test-Path $ConfigPath)) {
-            Write-Verbose (Format-YurunaOperatorMessage -Key 'runner.operator_ed3fe1ac669aaff0' -Arguments @{ configPath = "$ConfigPath" })
-            Copy-Item -Path $TemplatePath -Destination $ConfigPath
-            return (Get-Content -Raw $ConfigPath | ConvertFrom-Yaml -Ordered)
-        }
-
-        $existingText = [string](Get-Content -Raw -LiteralPath $ConfigPath)
-        $current = ConvertFrom-Yaml -Yaml $existingText -Ordered
-        # An existing file that does not hold a mapping -- empty, comments only, a
-        # bare scalar or list -- has no settings to merge, and merging it would
-        # write the template defaults over it and over its earlier backup. Nothing
-        # is written; the operator restores the file and runs again.
-        if ($current -isnot [System.Collections.IDictionary]) {
-            throw "config-corrupt: $ConfigPath does not hold a configuration mapping; restore it (Restore-TestConfigFromJournal puts back the last version that parsed, or copy $ConfigPath.backup) and run again"
-        }
-
-        # See https://yuruna.link/4213a0b3-0044
-        $statusExtNotif  = Join-Path -Path (Split-Path -Parent $ConfigPath) `
-                              -ChildPath 'status' `
-                              -AdditionalChildPath 'extension', 'notification'
-        $notifConfigPath = Join-Path $statusExtNotif 'transports.yml'
-        $hasNotifLive    = Test-Path $notifConfigPath
-        $legacyApiKey = $null
-        if ($current.Contains('secrets') -and
-            $current['secrets'] -is [System.Collections.IDictionary] -and
-            $current['secrets'].Contains('resend') -and
-            $current['secrets']['resend'] -is [System.Collections.IDictionary]) {
-            $legacyApiKey = "$($current['secrets']['resend']['apiKey'])"
-        }
-        $legacyTo = $null
-        if ($current.Contains('notification') -and
-            $current['notification'] -is [System.Collections.IDictionary] -and
-            $current['notification'].Contains('toEmailAddress')) {
-            $legacyTo = "$($current['notification']['toEmailAddress'])"
-        }
-        if (-not $hasNotifLive -and ((-not [string]::IsNullOrEmpty($legacyApiKey)) -or (-not [string]::IsNullOrEmpty($legacyTo)))) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9a76ef7358172f67')
-        }
-
-        # keystrokeMechanism is no longer a machine-global config knob (it is a
-        # per-sequence attribute), so there is nothing to validate here. A stale key
-        # left in an operator's test.config.yml is inert and merges out against the
-        # template on the next canonicalizing write.
-        $reconciliation = Get-TestConfigReconciliation -Template $template -Current $current -ExistingText $existingText -TemplateText $templateText
-        $merged = $reconciliation.Config
-        # The merge keeps every operator value by construction, so a leaf that reads
-        # differently here is a defect in the overlay, not a schema change. It is
-        # reported with its previous value before anything is written: once the file
-        # is rewritten the run uses the new value and every later check passes
-        # against it, so this line is where the previous value survives.
-        foreach ($change in @($reconciliation.Replaced)) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.config_value_replaced' -Arguments @{
-                path = "$($change.Path)"; previous = "$($change.Previous)"; current = "$($change.Current)" })
-        }
-        $rendered = $reconciliation.Rendered
-
-        # --- REGION: Schema migration (shape departed)
-        # See https://yuruna.link/4213a0b3-0045
-        if (-not $reconciliation.ShapeMatches) {
-            $backupPath = "$ConfigPath.backup"
-            if ($cmdlet.ShouldProcess($ConfigPath, (Format-YurunaOperatorMessage -Key 'runner.operator_3139f133d03a7df6'))) {
-                $null = Save-ReconciledTestConfig -ConfigPath $ConfigPath -Content $rendered -Reconciliation $reconciliation -Backup -Writer 'template-overlay'
-            }
-            if ($reconciliation.Dropped.Count -gt 0) {
-                $list = ($reconciliation.Dropped | ForEach-Object { "      - $_" }) -join "`n"
-                Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_7fa12fa1ab73deb3' -Arguments @{ backupPath = "$backupPath"; list = "$list" })
-                # Canonical failure exit code from Test.Prelude so a future change to
-                # the entry-point exit contract lands in one place.
-                exit (Get-EntryPointExitCode -Outcome Failure)
-            }
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_bd50f33ae3c9b31e' -Arguments @{ backupPath = "$backupPath" }) -InformationAction Continue
-            return $merged
-        }
-
-        if ((Test-ConfigDiffersOutsideSecretNode -A $merged -B $current) -or $rendered -cne $existingText) {
-            if ($cmdlet.ShouldProcess($ConfigPath, (Format-YurunaOperatorMessage -Key 'runner.operator_785dae69f36c4993'))) {
-                Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_58f8689005f6559c') -InformationAction Continue
-                $null = Save-ReconciledTestConfig -ConfigPath $ConfigPath -Content $rendered -Reconciliation $reconciliation -Writer 'template-overlay'
-            }
-        }
-
-        return $merged
     }
 }
 
@@ -882,6 +580,49 @@ function Get-ConfigValueAtPath {
     return @{ Found = $true; Value = $node }
 }
 
+function Get-ConfigRetiredKeyPath {
+    <# .SYNOPSIS
+        Find distinct retired paths for a current test configuration key.
+    #>
+    [OutputType([string])]
+    param([string]$Key)
+    $map = Get-RetiredConfigKeyMap
+    foreach ($old in $map.Keys) {
+        if ($old -ine $Key -and $map[$old].New -ieq $Key) { [string]$old }
+    }
+}
+
+function Get-ConfigMappingLeaf {
+    <# .SYNOPSIS
+        Locate mappings that hold a path, including case variants in a JSON request.
+    #>
+    param([System.Collections.IDictionary]$Mapping, [string[]]$Segments)
+    foreach ($key in $Mapping.Keys) {
+        if ($key -ine $Segments[0]) { continue }
+        if ($Segments.Count -eq 1) {
+            [pscustomobject]@{ Parent = $Mapping; Name = $key }
+        } elseif ($Mapping[$key] -is [System.Collections.IDictionary]) {
+            Get-ConfigMappingLeaf -Mapping $Mapping[$key] -Segments $Segments[1..($Segments.Count - 1)]
+        }
+    }
+}
+
+function Set-ConfigMappingLeaf {
+    <# .SYNOPSIS
+        Assign a value at a known path in a caller-owned mapping.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
+        'PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'This changes only the in-memory mapping owned by its caller.')]
+    param([System.Collections.IDictionary]$Mapping, [string[]]$Segments, $Value)
+    for ($index = 0; $index -lt $Segments.Count - 1; $index++) {
+        $segment = $Segments[$index]
+        if ($Mapping[$segment] -isnot [System.Collections.IDictionary]) { $Mapping[$segment] = [ordered]@{} }
+        $Mapping = $Mapping[$segment]
+    }
+    $Mapping[$Segments[-1]] = $Value
+}
+
 <#
 .SYNOPSIS
     Read the `#   path: value` entries out of a rendered config's obsolete block.
@@ -930,6 +671,21 @@ function Format-ObsoleteConfigEntry {
     return ($lines -join "`n")
 }
 
+function Add-DocumentedConfigNestedEntry {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'This appends to the in-memory buffer owned by the renderer.')]
+    param([Collections.Generic.List[string]]$OutputLines, [hashtable]$Frame)
+
+    if ($null -eq $Frame['Extra'] -or $Frame.Extra.Count -eq 0) { return }
+    $prefix = ' ' * $Frame.ChildIndent
+    $yaml = (ConvertTo-Yaml $Frame.Extra).TrimEnd("`r", "`n")
+    $lines = [string[]]@($yaml -split "`r?`n" | ForEach-Object { "$prefix$_" })
+    # Leave trailing template comments and spacing with the next entry.
+    $index = $OutputLines.Count
+    while ($index -gt 0 -and $OutputLines[$index - 1] -match '^\s*(#|$)') { $index-- }
+    $OutputLines.InsertRange($index, $lines)
+}
+
 <#
 .SYNOPSIS
     Render a config as YAML using the template text as the documented skeleton.
@@ -944,6 +700,9 @@ function Format-ObsoleteConfigEntry {
     The reconciled config dictionary whose values are substituted in.
 .PARAMETER ObsoleteEntry
     Dotted path -> already-formatted value text, written into the obsolete block.
+.PARAMETER PreserveNestedEntries
+    Emit supplied entries absent from a template mapping. Whole-document
+    writes preserve them while reconciliation still follows the template.
 #>
 function ConvertTo-DocumentedConfigYaml {
     [CmdletBinding()]
@@ -951,7 +710,8 @@ function ConvertTo-DocumentedConfigYaml {
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$TemplateText,
         [Parameter(Mandatory)]$Config,
-        [Parameter()][AllowNull()]$ObsoleteEntry
+        [Parameter()][AllowNull()]$ObsoleteEntry,
+        [switch]$PreserveNestedEntries
     )
 
     $out   = [System.Collections.Generic.List[string]]::new()
@@ -967,7 +727,15 @@ function ConvertTo-DocumentedConfigYaml {
 
         $indent = $Matches['indent']; $key = $Matches['key']; $rest = $Matches['rest'].Trim()
         while ($stack.Count -gt 0 -and $stack[$stack.Count - 1].Indent -ge $indent.Length) {
+            if ($PreserveNestedEntries) { Add-DocumentedConfigNestedEntry -OutputLines $out -Frame $stack[$stack.Count - 1] }
             $stack.RemoveAt($stack.Count - 1)
+        }
+        if ($PreserveNestedEntries -and $stack.Count -gt 0) {
+            $frame = $stack[$stack.Count - 1]
+            if ($null -ne $frame['Extra']) {
+                $frame.ChildIndent = $indent.Length
+                $frame.Extra.Remove($key)
+            }
         }
         $path   = (@(@($stack | ForEach-Object { $_.Key }) + @($key)) -join '.')
         $lookup = Get-ConfigValueAtPath -Config $Config -Path $path
@@ -988,7 +756,12 @@ function ConvertTo-DocumentedConfigYaml {
                 continue
             }
             [void]$out.Add($line)
-            [void]$stack.Add(@{ Indent = $indent.Length; Key = $key })
+            $frame = @{ Indent = $indent.Length; Key = $key; ChildIndent = $indent.Length + 2 }
+            if ($PreserveNestedEntries -and $lookup.Value -is [Collections.IDictionary]) {
+                $frame.Extra = [Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)
+                foreach ($name in $lookup.Value.Keys) { $frame.Extra.Add($name, $lookup.Value[$name]) }
+            }
+            [void]$stack.Add($frame)
             continue
         }
 
@@ -997,6 +770,12 @@ function ConvertTo-DocumentedConfigYaml {
         $value = $lookup.Value
         if ($null -eq $value -and $rest -eq '[]') {
             [void]$out.Add("${indent}${key}: []")
+            continue
+        }
+        if ($PreserveNestedEntries -and $rest.StartsWith('{') -and $value -is [Collections.IDictionary]) {
+            $entry = [ordered]@{ $key = $value }
+            $yaml = (ConvertTo-Yaml $entry).TrimEnd("`r", "`n")
+            foreach ($part in ($yaml -split "`r?`n")) { $out.Add("$indent$part") }
             continue
         }
         # A template leaf written as null is a sentinel for "unstated": the code
@@ -1018,6 +797,11 @@ function ConvertTo-DocumentedConfigYaml {
         [void]$out.Add("${indent}${key}: $(Format-YamlScalarValue $value)")
     }
 
+    if ($PreserveNestedEntries) {
+        for ($index = $stack.Count - 1; $index -ge 0; $index--) {
+            Add-DocumentedConfigNestedEntry -OutputLines $out -Frame $stack[$index]
+        }
+    }
     while ($out.Count -gt 0 -and [string]::IsNullOrWhiteSpace($out[$out.Count - 1])) { $out.RemoveAt($out.Count - 1) }
 
     # Top-level nodes the template does not define -- 'secrets' is operator-managed
@@ -1068,10 +852,8 @@ function Write-DocumentedTestConfig {
     $mirrorFailures = @(Test-ConfigMirrorSetting -Config $Config)
     if ($mirrorFailures.Count -gt 0) { throw "$($mirrorFailures[0].Cause): $($mirrorFailures[0].Path)" }
     if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Write documented configuration')) { return $false }
-    if (-not $TemplatePath) { $TemplatePath = "$ConfigPath.template" }
-    if (-not (Test-Path -LiteralPath $TemplatePath)) { $TemplatePath = Join-Path $PSScriptRoot '../test.config.yml.template' }
-    if (-not (Get-Command Write-YurunaStateFile -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -DisableNameChecking
+    if (-not $TemplatePath -or -not (Test-Path -LiteralPath $TemplatePath)) {
+        $TemplatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:ConfigSyncRepoRoot -Template
     }
     return [bool](Use-TestConfigLock -Path $ConfigPath -Action {
         $existing = if (Test-Path -LiteralPath $ConfigPath) { [string](Get-Content -Raw -LiteralPath $ConfigPath) } else { '' }
@@ -1079,114 +861,16 @@ function Write-DocumentedTestConfig {
         $yaml = if (Test-Path -LiteralPath $TemplatePath) {
             ConvertTo-DocumentedConfigYaml -TemplateText ([string](Get-Content -Raw -LiteralPath $TemplatePath)) -Config (ConvertTo-SortedConfig $Config) -ObsoleteEntry $obsolete
         } else { ConvertTo-Yaml $Config }
-        $null = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer $Writer -NewContent $yaml
-        return [bool](Write-YurunaStateFile -Path $ConfigPath -Content $yaml -Confirm:$false)
+        try {
+            $null = Set-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $script:ConfigSyncRepoRoot `
+                -Text $yaml -Writer $Writer -Confirm:$false
+            return $true
+        } catch {
+            if ($_.Exception.Message -notlike 'config-write-failed:*') { throw }
+            Write-Verbose $_.Exception.Message
+            return $false
+        }
     })
-}
-
-<#
-.SYNOPSIS
-    Reconcile the on-disk config to the template as the schema source of truth: add missing fields, drop orphan keys, and rewrite in canonical alphabetical order.
-.DESCRIPTION
-    The strict reconciliation used by the operator-facing validator:
-      * every template field the file lacks is added with its empty/default value
-      * every key the template no longer defines (e.g. a renamed section's old
-        keys) is DROPPED
-      * the result is written with every map key AND scalar-array element ordered
-        alphabetically (ConvertTo-SortedConfig)
-    Operator values for keys that still map are kept. The top-level 'secrets' node
-    (legacy, operator-managed, never in the template) is preserved verbatim rather
-    than dropped, so credentials are never lost here.
-
-    The file is rewritten only when the canonical form differs from disk outside
-    'secrets', so a repeat run is a no-op. When a populated key is being dropped,
-    the previous file is first copied to <config>.backup so the removed value is
-    always recoverable; a pure add/sort rewrite loses nothing and writes no backup.
-.PARAMETER Template
-    The template dictionary that defines the current schema.
-.PARAMETER Current
-    The live config dictionary loaded from disk.
-.PARAMETER ConfigPath
-    Path to the live config file to reconcile (and rewrite in place).
-.OUTPUTS
-    A pscustomobject with these members:
-      Config     -- the reconciled, canonical-ordered config (also on disk when Wrote)
-      Added      -- dotted leaf paths newly written (the empty fields to fill in)
-      Removed    -- populated dotted leaf paths dropped because they are NOT part of
-                    the current schema (recoverable from BackupPath)
-      Wrote      -- $true when the file was rewritten
-      Migrated   -- registered key translations applied before the template merge
-      BackupPath -- original input backup when a registered key was migrated or
-                    a populated key was dropped, else $null
-#>
-function Sync-TestConfigToTemplate {
-    [CmdletBinding(SupportsShouldProcess)]
-    [OutputType([pscustomobject])]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-TestConfigLock, which the rule does not follow.')]
-    param(
-        [Parameter(Mandatory)] $Template,
-        [Parameter(Mandatory)] $Current,
-        [Parameter(Mandatory)] [string]$ConfigPath,
-        # Optional: when supplied, the file is rendered from the template TEXT so
-        # it keeps the template's per-knob comments and parks obsolete keys as
-        # comments. Without it the writer falls back to the plain ConvertTo-Yaml
-        # form, which carries no comments.
-        [Parameter()] [string]$TemplatePath
-    )
-
-    # The same refusal as Update-TestConfigFromTemplate: an existing file that
-    # held no mapping must not be replaced by the template and backed up empty.
-    if ((Test-Path -LiteralPath $ConfigPath) -and $Current -isnot [System.Collections.IDictionary]) {
-        throw "config-corrupt: $ConfigPath does not hold a configuration mapping; restore it (Restore-TestConfigFromJournal puts back the last version that parsed, or copy $ConfigPath.backup) and run again"
-    }
-    $cmdlet = $PSCmdlet
-    return Use-TestConfigLock -Path $ConfigPath -Action {
-        $existingText = if (Test-Path -LiteralPath $ConfigPath) { [string](Get-Content -Raw -LiteralPath $ConfigPath) } else { '' }
-        # Render the documented form when a template path was supplied. Comparing
-        # the RENDERED TEXT to disk (not just the parsed objects) is what lets a
-        # file whose values already match pick up newly-added template comments or
-        # a new obsolete entry -- both invisible to an object-level diff.
-        $templateText = if ($TemplatePath -and (Test-Path -LiteralPath $TemplatePath)) { [string](Get-Content -Raw -LiteralPath $TemplatePath) } else { '' }
-        $reconciliation = Get-TestConfigReconciliation -Template $Template -Current $Current -ExistingText $existingText -TemplateText $templateText
-        $canonical = $reconciliation.Config
-        foreach ($change in @($reconciliation.Replaced)) {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.config_value_replaced' -Arguments @{
-                path = "$($change.Path)"; previous = "$($change.Previous)"; current = "$($change.Current)" })
-        }
-        $rendered = $reconciliation.Rendered
-        $migrated = @($reconciliation.Migration.Changes).Count -gt 0
-
-        # Rewrite when the canonical form differs from disk outside 'secrets', or when
-        # the documented rendering differs from what is on disk.
-        $changed = (Test-ConfigDiffersOutsideSecretNode -A $canonical -B $Current) -or $migrated
-        if ($null -ne $rendered) { $changed = $rendered -cne $existingText }
-        $wrote      = $false
-        $backupPath = $null
-        if ($changed -and $cmdlet.ShouldProcess($ConfigPath, (Format-YurunaOperatorMessage -Key 'runner.operator_1f50cc08b8dd3984'))) {
-            $content = if ($null -ne $rendered) { $rendered } else {
-                $plainYaml = $canonical | ConvertTo-Yaml
-                $obsoleteText = Format-ObsoleteConfigEntry -ObsoleteEntry $reconciliation.Obsolete
-                if ($obsoleteText) { $plainYaml.TrimEnd() + "`n`n" + $obsoleteText + "`n" } else { $plainYaml }
-            }
-            # A migration keeps its own naming backup; otherwise a dropped populated
-            # value is first copied to <config>.backup. Wrote reports the actual
-            # result so the operator summary never claims a reconcile that did not land.
-            $save = Save-ReconciledTestConfig -ConfigPath $ConfigPath -Content $content -Reconciliation $reconciliation `
-                -Backup:($reconciliation.Dropped.Count -gt 0 -and -not $migrated) -Writer 'validator'
-            $wrote = $save.Wrote
-            $backupPath = $save.BackupPath
-        }
-
-        return [pscustomobject]@{
-            Config     = $canonical
-            Migrated   = $reconciliation.Migration.Changes
-            Added      = $reconciliation.Added
-            Removed    = $reconciliation.Dropped
-            Obsolete   = [string[]]@($reconciliation.Obsolete.Keys | Sort-Object)
-            Wrote      = $wrote
-            BackupPath = $backupPath
-        }
-    }
 }
 
 <#
@@ -1216,13 +900,40 @@ function Hide-SecretsInConfig {
     }
 }
 
+Register-YurunaConfigPolicy -Name 'allow-list' -Merge {
+    param($location, $current, $template)
+    # See https://yuruna.link/4213a0b3-0044
+    # Older local settings can still name the notification details. Report
+    # their new home without placing a secret in the warning or moving it.
+    $configured = $current.Content
+    $legacyNotification = (Get-ConfigValueAtPath -Config $configured -Path 'secrets.resend.apiKey').Value -or
+        (Get-ConfigValueAtPath -Config $configured -Path 'notification.toEmailAddress').Value
+    if ($legacyNotification -and -not (Test-Path -LiteralPath (Get-YurunaConfigPath -Id transports -RepoRoot $location.RepoRoot))) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_9a76ef7358172f67')
+    }
+    $result = Get-TestConfigReconciliation -Template $template.Content -Current $current.Content `
+        -ExistingText $current.Text -TemplateText $template.Text
+    [pscustomobject]@{
+        Content = $result.Config; Text = $result.Rendered
+        Added = $result.Added; Removed = $result.Dropped; Migrated = $result.Migration.Changes
+        Obsolete = @($result.Obsolete.Keys); Replaced = $result.Replaced
+    }
+} -Renderer {
+    param($location, $current, $content)
+    $failures = @(Test-ConfigMirrorSetting -Config $content)
+    if ($failures.Count -gt 0) { throw "$($failures[0].Cause): $($failures[0].Path)" }
+    $obsolete = Get-ObsoleteConfigEntry -Text ([string]$current.Text)
+    ConvertTo-DocumentedConfigYaml -TemplateText ([IO.File]::ReadAllText($location.TemplatePath)) `
+        -Config $content -ObsoleteEntry $obsolete -PreserveNestedEntries
+}
+
 Export-ModuleMember -Function `
     Get-ConfigMirrorKeyId, Test-ConfigMirrorSetting, Get-ConfigMirrorChange, Merge-ConfigMirrorSetting, `
     ConvertTo-MergedHashtable, ConvertTo-SortedConfig, `
     Copy-HashtableWithoutSecretNode, `
     Test-ConfigMatchesTemplateShape, Get-ConfigLeafValue, Get-DroppedConfigField, Get-ConfigLeafChange, `
-    Format-YamlScalarValue, Get-ConfigValueAtPath, Get-ObsoleteConfigEntry, Format-ObsoleteConfigEntry, Write-DocumentedTestConfig, `
+    Format-YamlScalarValue, Get-ConfigValueAtPath, Get-ConfigRetiredKeyPath, Get-ConfigMappingLeaf, Set-ConfigMappingLeaf, Get-ObsoleteConfigEntry, Format-ObsoleteConfigEntry, Write-DocumentedTestConfig, `
     Use-TestConfigLock, Get-TestConfigJournalPath, Save-TestConfigJournalEntry, Get-TestConfigJournal, Restore-TestConfigFromJournal, `
     Get-TestConfigReconciliation, `
     ConvertTo-DocumentedConfigYaml, `
-    Update-TestConfigFromTemplate, Sync-TestConfigToTemplate, Hide-SecretsInConfig
+    Hide-SecretsInConfig

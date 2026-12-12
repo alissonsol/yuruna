@@ -16,7 +16,7 @@ not by itself enable a runtime language.
 
 ## Choosing a language
 
-The `language` setting in `test/test.config.yml` defaults to `auto`. An explicit
+The `language` setting in `config/current/test.config.yml` defaults to `auto`. An explicit
 supported language locks the run to that language. For served pages, automatic
 selection uses the HTTP `Accept-Language` header, then English; no persisted
 browser preference is currently supplied. For a command without an HTTP

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c5129b-d650-4268-a832-4e07ddc36a65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -499,7 +499,7 @@ exit 3
         }
         function Test-StandInRunning {
             param([int]$Id)
-            $stat = (& ps -o stat= -p $Id 2>$null | Out-String).Trim()
+            $stat = (& /bin/ps -o stat= -p $Id 2>$null | Out-String).Trim()
             return ([bool]$stat -and -not $stat.StartsWith('Z'))
         }
         function Wait-StandInGone {
@@ -534,7 +534,7 @@ exit 3
         foreach ($tunnel in $script:Tunnels) { $null = Stop-GuestSshTunnel -Tunnel $tunnel -GraceMilliseconds 500 }
         foreach ($file in @(Get-ChildItem -LiteralPath $script:StandIn -Filter 'pid.*' -ErrorAction SilentlyContinue)) {
             $leftId = [int](Get-Content -LiteralPath $file.FullName -Raw).Trim()
-            if (Test-StandInRunning -Id $leftId) { & kill -9 $leftId 2>$null }
+            if (Test-StandInRunning -Id $leftId) { & /bin/kill -9 $leftId 2>$null }
         }
     }
 
@@ -2742,6 +2742,11 @@ Describe 'page operations' {
             'Runtime.callFunctionOn' = {
                 param($Message, $State)
                 $null = $State
+                # The function changes the page only when told to apply.
+                $apply = [bool]@($Message['params']['arguments'])[1]['value']
+                if ($outcome['changed'] -eq $true -and -not $apply) {
+                    return (New-WebTestReply -Message $Message -Result @{ result = @{ type = 'object'; value = @{ ok = $true; changed = $false; pending = $true; index = 1 } } })
+                }
                 if ($outcome['changed'] -eq $true) { $control.Value = 'Blue' }
                 New-WebTestReply -Message $Message -Result @{ result = @{ type = 'object'; value = $outcome } }
             }
@@ -2769,7 +2774,37 @@ Describe 'page operations' {
             Assert-StringEqual -Expected 'Blue' -Actual ([string]@($call['params']['arguments'])[0]['value'])
             Assert-StringEqual -Expected 'obj-1' -Actual ([string]$call['params']['objectId'])
         }
-        Assert-Equal -Expected $calls.Count -Actual (Get-FbSent -Test $t -Method 'Runtime.releaseObjectGroup').Count -Because 'every call releases its handle'
+        $applied = @($calls | Where-Object { @($_['params']['arguments'])[1]['value'] -eq $true })
+        Assert-Equal -Expected ([int]$Dispatched) -Actual $applied.Count -Because 'only a selection that changes is applied, once'
+        Assert-False ([bool]@($calls[0]['params']['arguments'])[1]['value']) 'the first run only checks'
+        Assert-Equal -Expected (Get-FbSent -Test $t -Method 'DOM.resolveNode').Count -Actual (Get-FbSent -Test $t -Method 'Runtime.releaseObjectGroup').Count -Because 'every handle is released'
+    }
+
+    It 'leaves nothing dispatched when the deadline cuts the check of a refused option' {
+        # A refusal is retried until the deadline, so the last check can start
+        # with too little time left for its reply. Unanswered, it must not make
+        # the step look as if it may have changed the page.
+        $tree = New-FbTree -Nodes @((New-WebTestAxNode -Id 'c1' -Role 'combobox' -Name 'Color' -Backend 10 -Value 'Red'))
+        $answered = @{ Count = 0 }
+        # A closure does not see the functions of this scope: carry the reply in.
+        $reply = ${function:New-WebTestReply}
+        $page = New-WebTestPage -Ax @{ S1 = $tree } -Quads $script:FbGoQuads -Override @{
+            'DOM.resolveNode' = { param($Message, $State) $null = $State; New-WebTestReply -Message $Message -Result @{ object = @{ type = 'object'; objectId = 'obj-1' } } }
+            'Runtime.callFunctionOn' = {
+                param($Message, $State)
+                $null = $State
+                if ($answered.Count -ge 2) { return }
+                $answered.Count++
+                & $reply -Message $Message -Result @{ result = @{ type = 'object'; value = @{ ok = $false; reason = 'option-disabled'; options = @('Red', 'Off'); count = 2 } } }
+            }.GetNewClosure()
+        }
+        $t = New-WebTestConnection -Responder $page
+        $effect = New-FbEffect
+        $failure = Get-FbFailure { Invoke-WebPageSelect -Connection $t.Connection -Locator @{ role = 'combobox'; name = 'Color' } -Option 'Off' -DeadlineUtc $t.Clock.Now.AddSeconds(1) -Effect $effect }
+        Assert-StringEqual -Expected 'not_actionable' -Actual $failure.Kind
+        Assert-StringEqual -Expected 'option disabled' -Actual $failure.Detail
+        Assert-Equal -Expected 3 -Actual (Get-FbSent -Test $t -Method 'Runtime.callFunctionOn').Count -Because 'two refusals, then a check with no reply'
+        Assert-False $effect.Dispatched 'no run was told to apply'
     }
 
     It 'passes an option that looks like script only as the bound argument' {

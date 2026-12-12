@@ -656,7 +656,7 @@ sequence's `break` handler polls for:
 # is active, so a stray POST cannot arm the NEXT break).
 curl -fsS -X POST -H 'X-Yuruna: 1' http://localhost:8080/control/break-continue
 
-# Direct flag-file write (no status service required; useful on a
+# Direct flag-file write (no host service required; useful on a
 # headless host or when the dashboard isn't running).
 #   pwsh: Set-Content -Path "$env:YURUNA_RUNTIME_DIR/control.break-continue" -Value (Get-Date -Format o)
 #   bash: date -u +%FT%TZ > "$YURUNA_RUNTIME_DIR/control.break-continue"
@@ -835,7 +835,7 @@ the same handler and take the same parameters.
 | `sensitive` | boolean | |
 | `charDelayMs` | number | Default `vmCommunication.charDelayMs` (`10` ms). |
 | `delaySeconds` | number | Default `2`. |
-| `acknowledgeWithinSeconds` | integer | Optional. After Enter, capture console frames until the screen differs from the frame taken before typing. The host reports keystrokes as delivered even when the guest has stopped servicing its keyboard; an unchanged console within this window fails the step as `input_lost` and records the guest as silent, instead of letting a later step fail under an unrelated label. `0` (default) skips the check. |
+| `acknowledgeWithinSeconds` | nonnegative integer | Optional. After Enter, capture console frames until the screen differs from the frame taken before typing. The host reports keystrokes as delivered even when the guest has stopped servicing its keyboard. An unchanged console within this window fails the step as `input_lost` and records the guest as silent. `0` (default) skips the check. |
 
 <a id="428e4df6-0017"></a>
 
@@ -1116,7 +1116,7 @@ wait for the install's own power-off and cold-start the installed system (see
 | `timeoutSeconds` | integer | Time to wait for the VM to become stopped; default `120`. |
 | `installPowerOff` | boolean | Optional; default `false`. The wait is for an install that powers the VM off on its own, not for a requested shutdown: a VM that never reports stopped then fails as `provisioning_failure`, because the install did not finish, and the guest is not recorded as silent. |
 | `arm64HyperVProcessorCount` | integer or string | Optional positive target; supports variable substitution. |
-| `frameIntervalSeconds` | integer | While waiting for the stopped state, capture a console frame with its OCR sidecar this often; default `30`, `0` disables. |
+| `frameIntervalSeconds` | nonnegative integer | While waiting for the stopped state, capture a console frame with its OCR sidecar this often. Defaults to `30`. Set `0` to disable captures. |
 | `failurePatterns` | string or string[] | Optional. Console text on a captured frame that ends the wait, because the VM will not reach the stopped state on its own after it. Read case-insensitively across every OCR engine, and only on captured frames, so `frameIntervalSeconds` sets how fast it reacts. The step fails as `pattern_matched_failure`, with no stopped-wait evidence. |
 
 When the VM never reports stopped, the step fails as `vm_not_stopped` rather
@@ -1434,6 +1434,7 @@ plus the blind-answer set below.
 | Parameter | Type | Notes |
 |---|---|---|
 | `blindAfterSeconds` | integer | Split the budget: wait this long normally, then, if the console has gone quiet, send `text` anyway and watch for it to be consumed. `0`/absent (default) keeps the plain one-window behavior. Ignored when it is not shorter than `timeoutSeconds`. |
+| `blindSkipPattern` | string/array | Screens that block a blind answer. The step matches without segment matching. If a pattern matches the quiet console, it sends nothing and resumes the ordinary wait for the remaining budget. |
 | `skipInputPattern` | string/array | If the OCR frame that satisfied `pattern` also matches this value, finish without typing. Include a later-state marker in both `pattern` and `skipInputPattern` when the guest may already be past the prompt. |
 | `confirmPattern` | string/array | What proves the blind answer landed. Without it, the proof is the console content changing at all. |
 | `confirmSeconds` | integer | How long to wait for that proof (default `90`). |
@@ -1752,7 +1753,7 @@ dispatch.
 | `DefaultTimeoutSeconds`| `int`                         | Engine default for verbs that take a `timeoutSeconds:` field.              |
 | `DefaultPollSeconds`   | `int`                         | Engine default for verbs that poll.                                        |
 | `DefaultCharDelayMs`   | `int`                         | Engine default per-character delay for text-typing verbs.                  |
-| `RepoRoot`             | `string`                      | Served-repo root (the base the status service serves at `/yuruna-repo`); fetch verbs hash the script the guest is about to fetch. |
+| `RepoRoot`             | `string`                      | Served-repo root (the base the host service serves at `/yuruna-repo`); fetch verbs hash the script the guest is about to fetch. |
 | `WriteCurrentAction`   | `scriptblock`                 | Engine callback for updating the "current action" status feed.             |
 | `WaitWhilePaused`      | `scriptblock`                 | Engine callback that blocks until a pause flag clears.                     |
 | `InvokeStepBlock`      | `scriptblock`                 | Recursive dispatcher for verbs that nest steps (`retry`, ...).             |
@@ -2105,6 +2106,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

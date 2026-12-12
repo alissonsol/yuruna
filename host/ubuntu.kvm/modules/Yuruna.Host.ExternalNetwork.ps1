@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422408a8-20aa-41db-8fbb-13e90b2c0264
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -299,11 +299,11 @@ function Write-YurunaNmcliFailure {
     }
 }
 
+# --- REGION: Clear-YurunaExternalBridgeResidue
 # See https://yuruna.link/42d69dfa-0020
 # Callers invoke this ONLY when $Nic is not enslaved to $BridgeName, so
 # nothing removed here can be carrying the host's connectivity: an
 # uplink-less bridge forwards no traffic by construction.
-# --- REGION: Clear-YurunaExternalBridgeResidue
 function Clear-YurunaExternalBridgeResidue {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute(
         'PSUseShouldProcessForStateChangingFunctions', '',
@@ -431,8 +431,8 @@ function Wait-YurunaBridgeUplink {
     }
 }
 
-# See https://yuruna.link/42d69dfa-001f
 # --- REGION: Repair-YurunaExternalBridgeSlave
+# See https://yuruna.link/42d69dfa-001f
 function Repair-YurunaExternalBridgeSlave {
     <#
     .SYNOPSIS
@@ -606,7 +606,7 @@ function Get-YurunaExternalNetworkPlan {
         Explanation               = $null
     }
 
-    # Step 1: libvirt network already defined?
+    # An existing bridged network may still require a host networking change.
     $defined = Invoke-Virsh -VirshArgs @('net-list', '--all', '--name')
     if ($defined -contains $NetworkName) {
         $plan.Action = 'reuse-network'
@@ -892,7 +892,10 @@ function New-YurunaExternalNetwork {
         # flaps, where an expired timestamp would hang an unattended run
         # on an invisible password prompt. (Start-CachingProxyServiceVM primes the
         # cache up-front; this covers standalone callers and long gaps.)
-        & sudo -v 2>&1 | Out-Null
+        & sudo -n -v 2>$null
+        if ($LASTEXITCODE -ne 0 -and (Test-YurunaCanPrompt)) {
+            [void](Request-YurunaSudoAuthorization -Reason "move $nic into the $BridgeName bridge, which briefly interrupts host networking")
+        }
 
         # See https://yuruna.link/42e5cdfd-0019
         Clear-YurunaExternalBridgeResidue -Nic $nic -BridgeName $BridgeName

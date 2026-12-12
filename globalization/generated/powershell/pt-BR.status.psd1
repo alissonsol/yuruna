@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4253ddeb-5580-1ecb-1ae9-590969e1bd2e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,6 +99,9 @@
     'status.api_another_start_cycle_request_is_in_progress_3f51d139' = 'está em curso outro pedido de início do ciclo'
     'status.api_authentication_extension_unavailable_2ece9896' = 'extensão de autenticação indisponível'
     'status.api_body_must_be_a_json_object_831ab327' = 'corpo deve ser um objeto JSON'
+    'status.api_config_leaf_readonly' = 'Altere esta configuração no host.'
+    'status.api_config_revision_conflict' = 'Esta configuração mudou após a leitura. Recarregue o documento.'
+    'status.api_config_revision_required' = 'É necessária uma revisão da configuração. Recarregue o documento antes de salvar.'
     'status.api_could_not_pack_folder_detail_268ee848' = @(
         'Não foi possível embalar '
         @{
@@ -374,7 +377,23 @@
     'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65' = 'O teste de cache-proxy cronometrado (15 s) — não é acessível a partir desta máquina?'
     'status.commit' = 'Enviar'
     'status.config' = 'Configuração'
+    'status.config_add_user' = 'Adicionar usuário'
+    'status.config_conflict_title' = 'Este documento mudou no host'
+    'status.config_document_picker' = 'Documento de configuração'
+    'status.config_documents_title' = 'Configuração — Yuruna'
+    'status.config_edits_at_risk' = @(
+        'Continuar descartará '
+        @{
+            'arg' = 'count'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' valores editados.'
+    )
+    'status.config_field_active' = 'Extensão ativa'
+    'status.config_field_address' = 'Endereço do assinante'
     'status.config_field_alwaysredownload' = 'sempreRedownload'
+    'status.config_field_apikey' = 'Chave de API'
     'status.config_field_armwindowhours' = 'BraçoWindowHours'
     'status.config_field_autoremediation' = 'AutoRemediação'
     'status.config_field_autorepairafterstalls' = 'AutoRepairAfterStalls'
@@ -384,32 +403,43 @@
     'status.config_field_chardelayms' = 'CharDelayMs'
     'status.config_field_cleanupvmnameprefixes' = 'limpezaVmNamePrefixes'
     'status.config_field_configservice' = 'configService'
+    'status.config_field_configurationgitpath' = 'Caminho do repositório Git de configuração'
     'status.config_field_configurationgiturl' = 'intençãoGitUrl'
+    'status.config_field_corporate' = 'Identidade corporativa'
+    'status.config_field_createdutc' = 'Criado em (UTC)'
     'status.config_field_cycledelayseconds' = 'cicloAtrasoSegundos'
     'status.config_field_discoveryintervalseconds' = 'descobertaIntervalSegundos'
+    'status.config_field_domain' = 'Domínio'
     'status.config_field_downloadagentservice' = 'baixarAgentService'
     'status.config_field_enabled' = 'habilitado'
     'status.config_field_failuresbeforealert' = 'FalhasAntes doAlert'
     'status.config_field_failurestoquarantine' = 'FalhasParaQuarantina'
     'status.config_field_frameworkurl' = 'frameworkUrl'
     'status.config_field_freshnessseconds' = 'frescuraSegundos'
+    'status.config_field_fromemail' = 'E-mail do remetente'
     'status.config_field_ghtoken' = 'ghToken'
     'status.config_field_guestquarantine' = 'convidadoQuarantina'
     'status.config_field_guestsequence' = 'convidadoSequência'
+    'status.config_field_hostservice' = 'hostService'
+    'status.config_field_lab' = 'Laboratório'
     'status.config_field_labhealth' = 'labHealth'
     'status.config_field_language' = 'idioma'
     'status.config_field_localclonepath' = 'localClonePath'
+    'status.config_field_localospasswordref' = 'Referência da senha do sistema operacional local'
+    'status.config_field_localosuser' = 'Usuário do sistema operacional local'
     'status.config_field_loglevel' = 'Nível de log'
     'status.config_field_maxattempts' = 'maxAttentações'
     'status.config_field_maxattemptspercycle' = 'maxAttemptsPerCycle'
     'status.config_field_maxholdattempts' = 'maxHoldAttentações'
     'status.config_field_minintervalseconds' = 'minIntervalSegundos'
     'status.config_field_movelogstopoolstorage' = 'moveLogsToPoolStorage'
+    'status.config_field_name' = 'Nome'
     'status.config_field_networkstorage' = 'networkStorage'
     'status.config_field_notification' = 'notificação'
     'status.config_field_perflog' = 'perfLog'
     'status.config_field_pollseconds' = 'pollSeconds'
     'status.config_field_pool' = 'grupo'
+    'status.config_field_poolpath' = 'Caminho do pool'
     'status.config_field_poolstoragelocalpath' = 'poolStorageLocalPath'
     'status.config_field_poolstoragenetworkpath' = 'poolStorageNetworkPath'
     'status.config_field_poolstoragenetworkuser' = 'poolStorageNetworkUser'
@@ -422,26 +452,99 @@
     'status.config_field_refreshseconds' = 'atualizarSegundos'
     'status.config_field_repositories' = 'repositórios'
     'status.config_field_require' = 'exigir'
+    'status.config_field_resend' = 'Resend'
+    'status.config_field_sam' = 'Nome da conta SAM'
     'status.config_field_scanintervalseconds' = 'escanearIntervalSegundos'
+    'status.config_field_schemaversion' = 'Versão do esquema'
     'status.config_field_screenhistorysize' = 'screenHistorySize'
+    'status.config_field_secrets' = 'Segredos'
+    'status.config_field_service' = 'Serviço'
     'status.config_field_skipcycles' = 'skipCycles'
     'status.config_field_starttimeoutseconds' = 'startTimeoutSeconds'
+    'status.config_field_stashpath' = 'Caminho do stash'
     'status.config_field_stashstoragelocalpath' = 'stashStorageLocalPath'
     'status.config_field_stashstoragenetworkpath' = 'stashStorageNetworkPath'
     'status.config_field_stashstoragenetworkuser' = 'stashStorageNetworkUser'
-    'status.config_field_statusservice' = 'statusService'
     'status.config_field_steptimeoutseconds' = 'stepTimeoutSeconds'
     'status.config_field_stoponfailure' = 'stopOnFailure'
+    'status.config_field_strict' = 'Exigir usuários declarados'
+    'status.config_field_subscribers' = 'Assinantes'
     'status.config_field_successesbeforerearm' = 'sucessosAntes deRearmar'
     'status.config_field_testcycle' = 'testCycle'
     'status.config_field_testvmnameprefix' = 'testVmNamePrefix'
     'status.config_field_timeoutseconds' = 'timeoutSeconds'
+    'status.config_field_transport' = 'Transporte'
+    'status.config_field_transports' = 'Transportes'
+    'status.config_field_upn' = 'Nome principal do usuário'
+    'status.config_field_users' = 'Usuários'
+    'status.config_field_vaultkey' = 'Chave do cofre'
     'status.config_field_vmcommunication' = 'vmCommunication'
     'status.config_field_vmimage' = 'vmImage'
     'status.config_field_vmstart' = 'vmStart'
     'status.config_field_vncport' = 'vncPort'
     'status.config_field_warmresume' = 'quenteResumir'
+    'status.config_host_only' = 'Editar no host'
+    'status.config_invalid_response' = 'O host retornou uma resposta de configuração inválida.'
+    'status.config_keep_edits' = '2 Manter minhas alterações'
     'status.config_loading' = 'Carregando...'
+    'status.config_not_created' = 'Este documento ainda não foi criado.'
+    'status.config_override' = @(
+        @{
+            'arg' = 'source'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        ' substitui este valor por '
+        @{
+            'arg' = 'value'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'status.config_override_launch_record' = 'O registro de inicialização do runner'
+    'status.config_override_pool_manifest' = 'O manifesto do pool'
+    'status.config_pool_overlays_hidden' = 'As substituições do pool para testCycle não aparecem aqui.'
+    'status.config_read_only' = 'Somente leitura'
+    'status.config_reload_edits' = '1 Recarregar e perder minhas alterações'
+    'status.config_reload_required' = 'Recarregue este documento antes de salvar novamente.'
+    'status.config_revision_missing' = 'O host não forneceu uma revisão. Recarregue antes de salvar.'
+    'status.config_secret_dangling' = 'A entrada não existe no cofre'
+    'status.config_secret_host_steps' = @(
+        '1. No host, execute '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' e insira o segredo. 2. Defina '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' como '
+        @{
+            'arg' = 'reference'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'status.config_secret_on_host' = 'Edite este segredo no host.'
+    'status.config_secret_reference' = @(
+        'Referência no cofre para '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'status.config_secret_reference_invalid' = 'Insira uma referência vault: com letras, números, pontos, sublinhados ou hífens.'
+    'status.config_secret_set' = 'Definido'
+    'status.config_secret_unset' = 'Não definido'
+    'status.config_switch_edits' = '1 Trocar e perder minhas alterações'
+    'status.config_switch_title' = 'Trocar de documento de configuração'
     'status.config_type_array' = @(
         'array ('
         @{
@@ -487,6 +590,9 @@
         }
         ')'
     )
+    'status.config_user_name' = 'Nome lógico do usuário'
+    'status.config_user_name_in_use' = 'Este nome de usuário já está em uso.'
+    'status.config_user_name_invalid' = 'Use letras, números, pontos, sublinhados ou hífens.'
     'status.control_host_token_missing' = 'Este hospedeiro ainda não tem chave de autenticação interna.'
     'status.control_instructions' = @(
         'Este hospedeiro só aceita controle de um navegador no próprio hospedeiro ('
@@ -538,7 +644,7 @@
             'trust' = 'internal'
         }
     )
-    'status.control_verifier_unavailable' = 'O serviço de status desta máquina não pôde carregar seu verificador de token (verifique test/status/runtime/server.err na máquina).'
+    'status.control_verifier_unavailable' = 'O serviço do hospedeiro desta máquina não pôde carregar seu verificador de token (verifique test/status/runtime/server.err na máquina).'
     'status.could_not_check_the_cycle_folder_first' = 'Não foi possível verificar a pasta do ciclo primeiro.'
     'status.could_not_determine_runner_status_value1_save_and_start_cycle_any' = @(
         'Não foi possível determinar o estado de execução ('
@@ -1260,7 +1366,7 @@
         }
     }
     'status.host_update_countdown' = @(
-        'O serviço de status está reiniciando; previsto de volta em '
+        'O serviço do hospedeiro está reiniciando; previsto de volta em '
         @{
             'arg' = 'seconds'
             'type' = 'integer'
@@ -1454,7 +1560,7 @@
             )
             'host_type' = 'Atualizações de hospedeiro ainda não estão disponíveis neste tipo de hospedeiro.'
             'journal_unreadable' = 'O hospedeiro não consegue ler seu diário de operações; verifique o hospedeiro.'
-            'listener_dependency_missing' = 'O serviço de status não carregou o que as atualizações de hospedeiro exigem; reinicie-o no hospedeiro.'
+            'listener_dependency_missing' = 'O serviço do hospedeiro não carregou o que as atualizações de hospedeiro exigem; reinicie-o no hospedeiro.'
             'other' = @(
                 'Atualizações de hospedeiro não estão disponíveis neste hospedeiro ('
                 @{
@@ -1956,7 +2062,7 @@
     'status.pill_start_guestos' = 'Iniciar o SO'
     'status.pill_start_guestworkload' = 'Carga de trabalho'
     'status.preflight_failed' = 'Falha na verificação prévia'
-    'status.process_environment_value_the_status_service_inherited_at_startup' = 'O valor do ambiente do processo do serviço de estado herdado na inicialização. Somente para leitura aqui; fonte de retorno somente: no início do ciclo o campo vmStart.cachingProxyIp acima é pesquisado primeiro e ganha quando suas respostas de 3128. Exportar isso no shell que lança o Start-TestRunner.ps1 para hosts cujo campo de configuração está vazio.'
+    'status.process_environment_value_the_host_service_inherited_at_startup' = 'O valor do ambiente do processo do serviço do hospedeiro herdado na inicialização. Somente para leitura aqui; fonte de retorno somente: no início do ciclo o campo vmStart.cachingProxyIp acima é pesquisado primeiro e ganha quando suas respostas de 3128. Exportar isso no shell que lança o Start-TestRunner.ps1 para hosts cujo campo de configuração está vazio.'
     'status.quarantine_pinned' = @(
         'Quarentenado após falhas repetidas da mesma classe (esqueceu até um novo commit; fixado em '
         @{
@@ -2219,7 +2325,7 @@
     'status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this' = 'O arquivo é construído apenas a partir de registros do servidor e baixado para esta máquina. Nenhum dado desta sessão de navegação está incluído.'
     'status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li' = 'A prova de controlo expirou.'
     'status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif' = 'A prova de controle foi rejeitada. Ela pode ter sido cunhada com uma chave de autenticação interna diferente da que este hospedeiro mantém; a nova inscrição com test/lab/Set-LabToken.ps1 as realinha.'
-    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = 'A máquina não pôde carregar o seu verificador à prova de controlo; verifique o registro do serviço de estado.'
+    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = 'A máquina não pôde carregar o seu verificador à prova de controlo; verifique o registro do serviço do hospedeiro.'
     'status.the_share_sheet_expired_while_the_host_packed_the_folder' = 'A folha de partilha expirou enquanto a máquina embalava a pasta.'
     'status.this_browser_could_not_attach_the_file_to_a_message_itself' = 'Este navegador não pôde anexar o arquivo a uma mensagem propriamente dita.'
     'status.this_cycle_is_still_running_the_archive_will_hold_what_has_been_w' = 'Este ciclo ainda está em execução. O arquivo irá manter o que foi escrito até agora.'

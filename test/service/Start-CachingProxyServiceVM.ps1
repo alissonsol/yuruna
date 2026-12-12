@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42647c3a-19a7-4931-b638-07791d5f0b1b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -246,7 +246,7 @@ if ($IsMacOS -or $IsLinux) {
         Write-Verbose "    * if needed, build/heal the 'yuruna-external' libvirt bridge"
         Write-Verbose "      (nmcli or netplan, plus cleanup of any half-built leftovers)"
     }
-    Write-Verbose "    * if needed, stop whatever still holds the status-service port"
+    Write-Verbose "    * if needed, stop whatever still holds the host-service port"
     Write-Verbose "      (a root-owned server from an earlier run keeps this one from binding)"
 }
 
@@ -341,12 +341,10 @@ $proxyWipeReason = if ($IsMacOS) {
     "wipe machine-wide host proxy config (/etc/environment, apt)"
 }
 $sudoReasons = @($proxyWipeReason)
-# Step 2.5 starts the status service, and the port it needs can still be held by
-# a root-owned server from an earlier run -- which only root can stop. Priming
-# for it HERE keeps the promise the preflight prints ("proceeding unattended, no
-# further prompts"): without it, the takeover would have to raise a second
-# password prompt in the middle of the bring-up, or give up and refuse.
-$sudoReasons += 'stop a leftover root-owned holder of the status-service port, if one is still there'
+# The Syzygy service port can still belong to a root-owned listener.
+# Warm sudo during preflight so port takeover can stop that listener
+# without interrupting unattended provisioning.
+$sudoReasons += 'stop a leftover root-owned holder of the host-service port, if one is still there'
 if ($IsLinux -and $plannedBridge -and $plannedBridge.WillChangeHostNetworking) {
     # The reuse-network plan branch flags a heal/rebuild without always
     # resolving the NIC -- don't render an empty '' into the prompt.
@@ -415,8 +413,8 @@ if (-not $ForceRebuild) {
         # we are NOT minting a new client cert here, so a down config service just
         # means the VM keeps its current baked creds until it is back up.
         Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -Force
-        $cpAdoptConfig = Read-TestConfig -Path (Join-Path $PSScriptRoot '../test.config.yml')
-        [void](Start-YurunaStatusServiceIfEnabled -Config $cpAdoptConfig -StartScript (Join-Path $PSScriptRoot 'Start-StatusService.ps1'))
+        $cpAdoptConfig = Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath -RepoRoot $RepoRoot
+        [void](Start-YurunaSyzygyService -Config $cpAdoptConfig -StartScript (Join-Path $PSScriptRoot 'Start-SyzygyService.ps1'))
         [void](Start-YurunaConfigServiceIfEnabled -Config $cpAdoptConfig -StartScript (Join-Path $PSScriptRoot 'Start-ConfigService.ps1'))
         # Re-assert LAN exposure (idempotent; replaces the cache's own
         # forwarders and no other owner's): LAN-direct
@@ -625,34 +623,26 @@ if (-not (Test-Path $ImageFile)) {
     exit 1
 }
 
-# --- REGION: Start the host status service
+# --- REGION: Start the Syzygy service
 # See https://yuruna.link/42e5cdfd-0034
 Write-Verbose ""
-Write-Verbose "== Step 2.5: host status service (serves the local repo to the cache VM) =="
+Write-Verbose "== Step 2.5: Syzygy service (serves the local repo to the cache VM) =="
 Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -Force
-$cpStatusScript = Join-Path $PSScriptRoot 'Start-StatusService.ps1'
-$cpConfig = Read-TestConfig -Path (Join-Path $PSScriptRoot '../test.config.yml')
-$cpStatusDecision = Start-YurunaStatusServiceIfEnabled -Config $cpConfig -StartScript $cpStatusScript -CacheRebuild
-if ($cpStatusDecision.ShouldStart) {
-    # "ShouldStart" is a decision, not an outcome: it says the config asked for
-    # the service, and stays true whether or not the port ever answered. A
-    # headline printed off it can therefore claim the service is up in the same
-    # breath as the launch reports that it is not. Verify the port the way Step
-    # 2.6 verifies the config service, and say which of the two actually happened.
-    $cpStatusUp = Test-TcpEndpointOpen -Address '127.0.0.1' -Port ([int]$cpStatusDecision.Port) -TimeoutMilliseconds 3000
-    if ($cpStatusUp) {
-        Write-Verbose "  status service up on :$($cpStatusDecision.Port) -- the cache VM will build from http://<host>:$($cpStatusDecision.Port)/yuruna-repo/"
-    } else {
-        # Not fatal, unlike the config service: the guest's build block falls back
-        # to the public github mirror when the local repo is unreachable, so the VM
-        # still comes up -- just built from mirrored source rather than this
-        # working tree. Say exactly that instead of claiming the service is up.
-        Write-Warning "  status service is NOT answering on :$($cpStatusDecision.Port) -- the cache VM will build collector/parser source from github instead of this working tree."
-        $cpStatusRuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $PSScriptRoot '../status/runtime' }
-        Write-Warning "  Server error log: $(Join-Path $cpStatusRuntimeDir 'server.err')"
-    }
+$cpConfig = Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath -RepoRoot $RepoRoot
+$cpSyzygyDecision = Start-YurunaSyzygyService -Config $cpConfig -StartScript (Join-Path $PSScriptRoot 'Start-SyzygyService.ps1')
+# The startup decision names the port even when the launcher warns.
+# Check that port before advertising access to this checkout.
+$cpSyzygyUp = Test-TcpEndpointOpen -Address '127.0.0.1' -Port ([int]$cpSyzygyDecision.Port) -TimeoutMilliseconds 3000
+if ($cpSyzygyUp) {
+    Write-Verbose "  Syzygy service up on :$($cpSyzygyDecision.Port) -- the cache VM will build from http://<host>:$($cpSyzygyDecision.Port)/yuruna-repo/"
 } else {
-    Write-Verbose "  statusService disabled (test.config.yml) -- the cache VM will fall back to github for collector/parser source."
+    # Not fatal, unlike the config service: the guest's build block falls back
+    # to the public github mirror when the local repo is unreachable, so the VM
+    # still comes up -- just built from mirrored source rather than this
+    # working tree. Say exactly that instead of claiming the service is up.
+    Write-Warning "  Syzygy service is NOT answering on :$($cpSyzygyDecision.Port) -- the cache VM will build collector/parser source from github instead of this working tree."
+    $cpRuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $PSScriptRoot '../status/runtime' }
+    Write-Warning "  Server error log: $(Join-Path $cpRuntimeDir 'syzygy-service/server.err')"
 }
 
 # --- REGION: Start the host config service
@@ -887,8 +877,7 @@ if ($IsMacOS) {
                                        "will be skipped. Remote LAN clients can still fetch the CA cert from the VM directly.")
                     }
                 } else {
-                    Write-Verbose "  Re-priming sudo (the :80 forwarder needs root to bind a sub-1024 port)..."
-                    & sudo -v
+                    [void](Request-YurunaSudoAuthorization -Reason "bind host port 80 to forward the cache VM's CA-cert page to remote LAN clients")
                 }
             }
             $cacheForwarded = [bool](Add-PortMap -Owner 'caching-proxy-service' -VMIp $cacheIp `
@@ -906,6 +895,7 @@ if ($IsMacOS) {
             [void](Save-CachingProxyServiceState -IpAddress $cacheIp -Confirm:$false)
         }
     } else {
+    # --- REGION: Step 5: macOS bridged -- wait for the cache VM to DHCP and squid to listen
     # See https://yuruna.link/42e5cdfd-0038
     $httpPort = Get-CachingProxyServicePort -Scheme http
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostContract.psm1') -Force
@@ -921,8 +911,6 @@ if ($IsMacOS) {
         exit 1
     }
 
-    # --- REGION: Step 5: macOS bridged -- wait for the cache VM to DHCP and squid to listen
-    # See https://yuruna.link/42e5cdfd-0038
     Write-Verbose ""
     Write-Verbose "== Step 5: wait for the bridged cache VM to acquire a LAN IPv4 and for squid on :${httpPort} (up to 15 min) =="
     Write-Verbose "  (first boot = cloud-init installs squid + apache2,"
@@ -977,7 +965,7 @@ if ($IsMacOS) {
         Write-Warning "  Get-VMIp returned no IPv4 for '$VMName'. New-VM.ps1 reported the VM started, but discovery sources (lease/agent/arp) are silent. The VM is likely still warming up the guest agent -- retry Start-CachingProxyServiceVM.ps1 in 30 s, or run 'virsh -c qemu:///system domifaddr --source agent $VMName' to inspect."
     } else {
         Write-Verbose "  Cache VM IP: $cacheIp"
-        # Persist for guest provisioners + status service fast path.
+        # Persist for guest provisioners + host service fast path.
         # Re-import: Initialize-YurunaHost evicts this script's view of Test.CachingProxyService.
         # See https://yuruna.link/42aaf735-0006
         Import-Module (Join-Path $PSScriptRoot '../modules/Test.CachingProxyService.psm1') -Global -Force -Verbose:$false

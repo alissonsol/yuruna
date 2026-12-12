@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4262556e-d102-4fd8-9486-e85c4bde8f3e
 #
-# tofu data "external" hook -- emit the original public-IP address for
-# the AKS frontend as {"ip_address":"..."}. Bash + az only, no pwsh:
-# a pwsh data-external program here can crash at process startup with a
-# FileLoadException on System.Collections.Specialized before any line runs.
+# --- REGION: https://yuruna.link/42fa6f45-000f
+# tofu data "external" hook: emit the original public-IP address for the AKS frontend as {"ip_address":"..."}.
 set -euo pipefail
 
 # Drain stdin: tofu sends a JSON object on stdin even when `query` is

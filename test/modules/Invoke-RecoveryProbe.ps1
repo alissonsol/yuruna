@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e323d2-d7e2-475d-9165-2a5fd9fd9379
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -62,7 +62,7 @@ try {
     }
     # The cycle's control gate where the driver has a lifecycle probe, and the
     # driver's plain responsiveness check everywhere else.
-    $gate = Test-RunnerHypervisorControlGate -HostType $hostType -Config (Read-TestConfig -Path $paths.ConfigPath)
+    $gate = Test-RunnerHypervisorControlGate -HostType $hostType -Config (Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath)
     if ($gate.Probed) {
         Write-Output "hypervisor: $($gate.Reason)"
         exit $(if ($gate.Ok) { 0 } else { 1 })

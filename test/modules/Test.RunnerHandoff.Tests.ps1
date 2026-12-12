@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42785eb2-7793-490d-933e-6ced2c275f4a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -351,8 +351,9 @@ Describe 'A host repair an earlier boot left unfinished' {
             Assert-Equal -Expected $absent -Actual (Format-HostUpdateGateRefusal -RequestId $script:RequestId) -Because 'no private root reads as no controller'
             Assert-Equal -Expected $absent -Actual (Format-HostUpdateGateRefusal -RequestId $script:RequestId -LockState free)
             Assert-False (Test-Path -LiteralPath (Join-Path $homeDir '.yuruna')) 'reading the wording creates no private root'
-            $controllerRoot = Get-HostUpdateControllerRoot
-            $attach = "tmux -S $(Join-Path $controllerRoot 'runner-console.sock') attach"
+            # A held lock names where the runner's console is on this platform:
+            # a window on Windows, the tmux socket under the controller root elsewhere.
+            $attach = if ($IsWindows) { & $render 'runner.host_update_console_window' @{} } else { "tmux -S $(Join-Path (Get-HostUpdateControllerRoot) 'runner-console.sock') attach" }
             $running = & $render 'runner.host_update_gate_controller_running' @{ requestId = $script:RequestId; attach = $attach }
             Assert-Equal -Expected $running -Actual (Format-HostUpdateGateRefusal -RequestId $script:RequestId -LockState held)
             $window = & $render 'runner.host_update_console_window' @{}
@@ -380,8 +381,7 @@ Describe 'A host repair an earlier boot left unfinished' {
             Assert-True ($expected.Contains($line)) 'the step line is repeated'
             Assert-True ($expected.Contains($release)) 'the release command is named'
             Assert-False ($expected -match 'system service') 'macOS has no service that starts a controller'
-            $controllerRoot = Get-HostUpdateControllerRoot
-            $attach = "tmux -S $(Join-Path $controllerRoot 'runner-console.sock') attach"
+            $attach = if ($IsWindows) { & $render 'runner.host_update_console_window' @{} } else { "tmux -S $(Join-Path (Get-HostUpdateControllerRoot) 'runner-console.sock') attach" }
             $running = & $render 'runner.host_update_gate_controller_running' @{ requestId = $script:RequestId; attach = $attach }
             Assert-Equal -Expected $running -Actual (Format-HostUpdateGateRefusal -RequestId $script:RequestId -LockState held -ControllerStart $start) -Because 'a held lock reads as running on macOS too'
         } finally {
@@ -1068,7 +1068,7 @@ Describe 'Launch record' {
         Assert-True $r.Valid "valid ($($r.Reason))"
         $p = $r.Record['parameters']
         Assert-Equal -Expected $script:Config -Actual $p['ConfigPath'] -Because 'the resolved path, not the bound spelling'
-        Assert-True ($p['NoGitPull'] -eq $true -and $p['NoStatusService'] -eq $false -and $p['NoConfigGate'] -eq $false) 'switches recorded as booleans'
+        Assert-True ($p['NoGitPull'] -eq $true -and $p['NoHostService'] -eq $false -and $p['NoConfigGate'] -eq $false) 'switches recorded as booleans'
         Assert-Equal -Expected 7 -Actual $p['CycleDelaySeconds']
         Assert-Equal -Expected 'Debug' -Actual $p['logLevel']
         Assert-Equal -Expected 'ConfigPath,NoGitPull,CycleDelaySeconds,logLevel' -Actual (@($r.Record['explicitlyBound']) -join ',')
@@ -1392,7 +1392,7 @@ Describe 'Inner cycle gate sites' {
                 StatusFile = (Join-Path $Runtime 'status.json'); ConfigPath = 'x'; TemplatePath = 'x'; HostType = 'host.ubuntu.kvm'
                 ModulesDir = $script:Here; StartScript = 'x'; StepHeartbeatFile = (Join-Path $Runtime 'hb'); ShutdownState = @{ Requested = $false }
                 RunnerCfgState = @{ StopOnFailure = $false; GetImageRefreshSeconds = 1; CycleDelaySeconds = 0 }; Config = @{}
-                NoStatusService = $true; NoGitPull = $false; NoProjectClone = $true; CycleDelaySeconds = 0; CachingProxyServiceUrl = $null
+                NoHostService = $true; NoGitPull = $false; NoProjectClone = $true; CycleDelaySeconds = 0; CachingProxyServiceUrl = $null
             }
         }
     }

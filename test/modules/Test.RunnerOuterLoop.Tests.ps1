@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42305b75-dbdd-448e-8c59-ffaf93235629
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,7 +39,7 @@ Import-Module (Join-Path $here 'Test.RunnerOuterLoop.psm1') -Force -DisableNameC
 Import-Module (Join-Path $here 'Test.InnerSpawn.psm1')      -Force -DisableNameChecking -ErrorAction SilentlyContinue
 Import-Module (Join-Path $here 'Test.PoolSync.psm1')        -Force -DisableNameChecking -ErrorAction SilentlyContinue
 # Loaded because the outer entry point loads it too: Get-OuterStatusBaseUrl
-# resolves the status-service gate + port through it.
+# resolves the host-service gate + port through it.
 Import-Module (Join-Path $here 'Test.Prelude.psm1')         -Force -DisableNameChecking -ErrorAction SilentlyContinue
 try { Import-Module powershell-yaml -Force -ErrorAction Stop } catch { Write-Warning 'powershell-yaml unavailable.' }
 
@@ -69,21 +69,21 @@ $script:InnerScriptPath = 'C:\repo\test\modules\Invoke-TestRunnerInnerLoop.ps1'
 
 }
 
-Describe 'Test-OuterNoStatusServiceForwarded (embedded -NoStatusService detection)' {
-    It 'is TRUE when -NoStatusService is forwarded (real New-InnerRunnerArgList shape)' {
-        $al = New-InnerRunnerArgList -ScriptPath $script:InnerScriptPath -Parameters ([ordered]@{ ConfigPath = 'C:\x.yml'; NoStatusService = ([switch]$true); HostType = 'host.windows.hyper-v' })
-        Assert-True (Test-OuterNoStatusServiceForwarded -ArgList $al) 'the embedded -NoStatusService token in the combined -Command element is detected'
+Describe 'Test-OuterNoHostServiceForwarded (embedded -NoHostService detection)' {
+    It 'is TRUE when -NoHostService is forwarded (real New-InnerRunnerArgList shape)' {
+        $al = New-InnerRunnerArgList -ScriptPath $script:InnerScriptPath -Parameters ([ordered]@{ ConfigPath = 'C:\x.yml'; NoHostService = ([switch]$true); HostType = 'host.windows.hyper-v' })
+        Assert-True (Test-OuterNoHostServiceForwarded -ArgList $al) 'the embedded -NoHostService token in the combined -Command element is detected'
     }
-    It 'is FALSE when -NoStatusService is NOT forwarded' {
+    It 'is FALSE when -NoHostService is NOT forwarded' {
         $al = New-InnerRunnerArgList -ScriptPath $script:InnerScriptPath -Parameters ([ordered]@{ ConfigPath = 'C:\x.yml'; HostType = 'host.windows.hyper-v' })
-        Assert-False (Test-OuterNoStatusServiceForwarded -ArgList $al) 'no -NoStatusService forwarded'
+        Assert-False (Test-OuterNoHostServiceForwarded -ArgList $al) 'no -NoHostService forwarded'
     }
-    It 'does not false-match a longer -NoStatusServiceFoo token' {
-        Assert-False (Test-OuterNoStatusServiceForwarded -ArgList @('-NoLogo', '-Command', "& 'x' -NoStatusServiceFoo 'bar'")) 'whole-token match only'
+    It 'does not false-match a longer -NoHostServiceFoo token' {
+        Assert-False (Test-OuterNoHostServiceForwarded -ArgList @('-NoLogo', '-Command', "& 'x' -NoHostServiceFoo 'bar'")) 'whole-token match only'
     }
     It 'is FALSE for null or empty ArgList' {
-        Assert-False (Test-OuterNoStatusServiceForwarded -ArgList $null) 'null'
-        Assert-False (Test-OuterNoStatusServiceForwarded -ArgList @())   'empty'
+        Assert-False (Test-OuterNoHostServiceForwarded -ArgList $null) 'null'
+        Assert-False (Test-OuterNoHostServiceForwarded -ArgList @())   'empty'
     }
 }
 
@@ -186,7 +186,7 @@ Describe 'Get-OuterAutoRemediation (pool override WINS over config > default)' {
 # read that drops -LastGoodOnError turns a half-saved edit back into "no
 # configuration" for that decision alone, and every case above still passes.
 Describe 'Every configuration read of the resident runner keeps the last configuration that parsed' {
-    It 'passes -LastGoodOnError at every Read-TestConfig call in the outer loop and the host-repair threshold' {
+    It 'passes -LastGoodOnError at every Get-YurunaConfigContent call in the outer loop and the host-repair threshold' {
         $here = Split-Path -Parent $PSCommandPath
         # The floors are the reads that exist; a count under one means the
         # scan stopped finding them, which must not pass as "none is missing".
@@ -194,8 +194,8 @@ Describe 'Every configuration read of the resident runner keeps the last configu
         foreach ($file in @(@{ Name = 'Test.RunnerOuterLoop.psm1'; Floor = 13 }, @{ Name = 'Test.HostRepairTrigger.psm1'; Floor = 1 })) {
             $ast = Get-YurunaTestFileAst -Path (Join-Path $here $file.Name)
             $reads = @($ast.FindAll({ param($n)
-                $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Read-TestConfig' }, $true))
-            Assert-True ($reads.Count -ge $file.Floor) "$($file.Name): found $($reads.Count) Read-TestConfig call(s), expected at least $($file.Floor)"
+                $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Get-YurunaConfigContent' }, $true))
+            Assert-True ($reads.Count -ge $file.Floor) "$($file.Name): found $($reads.Count) Get-YurunaConfigContent call(s), expected at least $($file.Floor)"
             foreach ($read in $reads) {
                 $switches = @($read.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] } | ForEach-Object ParameterName)
                 if ($switches -notcontains 'LastGoodOnError') {
@@ -227,7 +227,7 @@ Describe 'Get-OuterCycleSummaryLine (per-cycle console line + shareable transcri
         # Pinning the published base keeps the assertions off this machine's
         # live interface list; the address-discovery branch is covered below.
         $env:YURUNA_STATUS_PUBLIC_URL = 'http://10.1.2.3:8080/'
-        $script:SummaryCfg = New-TempConfig "statusService:`n  port: 8080`n"
+        $script:SummaryCfg = New-TempConfig "hostService:`n  port: 8080`n"
     }
     AfterAll {
         Restore-YurunaTestEnvironment -Saved $script:SavedSummaryRuntime
@@ -257,7 +257,7 @@ Describe 'Get-OuterCycleSummaryLine (per-cycle console line + shareable transcri
     }
     It 'still names the cycle when there is no server to link to' {
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_STATUS_PUBLIC_URL'
-        $cfgOff = New-TempConfig "statusService:`n  enabled: false`n"
+        $cfgOff = New-TempConfig "hostService:`n  enabled: false`n"
         try {
             Remove-Item Env:\YURUNA_STATUS_PUBLIC_URL -ErrorAction SilentlyContinue
             Set-Content -LiteralPath (Join-Path $script:SummaryDir 'status.json') -Value '{"cycle":7}' -Encoding utf8
@@ -298,17 +298,17 @@ Describe 'Get-OuterStatusBaseUrl (never localhost)' {
             Restore-YurunaTestEnvironment -Saved $saved
         }
     }
-    It 'yields no base URL when the status service is gated off' {
+    It 'yields no base URL when the host service is gated off' {
         $saved = Save-YurunaTestEnvironment -Name 'YURUNA_STATUS_PUBLIC_URL'
-        $cfgOn = New-TempConfig "statusService:`n  enabled: true`n  port: 8080`n"
-        $cfgOff = New-TempConfig "statusService:`n  enabled: false`n"
+        $cfgOn = New-TempConfig "hostService:`n  enabled: true`n  port: 8080`n"
+        $cfgOff = New-TempConfig "hostService:`n  enabled: false`n"
         try {
             Remove-Item Env:\YURUNA_STATUS_PUBLIC_URL -ErrorAction SilentlyContinue
             Assert-Equal -Expected '' -Actual (Get-OuterStatusBaseUrl -ConfigPath $cfgOff) `
-                -Because 'statusService.enabled false means there is nothing to link to'
-            $al = New-InnerRunnerArgList -ScriptPath $script:InnerScriptPath -Parameters ([ordered]@{ NoStatusService = ([switch]$true) })
+                -Because 'hostService.enabled false means there is nothing to link to'
+            $al = New-InnerRunnerArgList -ScriptPath $script:InnerScriptPath -Parameters ([ordered]@{ NoHostService = ([switch]$true) })
             Assert-Equal -Expected '' -Actual (Get-OuterStatusBaseUrl -ConfigPath $cfgOn -ArgList $al) `
-                -Because 'a forwarded -NoStatusService means no server was started'
+                -Because 'a forwarded -NoHostService means no server was started'
         } finally {
             Restore-YurunaTestEnvironment -Saved $saved
             Remove-Item -LiteralPath $cfgOn, $cfgOff -Force -ErrorAction SilentlyContinue
@@ -433,7 +433,7 @@ Describe 'Typed configuration failures and network recovery holds' {
         Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog {}
         Mock -ModuleName Test.RunnerOuterLoop Update-RunnerCrashGating { @{ Updated = $false } }
         Mock -ModuleName Test.RunnerOuterLoop Update-RunnerFaultStatus { $true }
-        Mock -ModuleName Test.RunnerOuterLoop Test-OuterNoStatusServiceForwarded { $true }
+        Mock -ModuleName Test.RunnerOuterLoop Test-OuterNoHostServiceForwarded { $true }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterCommitSha { 'unchanged' }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterConfigMtime { $null }
@@ -827,7 +827,7 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
         Restore-YurunaTestEnvironment -Saved $script:SavedRuntime
         Remove-YurunaTestTempDir $script:LoopDir
         Remove-Item function:Set-RunnerState, function:global:Update-HostRepairAutoEvidence, function:global:Invoke-HostRepairAutoDecision, `
-            function:global:Stop-HostRepairAutoQueuedRequest, function:global:Set-HostRepairCallerAck, function:global:Resolve-StatusServiceStart -ErrorAction SilentlyContinue
+            function:global:Stop-HostRepairAutoQueuedRequest, function:global:Set-HostRepairCallerAck, function:global:Resolve-HostServiceStart -ErrorAction SilentlyContinue
         Remove-Variable __loopStates, __trigger -Scope Global -ErrorAction SilentlyContinue
     }
 
@@ -1040,7 +1040,7 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
             if ($Cycle -eq 2) { return [pscustomobject]@{ Action = 'attempted'; SkipFailurePause = $true } }
             return [pscustomobject]@{ Action = 'none' }
         }
-        function global:Resolve-StatusServiceStart { param($Config) $null = $Config; $global:__trigger.Add('status-start'); @{ ShouldStart = $false } }
+        function global:Resolve-HostServiceStart { param($Config) $null = $Config; $global:__trigger.Add('status-start'); @{ ShouldStart = $false } }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterProjectUrl { '' }
         Mock -ModuleName Test.RunnerOuterLoop Get-OuterConfigMtime { $null }
         Mock -ModuleName Test.RunnerOuterLoop Test-OuterNewCommitsAvailable { $false }
@@ -1056,13 +1056,13 @@ Describe 'Invoke-RunnerOuterLoop runner-gate outcomes and automatic-repair call 
         Assert-True (@($script:Logged) -contains 'KEY:runner.runner_gate_status_ensure_skipped') 'the re-ensure was skipped'
         Assert-False ($global:__trigger -contains 'status-start') 'the status starter was not consulted'
     }
-    It 'still re-ensures the status service when the held gate is orphaned' {
+    It 'still re-ensures the host service when the held gate is orphaned' {
         Mock -ModuleName Test.RunnerOuterLoop Import-OuterRepairTriggerModule { $false }
         Mock -ModuleName Test.RunnerOuterLoop Test-YurunaRunnerSpawnAllowed { $false }
         Mock -ModuleName Test.RunnerOuterLoop Get-YurunaRunnerGateState { [pscustomobject]@{ Orphaned = $true; RequestId = 'req-orphan'; State = 'recovery-pending' } }
-        Mock -ModuleName Test.RunnerOuterLoop Read-TestConfig { @{} }
+        Mock -ModuleName Test.RunnerOuterLoop Get-YurunaConfigContent { @{} }
         $global:__trigger = [System.Collections.Generic.List[string]]::new()
-        function global:Resolve-StatusServiceStart { param($Config) $null = $Config; $global:__trigger.Add('status-start'); @{ ShouldStart = $false } }
+        function global:Resolve-HostServiceStart { param($Config) $null = $Config; $global:__trigger.Add('status-start'); @{ ShouldStart = $false } }
         $script:Outcomes.Enqueue([pscustomobject]@{ Outcome = 'completed'; ExitCode = 1 })
         $script:Outcomes.Enqueue([pscustomobject]@{ Outcome = 'completed'; ExitCode = 1 })
         $state = New-LoopState -Extra @{ RepoRoot = (Split-Path -Parent (Split-Path -Parent $here)) }
@@ -1144,6 +1144,92 @@ Describe 'Invoke-OuterPoolStorageMove times the move on the monotonic clock' {
         $line = @($script:MoveClock.Lines | Where-Object { $_ -like '*poolStorage move:*' })
         Assert-Equal 1 $line.Count 'one move line'
         Assert-True ($line[0].EndsWith('in 42s')) "the line reports the elapsed move time: $($line[0])"
+    }
+}
+
+Describe 'A cycle holds the pool share only while it runs' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot 'Test.PoolStorage.psm1') -Global -DisableNameChecking
+        $script:CycleState = @{ ConfigPath = (Join-Path $TestDrive 'test.config.yml') }
+    }
+    It 'releases the share when the cycle throws after mounting it' {
+        Mock -ModuleName Test.RunnerOuterLoop Invoke-RunnerOuterCycleBody {
+            & (Get-Module Test.RunnerOuterLoop) { $script:OuterCycleMount = [pscustomobject]@{ LocalPath = '/mnt/pool' } }
+            throw 'cycle failed'
+        }
+        Mock -ModuleName Test.RunnerOuterLoop Exit-OuterPoolStorageCycleMount { }
+        $threw = $false
+        try { Invoke-RunnerOuterCycle -State $script:CycleState -Cycle 4 } catch { $threw = $true }
+        Assert-True $threw 'the cycle''s own failure still reaches the caller'
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Exit-OuterPoolStorageCycleMount -Times 1 -Exactly -ParameterFilter { $Label -eq '4' }
+    }
+    It 'releases the share when the cycle returns early after mounting it' {
+        Mock -ModuleName Test.RunnerOuterLoop Invoke-RunnerOuterCycleBody {
+            & (Get-Module Test.RunnerOuterLoop) { $script:OuterCycleMount = [pscustomobject]@{ LocalPath = '/mnt/pool' } }
+            [pscustomobject]@{ Outcome = 'storage-full'; ExitCode = 1 }
+        }
+        Mock -ModuleName Test.RunnerOuterLoop Exit-OuterPoolStorageCycleMount { }
+        $r = Invoke-RunnerOuterCycle -State $script:CycleState -Cycle 5 | Select-Object -Last 1
+        Assert-StringEqual 'storage-full' $r.Outcome 'the cycle''s result is returned unchanged'
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Exit-OuterPoolStorageCycleMount -Times 1 -Exactly
+    }
+    It 'leaves the share alone for a cycle that never mounted it, such as a paused one' {
+        Mock -ModuleName Test.RunnerOuterLoop Invoke-RunnerOuterCycleBody { [pscustomobject]@{ Outcome = 'paused'; ExitCode = 0 } }
+        Mock -ModuleName Test.RunnerOuterLoop Exit-OuterPoolStorageCycleMount { }
+        $null = Invoke-RunnerOuterCycle -State $script:CycleState -Cycle 6
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Exit-OuterPoolStorageCycleMount -Times 0 -Exactly
+    }
+    It 'releases the pool share and the stash share, and reports each release' {
+        $lines = [System.Collections.Generic.List[string]]::new()
+        Mock -ModuleName Test.RunnerOuterLoop Get-OuterPoolStorageTier {
+            @{ Pool  = [pscustomobject]@{ NetworkPath = '//nas/work/yuruna.pool'; LocalPath = '/mnt/pool' }
+               Stash = [pscustomobject]@{ NetworkPath = '//nas/work/yuruna.stash'; LocalPath = '/mnt/stash' } }
+        }
+        Mock -ModuleName Test.RunnerOuterLoop Exit-PoolStorageMount { @{ Released = $true; Kept = $false; Busy = $false; Holders = @(); Detail = '' } }
+        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { $lines.Add([string]$Message) }
+        Exit-OuterPoolStorageCycleMount -ConfigPath $script:CycleState.ConfigPath -Label '7' -InformationAction SilentlyContinue
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Exit-PoolStorageMount -Times 1 -Exactly -ParameterFilter { $Holder -eq 'runner' -and $Config.LocalPath -eq '/mnt/pool' }
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Exit-PoolStorageMount -Times 1 -Exactly -ParameterFilter { $Holder -eq 'runner' -and $Config.LocalPath -eq '/mnt/stash' }
+        Assert-Equal 2 @($lines | Where-Object { $_ -like '*/mnt/*' }).Count "one report per released share: $($lines -join ' | ')"
+    }
+    It 'warns when a share it released stays mounted' {
+        Mock -ModuleName Test.RunnerOuterLoop Get-OuterPoolStorageTier { @{ Pool = [pscustomobject]@{ NetworkPath = '//nas/work/yuruna.pool'; LocalPath = '/mnt/pool' }; Stash = $null } }
+        Mock -ModuleName Test.RunnerOuterLoop Exit-PoolStorageMount { @{ Released = $false; Kept = $false; Busy = $true; Holders = @(); Detail = 'umount: target is busy' } }
+        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { }
+        $warnings = @(Exit-OuterPoolStorageCycleMount -ConfigPath $script:CycleState.ConfigPath -Label '8' 3>&1)
+        Assert-True (@($warnings | Where-Object { "$_" -like '*target is busy*' }).Count -eq 1) "the busy share is reported: $($warnings -join ' | ')"
+    }
+}
+
+Describe 'Copy mode copies inside the cycle, within its time budget' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot 'Test.PoolStorage.psm1') -Global -DisableNameChecking
+        if (-not (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue)) {
+            . ([scriptblock]::Create('function global:Get-YurunaHostId { param([string]$RuntimeDir) }'))
+            $script:CopyHostIdShim = $true
+        }
+    }
+    AfterAll {
+        if ($script:CopyHostIdShim) { Remove-Item Function:\Get-YurunaHostId -Force -ErrorAction SilentlyContinue }
+    }
+    It 'runs the drain in copy mode with the budget, and reports the cycles the budget left' {
+        $lines = [System.Collections.Generic.List[string]]::new()
+        Mock -ModuleName Test.RunnerOuterLoop Import-OuterPoolStorageModuleSet { $true }
+        Mock -ModuleName Test.RunnerOuterLoop Get-YurunaHostId { 'host-a' }
+        Mock -ModuleName Test.RunnerOuterLoop Write-OuterLog { $lines.Add([string]$Message) }
+        Mock -ModuleName Test.RunnerOuterLoop Invoke-PoolStorageDrain {
+            @{ copied = 2; pending = 5; moved = 0; deleted = 0; spaceShort = $false; lockBusy = $false; deadlineReached = $true; error = '' }
+        }
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR', 'YURUNA_RUNTIME_DIR'
+        try {
+            $env:YURUNA_LOG_DIR = Join-Path $TestDrive 'log'
+            $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive 'runtime'
+            $summary = Invoke-OuterPoolStorageCopy -Cycle 9 -InformationAction SilentlyContinue
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+        Assert-NotNull $summary
+        Should -Invoke -ModuleName Test.RunnerOuterLoop Invoke-PoolStorageDrain -Times 1 -Exactly -ParameterFilter { $DeadlineSeconds -eq 600 -and -not $MoveLogs }
+        Assert-Equal 1 @($lines | Where-Object { $_ -like '*poolStorage copy: copied=2*' }).Count "one copy line: $($lines -join ' | ')"
+        Assert-Equal 1 @($lines | Where-Object { $_ -like '*600*3*' }).Count "the budget line names the budget and the three cycles left: $($lines -join ' | ')"
     }
 }
 

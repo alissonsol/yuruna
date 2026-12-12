@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42eaea7b-b54f-495c-bbdc-838c8758fced
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -133,11 +133,11 @@ function Invoke-ComponentListPublish {
         [System.Collections.Generic.List[string]]$PushedImage = [System.Collections.Generic.List[string]]::new()
     )
 
+    # --- REGION: https://yuruna.link/42d69dfa-003d
     # Split the inner scriptblock's pipeline: hashtables become the manifest
     # (via $state, which the ForEach-Object child scope can mutate), and every
     # other line routes to the host via Out-Default so phase output
     # cannot array-wrap the manifest returned to callers.
-    # --- REGION: https://yuruna.link/42d69dfa-003d
     $state = @{ manifest = $null }
     & {
     param($project_root, $config_subfolder, $PushedImage)

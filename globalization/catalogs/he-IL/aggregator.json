@@ -99,9 +99,10 @@
       "sourceHash": "b2de0ae45193d99d71945e23a865ca1a0280edca3e264ac0f404e8eed2faccd0",
       "message": "יומן הגישה של squid שממנו יתגלו כתובות IP של לקוחות המאגר"
     },
-    "aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7": {
-      "sourceHash": "3f793895d000f6c1c6548ba1cae05ee302f9b2faf31a09506021f759860559e5",
-      "message": "יציאת status-service לבדיקה בכל כתובת IP שהתגלתה"
+    "aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7": {
+      "sourceHash": "74bf0f19cb1df82eedd517804cdee1a27aaee95f04cb34c29b4f6f8162cd052a",
+      "origin": "machine",
+      "message": "יציאת host-service לבדיקה בכל כתובת IP שהתגלתה"
     },
     "aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018": {
       "sourceHash": "57a9118c454a89ef129ada480510766ede1d11c4f740c7e9907c82a9334a6417",
@@ -135,9 +136,9 @@
       "sourceHash": "42e43a797f56e03728722f5bd7b25076cc39af1496543fd3e3e5419af867e4c7",
       "message": "hostId או אזור אינם תקינים"
     },
-    "aggregator.invalid_statusport": {
-      "sourceHash": "067ddedad64d40e8f8d9b15bc96ce194f9abbeb45c4da8c04ce93d06b9ad8e0e",
-      "message": "statusPort אינו תקין"
+    "aggregator.invalid_hostserviceport": {
+      "sourceHash": "7407d6c1039bfdc1cf8434d01928defe590120d3c646d04d6c0128fdf0f84734",
+      "message": "hostServicePort אינו תקין"
     },
     "aggregator.invalid_target_address_detail": {
       "sourceHash": "0a34c21bf7ee52e3da88a6dd583e87ddb65dfcf6d511d17c4185e9c4b75b1244",

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ade151-5e4e-4637-bbf8-67abbffea511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,10 +22,10 @@
     to the selected configuration; fresh setup must obtain the same value from
     its separately supplied setup answer file.
 #>
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'MirrorMode', Justification = 'Read inside the block handed to Use-TestConfigLock, which the rule does not follow.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'MirrorMode', Justification = 'Read inside the block handed to Use-YurunaConfigLock, which the rule does not follow.')]
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Prepare', 'Capture', 'Observe', 'UpdateLegacy', 'Diverge', 'StartCaptured', 'StopFixture', 'AdvanceOrigin', 'WaitAdoption', 'Enroll', 'RunGate', 'Drain', 'VerifyCleanStop', 'WaitMirrorCycle')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('Prepare', 'MoveConfiguration', 'RestoreLegacyIdentity', 'Capture', 'Observe', 'UpdateLegacy', 'Diverge', 'StartCaptured', 'StopFixture', 'AdvanceOrigin', 'WaitAdoption', 'Enroll', 'RunGate', 'Drain', 'VerifyCleanStop', 'WaitMirrorCycle')][string]$Action,
     [ValidateSet('Main', 'Pin', 'Fresh')][string]$Mode = 'Main',
     [Parameter(Mandatory)][string]$TargetRoot,
     [Parameter(Mandatory)][string]$OldRoot,
@@ -76,14 +76,26 @@ if ($SnapshotPath) {
     $SnapshotPath = [IO.Path]::GetFullPath($SnapshotPath)
     if (-not $SnapshotPath.StartsWith($StatePath + [IO.Path]::DirectorySeparatorChar, $comparison)) { throw 'Fixture snapshot must belong to its private state directory.' }
 }
+$legacyConfig = Join-Path $TargetRoot 'test/test.config.yml'
+$managedConfig = Join-Path $TargetRoot 'config/current/test.config.yml'
+$identityPaths = [ordered]@{
+    (Join-Path $TargetRoot 'test/status/extension/authentication/users.yml') = (Join-Path $TargetRoot 'config/current/users.yml')
+    (Join-Path $TargetRoot 'test/status/extension/authentication/vault.yml') = (Join-Path $TargetRoot 'vault/current/vault.yml')
+}
+$layoutPaths = [ordered]@{}
+foreach ($source in $identityPaths.Keys) { $layoutPaths[$source] = $identityPaths[$source] }
+$layoutPaths[(Join-Path $TargetRoot 'test/status/extension/notification/transports.yml')] = Join-Path $TargetRoot 'config/current/transports.yml'
+$layoutPaths[$legacyConfig] = $managedConfig
+$privateDirectories = @('config/current', 'config/previous', 'vault/current', 'vault/previous' | ForEach-Object { Join-Path $TargetRoot $_ })
+
 # All writes stay below the two explicitly disposable roots, including when a
 # preexisting child path is a symbolic link or Windows junction.
 $originPath = Join-Path $StatePath 'adoption-origin.git'
-foreach ($path in @($RuntimeDir, $ConfigPath, $SnapshotPath, $originPath,
+foreach ($path in @($layoutPaths.Keys) + @($layoutPaths.Values) + $privateDirectories + @($RuntimeDir, $ConfigPath, "$ConfigPath.lock", "$ConfigPath.previous", "$ConfigPath.backup", $SnapshotPath, $originPath,
         (Join-Path $StatePath 'observed.json'), (Join-Path $StatePath 'stopped.json'),
         (Join-Path $StatePath 'advance.json'), (Join-Path $StatePath 'adoption.json'),
         (Join-Path $StatePath 'initial.json'), (Join-Path $StatePath 'enrollment.json'),
-        (Join-Path $StatePath 'drain-origin'), (Join-Path $StatePath 'drain-config.yml'),
+        (Join-Path $StatePath 'drain-origin'),
         (Join-Path $StatePath 'clean-stop.json'), (Join-Path $StatePath 'mirror-cycle.json'),
         (Join-Path $StatePath "gate-$GateExpectation.json"), (Join-Path $StatePath "gate-$GateExpectation.log"))) {
     if (-not $path) { continue }
@@ -132,7 +144,7 @@ if ($Action -eq 'Prepare') {
         Copy-Item -LiteralPath $ConfigSourcePath -Destination $ConfigPath
         if (-not $IsWindows) { [IO.File]::SetUnixFileMode($ConfigPath, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
     }
-    elseif (-not $ConfigPath.Equals((Join-Path $TargetRoot 'test/test.config.yml'), $comparison)) {
+    elseif (-not $ConfigPath.Equals($managedConfig, $comparison)) {
         throw 'Fresh setup uses the installed default configuration path.'
     }
     $null = New-Item -ItemType Directory -Path $RuntimeDir -Force
@@ -149,6 +161,60 @@ if ($Action -eq 'Prepare') {
         if ($LASTEXITCODE) { throw 'Could not initialize the controlled main ref.' }
         & git -C $originPath symbolic-ref HEAD refs/heads/main
         if ($LASTEXITCODE) { throw 'Could not initialize the controlled default branch.' }
+    }
+    return
+}
+
+if ($Action -in @('MoveConfiguration', 'RestoreLegacyIdentity')) {
+    Import-Module (Join-Path $candidateRoot 'automation/Yuruna.StateFile.psm1') -DisableNameChecking
+    Import-Module (Join-Path $candidateRoot 'test/modules/Test.SingleInstance.psm1') -DisableNameChecking
+    $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $RuntimeDir
+    if ($launch.Valid -and (Get-YurunaProcessStartUnixMs -ProcessId ([int]$launch.Record.runner.pid)) -eq [long]$launch.Record.runner.startTimeUnixMs) {
+        throw 'The fixture runner must be stopped while changing configuration layout.'
+    }
+    if ($Action -eq 'MoveConfiguration') {
+        $reupgrade = $ConfigPath.Equals($managedConfig, $comparison)
+        if ($reupgrade) {
+            if (-not [IO.File]::Exists($managedConfig)) { throw 'Re-upgrade requires the recorded managed test configuration.' }
+            # Only identity was copied back for the rollback. Its legacy copies
+            # become authoritative while the old checkout is running.
+            $layoutPaths = $identityPaths
+        } elseif (-not $ConfigPath.Equals($legacyConfig, $comparison) -or -not [IO.File]::Exists($legacyConfig)) {
+            throw 'MoveConfiguration requires the old default fixture configuration.'
+        }
+        $setupRoot = Join-Path $TargetRoot 'install'
+        if (-not $reupgrade -and [IO.Directory]::Exists($setupRoot)) {
+            $setupDirectory = Get-Item -LiteralPath $setupRoot -Force
+            if ($setupDirectory.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Native fixture descendants must not be links.' }
+            foreach ($answer in Get-ChildItem -LiteralPath $setupRoot -File -Filter 'setup.answers.*.yml') {
+                if ($answer.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Native fixture descendants must not be links.' }
+                $layoutPaths[$answer.FullName] = Join-Path $TargetRoot ('config/current/' + $answer.Name)
+            }
+        }
+        foreach ($source in $layoutPaths.Keys) {
+            if (-not $reupgrade -and [IO.File]::Exists($source) -and (Get-Item -LiteralPath $layoutPaths[$source] -Force -ErrorAction SilentlyContinue)) {
+                throw 'Native fixture migration will not overwrite an existing current document.'
+            }
+        }
+        foreach ($directory in $privateDirectories) { Set-DirectoryPrivate -Path $directory -Confirm:$false }
+        # The legacy default goes last so an interrupted disposable move can retry.
+        $sources = @($layoutPaths.Keys | Where-Object { -not $_.Equals($legacyConfig, $comparison) })
+        if (-not $reupgrade) { $sources += $legacyConfig }
+        foreach ($source in $sources) {
+            if (-not [IO.File]::Exists($source)) { continue }
+            $destination = $layoutPaths[$source]
+            [IO.File]::Move($source, $destination, $reupgrade)
+            if (-not $IsWindows) { [IO.File]::SetUnixFileMode($destination, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
+        }
+    } else {
+        if (-not [IO.File]::Exists($managedConfig)) { throw 'Rollback requires the recorded managed test configuration.' }
+        foreach ($destination in $identityPaths.Keys) {
+            $source = $identityPaths[$destination]
+            if (-not [IO.File]::Exists($source)) { continue }
+            Set-DirectoryPrivate -Path (Split-Path -Parent $destination) -Confirm:$false
+            [IO.File]::Copy($source, $destination, $true)
+            if (-not $IsWindows) { [IO.File]::SetUnixFileMode($destination, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
+        }
     }
     return
 }
@@ -199,10 +265,13 @@ if ($Action -eq 'Diverge') {
 
 Import-Module (Join-Path $candidateRoot 'test/modules/Test.SingleInstance.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $candidateRoot 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
+Import-Module (Join-Path $candidateRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath
 # These variables are scoped to this short-lived adapter process. Production
 # readers use the same selected configuration and private runtime as the runner.
 $env:YURUNA_CONFIG_PATH = $ConfigPath
 $env:YURUNA_RUNTIME_DIR = $RuntimeDir
+$env:YURUNA_ROOT = $TargetRoot
 
 function Write-NativeInstallObservation {
     [CmdletBinding()]
@@ -214,6 +283,12 @@ function Write-NativeInstallObservation {
         throw 'Invalid native observation path.'
     }
     [IO.File]::WriteAllText($path, ($Value | ConvertTo-Json -Depth 12) + "`n")
+}
+
+function Get-NativeFixtureConfig {
+    $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -NoCache
+    if (-not $document.Exists) { throw "The installed configuration is missing at $($document.Path)." }
+    return $document
 }
 
 function Test-NativeRunnerAlive {
@@ -237,10 +312,11 @@ if ($Action -eq 'Enroll') {
     # The merge reads the file and the write replaces it: under the config's
     # write lock no other writer (a fixture runner's cycle-start reconcile, the
     # validator) can land in between and be overwritten with values read before.
-    Use-TestConfigLock -Path $ConfigPath -Action {
-        $current = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml -Ordered
-        $templatePath = Join-Path $TargetRoot 'test/test.config.yml.template'
-        $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Yaml -Ordered
+    Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
+        $snapshot = Get-NativeFixtureConfig
+        $current = $snapshot.Content
+        $templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Template
+        $template = (Get-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $templatePath).Content
         if (-not $template.repositories.mirror) { throw 'Install the mirror-aware template before enrollment.' }
         $proposed = ConvertTo-MergedHashtable -Template $template -Current $current
         if ($current.Contains('secrets')) { $proposed['secrets'] = $current.secrets }
@@ -250,16 +326,16 @@ if ($Action -eq 'Enroll') {
         if ($keys -cnotcontains $keyExport.publicKey) { $proposed.repositories.mirror.verificationPublicKeys = $keys + @($keyExport.publicKey) }
         $changes = @(Get-ConfigMirrorChange -Current $current -Proposed $proposed)
         if (-not @($changes | Where-Object Path -CEQ repositories.mirror.verificationPublicKeys).Count) { throw 'Enrollment must exercise an explicit new key addition.' }
-        $backup = Join-Path $StatePath ('enrollment-' + [guid]::NewGuid().ToString('N') + '.yml')
-        Copy-Item -LiteralPath $ConfigPath -Destination $backup
-        if (-not $IsWindows) { [IO.File]::SetUnixFileMode($backup, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
-        foreach ($change in $changes) { Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (backup: $backup)" -InformationAction Continue }
-        if (-not (Write-DocumentedTestConfig -ConfigPath $ConfigPath -Config $proposed -TemplatePath $templatePath -Writer 'git-mirror-enroll' -Confirm:$false)) { throw 'Enrollment could not write the selected configuration.' }
-        $saved = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml -Ordered
+        $previous = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -Previous
+        foreach ($change in $changes) { Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previous)" -InformationAction Continue }
+        $write = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -Content $proposed `
+            -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-enroll' -Confirm:$false
+        if (-not $write.Wrote -or -not $write.PreviousPath) { throw 'Enrollment could not write the selected configuration.' }
+        $saved = (Get-NativeFixtureConfig).Content
         $unrelatedChanges = @(Get-ConfigLeafChange -Current $current -Merged $saved | Where-Object Path -NotLike 'repositories.mirror.*')
         if ($unrelatedChanges.Count -or @(Get-DroppedConfigField -Current $current -Merged $saved).Count) { throw 'Enrollment changed unrelated operator configuration.' }
         Write-NativeInstallObservation -Name enrollment.json -Value @{
-            keyId=$keyId; reportedChanges=@($changes); backupSha256=(Get-FileHash $backup).Hash.ToLowerInvariant()
+            keyId=$keyId; reportedChanges=@($changes); backupSha256=(Get-FileHash -LiteralPath $write.PreviousPath).Hash.ToLowerInvariant()
             operatorValuesPreserved=$true; keyEnrolled=(@($saved.repositories.mirror.verificationPublicKeys) -ccontains $keyExport.publicKey)
         }
     }
@@ -277,8 +353,9 @@ if ($Action -eq 'RunGate') {
         -TimeoutSeconds 1200 -MaxCapturedChars 1048576
     [IO.File]::WriteAllText((Join-Path $StatePath "gate-$GateExpectation.log"), [string]$gate.Output)
     if ($gate.TimedOut -or $gate.ExitCode -ne 0) { throw "The installed configuration gate failed: $GateExpectation (exit $($gate.ExitCode))." }
-    $text = Get-Content -LiteralPath $ConfigPath -Raw
-    $current = $text | ConvertFrom-Yaml -Ordered
+    $snapshot = Get-NativeFixtureConfig
+    $text = $snapshot.Text
+    $current = $snapshot.Content
     $obsolete = Get-ObsoleteConfigEntry -Text $text
     $result = @{ gatePassed=$true; expectation=$GateExpectation }
     if ($GateExpectation -eq 'OldRollback') {
@@ -315,7 +392,7 @@ if ($Action -eq 'Drain') {
     if (-not $SnapshotPath -or (Test-Path -LiteralPath $SnapshotPath)) { throw 'Clean-stop capture requires a new snapshot path.' }
     $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $RuntimeDir
     if (-not (Test-NativeRunnerAlive $launch)) { throw 'Clean-stop qualification requires a live production runner.' }
-    $current = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml -Ordered
+    $current = (Get-NativeFixtureConfig).Content
     if ($current.pool.enabled -or $current.pool.configurationGitUrl) { throw 'The clean-stop fixture must not belong to an operator pool.' }
     $hostId = (Get-Content -LiteralPath (Join-Path $RuntimeDir host.uuid) -Raw).Trim()
     if ($hostId -cnotmatch '^42[0-9a-f]{30}$') { throw 'The live runner has no valid host identity.' }
@@ -328,28 +405,19 @@ if ($Action -eq 'Drain') {
     & git -C $poolRoot add pools.yml
     & git -C $poolRoot -c user.name=Qualification -c user.email=qualification@example.invalid commit -qm 'Request disposable runner drain'
     if ($LASTEXITCODE) { throw 'Could not create the private drain origin.' }
-    $backup = Join-Path $StatePath drain-config.yml
-    if (Test-Path -LiteralPath $backup) { throw 'Clean-stop configuration backup already exists.' }
-    $proposed = $null
+    $drainVersion = $null
     try {
-        # The read that the backup, the report and the write come from runs under
-        # the config's write lock, so a write the live runner makes meanwhile is
-        # neither overwritten nor missing from the backup.
-        $drainEdit = Use-TestConfigLock -Path $ConfigPath -Action {
-            $current = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml -Ordered
-            Copy-Item -LiteralPath $ConfigPath -Destination $backup
-            if (-not $IsWindows) { [IO.File]::SetUnixFileMode($backup, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
-            $proposed = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml -Ordered
+        $drainEdit = Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
+            $snapshot = Get-NativeFixtureConfig
+            $proposed = (Get-NativeFixtureConfig).Content
             $proposed.pool.enabled=$true; $proposed.pool.configurationGitUrl=[uri]::new($poolRoot).AbsoluteUri
             $proposed.pool.localClonePath=Join-Path $RuntimeDir drain-pool
             $proposed.pool.pullTimeoutSeconds=15
-            foreach ($change in @(Get-ConfigLeafChange -Current $current -Merged $proposed)) {
-                Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (backup: $backup)" -InformationAction Continue
-            }
-            $null = Write-DocumentedTestConfig -ConfigPath $ConfigPath -Config $proposed -TemplatePath (Join-Path $TargetRoot 'test/test.config.yml.template') -Writer 'git-mirror-drain' -Confirm:$false
-            @{ Current = $current; Proposed = $proposed }
+            Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -Content $proposed `
+                -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-drain' -Confirm:$false
         }
-        $current = $drainEdit.Current; $proposed = $drainEdit.Proposed
+        if (-not $drainEdit.Wrote -or -not $drainEdit.PreviousPath) { throw 'Clean-stop configuration was not updated.' }
+        $drainVersion = Split-Path -Leaf $drainEdit.PreviousPath
         $deadline = [DateTimeOffset]::UtcNow.AddSeconds($AdoptionTimeoutSeconds)
         do {
             $stopped = Read-YurunaRunnerLaunchRecord -RuntimeDir $RuntimeDir
@@ -359,16 +427,10 @@ if ($Action -eq 'Drain') {
         if (-not $stopped.Valid -or (Test-NativeRunnerAlive $stopped) -or -not $stopped.Record.cleanExit -or
             $stopped.Record.runner.pid -ne $launch.Record.runner.pid) { throw 'The real runner did not exit cleanly through its pool-drain path.' }
     } finally {
-        if (Test-Path -LiteralPath $backup) {
-            Use-TestConfigLock -Path $ConfigPath -Action {
-                if ($proposed) {
-                    foreach ($change in @(Get-ConfigLeafChange -Current $proposed -Merged $current)) {
-                        Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (backup: $backup)" -InformationAction Continue
-                    }
-                }
-                $restored = [IO.File]::ReadAllBytes($backup)
-                $null = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer 'git-mirror-drain-restore' -NewContent ([Text.Encoding]::UTF8.GetString($restored))
-                [IO.File]::WriteAllBytes($ConfigPath, $restored)
+        if ($drainVersion) {
+            Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath -RequireLock -Action {
+                $null = Restore-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $ConfigPath `
+                    -Version $drainVersion -Writer 'git-mirror-drain-restore' -Confirm:$false
             }
         }
     }
@@ -441,7 +503,7 @@ if ($Action -eq 'WaitAdoption') {
             try {
                 $handoff = Read-GitSourceHandoff -RepoRoot $TargetRoot -ConfigPath $ConfigPath -CycleGeneration $cycle.CycleGeneration
             } catch { $handoff = $null }
-            $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml
+            $config = (Get-NativeFixtureConfig).Content
             $keysPresent = $config.Contains('repositories') -and $config.repositories.Contains('mirror') -and
                 $config.repositories.mirror.Contains('verificationPublicKeys') -and
                 $config.Contains('vmStart') -and $config.vmStart.Contains('cachingProxyGitMirrorRefreshSeconds')
@@ -497,7 +559,8 @@ if ($Action -eq 'Capture') {
     $null = Invoke-YurunaInstallerState -Action Capture -RepoRoot $TargetRoot -RuntimeDir $RuntimeDir -SnapshotPath $SnapshotPath
 }
 
-$current = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml
+$snapshot = Get-NativeFixtureConfig
+$current = $snapshot.Content
 $initial = Get-Content -LiteralPath (Join-Path $StatePath initial.json) -Raw | ConvertFrom-Json -AsHashtable
 $origin = [string](& git -C $TargetRoot config --get remote.origin.url)
 if ($LASTEXITCODE) { throw 'The installed checkout has no repository identity.' }
@@ -508,7 +571,7 @@ $observation = [ordered]@{
     startTimeUnixMs = $(if ($alive) { [long]$launch.Record.runner.startTimeUnixMs } else { $null })
     projectUrl = [string]$current.repositories.projectUrl
     projectUrlPreserved = [string]$current.repositories.projectUrl -ceq $expectedProject
-    configurationSha256 = (Get-FileHash -LiteralPath $ConfigPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    configurationSha256 = $snapshot.Revision
     runnerAlive = $alive
     launchOptionsPreserved = $false
     launchEnvironmentPreserved = $false

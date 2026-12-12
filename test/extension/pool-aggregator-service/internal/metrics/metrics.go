@@ -296,6 +296,9 @@ func Render(view *poolstate.View, in Inputs) string {
 	// least known. See https://yuruna.link/42c29d04-0007.
 	extRows := make([]extRow, 0, len(in.Extensions))
 	for _, c := range in.Extensions {
+		// A service VM is a machine of its own, at its own address, even when
+		// the Syzygy built it, so its row is kept. What runs directly on the
+		// Syzygy machine, its Syzygy service, is never an extension entry.
 		baseURL := ""
 		if hv := view.Hosts[c.HostID]; hv != nil {
 			baseURL = hv.BaseURL
@@ -338,7 +341,7 @@ func Render(view *poolstate.View, in Inputs) string {
 			// put the label where the area slug belongs. Precomputing it here is the
 			// same answer the hidden baseUrl and target columns already are.
 			goPath := "/go/stash?host=" + url.QueryEscape(e.host) + "&area=" + url.QueryEscape(e.area)
-			fmt.Fprintf(&b, "yuruna_pool_host_extension{pool=%q,hostId=%q,hostIdDashed=%q,area=%q,baseUrl=%q,target=%q,goPath=%q} 1\n", pool(e.host), e.host, poolstate.DashedHostID(e.host), e.area, e.baseURL, e.target, goPath)
+			fmt.Fprintf(&b, "yuruna_pool_host_extension{pool=%q,hostId=%q,hostIdDashed=%q,area=%q,address=%q,baseUrl=%q,target=%q,goPath=%q} 1\n", pool(e.host), e.host, poolstate.DashedHostID(e.host), e.area, extensionAddress(e.target), e.baseURL, e.target, goPath)
 		}
 		b.WriteString("# HELP yuruna_pool_host_extension_last_seen_seconds Unix time this extension host was last confirmed (host probe or service announce).\n# TYPE yuruna_pool_host_extension_last_seen_seconds gauge\n")
 		for _, e := range extRows {
@@ -598,4 +601,16 @@ func CommitCells(st *hostpoll.HostStatus) (display, frameworkURL, projectURL str
 		}
 	}
 	return strings.Join(shorts, ", "), frameworkURL, projectURL
+}
+
+// extensionAddress is the network address that serves an extension: the
+// target's host and any explicit port. A service VM is told apart from the
+// host that built it by this address, and a port appears when the service is
+// published through a forwarded port on that host's own address.
+func extensionAddress(target string) string {
+	u, err := url.Parse(target)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Host
 }

@@ -279,7 +279,7 @@ func TestHTTPProber(t *testing.T) {
 	yuruna := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case livecheckPath:
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "service": statusServiceName})
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "service": hostServiceName})
 		case registrationPath:
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"hostId": "42", "hostname": "lab-1", "hostType": "host.ubuntu.kvm",
@@ -301,7 +301,7 @@ func TestHTTPProber(t *testing.T) {
 	// host: it is recorded by address, with no id.
 	nameless := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == livecheckPath {
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "service": statusServiceName})
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "service": hostServiceName})
 			return
 		}
 		w.WriteHeader(http.StatusInternalServerError)
@@ -322,13 +322,13 @@ func TestHTTPProber(t *testing.T) {
 
 	got, ok := probeAt(yuruna)
 	if !ok {
-		t.Fatal("a status service must be recognized")
+		t.Fatal("a host service must be recognized")
 	}
 	if got.HostID != "42" || got.Hostname != "lab-1" || got.HostType != "ubuntu.kvm" {
 		t.Fatalf("probe returned %+v, want the host's own identity with the host. prefix dropped", got)
 	}
 	if !strings.HasPrefix(got.BaseURL, "http://") {
-		t.Fatalf("baseUrl = %q, want a browsable status-service base", got.BaseURL)
+		t.Fatalf("baseUrl = %q, want a browsable host-service base", got.BaseURL)
 	}
 
 	if _, ok := probeAt(impostor); ok {
@@ -362,7 +362,7 @@ func waitForScan(t *testing.T, e *Engine) Progress {
 	return Progress{}
 }
 
-// One address:port holds one status service, so two entries claiming it are one
+// One address:port holds one host service, so two entries claiming it are one
 // machine under two names -- and keeping both is what made a reimaged host
 // occupy a row for every id it has ever had.
 func TestStoreSupersedesAnOlderEntryAtOneBaseURL(t *testing.T) {

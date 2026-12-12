@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427dc7e5-42e7-4d34-bef6-83be459c7402
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -670,6 +670,60 @@ Describe 'KVM Windows media adoption' {
             $retained = if ($case.Adopt) { $winIso } else { $original }
             Assert-StringEqual 'fixture ISO bytes' (Get-Content -LiteralPath $retained -Raw)
         }
+    }
+}
+
+Describe 'KVM Windows 11 manual-download banner' {
+    # When the download agent cannot fetch the ISO it still says why and names
+    # the pool folder it adopts a hand-downloaded copy from; the banner passes
+    # both on beside the local instructions instead of dropping them.
+    BeforeAll {
+        $path = Join-Path $script:RepoRoot 'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'
+        $ast = Get-ProvisionAst $path
+        $topIfs = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.IfStatementAst] -and
+            $n.Parent -is [System.Management.Automation.Language.NamedBlockAst] }, $true))
+        $script:Win11AgentBlock = @($topIfs | Where-Object { $_.Extent.Text.Contains("-ImageKey 'guest.windows.11'") })[0].Extent.Text
+        $script:Win11BannerBlock = @($topIfs | Where-Object { $_.Extent.Text.Contains("'host.operator_9a9f6a0905ffda91'") })[0].Extent.Text
+        $script:Win11AgentBlock | Should -Not -BeNullOrEmpty
+        $script:Win11BannerBlock | Should -Not -BeNullOrEmpty
+
+        function Invoke-Win11BannerFixture {
+            param([string]$ResultFields)
+            $downloadDir = Join-Path $script:FixtureRoot ([guid]::NewGuid().ToString('N'))
+            $null = New-Item -ItemType Directory -Path $downloadDir
+            $prelude = @"
+function Write-YurunaProvisionResult { param(`$Kind, `$Message) }
+function Resolve-DownloadAgentEndpoint { 'http://192.0.2.10:8090' }
+function Request-DownloadAgentImage { @{ outcome = 'unavailable'; error = 'the agent serves no ubuntu.kvm/guest.windows.11/amd64/stable (HTTP 404)'$ResultFields } }
+`$downloadDir = '$downloadDir'
+`$baseImageName = 'host.ubuntu.kvm.guest.windows.11'
+`$winIso = Join-Path `$downloadDir "`$baseImageName.iso"
+`$downloadPage = 'https://www.microsoft.com/en-us/software-download/windows11'
+`$agentUnavailableReason = ''
+`$agentManualFolder = ''
+"@
+            return (Invoke-ProvisionFixture -Body ($prelude + "`n" + $script:Win11AgentBlock + "`n" + $script:Win11BannerBlock))
+        }
+    }
+
+    It 'prints the agent reason and drop folder and keeps the local instructions' {
+        $reason = 'Fido failed: exit status 3 (Error: Sentinel marked this request as rejected.)'
+        $folder = '//ypool-nas/work/pool/images/ubuntu.kvm/guest.windows.11/manual/amd64.stable'
+        $named = Invoke-Win11BannerFixture -ResultFields "; unavailableReason = '$reason'; manualFallbackFolder = '$folder'"
+        $bare = Invoke-Win11BannerFixture -ResultFields ''
+
+        # Contains rather than Should -Match: the child's error stream carries
+        # terminal escapes, and a failure message quoting it is not valid XML.
+        $named.ExitCode | Should -Be 1 -Because 'the ISO is still missing'
+        $named.Output.Contains($reason) | Should -BeTrue -Because 'the agent''s reason is printed'
+        $named.Output.Contains('http://192.0.2.10:8090') | Should -BeTrue -Because 'the agent that refused is named'
+        $named.Output.Contains($folder) | Should -BeTrue -Because 'the agent''s drop folder is offered'
+        $named.Output.Contains('host.ubuntu.kvm.guest.windows.11.iso') | Should -BeTrue -Because 'the local save path stays an option'
+
+        $bare.ExitCode | Should -Be 1
+        $bare.Output.Contains($folder) | Should -BeFalse
+        $bare.Output.Contains('host.ubuntu.kvm.guest.windows.11.iso') | Should -BeTrue -Because 'the local save path stays an option'
+        (($named.Output -split "`n").Count - ($bare.Output -split "`n").Count) | Should -Be 2 -Because 'an agent that names neither adds no lines'
     }
 }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fec9c0-cd2a-40fb-b30b-bf873044d79b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -406,7 +406,7 @@ Describe 'Get-YurunaRunnerExclusionSet' {
             (New-Row -ProcessId 30 -ParentPid 1 -CommandLine 'tmux')
             (New-Row -ProcessId 40 -ParentPid 30 -CommandLine 'sg libvirt')
             (New-Row -ProcessId 50 -ParentPid 40 -CommandLine 'pwsh -File /repo/test/lab/Invoke-HostRepair.ps1')
-            (New-Row -ProcessId 60 -ParentPid 20 -CommandLine 'pwsh -File /rt/runtime/.status-service.ps1')
+            (New-Row -ProcessId 60 -ParentPid 20 -CommandLine 'pwsh -File /rt/runtime/.host-service.ps1')
             (New-Row -ProcessId 61 -ParentPid 20 -CommandLine 'pwsh -File /repo/test/modules/Invoke-HostAddressBeacon.ps1')
             (New-Row -ProcessId 62 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/service/Start-StashServiceVM.ps1')
             (New-Row -ProcessId 63 -ParentPid 1 -CommandLine 'pwsh -File /repo/test/Start-TestRunner.ps1' -Owner '999')
@@ -417,7 +417,7 @@ Describe 'Get-YurunaRunnerExclusionSet' {
         $script:Table = [pscustomobject]@{ Complete = $true; Platform = 'Linux'; Rows = $script:Rows }
     }
 
-    It 'excludes the worker, the status server and beacon by command line, service scripts and other owners; protects the ancestry' {
+    It 'excludes the worker, the host service and beacon by command line, service scripts and other owners; protects the ancestry' {
         $server = [pscustomobject]@{ Pid = 70; State = 'Unknown' }
         $configServer = [pscustomobject]@{ Pid = 71; State = 'DeadOrRecycled' }
         $x = Get-YurunaRunnerExclusionSet -ProcessTable $script:Table -RepoRoot $script:Repo -RuntimeDir $script:Rt -WorkerPid 50 `

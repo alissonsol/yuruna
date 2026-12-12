@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42311ad0-61e0-4919-8d94-c9e0e25c84a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -412,7 +412,7 @@ function Get-FailureEventData {
     if ($env:YURUNA_STATUS_PUBLIC_URL) {
         $cycleFolderBaseUrl = $env:YURUNA_STATUS_PUBLIC_URL.TrimEnd('/')
     } elseif ($Hostname) {
-        # statusService.port defaults to 8080; the actual value isn't
+        # hostService.port defaults to 8080; the actual value isn't
         # plumbed through this function but the default covers the
         # vast majority of deployments. Operators that customize the
         # port should also set YURUNA_STATUS_PUBLIC_URL.

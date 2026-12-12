@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4236c7a4-0e24-4a2c-beef-a19ebb5235fa
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,15 +25,14 @@
 # Split-Path -Parent calls reach the repo root.
 $script:ExtensionDir   = $PSScriptRoot
 $script:RepoRoot       = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $script:ExtensionDir))
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:VaultDir       = Join-Path -Path $script:RepoRoot -ChildPath 'test' `
                             -AdditionalChildPath 'status', 'extension', 'authentication'
-$script:VaultPath      = Join-Path $script:VaultDir 'vault.yml'
+$script:VaultPath      = Get-YurunaConfigPath -Id vault -RepoRoot $script:RepoRoot
 $script:LogPath        = Join-Path $script:VaultDir 'events.log'
-# users.yml lives alongside vault.yml under status/extension/authentication/;
-# the committed template ships next to this .psm1. Bootstrap-from-template
-# runs on first Read-UsersConfig so a fresh checkout needs no operator copy.
-$script:UsersPath      = Join-Path $script:VaultDir 'users.yml'
-$script:UsersTemplate  = Join-Path $script:ExtensionDir 'users.yml.template'
+# Read-UsersConfig seeds the host's local mapping from the registered template.
+$script:UsersPath      = Get-YurunaConfigPath -Id users -RepoRoot $script:RepoRoot
+$script:UsersTemplate  = Get-YurunaConfigPath -Id users -Template -RepoRoot $script:RepoRoot
 # Cached users.yml parse. Cleared by Reset-UsersConfigCache when callers
 # (Test-Config.ps1) want to re-read after editing the file.
 $script:UsersConfig    = $null
@@ -83,37 +82,6 @@ function Write-VaultEvent {
     }
 }
 
-# Cooperative cross-process lock around vault.yml. SHA1 of the path is
-# used as the mutex name so two checkouts under different paths get
-# distinct mutexes. .NET named mutexes work cross-platform on PS7.
-function Invoke-WithVaultLock {
-    param([Parameter(Mandatory)][scriptblock]$Action)
-    $sha = [System.Security.Cryptography.SHA1]::Create()
-    try {
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($script:VaultPath.ToLowerInvariant())
-        $hash  = ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) -join ''
-    } finally { $sha.Dispose() }
-    $name = "Yuruna.Vault.$hash"
-    $mutex = [System.Threading.Mutex]::new($false, $name)
-    $acquired = $false
-    try {
-        try {
-            $acquired = $mutex.WaitOne([TimeSpan]::FromSeconds(30))
-        } catch {
-            $exception = $_.Exception
-            while ($exception.InnerException) { $exception = $exception.InnerException }
-            if ($exception -isnot [Threading.AbandonedMutexException]) { throw }
-            # An abandoned mutex is granted to the waiter even though WaitOne throws.
-            $acquired = $true
-        }
-        if (-not $acquired) { throw "Vault mutex '$name' could not be acquired within 30 s." }
-        return & $Action
-    } finally {
-        if ($acquired) { $mutex.ReleaseMutex() }
-        $mutex.Dispose()
-    }
-}
-
 # Read+parse vault.yml, or return the empty shape when the file does not
 # exist. An existing file that cannot be opened or parsed throws, also for a
 # caller whose error preference is Continue (module functions see the
@@ -122,69 +90,59 @@ function Invoke-WithVaultLock {
 # the file still holds. A writer holds the lock around this read and its
 # write; a preview reads without it.
 function Read-VaultUnlocked {
+    param([string]$Path = $script:VaultPath, [string]$RepoRoot = $script:RepoRoot)
+
     try {
-        if (-not (Test-Path -LiteralPath $script:VaultPath -ErrorAction Stop)) {
+        if (-not (Test-Path -LiteralPath $Path -ErrorAction Stop)) {
             return [ordered]@{ users = [ordered]@{} }
         }
-        $raw = Get-Content -Raw -LiteralPath $script:VaultPath -ErrorAction Stop
-        if (-not $raw -or -not $raw.Trim()) {
-            return [ordered]@{ users = [ordered]@{} }
-        }
-        return ($raw | ConvertFrom-Yaml -Ordered)
+        $content = Get-YurunaConfigContent -Id vault -Path $Path -RepoRoot $RepoRoot -ThrowOnError
+        if ($content.Count -eq 0) { return [ordered]@{ users = [ordered]@{} } }
+        return $content
     } catch {
-        throw "Authentication vault '$($script:VaultPath)' could not be read: $($_.Exception.GetBaseException().Message)"
+        throw "Authentication vault '$Path' could not be read: $($_.Exception.GetBaseException().Message)"
     }
 }
 
-# Replace a state file in one rename, so a reader sees the previous file or
-# the new one and never a missing or half-written file. The caller holds the
-# vault lock, which also keeps two writers off the one temporary copy. On
-# Windows the rename fails while another process (a reader, an antivirus or
-# indexing scanner) holds the target open, so a failed rename is retried for
-# about two seconds. A write that does not land throws, and the temporary
-# copy, which can hold secrets in plaintext, is removed. The outer catch is
-# what stops a caller whose preference is Continue: there a failed .NET call
-# ends only its own statement, and the caller would go on as if the write
-# had landed.
-function Write-AuthStateFile {
+function Get-VaultSecret {
+    <#
+    .SYNOPSIS
+        Read the secret at a raw vault key without creating an entry.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
     param(
-        [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][AllowEmptyString()][string]$Text
+        [Parameter(Mandatory)][ValidatePattern('\A[A-Za-z0-9._-]+\z')][string]$VaultKey,
+        [string]$RepoRoot = $script:RepoRoot
     )
-    $tmp = "$Path.tmp"
-    try {
-        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($Path))
-        [System.IO.File]::WriteAllText($tmp, $Text, [System.Text.UTF8Encoding]::new($false))
-        # A Windows rename never replaces a target marked read-only, however
-        # long it retries, while a POSIX rename ignores the target's mode. The
-        # attribute is cleared first, so a read-only state file is replaced on
-        # every platform; the file that replaces it does not carry the attribute.
-        if ($IsWindows -and [System.IO.File]::Exists($Path)) {
-            $attributes = [System.IO.File]::GetAttributes($Path)
-            if ($attributes -band [System.IO.FileAttributes]::ReadOnly) {
-                [System.IO.File]::SetAttributes($Path, $attributes -band -bnot [System.IO.FileAttributes]::ReadOnly)
-            }
+
+    $key = $VaultKey
+    $path = Get-YurunaConfigPath -Id vault -RepoRoot $RepoRoot
+    Use-YurunaConfigLock -Id vault -Path $path -RepoRoot $RepoRoot -Action {
+        $vault = Read-VaultUnlocked -Path $path -RepoRoot $RepoRoot
+        $users = $vault['users']
+        if ($null -eq $users) { return }
+        if ($users -isnot [Collections.IDictionary]) {
+            throw "Authentication vault '$path' has an invalid users mapping."
         }
-        for ($attempt = 1; ; $attempt++) {
-            try {
-                [System.IO.File]::Move($tmp, $Path, $true)
-                return
-            } catch [System.IO.IOException], [System.UnauthorizedAccessException] {
-                if ($attempt -ge 20) { throw }
-                Start-Sleep -Milliseconds 100
-            }
+        if (-not $users.Contains($key)) { return }
+        $credential = $users[$key]
+        if ($credential -isnot [Collections.IDictionary]) {
+            throw "Authentication vault '$path' has an invalid credential."
         }
-    } catch {
-        throw "Authentication state file '$Path' could not be replaced: $($_.Exception.GetBaseException().Message)"
-    } finally {
-        if ([System.IO.File]::Exists($tmp)) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        $password = $credential['password']
+        if ($null -ne $password -and $password -isnot [string]) {
+            throw "Authentication vault '$path' has an invalid password value."
+        }
+        return $password
     }
 }
 
 # The caller holds the lock.
 function Write-VaultUnlocked {
     param([System.Collections.IDictionary]$Vault)
-    Write-AuthStateFile -Path $script:VaultPath -Text ($Vault | ConvertTo-Yaml)
+    $null = Set-YurunaConfigDocument -Id vault -Path $script:VaultPath -RepoRoot $script:RepoRoot `
+        -Content $Vault -Writer 'authentication-vault' -Confirm:$false
 }
 
 # --- REGION: users.yml -- logical -> corporate-identity mapping
@@ -219,57 +177,89 @@ function Merge-UsersTemplateEntry {
     if (-not (Test-Path -LiteralPath $script:UsersPath)) { return }
     if (-not (Test-Path -LiteralPath $script:UsersTemplate)) { return }
     try {
-        $liveRaw = Get-Content -Raw -LiteralPath $script:UsersPath
-        if (-not $liveRaw -or -not $liveRaw.Trim()) { return }
-        $live = $liveRaw | ConvertFrom-Yaml -Ordered
-        $tmpl = Get-Content -Raw -LiteralPath $script:UsersTemplate | ConvertFrom-Yaml -Ordered
-        if ($live -isnot [System.Collections.IDictionary] -or $tmpl -isnot [System.Collections.IDictionary]) { return }
-        if (-not $tmpl.Contains('users') -or $tmpl['users'] -isnot [System.Collections.IDictionary]) { return }
-        if (-not $live.Contains('users') -or $live['users'] -isnot [System.Collections.IDictionary]) { return }
-        $liveUsers = $live['users']
-
-        $lines = $liveRaw -split "`r?`n"
-        $usersLine = -1
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match '^users:\s*$') { $usersLine = $i; break }
+        $merge = Update-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+            -Writer 'authentication-template' -Confirm:$false
+        if ($merge.Wrote -and $merge.Added) {
+            Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail "users.yml gained template entries: $($merge.Added -join ', ')"
         }
-        if ($usersLine -lt 0) { return }
-        for ($i = $usersLine + 1; $i -lt $lines.Count; $i++) {
-            if ($lines[$i] -match '^[^\s#]') { return }
-        }
-
-        $added = New-Object System.Collections.Generic.List[string]
-        $block = New-Object System.Collections.Generic.List[string]
-        foreach ($name in $tmpl['users'].Keys) {
-            if ($liveUsers.Contains($name)) { continue }
-            $rec = $tmpl['users'][$name]
-            if ($rec -isnot [System.Collections.IDictionary]) { continue }
-            $vk = if ($rec.Contains('vaultKey')) { "$($rec['vaultKey'])".Trim() } else { '' }
-            $ref = if ($rec.Contains('localOsPasswordRef')) { "$($rec['localOsPasswordRef'])".Trim() } else { '' }
-            if ($vk -or $ref) { continue }
-            $corp = if ($rec.Contains('corporate')) { $rec['corporate'] } else { $null }
-            if ($corp -is [System.Collections.IDictionary]) {
-                $curated = @('domain', 'sam', 'upn') | Where-Object { $corp.Contains($_) -and "$($corp[$_])".Trim() }
-                if ($curated) { continue }
-            }
-            $osUser = if ($rec.Contains('localOsUser')) { "$($rec['localOsUser'])" } else { '' }
-            [void]$added.Add([string]$name)
-            [void]$block.Add("  ${name}:")
-            [void]$block.Add("    localOsUser: `"$osUser`"")
-            [void]$block.Add('    corporate:')
-            [void]$block.Add('      domain: ""')
-            [void]$block.Add('      sam: ""')
-            [void]$block.Add('      upn: ""')
-            [void]$block.Add('    vaultKey: ""')
-            [void]$block.Add('    localOsPasswordRef: ""')
-        }
-        if ($added.Count -eq 0) { return }
-        $prefix = if ($liveRaw.EndsWith("`n")) { '' } else { [Environment]::NewLine }
-        Add-Content -LiteralPath $script:UsersPath -Value ($prefix + ($block -join [Environment]::NewLine))
-        Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail "users.yml gained template entries: $($added -join ', ')"
     } catch {
         Write-Verbose "users.yml template merge skipped: $($_.Exception.Message)"
     }
+}
+
+function Get-UsersTemplateAppend {
+    <#
+    .SYNOPSIS
+        Build a comment-preserving append of new, credential-free users.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([string]$LiveText, $Live, $Template)
+    if ($Live -isnot [System.Collections.IDictionary] -or $Template -isnot [System.Collections.IDictionary]) { return }
+    if (-not $Template.Contains('users') -or $Template['users'] -isnot [System.Collections.IDictionary]) { return }
+    if (-not $Live.Contains('users') -or $Live['users'] -isnot [System.Collections.IDictionary]) { return }
+    $liveUsers = $Live['users']
+
+    $lines = $LiveText -split "`r?`n"
+    $usersLine = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^users:\s*$') { $usersLine = $i; break }
+    }
+    if ($usersLine -lt 0) { return }
+    for ($i = $usersLine + 1; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^[^\s#]') { return }
+    }
+
+    $added = New-Object System.Collections.Generic.List[string]
+    $block = New-Object System.Collections.Generic.List[string]
+    foreach ($name in $Template['users'].Keys) {
+        if ($liveUsers.Contains($name)) { continue }
+        $rec = $Template['users'][$name]
+        if ($rec -isnot [System.Collections.IDictionary]) { continue }
+        $vk = if ($rec.Contains('vaultKey')) { "$($rec['vaultKey'])".Trim() } else { '' }
+        $ref = if ($rec.Contains('localOsPasswordRef')) { "$($rec['localOsPasswordRef'])".Trim() } else { '' }
+        if ($vk -or $ref) { continue }
+        $corp = if ($rec.Contains('corporate')) { $rec['corporate'] } else { $null }
+        if ($corp -is [System.Collections.IDictionary]) {
+            $curated = @('domain', 'sam', 'upn') | Where-Object { $corp.Contains($_) -and "$($corp[$_])".Trim() }
+            if ($curated) { continue }
+        }
+        $osUser = if ($rec.Contains('localOsUser')) { "$($rec['localOsUser'])" } else { '' }
+        [void]$added.Add([string]$name)
+        [void]$block.Add("  ${name}:")
+        [void]$block.Add("    localOsUser: `"$osUser`"")
+        [void]$block.Add('    corporate:')
+        [void]$block.Add('      domain: ""')
+        [void]$block.Add('      sam: ""')
+        [void]$block.Add('      upn: ""')
+        [void]$block.Add('    vaultKey: ""')
+        [void]$block.Add('    localOsPasswordRef: ""')
+    }
+    if ($added.Count -eq 0) { return }
+    $prefix = if ($LiveText.EndsWith("`n")) { '' } else { [Environment]::NewLine }
+    return [pscustomobject]@{
+        Added = $added.ToArray()
+        Text = $prefix + ($block -join [Environment]::NewLine) + [Environment]::NewLine
+    }
+}
+
+Register-YurunaConfigPolicy -Name 'append-template-entries' -Merge {
+    param($location, $snapshot, $template)
+    $null = $location # The merge depends only on the two document snapshots.
+    $result = [pscustomobject]@{
+        Content = $snapshot.Content; Text = $snapshot.Text; Added = @()
+        Removed = @(); Migrated = @(); Obsolete = @(); Replaced = @()
+    }
+    $append = Get-UsersTemplateAppend -LiveText $snapshot.Text -Live $snapshot.Content -Template $template.Content
+    if ($null -ne $append) {
+        $result.Text += $append.Text
+        $result.Content = ConvertFrom-Yaml -Yaml $result.Text -Ordered -ErrorAction Stop
+        $result.Added = $append.Added
+    }
+    return $result
+} -SecretResolver {
+    param($entry, $repoRoot)
+    Get-VaultSecret -VaultKey $entry -RepoRoot $repoRoot
 }
 
 function Read-UsersConfig {
@@ -311,10 +301,8 @@ function Read-UsersConfig {
     if (-not $ReadOnly -and -not (Test-Path -LiteralPath $script:UsersPath)) {
         if (Test-Path -LiteralPath $script:UsersTemplate) {
             try {
-                if (-not (Test-Path -LiteralPath $script:VaultDir)) {
-                    New-Item -ItemType Directory -Path $script:VaultDir -Force | Out-Null
-                }
-                Copy-Item -LiteralPath $script:UsersTemplate -Destination $script:UsersPath -Force
+                $null = New-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+                    -Writer 'authentication-bootstrap' -Confirm:$false
                 Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail 'users.yml bootstrapped from template'
             } catch {
                 Write-Warning "Could not bootstrap users.yml from template: $($_.Exception.Message)"
@@ -329,21 +317,12 @@ function Read-UsersConfig {
         else { Test-Path -LiteralPath $path }
     if ($exists) {
         try {
-            $raw = if ($ReadOnly) { Get-Content -Raw -LiteralPath $path -ErrorAction Stop }
-                else { Get-Content -Raw -LiteralPath $path }
-            if ($raw -and $raw.Trim()) {
-                $parsed = $raw | ConvertFrom-Yaml -Ordered
-                if ($ReadOnly -and ($parsed -isnot [System.Collections.IDictionary] -or
-                        ($parsed.Contains('users') -and $parsed['users'] -isnot [System.Collections.IDictionary]))) {
-                    throw 'The user mapping is not an object with a users map.'
-                }
-                if ($parsed -is [System.Collections.IDictionary]) {
-                    if ($parsed.Contains('strict')) { $cfg.strict = [bool]$parsed['strict'] }
-                    if ($parsed.Contains('users') -and $parsed['users'] -is [System.Collections.IDictionary]) {
-                        $cfg.users = $parsed['users']
-                    }
-                }
+            $parsed = Get-YurunaConfigContent -Id users -Path $path -RepoRoot $script:RepoRoot -ThrowOnError
+            if ($ReadOnly -and $parsed.Contains('users') -and $parsed['users'] -isnot [System.Collections.IDictionary]) {
+                throw 'The user mapping is not an object with a users map.'
             }
+            if ($parsed.Contains('strict')) { $cfg.strict = [bool]$parsed['strict'] }
+            if ($parsed['users'] -is [System.Collections.IDictionary]) { $cfg.users = $parsed['users'] }
         } catch {
             if ($ReadOnly) { throw "Authentication user mapping '$path' could not be read as a valid users map." }
             Write-Warning "users.yml parse failed ($($_.Exception.Message)); proceeding with empty mapping."
@@ -356,7 +335,7 @@ function Read-UsersConfig {
 <#
 .SYNOPSIS
     Clears the in-process users.yml cache. Use after editing the file
-    in a long-running process (status service / dev REPL).
+    in a long-running process (host service / dev REPL).
 #>
 function Reset-UsersConfigCache {
     [CmdletBinding(SupportsShouldProcess)]
@@ -366,12 +345,12 @@ function Reset-UsersConfigCache {
 }
 
 # --- REGION: Unreadable state files
-# Why these bytes cannot serve as a state file, or '' when they can. Every
+# Why this text cannot serve as a state file, or '' when it can. Every
 # reader of these files wants a mapping at the root, so anything else -- an
 # empty file included -- is the same failure to them.
 function Get-AuthStateFileProblem {
-    param([AllowNull()][byte[]]$Bytes)
-    $text = if ($Bytes) { [Text.UTF8Encoding]::new($false).GetString($Bytes).TrimStart([char]0xFEFF) } else { '' }
+    param([AllowNull()][string]$Text)
+    $text = "$Text".TrimStart([char]0xFEFF)
     if (-not $text.Trim()) { return 'empty' }
     try { $doc = ConvertFrom-Yaml -Yaml $text -Ordered -ErrorAction Stop } catch { return 'unparseable' }
     if ($doc -isnot [System.Collections.IDictionary]) { return 'not-a-mapping' }
@@ -381,25 +360,23 @@ function Get-AuthStateFileProblem {
 function Repair-AuthenticationStateFile {
 <#
 .SYNOPSIS
-    Moves aside a vault.yml or users.yml that cannot be read as a mapping and
-    starts that file over.
+    Retains an unreadable vault or user mapping in configuration history
+    before restarting its current copy.
 .DESCRIPTION
     An empty or unparseable state file holds nothing any reader can use: the
     vault and the user mapping read it as no data, and the config gate refuses
-    every cycle over it. An interrupted copy of test/status leaves exactly this
-    (zero-byte files under their usual names), and nothing but an operator
-    would otherwise clear it.
+    every cycle over it. An interrupted copy can leave zero-byte files under
+    their usual names.
 
-    Each such file is renamed to <name>.unreadable-<UTC stamp> in the same
-    folder, so its bytes stay recoverable, and then:
+    The exact bytes are retained as a previous version, and then:
       users.yml  is recreated from users.yml.template, the local-only mapping
                  a fresh host starts with;
       vault.yml  stays absent, so the vault starts empty and every password it
                  held has to be set again with Set-Password.
     A readable file is never touched. The vault mutex is held throughout, and a
     file counts as damaged only when two reads a moment apart return the same
-    bytes: the users.yml template copy and merge write that file in place
-    without the mutex, and a read inside such a write is not damage.
+    bytes, so an editor saving the file concurrently does not cause repair
+    to replace a valid mapping.
 .OUTPUTS
     [pscustomobject[]] one per repaired file: Name, Path, Problem (empty,
     unparseable or not-a-mapping), BackupPath, Recreated.
@@ -407,31 +384,37 @@ function Repair-AuthenticationStateFile {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([pscustomobject[]], [object[]])]
     param()
+    if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
+        throw 'config-parser-unavailable: powershell-yaml is required to repair authentication state.'
+    }
     $cmdlet = $PSCmdlet
-    $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ', [Globalization.CultureInfo]::InvariantCulture)
-    return @(Invoke-WithVaultLock -Action {
-        foreach ($path in @($script:VaultPath, $script:UsersPath)) {
-            if (-not [IO.File]::Exists($path)) { continue }
-            $bytes = [IO.File]::ReadAllBytes($path)
-            $problem = Get-AuthStateFileProblem -Bytes $bytes
+    return @(Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+        $documents = [ordered]@{ vault = $script:VaultPath; users = $script:UsersPath }
+        foreach ($id in $documents.Keys) {
+            $path = $documents[$id]
+            $arguments = @{ Id = $id; Path = $path; RepoRoot = $script:RepoRoot }
+            $before = Get-YurunaConfigDocument @arguments -SkipParse
+            if (-not $before.Exists) { continue }
+            $problem = Get-AuthStateFileProblem -Text $before.Text
             if (-not $problem) { continue }
             Start-Sleep -Milliseconds 500
-            if (-not [IO.File]::Exists($path)) { continue }
-            if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($path)) -cne [Convert]::ToBase64String($bytes)) { continue }
-            $backup = "$path.unreadable-$stamp"
-            for ($n = 2; [IO.File]::Exists($backup); $n++) { $backup = "$path.unreadable-$stamp-$n" }
-            if (-not $cmdlet.ShouldProcess($path, "Move the $problem file to $backup")) { continue }
-            [IO.File]::Move($path, $backup)
+            $observed = Get-YurunaConfigDocument @arguments -SkipParse
+            if ($observed.Revision -cne $before.Revision) { continue }
+            if (-not $cmdlet.ShouldProcess($path, "Retain and remove the $problem file")) { continue }
+            $removed = Remove-YurunaConfigDocument @arguments -ExpectedRevision $before.Revision `
+                -Writer 'authentication-repair' -Confirm:$false
+            if (-not $removed.Wrote) { continue }
             $name = [IO.Path]::GetFileName($path)
             $recreated = $false
-            if ($path -eq $script:UsersPath) {
+            if ($id -eq 'users') {
                 $script:UsersConfig = $null
                 if ([IO.File]::Exists($script:UsersTemplate)) {
-                    Copy-Item -LiteralPath $script:UsersTemplate -Destination $script:UsersPath
-                    $recreated = $true
+                    $seed = New-YurunaConfigDocument @arguments -Writer 'authentication-repair' -Confirm:$false
+                    $recreated = [bool]$seed.Wrote
                 }
             }
-            Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail "$name was $problem; moved to $([IO.Path]::GetFileName($backup))"
+            $backup = $removed.PreviousPath
+            Write-VaultEvent -EventName 'init' -Outcome 'ok' -Detail "$name was $problem; retained at $backup"
             [pscustomobject]@{ Name = $name; Path = $path; Problem = $problem; BackupPath = $backup; Recreated = $recreated }
         }
     })
@@ -535,7 +518,7 @@ function Get-EffectiveUser {
       'reused'   -- vault file was already present; left untouched
 #>
 function Initialize-VaultConnection {
-    Invoke-WithVaultLock -Action {
+    Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         # A probe that fails throws: read as absent, it would start an empty
         # vault over the existing one.
         if (Test-Path -LiteralPath $script:VaultPath -ErrorAction Stop) {
@@ -613,7 +596,7 @@ function Get-PasswordByVaultKey {
     # scriptblock arguments back to the param block, so touch them here.
     $null = $LogicalUser
     $null = $AutoGenerate
-    return (Invoke-WithVaultLock -Action {
+    return (Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { $vault.users = [ordered]@{} }
         if ($vault.users.Contains($key)) {
@@ -785,7 +768,7 @@ function Set-Password {
     )
     $user = $Username
     $pw   = $NewPassword
-    Invoke-WithVaultLock -Action {
+    Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { $vault.users = [ordered]@{} }
         # Carry the outgoing password into previousPassword before overwriting.
@@ -824,7 +807,7 @@ function Test-VaultEntry {
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VaultKey)
     $key = $VaultKey
-    return (Invoke-WithVaultLock -Action {
+    return (Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { return $false }
         if (-not $vault.users.Contains($key)) { return $false }
@@ -874,7 +857,7 @@ function Get-StoredCredentialStatus {
     can never diverge on path. Creates a minimal entry when the logical user
     is absent. Clears the in-process users.yml cache so a later resolve in
     THIS runspace sees the change; a SEPARATE long-running process (the
-    status service) keeps its own cached copy until restarted, because
+    host service) keeps its own cached copy until restarted, because
     Import-Extension skips re-import once a module is loaded.
 
     A non-empty vaultKey is the switch that moves an operator-supplied
@@ -898,8 +881,7 @@ function Set-UserVaultKey {
     # being replaced by a file that holds only this entry.
     $mappingRead = $false
     try {
-        $raw = if (Test-Path -LiteralPath $script:UsersPath -ErrorAction Stop) { Get-Content -Raw -LiteralPath $script:UsersPath -ErrorAction Stop } else { '' }
-        $parsed = if ($raw -and $raw.Trim()) { $raw | ConvertFrom-Yaml -Ordered } else { $null }
+        $snapshot = Get-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot -NoCache
         $mappingRead = $true
     } catch {
         throw "Authentication user mapping '$($script:UsersPath)' could not be read: $($_.Exception.GetBaseException().Message)"
@@ -907,10 +889,10 @@ function Set-UserVaultKey {
     # A session preference of SilentlyContinue or Ignore discards that throw
     # when no try/catch above this call catches it, and execution reaches this
     # line; the mapping must still not be replaced. The vault writers need no
-    # such check: they read inside Invoke-WithVaultLock, and a throw inside its
+    # such check: they read inside Use-YurunaConfigLock, and a throw inside its
     # try/finally leaves the whole locked block, write included.
     if (-not $mappingRead) { return $false }
-    if ($parsed -is [System.Collections.IDictionary]) { $doc = $parsed }
+    if ($snapshot.Exists -and $snapshot.Content.Count -gt 0) { $doc = $snapshot.Content }
     if (-not $doc.Contains('users') -or -not ($doc['users'] -is [System.Collections.IDictionary])) {
         $doc['users'] = [ordered]@{}
     }
@@ -930,16 +912,18 @@ function Set-UserVaultKey {
         return $false
     }
     $entry['vaultKey'] = $VaultKey
-    $yaml = ConvertTo-Yaml $doc
     # Replaced under the vault lock, so a reader sees the previous mapping or
     # the new one and never a truncated file. A write that fails throws; under a
     # session preference of SilentlyContinue or Ignore with no try/catch above
     # this call, that throw is discarded at the assignment below and execution
-    # goes on. $written then keeps the $false set first, never a same-named
+    # goes on. $write then keeps the $null set first, never a same-named
     # variable of an outer scope, and the call records and reports no change.
-    $written = $false
-    $written = Invoke-WithVaultLock -Action { Write-AuthStateFile -Path $script:UsersPath -Text $yaml; $true }
-    if (-not $written) { return $false }
+    $write = $null
+    $write = Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+        Set-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+            -Content $doc -ExpectedRevision $snapshot.Revision -Writer 'authentication-vault-key' -Confirm:$false
+    }
+    if (-not $write.Wrote) { return $false }
     $null = Write-VaultEvent -EventName 'vaultkey' -Outcome 'ok' -Username $LogicalUser -Detail "vaultKey=$VaultKey"
     Reset-UsersConfigCache -Confirm:$false
     return $true
@@ -967,13 +951,13 @@ function Remove-VaultEntry {
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$VaultKey)
     # ShouldProcess is asked BEFORE the lock: a confirmation prompt waits on a
-    # human, and Invoke-WithVaultLock gives up on the named mutex after 30 s.
+    # human, and the vault lock gives up on the named mutex after 30 s.
     if (-not $PSCmdlet.ShouldProcess("vault entry '$VaultKey'", 'Remove')) { return $false }
     # Copied out of the param block because the scriptblock below closes over
     # the defining scope; static analysis does not follow that capture and
     # reads $VaultKey as unused.
     $key = $VaultKey
-    return (Invoke-WithVaultLock -Action {
+    return (Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
         $vault = Read-VaultUnlocked
         if (-not $vault.Contains('users')) { return $false }
         if (-not $vault.users.Contains($key)) { return $false }
@@ -1011,22 +995,25 @@ function Remove-UserEntry {
     # Bootstraps users.yml from the template when the runtime file is absent,
     # so the parse below reads the same file the module resolves against.
     $null = Read-UsersConfig
-    if (-not (Test-Path -LiteralPath $script:UsersPath)) { return $false }
-    $raw = Get-Content -Raw -LiteralPath $script:UsersPath
-    if (-not $raw -or -not $raw.Trim()) { return $false }
-    $doc = $raw | ConvertFrom-Yaml -Ordered
-    if (-not ($doc -is [System.Collections.IDictionary])) { return $false }
+    try {
+        $snapshot = Get-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot -NoCache
+    } catch {
+        Write-Verbose "Authentication user mapping could not be read: $($_.Exception.Message)"
+        return $false
+    }
+    if (-not $snapshot.Exists) { return $false }
+    $doc = $snapshot.Content
     if (-not $doc.Contains('users') -or -not ($doc['users'] -is [System.Collections.IDictionary])) { return $false }
     if (-not $doc['users'].Contains($LogicalUser)) { return $false }
     if (-not $PSCmdlet.ShouldProcess("$script:UsersPath [$LogicalUser]", 'Remove')) { return $false }
     $doc['users'].Remove($LogicalUser)
-    $yaml = ConvertTo-Yaml $doc
-    # As in Set-UserVaultKey: a failed write whose throw a SilentlyContinue or
-    # Ignore preference discards leaves $written at $false, so nothing is
-    # recorded or reported as removed.
-    $written = $false
-    $written = Invoke-WithVaultLock -Action { Write-AuthStateFile -Path $script:UsersPath -Text $yaml; $true }
-    if (-not $written) { return $false }
+    # A discarded write error still leaves no success result to audit.
+    $write = $null
+    $write = Use-YurunaConfigLock -Id vault -RepoRoot $script:RepoRoot -Path $script:VaultPath -Action {
+        Set-YurunaConfigDocument -Id users -Path $script:UsersPath -RepoRoot $script:RepoRoot `
+            -Content $doc -ExpectedRevision $snapshot.Revision -Writer 'authentication-remove-user' -Confirm:$false
+    }
+    if (-not $write.Wrote) { return $false }
     $null = Write-VaultEvent -EventName 'remove' -Outcome 'ok' -Username $LogicalUser -Detail 'users.yml entry'
     Reset-UsersConfigCache -Confirm:$false
     return $true
@@ -1036,6 +1023,7 @@ Export-ModuleMember -Function `
     Initialize-VaultConnection, `
     New-RandomPassword, `
     Get-Password, `
+    Get-VaultSecret, `
     Get-LocalOsPassword, `
     Get-LoginCredential, `
     Get-EffectiveUser, `

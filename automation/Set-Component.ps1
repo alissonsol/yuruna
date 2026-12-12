@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422b5978-3d42-4072-9818-eeacacbe29ad
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,8 +64,7 @@ Set-YurunaLogLevel -LogLevel $logLevel
 # See https://yuruna.link/42e220c4-0019
 $roots = Resolve-YurunaRootSet -ScriptRoot $PSScriptRoot -ProjectRoot $project_root -ConfigSubfolder $config_subfolder
 if (-not $roots) {
-    # A missing prerequisite must return a nonzero process exit.
-    Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_d040472089a90429')
+    Write-Warning (Format-YurunaOperatorMessage -Key 'automation.operator_d040472089a90429') -WarningAction Continue
     exit 1
 }
 $yuruna_root = $roots.YurunaRoot

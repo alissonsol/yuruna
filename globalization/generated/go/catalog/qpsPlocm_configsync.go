@@ -9,6 +9,30 @@ package catalog
 // DataqpsPlocmconfigsync is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DataqpsPlocmconfigsync = `{
+  "configsync.config_shared_secret_replaced": [
+    "[!‮",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": ",
+    {
+      "arg": "previous",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -> <set>‬ ~~~~~~~~~~~]"
+  ],
+  "configsync.config_shared_secret_unavailable": [
+    "[!‮",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": ţħé řéƒéřéñçé ďíď ñóţ šúƥƥļý á ṽéříƒíéď šéçřéţ. Ķééƥíñğ ţħé ļóçáļ ṽáļúé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+  ],
   "configsync.credential_action": {
     "kind": "select",
     "selector": "hasEntry",
@@ -205,7 +229,7 @@ const DataqpsPlocmconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    " -ÇáçħíñğƤřóẋýŠéřṽíçé <proxy-address> -ɃóúñçéŠţáţúšŠéřṽíçé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " -ÇáçħíñğƤřóẋýŠéřṽíçé <proxy-address> -ɃóúñçéĦóšţŠéřṽíçé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "configsync.operator_21d662e284475037": [
     "[!‮šúďó Šéţ-ĦóšţÁļíáš ƒóř '",
@@ -338,7 +362,7 @@ const DataqpsPlocmconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    ": ƥŵšħ ţéšţ/lab/Set-LabToken.ps1 -ĻáƀŢóķéñ <dashboard-code> -ɃóúñçéŠţáţúšŠéřṽíçé), ţħéñ řé-řúñ ţħíš šýñç.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    ": ƥŵšħ ţéšţ/lab/Set-LabToken.ps1 -ĻáƀŢóķéñ <dashboard-code> -ɃóúñçéĦóšţŠéřṽíçé), ţħéñ řé-řúñ ţħíš šýñç.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "configsync.operator_69ca94406cbb5c1f": "[!‮ļéƒţ íţ éɱƥţý‬ ~~~~~~]",
   "configsync.operator_6c4892a60072cac0": [
@@ -528,13 +552,13 @@ const DataqpsPlocmconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    "). Áñý ñáɱé ţħáţ ďóéš ñóţ řéšóļṽé ħéřé ħáš ţó ƀé éñţéřéď ƀý ħáñď; řéšţářţíñğ ţħé šţáţúš šéřṽíçé óñ ",
+    "). Áñý ñáɱé ţħáţ ďóéš ñóţ řéšóļṽé ħéřé ħáš ţó ƀé éñţéřéď ƀý ħáñď; řéšţářţíñğ ţħé ħóšţ šéřṽíçé óñ ",
     {
       "arg": "referenceHost",
       "type": "detail",
       "trust": "external"
     },
-    " (ţéšţ/service/Start-StatusService.ps1 -Řéšţářţ) úšúáļļý çļéářš ţħíš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " (ţéšţ/service/Start-HostService.ps1 -Řéšţářţ) úšúáļļý çļéářš ţħíš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "configsync.operator_a98b32ec2329c210": [
     "[!‮Šýñç-ĦóšţÇóñƒíğúřáţíóñ: çáñçéļéď -- ",

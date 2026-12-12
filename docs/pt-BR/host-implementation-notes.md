@@ -699,7 +699,7 @@ cache deve usar uma bridge do hospedeiro antes que os chamadores removam os
 encaminhadores de portas do lado do hospedeiro. No KVM, uma conexão direta a
 uma bridge é elegível; uma rede libvirt nomeada só é elegível quando sua
 definição legível contém `forward mode='bridge'`. Um nome personalizado ou
-YURUNA_EXTERNAL_NETWORK, por si só, não comprova nada: redes NAT, roteadas e
+`YURUNA_EXTERNAL_NETWORK`, por si só, não comprova nada: redes NAT, roteadas e
 isoladas também podem ter bridges gerenciadas pelo libvirt. A ausência de
 evidências legíveis da conexão retorna false, preservando o encaminhamento.
 
@@ -767,15 +767,15 @@ cuja saída está sendo capturada.
 
 <a id="42e5cdfd-0021"></a>
 
-<a id="hostubuntukvmenable-testautomationps1-status-service-lan-reachability"></a>
+<a id="hostubuntukvmenable-testautomationps1-host-service-lan-reachability"></a>
 
-## host/ubuntu.kvm/Enable-TestAutomation.ps1: Acesso de Status-service pela LAN (firewall do hospedeiro)
+## host/ubuntu.kvm/Enable-TestAutomation.ps1: Acesso de Host-service pela LAN (firewall do hospedeiro)
 
 Aplica-se a:
 
 - [host/ubuntu.kvm/Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1)
 
-Start-StatusService escuta em http://*:<port>/ (todas as interfaces), mas
+Start-HostService escuta em http://*:<port>/ (todas as interfaces), mas
 um firewall do hospedeiro descarta silenciosamente TCP de entrada nas
 interfaces que não são loopback quando não há regra de permissão --
 assim, localhost responde, enquanto o serviço pool-aggregator (e o
@@ -785,9 +785,9 @@ Set-WindowsHostConditionSet; faça aqui o equivalente com ufw para que
 um hospedeiro Ubuntu também fique acessível. Esta é a correção
 PERSISTENTE: um hospedeiro cujo executor está parado nunca reexecuta
 a inicialização de status de cada ciclo; portanto, a autorreparação
-de status-service não pode atuar ali -- a regra definida uma vez na
+de host-service não pode atuar ali -- a regra definida uma vez na
 configuração inicial é o que persiste. A porta vem de test.config.yml
-(8080 por padrão), a mesma fonte lida por Start-StatusService. Sem efeito
+(8080 por padrão), a mesma fonte lida por Start-HostService. Sem efeito
 quando ufw está inativo ou ausente.
 
 A porta do serviço de configuração (`configService.port`, 8443 por padrão)
@@ -1183,9 +1183,9 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0034"></a>
 
-<a id="testservicestart-cachingproxyservicevmps1-host-status-service-bootstrap"></a>
+<a id="testservicestart-cachingproxyservicevmps1-host-service-bootstrap"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Iniciar o status service do hospedeiro
+## test/service/Start-CachingProxyServiceVM.ps1: Iniciar o serviço Syzygy
 
 Aplica-se a:
 
@@ -1194,15 +1194,19 @@ Aplica-se a:
 O bloco de criação cloud-init da VM de cache busca o código-fonte do coletor e do analisador
 na árvore de trabalho LOCAL do hospedeiro (http://<host>:<port>/yuruna-repo/) em vez
 do espelho público no github -- este repositório é a fonte de verdade. Isso exige
-que o status service esteja em execução neste hospedeiro quando o convidado for criado (~20-35 min após
-o início da primeira inicialização). Inicie-o agora (desacoplado; ele persiste após a saída deste script) para que uma
-recriação independente do cache busque o código-fonte local. Respeita statusService.enabled;
-se estiver desabilitado, a criação do convidado recorre ao github (o coletor pode estar ausente,
-mas os painéis Grafana incorporados ainda são implantados).
+que o serviço Syzygy (syzygyService.port, 8081 por padrão) esteja em execução neste hospedeiro
+quando o convidado compilar o código (~20-35 min após o início da primeira inicialização).
+Inicie o serviço em segundo plano agora para que uma reconstrução independente do cache
+busque o código-fonte local. O serviço continua em execução depois que o script termina.
+Se ele não iniciar, a compilação do convidado recorre ao GitHub. O coletor pode ficar ausente,
+mas os painéis incorporados do Grafana ainda são implantados.
+O agregador lê os registros dos serviços no serviço Syzygy. Quando o executor de testes também está
+em execução nessa máquina, o serviço do hospedeiro (porta 8080 por padrão) publica o estado do
+executor para o grupo.
 
 <a id="42e5cdfd-0035"></a>
 
-<a id="testservicestart-cachingproxyservicevmps1-start-the-host-status-service"></a>
+<a id="testservicestart-cachingproxyservicevmps1-start-the-syzygy-service"></a>
 
 ## test/service/Start-CachingProxyServiceVM.ps1: Iniciar o serviço de configuração do hospedeiro
 
@@ -1210,14 +1214,13 @@ Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-A VM de cache monta ystash-nas (para a varredura dos hospedeiros de Extension) e ypool-nas
-usando credenciais que busca na inicialização E a cada hora neste serviço por TLS
-mútuo, para que uma senha NAS alterada chegue à VM em execução sem recriação (a correção
-para a desatualização causada por incorporar as credenciais uma única vez). O mTLS limita o acesso às VMs criadas por ESTE hospedeiro --
-cada uma carrega um certificado de cliente assinado pela Config CA deste hospedeiro. Desacoplado; persiste
-após este script. Faz o possível: se falhar, o convidado recorre à credencial
-incorporada (a alteração apenas não será propagada até que o serviço esteja disponível). Respeita
-configService.enabled (padrão true).
+A VM de cache busca neste serviço a credencial do compartilhamento do grupo por
+TLS mútuo na inicialização e a cada hora. Assim, a VM recebe a nova senha
+sem precisar ser recriada. Cada VM de serviço usa um certificado de cliente
+assinado pela Config CA do hospedeiro que a criou. O serviço de configuração
+continua em execução em segundo plano depois que o script de inicialização
+termina e respeita `configService.enabled` (padrão `true`). O cache usa os
+registros dos serviços para preencher o painel Extension hosts.
 
 <a id="42e5cdfd-0036"></a>
 
@@ -1229,14 +1232,14 @@ Aplica-se a:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
-A garantia acima faz o possível: Start-ConfigService apenas AVISA (nunca
-falha) quando sua porta nunca fica disponível, portanto verifique isso AQUI, antes que a Etapa 3 crie
-a VM. New-VM emite o certificado de cliente mTLS da VM de cache a partir da Config CA DESTE hospedeiro
-(que este serviço inicializa) e o incorpora à imagem de inicialização; a VM então busca
-suas credenciais ystash-nas/ypool-nas neste endpoint na inicialização. Um serviço
-INDISPONÍVEL durante a criação é a causa silenciosa de uma VM de cache que incorpora materiais mTLS VAZIOS,
-nunca monta ystash-nas e mostra um painel "Extension hosts" vazio.
-Apresente o problema agora (de forma explícita) em vez de deixar que o operador o descubra depois.
+Quando `configService.enabled` tem o valor true, verifique a negociação mTLS
+usada pelo convidado antes que a etapa 3 crie a VM de cache. `New-VM` usa
+a Config CA do hospedeiro para emitir o certificado de cliente. Se o serviço
+de escuta estiver habilitado e a negociação falhar, o script de inicialização
+recusa a criação da VM. Com o serviço de escuta desabilitado, o cache pode
+iniciar, mas fica sem acesso à credencial do compartilhamento do grupo. O
+compartilhamento permanece desmontado até que o serviço de configuração
+forneça credenciais válidas.
 
 As restrições adicionais de implementação estão nas [justificativas do código do hospedeiro, em inglês](https://yuruna.link/42f52e37-0010).
 
@@ -1381,7 +1384,7 @@ Aplica-se a:
 - [test/service/Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 
 Persista o IP LAN da VM de cache para que os provisionadores de convidados e o
-caminho rápido do status service não precisem redescobri-lo. O
+caminho rápido do host service não precisem redescobri-lo. O
 hospedeiro acessa o cache diretamente na LAN (mesma /24); os provisionadores de convidados
 incorporam o certificado CA em base64, buscando-o por
 `curl http://<cacheIp>/yuruna-squid-ca.crt` a partir do hospedeiro.
@@ -1473,20 +1476,20 @@ mesmo Mac acessam o cache em $cacheIp sem variável de ambiente e sem
 encaminhador do lado do hospedeiro -- o convidado o descobre automaticamente. Os encaminhadores pwsh
 em $cacheLanIp existem SOMENTE para hospedeiros remotos da LAN e fazem o possível:
 qualquer ciclo que execute Remove-PortMap (uma execução de teste, uma
-reinicialização de status-service) os encerra, portanto $cacheLanIp não é um
+reinicialização de host-service) os encerra, portanto $cacheLanIp não é um
 endereço confiável em estado estável.
 
 As restrições adicionais de implementação estão nas [justificativas do código do hospedeiro, em inglês](https://yuruna.link/42f52e37-0014).
 
 <a id="42e5cdfd-003d"></a>
 
-<a id="testservicestart-statusserviceps1-module-setup"></a>
+<a id="testservicestart-hostserviceps1-module-setup"></a>
 
-## test/service/Start-StatusService.ps1: Serialização da inicialização e resultado não destrutivo
+## test/service/Start-HostService.ps1: Serialização da inicialização e resultado não destrutivo
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 Duas inicializações do mesmo runtime não devem se intercalar: uma inicialização que encontre um servidor
 ainda sem responder o interpreta como inativo, e o caminho normal então o encerra. O
@@ -1508,15 +1511,15 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-003e"></a>
 
-<a id="testservicestart-statusserviceps1-startup-serialization-and-the-non-destructive-outcome"></a>
+<a id="testservicestart-hostserviceps1-startup-serialization-and-the-non-destructive-outcome"></a>
 
-## test/service/Start-StatusService.ps1: Verificar se já existe um servidor
+## test/service/Start-HostService.ps1: Verificar se já existe um servidor
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
-O servidor desacoplado carrega seu runtime, Invoke-StatusServiceRuntime.ps1
+O servidor desacoplado carrega seu runtime, Invoke-HostServiceRuntime.ps1
 (e os módulos que importa na inicialização), em seu estado em memória ao
 iniciar. Os arquivos em test/status/
 são servidos do disco a cada solicitação, portanto alterações no frontend NÃO exigem
@@ -1539,25 +1542,25 @@ infraestrutura aguarda a próxima inicialização (`runner.status_listener_busy`
 uma concessão travada ou ausente o substitui como antes, informando o veredito.
 No meio de um ciclo, o anunciador do endereço do hospedeiro acompanha a mesma
 concessão e, após duas passagens travadas e uma sondagem que falha, executa
-`Start-StatusService.ps1 -NonDestructive -ReplaceWedged`, que encerra esse listener
+`Start-HostService.ps1 -NonDestructive -ReplaceWedged`, que encerra esse listener
 e inicia um novo sem as varreduras da inicialização completa.
 
 <a id="42e5cdfd-003f"></a>
 
-<a id="testservicestart-statusserviceps1-check-for-an-existing-server"></a>
+<a id="testservicestart-hostserviceps1-check-for-an-existing-server"></a>
 
-## test/service/Start-StatusService.ps1: Verificar a existência de um servidor
+## test/service/Start-HostService.ps1: Verificar a existência de um servidor
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 Resolve conflitos de porta causados por servidores desacoplados órfãos não rastreados.
 Por que isso é necessário e o contrato de despacho de Test.PortOwner.psm1:
 https://yuruna.link/42d38664
 
 -Elevate: assume a porta mesmo quando seu detentor é alguém que esta conta não consegue encerrar.
-Nesse caso, o detentor quase sempre é um status service que esta mesma infraestrutura de testes
+Nesse caso, o detentor quase sempre é um host service que esta mesma infraestrutura de testes
 deixou como ROOT durante uma execução anterior com sudo -- invisível para um
 lsof sem privilégios e imune a um kill sem privilégios. Devolver isso na forma de instruções faz
 o operador concluir uma limpeza causada pela infraestrutura de testes e que ela mesma pode realizar; ela já
@@ -1572,7 +1575,7 @@ Recuse e faça a recusa SE PROPAGAR. Um simples `exit 1` aqui apenas
 definiria $LASTEXITCODE para a invocação pelo operador de chamada executada pela verificação compartilhada
 (`& $StartScript`), portanto o ciclo pai continuaria sem um servidor de
 status -- a armadilha de ciclo cego contra a qual isso protege. Lance uma exceção
-identificada: Start-YurunaStatusServiceIfEnabled reconhece a identificação
+identificada: Start-YurunaHostServiceIfEnabled reconhece a identificação
 e aborta o ponto de entrada de forma limpa; uma execução independente sai com código diferente de zero quando
 a exceção não é capturada. A detecção é independente do sistema operacional (sondagem de vinculação HttpListener), portanto
 isso funciona de maneira idêntica no macOS/UTM, Ubuntu/KVM e Windows/Hyper-V.
@@ -1581,20 +1584,20 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0040"></a>
 
-<a id="testservicestart-statusserviceps1-ensure-repourl-is-set-in-statusjson"></a>
+<a id="testservicestart-hostserviceps1-ensure-repourl-is-set-in-statusjson"></a>
 
-## test/service/Start-StatusService.ps1: Limpar resíduos de disposições anteriores
+## test/service/Start-HostService.ps1: Limpar resíduos de disposições anteriores
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 server.heartbeat: o servidor não lê mais isso; remova-o para que quem inspeciona
 não pense que ele ainda tem uma função essencial.
 Caminhos legados diretamente em test/status/ e no antigo
 test/status/track/ (agora test/status/runtime/): disposições mais antigas no disco
 colocam server.pid, runner.pid, status.json, server.err,
-current-action.json, control.*-pause, .status-service.ps1 nesses
+current-action.json, control.*-pause, .host-service.ps1 nesses
 locais. Uma atualização da cópia de trabalho pode deixá-los não rastreados (não mais
 ignorados por .gitignore), enchendo `git status`. Remova-os em toda inicialização para que
 as execuções do operador terminem com um diretório de status limpo.
@@ -1605,13 +1608,13 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0041"></a>
 
-<a id="testservicestart-statusserviceps1-clean-up-leftovers-from-older-layouts"></a>
+<a id="testservicestart-hostserviceps1-clean-up-leftovers-from-older-layouts"></a>
 
-## test/service/Start-StatusService.ps1: Enumerar os IPs do hospedeiro -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
+## test/service/Start-HostService.ps1: Enumerar os IPs do hospedeiro -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 O rodapé da interface lê isso para mostrar endereços acessíveis. Endereços de loopback
 (127.0.0.1, ::1) são excluídos -- não servem para clientes remotos.
@@ -1623,18 +1626,18 @@ Formato do arquivo:
       linha 2: IPv6, separados por vírgulas (omitida se não houver)
 
 Separe IPv4/IPv6 para que a interface renderize duas linhas curtas em vez de uma sequência
-longa. O arquivo é sobrescrito a cada invocação de Start-StatusService para que
+longa. O arquivo é sobrescrito a cada invocação de Start-HostService para que
 entradas desatualizadas de um hospedeiro ou uma rede anterior não sejam preservadas.
 
 <a id="42e5cdfd-0042"></a>
 
-<a id="testservicestart-statusserviceps1-detect-host-type"></a>
+<a id="testservicestart-hostserviceps1-detect-host-type"></a>
 
-## test/service/Start-StatusService.ps1: Anunciar o sudo da remoção dos encaminhadores
+## test/service/Start-HostService.ps1: Anunciar o sudo da remoção dos encaminhadores
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 macOS: as chamadas Remove-PortMap na região de mapeamento de portas abaixo encerram todo
 encaminhador do lado do hospedeiro que pertence ao cache -- e encerrar o encaminhador :80 de propriedade
@@ -1647,16 +1650,16 @@ Stop-CachingProxyServiceVM.ps1; autocontido (pidfile + /bin/ps), sem importaçã
 
 <a id="42e5cdfd-0043"></a>
 
-<a id="testservicestart-statusserviceps1-announce-the-forwarder-teardowns-sudo"></a>
+<a id="testservicestart-hostserviceps1-announce-the-forwarder-teardowns-sudo"></a>
 
-## test/service/Start-StatusService.ps1: Anunciar o sudo necessário para encerrar o encaminhador
+## test/service/Start-HostService.ps1: Anunciar o sudo necessário para encerrar o encaminhador
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 Este script é chamado NO MESMO PROCESSO por todas as quatro ativações de serviço
-(Start-YurunaStatusServiceIfEnabled), e elas têm sua saída
+(Start-YurunaHostServiceIfEnabled), e elas têm sua saída
 capturada por quem quer que as tenha iniciado -- install/setup.ps1, um ciclo do executor.
 Uma solicitação de senha ali fica invisível: o texto vai para um log, e a
 execução espera uma tecla que ninguém sabe que deve pressionar. Portanto, quando o chamador tiver
@@ -1667,13 +1670,13 @@ máquinas menos capazes de responder.
 
 <a id="42e5cdfd-0044"></a>
 
-<a id="testservicestart-statusserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"></a>
+<a id="testservicestart-hostserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"></a>
 
-## test/service/Start-StatusService.ps1: Sondar o cache do proxy -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
+## test/service/Start-HostService.ps1: Sondar o cache do proxy -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 -Quiet: esta sondagem DECORA o banner do painel com a URL do cache
 quando existe um cache. A ausência é um estado normal -- e é o estado
@@ -1687,7 +1690,7 @@ cache ali custa silenciosamente todos os downloads do ciclo.
 Resolva PRIMEIRO o cache configurado pelo operador. A sondagem consulta somente
 $Env:YURUNA_CACHING_PROXY_SERVICE_IP e o próprio arquivo de estado da VM de cache deste
 hospedeiro -- nunca vmStart.cachingProxyIp -- e essa variável de ambiente é
-publicada pela verificação de proxy de cache do ciclo. Um status service iniciado por
+publicada pela verificação de proxy de cache do ciclo. Um host service iniciado por
 qualquer coisa que não seja um ciclo em execução, portanto, faz a sondagem sem nenhuma das fontes
 definidas, não encontra nada e relata como ausente um cache remoto que está ativo e
 servindo. O mesmo arquivo é a origem do link Dashboards, portanto a
@@ -1754,14 +1757,14 @@ e subiquity vê "Connection failed [IP: 192.168.64.1
 o IP real da VM no arquivo de estado de yuruna-caching-proxy-service
 gravado por Start-CachingProxyServiceVM.ps1.
 
-Alternativa do macOS: a inicialização do status service seleciona as portas 80 e 3000, além dos
+Alternativa do macOS: a inicialização do host service seleciona as portas 80 e 3000, além dos
 remapeamentos configurados dos proxies HTTP e HTTPS. Cada porta tem seu próprio pidfile,
 portanto atualizar uma não remove as outras. O caminho normal de cache conectado por bridge
 remove os encaminhadores do hospedeiro e usa o endereço LAN da VM de cache.
 No Windows, todos os mapeamentos de portas do caching-proxy-service são repetidos na lista de cada
 chamador porque Add-PortMap substitui o estado netsh e de firewall do cache pela
 lista recebida; omitir qualquer um aqui o removeria a cada reinicialização de
-status-service.
+host-service.
 
 Caminho rápido External-vSwitch do Windows: quando a VM de cache
 está conectada por bridge à LAN (com seu próprio IP roteável), os clientes
@@ -1819,17 +1822,17 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0045"></a>
 
-<a id="testservicestart-statusserviceps1-detached-server-launch"></a>
+<a id="testservicestart-hostserviceps1-detached-server-launch"></a>
 
-## test/service/Start-StatusService.ps1: Início do servidor desacoplado
+## test/service/Start-HostService.ps1: Início do servidor desacoplado
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
-O runtime fica em test/service/Invoke-StatusServiceRuntime.ps1, um
+O runtime fica em test/service/Invoke-HostServiceRuntime.ps1, um
 script com um bloco de parâmetros. A inicialização grava um lançador de uma linha,
-`.status-service.ps1` no diretório do runtime, que chama o runtime com a porta e
+`.host-service.ps1` no diretório do runtime, que chama o runtime com a porta e
 os diretórios desta inicialização, e inicia o lançador com -File. O caminho do
 lançador na linha de comando do servidor é o que a verificação de propriedade, a
 recuperação pelo executor e os instaladores comparam, portanto ele permanece,
@@ -1837,7 +1840,7 @@ embora não carregue mais o runtime. O runtime é um script e não um módulo
 porque seus manipuladores de rota e auxiliares compartilham o estado de escopo de
 script do loop de solicitações, que um módulo dividiria em estados de sessão
 separados.
-Remova o script de servidor gerado anteriormente (.status-service.ps1) e seu
+Remova o script de servidor gerado anteriormente (.host-service.ps1) e seu
 log stdout (server.out) para que uma atualização não deixe uma cópia desatualizada e enganosa
 no diretório do runtime, que alguém inspecionando poderia confundir com o servidor ativo.
 Isso é executado antes de o script atual ser gravado abaixo.
@@ -1854,7 +1857,7 @@ do executor externo. Sem -RedirectStandardOutput / -RedirectStandardError,
 este processo neto herda os identificadores de console do pai. A cadeia
 é: Start-TestRunner.ps1 cria modules/Invoke-TestRunnerInnerLoop.ps1 com
 Start-Process -NoNewWindow (console compartilhado); o executor interno aqui cria
-o status service de longa duração, que, sem redirecionamento explícito,
+o host service de longa duração, que, sem redirecionamento explícito,
 também herda esses identificadores compartilhados. Quando o ciclo interno termina e
 WaitForExit() do externo retorna, o processo neto ainda mantém os
 identificadores de console abertos -- o que, no Windows, pode manter o
@@ -1876,7 +1879,7 @@ ramo macOS abaixo obtém o mesmo efeito por '</dev/null' na
 invocação bash -- o redirecionamento do bash aceita o nome do dispositivo
 diretamente, portanto nenhum arquivo sentinela é necessário ali.
 
-No macOS/Linux, desacople o status service da tarefa de terminal do shell
+No macOS/Linux, desacople o host service da tarefa de terminal do shell
 do executor de testes. `bash -c` executa um shell NÃO interativo, portanto o controle de tarefas está
 desligado, e um simples `&` deixa o processo em segundo plano no grupo
 de processos do chamador: a saída desse shell então demora porque sua tarefa de terminal
@@ -1891,13 +1894,13 @@ As restrições adicionais de implementação estão nas [justificativas do cód
 
 <a id="42e5cdfd-0046"></a>
 
-<a id="testservicestart-statusserviceps1-verify-server-started"></a>
+<a id="testservicestart-hostserviceps1-verify-server-started"></a>
 
-## test/service/Start-StatusService.ps1: Beacon de endereço do hospedeiro
+## test/service/Start-HostService.ps1: Beacon de endereço do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 Anunciador do endereço do hospedeiro. Os convidados resolvem um hospedeiro que mudou de endereço pelo diretório do grupo,
 e esse diretório só pode estar tão atualizado quanto os dados que chegam até ele: sua própria
@@ -1914,7 +1917,7 @@ Desacoplado em vez de usar um temporizador dentro do servidor: esse processo esp
 indefinidamente pela próxima solicitação (só acorda antecipadamente para terminar um corpo de solicitação
 que esteja lendo), portanto não tem um ponto de execução periódica.
 É o mesmo padrão do encaminhador de envio do grupo. Instância única por seu próprio bloqueio, portanto
-a chamada de Start-StatusService a cada ciclo não pode acumular anunciadores; uma falha na criação
+a chamada de Start-HostService a cada ciclo não pode acumular anunciadores; uma falha na criação
 não é fatal, exatamente como qualquer outro ponto de integração do grupo que faz o possível.
 
 -NonInteractive tem uma função essencial, não é decorativo: um cmdlet chamado sem um
@@ -1924,13 +1927,13 @@ em uma exceção registrada e capturada pelo arquivo de erros.
 
 <a id="42e5cdfd-0047"></a>
 
-<a id="testservicestart-statusserviceps1-host-address-beacon"></a>
+<a id="testservicestart-hostserviceps1-host-address-beacon"></a>
 
-## test/service/Start-StatusService.ps1: Anunciador do endereço do hospedeiro
+## test/service/Start-HostService.ps1: Anunciador do endereço do hospedeiro
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 Verifique se um anunciador já está em execução ANTES de criar outro, em vez
 de criá-lo e deixar seu próprio bloqueio rejeitar o processo
@@ -1949,13 +1952,13 @@ não deve impedir o próximo anunciador.
 
 <a id="42e5cdfd-0048"></a>
 
-<a id="testservicestart-statusserviceps1-display-connection-info"></a>
+<a id="testservicestart-hostserviceps1-display-connection-info"></a>
 
-## test/service/Start-StatusService.ps1: Publicar onde este serviço pode ser acessado
+## test/service/Start-HostService.ps1: Publicar onde este serviço pode ser acessado
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 Um chamador que acabou de iniciar este serviço não deveria precisar adivinhar seu endereço.
 O serviço de controle do grupo publica um marcador que seus chamadores leem; sem algo
@@ -1964,18 +1967,18 @@ e pode gastar todo o seu tempo limite em um hospedeiro em que este serviço nunc
 
 Gravado como seu próprio arquivo em vez de usar os auxiliares de marcador de serviço
 de extensão: eles são identificados por uma área de extensão que tem um manifesto de serviço
-por trás, e o status service é infraestrutura do lado do hospedeiro em vez de uma
+por trás, e o host service é infraestrutura do lado do hospedeiro em vez de uma
 extensão. Reutilizar esse mecanismo significaria declará-lo como uma extensão.
 
 <a id="42e5cdfd-0049"></a>
 
-<a id="testservicestart-statusserviceps1-publish-where-this-service-can-be-reached"></a>
+<a id="testservicestart-hostserviceps1-publish-where-this-service-can-be-reached"></a>
 
-## test/service/Start-StatusService.ps1: Autocorreção do acesso pela LAN (todos os tipos de hospedeiro)
+## test/service/Start-HostService.ps1: Autocorreção do acesso pela LAN (todos os tipos de hospedeiro)
 
 Aplica-se a:
 
-- [test/service/Start-StatusService.ps1](../../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../../test/service/Start-HostService.ps1)
 
 O servidor se vincula a http://*:$Port para que o socket esteja em todas as interfaces, mas um
 firewall do hospedeiro DESCARTA silenciosamente o TCP de entrada em interfaces que não sejam loopback sem uma

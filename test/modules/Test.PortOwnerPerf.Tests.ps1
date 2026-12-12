@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e861b5-08b7-414a-a164-c414c541a30d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -107,7 +107,7 @@ Describe 'Get-PortHolderServiceInfo requires the Yuruna field combination' {
         (Get-PortHolderServiceInfo -Port 65010).IsYuruna | Should -Be $true
     }
     It 'classifies the bootstrap template (schemaVersion + overallStatus, no hostId) as Yuruna' {
-        # The status service answers with status.json.template before the first cycle;
+        # The host service answers with status.json.template before the first cycle;
         # it carries schemaVersion + overallStatus but no hostId, so the marker must
         # not require hostId or a just-launched peer would go unnamed.
         Mock -ModuleName Test.PortOwner Invoke-WebRequest {

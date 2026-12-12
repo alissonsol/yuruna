@@ -9,8 +9,8 @@ density once you have done it before. This page is that same sequence
 written out in full, including the parts that are not commands at all:
 creating the account the harness runs as, signing into it, giving the
 machine a GitHub credential, and reading the first `Test-Config.ps1`
-report without chasing warnings that are simply what a machine that has
-never run a cycle looks like.
+report without chasing expected warnings on a machine that has never run a
+cycle.
 
 **Where this starts.** The machine has a fresh, activated, updated OS
 ([operator.md B.1-B.2](operator.md#b1-operating-system-baseline-assumed))
@@ -54,7 +54,7 @@ keeps matching the account. Type a different one -- because the stored
 one is not policy-compliant here, or because the machine forces a change
 at first sign-in -- and the vault's copy is stale: Yuruna goes on
 handing out the stored password until you update
-`test/status/extension/authentication/vault.yml`
+`vault/current/vault.yml`
 (`users.<key>.password`). The script warns when it sees that mismatch;
 that warning is the one to act on rather than scroll past.
 
@@ -85,7 +85,7 @@ set up here:
 - **This machine's own git credential** -- what `git` on the host uses
   to clone the framework and refresh it later. The next step asks for
   it.
-- **`repositories.ghToken` in `test/test.config.yml`** -- copied into
+- **`repositories.ghToken` in `config/current/test.config.yml`** -- copied into
   every guest so a VM can clone. You do not set this by hand on a
   joining machine; the sync in step 5 brings the reference machine's
   value across.
@@ -129,7 +129,7 @@ runs in.
 
 This second run is quick: the dependencies are already in place, so it
 clones the framework into this account's profile and seeds
-`test/test.config.yml` from the template. It asks for administrator
+`config/current/test.config.yml` from the template. It asks for administrator
 rights only for what belongs to this account: on Ubuntu its group
 membership and the bridge DHCP-identity grant, on macOS the host
 settings. It is also where a private
@@ -204,15 +204,15 @@ OCR needs 100% scaling, and a session keeps the scaling it started with.
 ## 7. Enroll with the Lab token, on the record
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceStatusService
+pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService
 ```
 
 Read a fresh `<code>` off the dashboard tile -- the one used in step 5 is
 long expired. Running this *after* the sync is deliberate: with
-`test/test.config.yml` now in place, enrollment also binds this machine
+`config/current/test.config.yml` now in place, enrollment also binds this machine
 to the lab's proxy (`vmStart.cachingProxyIp`) and seeds `pool.enabled`
 and `pool.configurationGitUrl`, none of which it can persist on a machine that
-has no config file yet. `-BounceStatusService` restarts the status
+has no config file yet. `-BounceHostService` restarts the host
 service so the change is live now rather than at the next cycle. Safe to
 re-run at any time -- a rotated token, a rebuilt proxy, or a doubtful
 state is fixed by reading the current code and running it again.
@@ -230,15 +230,15 @@ minutes. Two of its findings, though, are just what a machine that has
 never cycled looks like, and neither is worth chasing on this pass:
 
 - **Host address stability.** There is no address history yet, because
-  the status service records it and has never started here; the first
+  the host service records it and has never started here; the first
   cycle starts it. Later, with history to look at, this section may
   instead report that the bridge's DHCP identity is not pinned -- read
   it then, in
   [network.md](network.md#host-address-stability-and-what-happens-without-it).
-- **Extension configs: `status/extension/notification/transports.yml`
-  missing.** It means this machine emails nobody when a cycle fails;
-  failures still reach the dashboard and the logs. Copy the template
-  beside it and populate it when you want mail from this machine
+- **Extension configs: `config/current/transports.yml` missing.** This
+  machine sends no email when a cycle fails. Failures still reach the
+  dashboard and logs. To enable email, use
+  `config/template/transports.yml.template` to create the local file
   ([test-harness.md](test-harness.md#extension-areas)). Once the file
   exists but its Resend block is empty, the warning becomes
   `transports.resend is not configured` and says the same thing.
@@ -274,6 +274,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

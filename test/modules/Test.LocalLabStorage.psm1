@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421fc09f-36ed-4d1d-872e-0167bfb4583f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,6 +20,7 @@
 
 # Get-SudoPwshArgumentList (the nested-sudo argument vector) lives here.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -ChildPath 'automation' -AdditionalChildPath 'Yuruna.Common.psm1') -Global -Force -DisableNameChecking
 
 # Server aliases the two tiers are reached under. They resolve to the loopback
@@ -490,7 +491,9 @@ function Invoke-LocalLabStorageNative {
         [Parameter(Mandatory)][string]$FilePath,
         [Parameter()][string[]]$ArgumentList = @(),
         [Parameter()][AllowEmptyString()][AllowNull()][string]$Stdin,
-        [switch]$AllowFailure
+        [switch]$AllowFailure,
+        # Why root is needed, shown in the sudo password prompt.
+        [Parameter()][string]$SudoReason = ''
     )
     # Pinned locally so THIS function's exit-code contract governs regardless of
     # the caller's preferences. With $PSNativeCommandUseErrorActionPreference
@@ -502,7 +505,7 @@ function Invoke-LocalLabStorageNative {
     if ($FilePath -eq 'sudo') {
         # No -TolerateBlocked: a blocked elevation throws, carrying the exact
         # /etc/sudoers.d rule that repairs the host.
-        $sudoArgs = @{ Argument = $ArgumentList }
+        $sudoArgs = @{ Argument = $ArgumentList; Reason = $SudoReason }
         if ($PSBoundParameters.ContainsKey('Stdin')) { $sudoArgs['InputText'] = $Stdin }
         $r = Invoke-YurunaSudo @sudoArgs
         if ($r.ExitCode -ne 0 -and -not $AllowFailure) {
@@ -936,7 +939,7 @@ function Get-LocalLabStorageMacShareListing {
     #>
     [CmdletBinding()]
     param()
-    return Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('sharing', '-l') -AllowFailure
+    return Invoke-LocalLabStorageNative -FilePath 'sudo' -ArgumentList @('sharing', '-l') -AllowFailure -SudoReason 'list the SMB shares this Mac publishes'
 }
 
 function New-LocalLabStorageShare {
@@ -1599,7 +1602,7 @@ function Set-LocalLabStorageConfigValue {
         $written = Use-TestConfigLock -Path $ConfigPath -Action {
             $doc = $null
             if (Test-Path -LiteralPath $ConfigPath) {
-                $doc = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
+                $doc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
             }
             if (-not ($doc -is [System.Collections.IDictionary])) { $doc = [ordered]@{} }
             if (-not ($doc['networkStorage'] -is [System.Collections.IDictionary])) { $doc['networkStorage'] = [ordered]@{} }
@@ -1620,18 +1623,7 @@ function Set-LocalLabStorageConfigValue {
                 $updates['labFolder'] = $LabFolder
                 $updates['labStorageRoot'] = $LabStorageRoot
             }
-            $replaced = $false
-            foreach ($key in $updates.Keys) {
-                $previous = [string]$ns[$key]
-                if ($previous -and $previous -cne [string]$updates[$key]) {
-                    Write-Information "networkStorage.${key}: $previous -> $($updates[$key])" -InformationAction Continue
-                    $replaced = $true
-                }
-                $ns[$key] = $updates[$key]
-            }
-            if ($replaced) {
-                Write-Information "Previous storage configuration is recoverable at $(Get-TestConfigJournalPath -ConfigPath $ConfigPath)" -InformationAction Continue
-            }
+            foreach ($key in $updates.Keys) { $ns[$key] = $updates[$key] }
             # A leftover deprecated kill switch is dropped as the document is rewritten,
             # so a host configured here does not keep tripping the config-gate advisory.
             if ($doc['pool'] -is [System.Collections.IDictionary]) { $doc['pool'].Remove('networkReplicate') }
@@ -1649,30 +1641,34 @@ function Set-LocalLabStorageConfigValue {
 function Set-LocalLabStorageVaultPath {
     <#
     .SYNOPSIS
-        Record the successfully mounted lab's backing paths in its vault.
+        Record the successfully mounted lab's backing paths in its settings.
     #>
     [CmdletBinding(SupportsShouldProcess)]
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Root)
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Root,
+        [string]$RepoRoot = (Join-Path $PSScriptRoot '../..')
+    )
 
-    $vault = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Yaml -Ordered
+    $name = [IO.Path]::GetFileName($Path)
+    if ($name -notmatch '^lab\.([A-Za-z0-9][A-Za-z0-9._-]{0,63})\.yml$') { throw "Invalid lab settings path '$Path'." }
+    $id = "lab:$($Matches[1])"
+    $snapshot = Get-YurunaConfigDocument -Id $id -Path $Path -RepoRoot $repoRoot
+    $settings = $snapshot.Content
+    if (-not $snapshot.Exists -or $settings.schemaVersion -ne 3 -or $settings.lab -isnot [System.Collections.IDictionary]) {
+        throw "Lab settings '$Path' must be created by New-Lab.ps1."
+    }
     $poolPath = Join-Path $Root 'yuruna.pool'
     $updates = [ordered]@{
         poolPath = $poolPath
         stashPath = Join-Path $Root 'yuruna.stash'
         configurationGitPath = Join-Path $poolPath 'pool-configuration.git'
     }
-    $changed = @($updates.Keys | Where-Object { [string]$vault.lab[$_] -cne $updates[$_] })
+    $changed = @($updates.Keys | Where-Object { [string]$settings.lab[$_] -cne $updates[$_] })
     if ($changed.Count -eq 0 -or -not $PSCmdlet.ShouldProcess($Path, 'Record the mounted lab storage paths')) { return }
-    foreach ($key in $changed) {
-        Write-Information "lab.${key}: $($vault.lab[$key]) -> $($updates[$key])" -InformationAction Continue
-        $vault.lab[$key] = $updates[$key]
-    }
-    if (-not (Get-Command Write-YurunaStateFile -ErrorAction SilentlyContinue)) {
-        Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
-    }
-    if (-not (Write-YurunaStateFile -Path $Path -Content ($vault | ConvertTo-Yaml) -Confirm:$false)) {
-        throw "Could not record the lab storage paths in '$Path'. The previous paths are listed above."
-    }
+    foreach ($key in $changed) { $settings.lab[$key] = $updates[$key] }
+    $null = Set-YurunaConfigDocument -Id $id -Path $Path -RepoRoot $repoRoot -Content $settings `
+        -ExpectedRevision $snapshot.Revision -Writer 'local-lab-storage' -Confirm:$false
 }
 
 # Reading a lab vault is Test.Lab's job (Get-YurunaLabVaultPassword) -- the lab

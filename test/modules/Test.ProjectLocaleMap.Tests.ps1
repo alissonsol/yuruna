@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a09e37-5c84-4b16-9d72-38ef61c0a4d5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -814,7 +814,9 @@ Describe 'production project and operator localization contracts' {
                     $arguments[$message.select.selector] = if ($variant -eq 'other') { 'future_token' } else { $variant }
                     $message.select.variants[$variant]
                 } else { $message.message }
-                foreach ($name in $arguments.Keys) { $expected = $expected.Replace('{' + $name + '}', [string]$arguments[$name]) }
+                foreach ($argument in $arguments.GetEnumerator()) {
+                    $expected = $expected.Replace('{' + $argument.Key + '}', [string]$argument.Value)
+                }
                 (Format-CatalogMessage -Key $record.key -Arguments $arguments -Locale 'en-US') | Should -BeExactly $expected
             }
         }

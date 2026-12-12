@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421a2b3c-4d5e-4f60-8a9b-0c1d2e3f4a5b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -86,7 +86,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- basic tree walk' {
 }
 
 Describe 'Resolve-YurunaRunnerProcessTarget -- exclusions pruned before expansion' {
-    It 'excludes a verified status-server subtree even through a grandchild not otherwise recorded' {
+    It 'excludes a verified host-service subtree even through a grandchild not otherwise recorded' {
         # outer(1) -> inner(2) -> statusServer(3) -> helper(4)
         $table = @(
             (New-Proc -ProcessId 1 -ParentPid 0)
@@ -98,7 +98,7 @@ Describe 'Resolve-YurunaRunnerProcessTarget -- exclusions pruned before expansio
             -VerifiedRoot @([pscustomobject]@{ Pid = 1; StartTimeUnixMs = 1000; Role = 'outer' }) `
             -ExcludedPid @(3)
         @($r.Descendants.Pid) | Should -Not -Contain 3
-        @($r.Descendants.Pid) | Should -Not -Contain 4 -Because 'the helper is only reachable through the excluded status server and must never be reached'
+        @($r.Descendants.Pid) | Should -Not -Contain 4 -Because 'the helper is only reachable through the excluded host service and must never be reached'
         @($r.Descendants.Pid) | Should -Be @(2, 1)
     }
 

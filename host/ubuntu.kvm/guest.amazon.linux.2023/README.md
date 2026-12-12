@@ -38,7 +38,7 @@ and defines the VM via `virt-install --import` against `qemu:///system`.
 | User | `yauser1` (test sequence target, see [test/sequences/start.guest.amazon.linux.2023.yml](../../../test/sequences/start.guest.amazon.linux.2023.yml)) and `ec2-user` (cloud-image default; SSH key-auth) |
 | Net  | libvirt `default` (NAT 192.168.122.0/24) |
 
-The password is managed by the authentication extension (per-cycle vault.yml at `test/status/extension/authentication/vault.yml`, code under [test/extension/authentication/](../../../test/extension/authentication/));
+The password is managed by the authentication extension (the persistent vault at `vault/current/vault.yml`, code under [test/extension/authentication/](../../../test/extension/authentication/));
 cloud-init's chpasswd default `expire: true` triggers the
 Current/New/Retype rotation on first console login.
 
@@ -59,6 +59,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../../README.md)

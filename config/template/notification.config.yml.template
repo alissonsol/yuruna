@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+
+active:
+  - default

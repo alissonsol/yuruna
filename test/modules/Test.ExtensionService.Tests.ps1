@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b86905-6f08-4020-9f8c-68c7b31b76ef
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -104,7 +104,7 @@ function Get-BeaconCadenceSite {
                 -Site "DefaultPresenceInterval in $configGo"
         }
 
-        $manifest = [IO.Path]::Combine($RepoRoot, 'test', 'extension', $area, "$area.config.yml")
+        $manifest = [IO.Path]::Combine($RepoRoot, 'config', 'template', "$area.config.yml.template")
         $text = Get-Content -Raw -LiteralPath $manifest
         if ($text -notmatch '(?m)^\s*beaconInterval:\s*([0-9a-z]+)\s*$') {
             throw "no beaconInterval in $manifest"
@@ -121,6 +121,39 @@ function Get-BeaconCadenceSite {
 }
 
 Describe 'Get-ExtensionServiceManifest' {
+    It 'uses the framework template from the parser-free service reader' {
+        $root = Join-Path $TestDrive 'standalone-roster'
+        $area = 'fixture-service'
+        $ext = Join-Path $root 'test/extension'
+        $base = Join-Path $ext $area
+        $template = Join-Path $root "config/template/$area.config.yml.template"
+        $current = Join-Path $root "config/current/$area.config.yml"
+        $null = New-Item -ItemType Directory -Force -Path $base, (Split-Path -Parent $template), (Split-Path -Parent $current)
+        [IO.File]::WriteAllText((Join-Path $base "$area.config.yml"), "service:`n  healthPort: 9000")
+        [IO.File]::WriteAllText($template, "service:`n  healthPort: 8300")
+        [IO.File]::WriteAllText($current, 'active: [operator]')
+        InModuleScope Test.ExtensionService -Parameters @{ Checkout = $root; ExtensionRoot = $ext; AreaName = $area; TemplatePath = $template } {
+            param($Checkout, $ExtensionRoot, $AreaName, $TemplatePath)
+            $oldRoot = $script:RepoRoot
+            $oldExt = $script:ExtensionDir
+            try {
+                $script:RepoRoot = $Checkout
+                $script:ExtensionDir = $ExtensionRoot
+                function ConvertFrom-Yaml { throw 'The service roster must work without YAML.' }
+                (Get-ExtensionServiceManifest -Area $AreaName).HealthPort | Should -Be 8300
+                $mtime = [IO.File]::GetLastWriteTimeUtc($TemplatePath)
+                [IO.File]::WriteAllText($TemplatePath, "service:`n  healthPort: 8310")
+                [IO.File]::SetLastWriteTimeUtc($TemplatePath, $mtime)
+                (Get-ExtensionServiceManifest -Area $AreaName).HealthPort | Should -Be 8310
+                [IO.File]::Delete($TemplatePath)
+                Get-ExtensionServiceManifest -Area $AreaName | Should -BeNullOrEmpty
+            } finally {
+                $script:RepoRoot = $oldRoot
+                $script:ExtensionDir = $oldExt
+            }
+        }
+    }
+
     It 'reads a service block without a YAML parser' {
         # The reader never calls one: the roster is imported standalone by the
         # reboot sweep, where nothing has loaded a parser, and an empty roster
@@ -505,7 +538,7 @@ Describe 'the presence beacon cadence' {
         # The aggregator links none of the beacon code, so a cadence in its
         # manifest would describe behavior the service does not have.
         $dir = [IO.Path]::Combine($script:RepoRoot, 'test', 'extension', 'pool-aggregator-service')
-        $manifest = Get-Content -Raw -LiteralPath (Join-Path $dir 'pool-aggregator-service.config.yml')
+        $manifest = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'config/template/pool-aggregator-service.config.yml.template')
         Assert-False ($manifest -match '(?m)^\s*beaconInterval:') 'the aggregator manifest declares no beaconInterval'
         $beaconing = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.go' |
                 Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'extension-sdk/beacon' })
@@ -790,7 +823,7 @@ Describe 'the names a service VM answers to' {
     It 'the runner template seeds an empty service-name list and reconciliation keeps an operator''s' {
         Import-Module powershell-yaml -ErrorAction Stop
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.ConfigSync.psm1') -DisableNameChecking
-        $template = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/test.config.yml.template') | ConvertFrom-Yaml -Ordered
+        $template = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'config/template/test.config.yml.template') | ConvertFrom-Yaml -Ordered
         Assert-True ($template.vmStart.Contains('serviceHostNames')) 'the template carries vmStart.serviceHostNames'
         $seeded = $template.vmStart['serviceHostNames']
         Assert-True ($null -ne $seeded -and $seeded -isnot [string] -and @($seeded).Count -eq 0) 'the template seeds an empty list'

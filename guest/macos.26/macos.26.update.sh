@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 420ef4a0-63ff-4c64-9172-1e30aee62980
@@ -25,12 +25,12 @@ esac
 # See https://yuruna.link/4220a755-004d
 # Match the retry library's four spaced host probes; LAN requests bypass proxies.
 yuruna_host_livecheck() {
-    local livecheck_url="http://${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}/livecheck"
+    local livecheck_url="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/livecheck"
     local rounds=4 gap=3 round=1
     while [ "$round" -le "$rounds" ]; do
         if curl -fsS --noproxy '*' --max-time 2 -o /dev/null "$livecheck_url" 2>/dev/null; then
             if [ "$round" -gt 1 ]; then
-                echo "yuruna: host status service answered on probe ${round}/${rounds} at ${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}"
+                echo "yuruna: host service answered on probe ${round}/${rounds} at ${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}"
             fi
             return 0
         fi
@@ -144,11 +144,11 @@ if [ -r /etc/yuruna/host.env ]; then
   # shellcheck disable=SC1091
   . /etc/yuruna/host.env
 fi
-if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ] && [ ! -d "$REAL_HOME/yuruna" ]; then
-  TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-archive.tar.gz"
+if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ] && [ ! -d "$REAL_HOME/yuruna" ]; then
+  TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-archive.tar.gz"
   if yuruna_host_livecheck; then
     mkdir -p "$REAL_HOME/yuruna"
-    # --- REGION: https://yuruna.link/42e220c4-0005
+    # --- REGION: https://yuruna.link/42e220c4-000e
     if yuruna_fetch_archive "$TARBALL_URL" "$REAL_HOME/yuruna" "${E_ARCHIVE_COMMIT:-}" "${E_ARCHIVE_SHA:-}" && [ -f "$REAL_HOME/yuruna/VERSION" ] && [ -s "$REAL_HOME/yuruna/VERSION" ]; then
       sudo chown -R "$REAL_USER:$REAL_GROUP" "$REAL_HOME/yuruna" 2>/dev/null || true
       echo -e "\e[1;32m---- Yuruna framework available at $REAL_HOME/yuruna (early extract). ----\e[0m"
@@ -157,7 +157,7 @@ if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:
       echo "yuruna: early tarball fetch failed."
     fi
   else
-    echo "yuruna: host status service livecheck failed -- skipping early extract."
+    echo "yuruna: host service livecheck failed -- skipping early extract."
   fi
 fi
 
@@ -214,7 +214,7 @@ yuruna_read_repository_urls() {
     if [ -r "$key_file" ]; then
         key="$(head -n 1 "$key_file" 2>/dev/null | tr -d '[:space:]')"
     fi
-    CFG_URL="http://${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}/control/test-config"
+    CFG_URL="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/control/test-config"
     if [[ "$key" =~ ^[0-9a-f]{64}$ ]]; then
         nonce="$(od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
         [[ "$nonce" =~ ^[0-9a-f]{32}$ ]] || return 1
@@ -272,7 +272,7 @@ if any(mark in url for url in urls for mark in "\t\r\n"):
 print("\t".join(urls))
 YURUNA_TEST_CONFIG
     if ! verdict="$(printf '%s' "$answer" | python3 -c "$program" "$key_file" "$nonce" "${YURUNA_HOST_ID:-}" 2>/dev/null)"; then
-        echo "yuruna: /control/test-config at ${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-} ${verdict:-could not be checked}; using the clone URLs seeded in host.env when available."
+        echo "yuruna: /control/test-config at ${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-} ${verdict:-could not be checked}; using the clone URLs seeded in host.env when available."
         return 1
     fi
     FRAMEWORK_URL=${verdict%%"$tab"*}
@@ -280,11 +280,11 @@ YURUNA_TEST_CONFIG
 }
 FRAMEWORK_URL=""
 PROJECT_URL=""
-if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]; then
+if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]; then
   yuruna_read_repository_urls || true
 fi
 
-# host.env keeps clone URLs available while the status service is unreachable
+# host.env keeps clone URLs available while the host service is unreachable
 # or its answer is not proven.
 : "${FRAMEWORK_URL:=${YURUNA_FRAMEWORK_URL:-}}"
 : "${PROJECT_URL:=${YURUNA_PROJECT_URL:-}}"
@@ -297,10 +297,7 @@ if [ -x /usr/local/lib/yuruna/git-askpass.sh ]; then
 fi
 
 # --- REGION: yuruna_materialize_framework_pin
-# This complete helper is embedded in standalone updaters. Python's process
-# groups provide the same finite Git deadline on Linux and macOS. It is
-# defined ahead of the materialize region, unlike the Linux updaters, so a
-# harness can run that region against a stand-in of this helper.
+# See https://yuruna.link/42e220c4-000e
 yuruna_materialize_framework_pin() {
     local destination="$1" repository="$2" revision="$3" mirror_ip="${4:-}" mirror_url=''
     [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
@@ -421,8 +418,8 @@ YURUNA_PINNED_GIT
 # See https://yuruna.link/42e220c4-000e
 if [ ! -d "$REAL_HOME/yuruna" ]; then
   HOST_OK=false
-  if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]; then
-    TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-archive.tar.gz"
+  if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]; then
+    TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-archive.tar.gz"
     if yuruna_host_livecheck; then
       echo "yuruna: fetching committed tarball from $TARBALL_URL"
       mkdir -p "$REAL_HOME/yuruna"
@@ -466,11 +463,11 @@ fi
 
 if [ ! -d "$REAL_HOME/yuruna/project" ]; then
   PROJECT_HOST_OK=false
-  if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]; then
+  if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]; then
     if ! yuruna_host_livecheck; then
-      echo "yuruna: host status service did not answer at ${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}"
+      echo "yuruna: host service did not answer at ${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}"
     else
-      PROJECT_TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-project-archive.tar.gz"
+      PROJECT_TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-project-archive.tar.gz"
       echo "yuruna: trying project tarball at $PROJECT_TARBALL_URL"
       mkdir -p "$REAL_HOME/yuruna/project"
       if yuruna_fetch_archive "$PROJECT_TARBALL_URL" "$REAL_HOME/yuruna/project" \
@@ -502,5 +499,6 @@ fi
 sudo chown -R "$REAL_USER:$REAL_GROUP" "$REAL_HOME/yuruna" 2>/dev/null || true
 
 echo ""
-# --- REGION: https://yuruna.link/42e220c4-0005
+# --- REGION: Completion
+# See https://yuruna.link/42e220c4-000e
 echo -e "\e[1;32m==== Update complete. ====\e[0m"

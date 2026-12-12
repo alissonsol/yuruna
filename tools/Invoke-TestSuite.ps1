@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42859ca6-4a84-417f-b9e8-f2a3a4dd84a5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -228,7 +228,7 @@ $ErrorActionPreference = 'Stop'
 
 if (-not (Get-Module -ListAvailable Pester |
         Where-Object { $_.Version -ge [version]'6.0.0' -and $_.Version -lt [version]'7.0.0' })) {
-    Write-Error "Pester 6.x is not installed. Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -SkipPublisherCheck" -ErrorAction Continue
+    Write-Error "Pester 6.x is not installed. Install-Module Pester -MinimumVersion 6.0.0 -MaximumVersion 6.999.999 -Scope CurrentUser -SkipPublisherCheck" -ErrorAction Continue
     exit 2
 }
 

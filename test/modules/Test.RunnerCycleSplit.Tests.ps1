@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424757c6-0173-447c-a3d1-c814f73109f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,11 @@ Describe 'Per-cycle runner never performs once-per-runner startup' {
 
 Describe 'Cycle outcomes are reported, not acted on, inside the cycle' {
     BeforeAll {
-    $script:cycleFnText = (Get-Command Invoke-RunnerOuterCycle).Definition
+    # The exported function only wraps the body to release the pool share, so
+    # the cycle's code is the text of both.
+    $outerModule = Get-Module Test.RunnerOuterLoop
+    $script:cycleFnText = (Get-Command Invoke-RunnerOuterCycle).Definition + "`n" +
+        (& $outerModule { (Get-Command Invoke-RunnerOuterCycleBody).Definition })
     }
 
     It 'never sleeps inside the cycle (the caller owns every wait, so Ctrl+C stays observable)' {
@@ -226,7 +230,7 @@ Describe 'The resident delivers pool alerts between cycles' {
 Describe 'The inner spawn inherits the console rather than a pipe' {
     # --- REGION: https://yuruna.link/42f909ad-0010
     # Regression guard: capturing the enclosing function's success stream makes
-    # EOF -- not the inner's exit -- release the cycle, and the status service
+    # EOF -- not the inner's exit -- release the cycle, and the host service
     # holds the write end for its unbounded life.
     #
     # Defined in BeforeAll, not at file scope: Pester 5 runs an It in a scope that
@@ -236,13 +240,13 @@ Describe 'The inner spawn inherits the console rather than a pipe' {
         function Invoke-HandleLeakFixture {
             <#
             .SYNOPSIS
-                Rebuild the cycle -> inner -> status-service topology in a temp dir
+                Rebuild the cycle -> inner -> host-service topology in a temp dir
                 and report whether the cycle process returned once the inner exited.
             .DESCRIPTION
                 parent.ps1 stands in for Invoke-TestCycleRunner.ps1: it calls a
                 function that &-spawns child.ps1 (the inner). child.ps1
                 Start-Process-spawns grandchild.ps1 with all three streams
-                redirected -- the shape Start-StatusService.ps1 uses on Windows,
+                redirected -- the shape Start-HostService.ps1 uses on Windows,
                 and the shape that makes CreateProcess pass bInheritHandles=TRUE,
                 so the grandchild inherits every inheritable handle the inner holds
                 INCLUDING the stdout it was handed. Redirecting the grandchild's

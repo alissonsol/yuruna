@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a7c30b-91d4-4f6e-8b02-5e6cb7d9a114
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,8 @@ Import-Module (Join-Path $here 'Test.Locale.psm1') -Force -Global -DisableNameCh
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
 $script:Tool = Join-Path $script:RepoRoot 'tools/Test-ConfigLocaleSeed.ps1'
 $script:Pwsh = (Get-Process -Id $PID).Path
-$script:TemplatePath = Join-Path $script:RepoRoot 'test/test.config.yml.template'
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+$script:TemplatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $script:RepoRoot
 $script:ReferencePath = Join-Path $script:RepoRoot 'docs/test-config.md'
 
 # Each mutation runs against copies, so a failing run cannot leave the tracked
@@ -95,6 +96,7 @@ Describe 'the shipped runner template seeds the language knob' {
         $run = Invoke-SeedGate -Template $fixture.Template -Reference $fixture.Reference
         Assert-Equal -Expected 1 -Actual $run.Code -Because $run.Output
         Assert-Match 'no top-level' $run.Output 'the gate must name the missing key, not just fail'
+        Assert-Match ([regex]::Escape($fixture.Template)) $run.Output 'the repair points to the supplied template copy'
     }
 
     It 'fails when the default becomes a real language' {

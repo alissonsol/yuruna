@@ -39,8 +39,8 @@ stop and unregister the test VMs *and* sweep, use
 | Script | Purpose |
 |---|---|
 | `Start-Syzygy.ps1` | start the caching proxy, stash, pool-control, and download-agent service VMs in that order, with pseudo locales enabled. The script checks storage first and prompts for missing values for local shares or an existing NAS. It tests the NAS account and password before storing them and asks for an IP address if this machine cannot resolve the NAS name. A run that cannot ask reports the missing values before building any VM. After startup, the pool VMs report their mounts over SSH and retry any missing mount. The stash daemon reports its mount over HTTP. A confirmed missing share fails the run with repair guidance. An older stash daemon without mount reporting produces a warning. The console shows prompts, outcomes, warnings, and failures. Use `-Verbose` for VM build and startup details. |
-| `Stop-Syzygy.ps1` | run the service VM stop scripts in reverse startup order, then stop the host config and status services and wait for the status service's host-address beacon to exit, so no process holds files in the checkout; a test runner on this host starts both services again at its next cycle |
-| `Remove-Syzygy.ps1` | offer to stop active Syzygy VMs and, with them, the host config and status services, then delete a LabFolder from its local storage or NAS parents after a separate confirmation |
+| `Stop-Syzygy.ps1` | run the service VM stop scripts in reverse startup order, then stop the host config, Syzygy and host services and wait for the host service's host-address beacon to exit, so no process holds files in the checkout; a test runner on this host starts the host service again at its next cycle when enabled |
+| `Remove-Syzygy.ps1` | preview the saved pool, stash, and LabFolder paths, check the storage tags, and remove the confirmed Syzygy deployment |
 | `Update-Syzygy.ps1` | take sudo authorization on macOS and Linux, then review the lab settings, then wait for a new upstream commit and run `Start-Syzygy.ps1` unattended after pulling it |
 | `New-Lab.ps1` | create a lab: its storage layout, config and identity |
 | `New-LocalLabStorage.ps1` | publish this machine's own pool/stash SMB shares and the accounts scoped to them |
@@ -54,7 +54,10 @@ stop and unregister the test VMs *and* sweep, use
 | `Invoke-HostUpdateStep.ps1` | one phase of a host update (`preflight`, `stop_runner`, `update_source`, `install`, `enable`, `start_listener`, `start_runner`), started detached by the controller. It reads the request journal and never writes it; its outcome is a result file in `<controller root>/work/<request id>/` (`schemaVersion`, `step`, `requestId`, `attempt`, `outcome`, `reason`, `remarks`, `operatorAction`, `protocol`, `commit`, `runnerConsole`, `reclaimed`, `detail`), written last, and a path outside that folder is refused. Exit `0` done, `2` done with remarks, `3` skipped, `1` failed or no result |
 | `yuruna-host-controller-shim.sh` | the POSIX `sh` supervisor of the controller that `Enable-TestAutomation` deploys as `<controller root>/shim`; on KVM the system unit `yuruna-host-controller.service` runs it, and on macOS, which registers no job, an ordinary runner start from the desktop session starts it in a detached session of its own. It starts the controller from the snapshot `current` names, restarts it with a backoff, rejects a snapshot that dies three times without starting, and passes a stop on without ever killing the controller |
 | `yuruna-host-controller-shim.ps1` | the Windows supervisor of the controller that `Enable-TestAutomation` deploys as `%ProgramData%\yuruna\host-controller\shim.ps1` and the scheduled task "Yuruna Host Controller" runs under Windows PowerShell 5.1: it starts the controller from the snapshot `current` names, restarts it with a backoff, rejects a snapshot that dies three times without starting, runs the PowerShell 7 upgrade the controller asks for with exit `77`, and ends only the controller process on a stop |
-| `Set-HostRepairCredential.ps1` | provision remote host-repair secrets: `-NewAuthority` creates the signing authority and operator credential for pool-control's `/etc/yuruna/host-repair/`, `-ExportHostKey -HostId -OutputPath` writes one host's verifier key, `-InstallHostKey -KeyPath` (or `-AuthorityDirectory`) installs it on that host, `-RemoveHostKey` withdraws it, and no switch reports the state; never prompts and never prints a secret -- see [remote host repair](../../docs/pool-admin.md#remote-host-repair) |
+| `Set-HostRepairCredential.ps1` | provision what remote host repair and remote host update need: `-NewAuthority` creates the signing authority and operator credential for pool-control's `/etc/yuruna/host-repair/`, `-ExportHostKey -HostId -OutputPath` writes one host's verifier key, `-InstallHostKey -KeyPath` (or `-AuthorityDirectory`) installs it on that host, `-RemoveHostKey` withdraws it, `-NewUpdateSigningKey` creates pool-control's host update signing key and prints the public key line each host installs, `-InstallPoolControlRecord -PoolControlUrl` (with `-PublicKey` or `-AuthorityDirectory`) installs this host's pool-control record, `-RemovePoolControlRecord` deletes it, and no switch reports the state; never prompts and never prints a secret -- see [remote host repair](../../docs/pool-admin.md#remote-host-repair) and [remote host update](../../docs/pool-admin.md#remote-host-update) |
+| `Invoke-HostAddressChurn.ps1` | Linux (Ubuntu KVM) only: force the bridge (`-BridgeName`, default `yuruna-br0`) to take a fresh DHCP lease every `-IntervalSeconds` (default 780) for `-Count` renewals (`0`, the default, runs until stopped), so a cycle can be shown to survive address changes; logs each renewal to `hostaddress.churn.log` in the runtime directory and refuses to start without the sudo rule in `yuruna-churn.sudoers` |
+| `yuruna-churn.sudoers` | the sudoers rule `Invoke-HostAddressChurn.ps1` needs: it lets the runner's account run only `nmcli --version` and `nmcli connection up yuruna-br0` as root without a password; its header shows how to install and verify it |
+| `Start-RecordedTestRunner.ps1` | start a runner the installer stopped, with the options captured in the private `state.json` the installer printed (`-SnapshotPath`); refuses while a runner is already running, and on macOS needs the owner's desktop session |
 
 ```
 pwsh test/lab/Set-LabToken.ps1 -LabToken <code from the dashboard's Lab token tile>
@@ -70,34 +73,71 @@ directory from their own location, so an absolute invocation works from any
 working directory. Common parameters such as `-WhatIf` and `-Confirm` are
 passed to each service script.
 
-Run `pwsh test/lab/Remove-Syzygy.ps1` to remove a LabFolder. If the host has
-active Syzygy service VMs, the script first lists them and asks you to type
-`STOP` before running the shared Syzygy teardown. Teardown removes the listed
-service VMs and their files. Any other answer ends the run before the script
-asks about storage or mounts a share.
+New Syzygy storage roots contain a `syzygy.tag` file in each
+`<LabFolder>/yuruna.pool` and `<LabFolder>/yuruna.stash`. Each marker holds
+the SHA-256 hash of the creating host's stable host ID. A later start
+keeps the marker with its original storage root when it copies lab data.
 
-The script then asks for the LabFolder. For local storage, it uses the saved
-storage parent. For a NAS, it asks for each parent, account, and password. It
-shows the full storage paths and asks you to type `DELETE`. It releases any
-configured host mounts for the selected trees, deletes the trees, and prunes
-their empty ancestors. The storage parents, nonempty ancestor folders, saved
-lab configuration, and credentials stay in place. For NAS storage, the next
-`Start-Syzygy.ps1` that keeps these settings recreates the removed LabFolder
-directories, empty. If a temporary NAS mount is still busy after a few retries,
-the script warns with the command that releases it instead of failing the
-removal.
+Run `pwsh test/lab/Remove-Syzygy.ps1` to remove the saved deployment. The
+script reads the LabFolder and both share paths from the saved settings and
+uses stored vault credentials for NAS access. A custom authentication provider
+must support `Get-Password -ReadOnly`. The script previews those paths and
+the active service VMs and files included in the teardown. Choose **1**
+(Yes), then type the confirmation word (`CONFIRM` in English).
 
-After checking storage, `Start-Syzygy.ps1` starts or reuses the host status
-service. It publishes the caching proxy builder's host ID even if the host
-has never run a test cycle, so worker setup can find it through the pool
-aggregator.
+After confirmation the script checks both existing storage roots for
+ownership. If a root has no tag or has a valid tag from another host, the
+script lists the affected paths and requires a second Yes and confirmation
+word before proceeding. A malformed or unreadable tag blocks removal.
+Teardown stops the listed VMs and their services, releases this host's
+mounts of the approved tiers, and deletes the confirmed roots. It removes a
+named LabFolder only if it contained an approved tier and is now empty.
+The script reports an existing deployment binding that disagrees with the
+saved storage settings. `-WhatIf` previews the saved locations.
+
+Before deletion, the script lists the Pool hosts that used the LabFolder in
+the last 24 hours. A Pool host mounts the pool share only while a
+cycle runs, so pause those hosts and let their current cycles end first: while a
+host keeps the share mounted, the NAS empties the pool folder but keeps its name.
+If the NAS retains children in a tier, the script keeps its tag for a retry
+and reports the mounts that may still hold the files. If the NAS retains the empty tier
+itself after its tag has been deleted, the script reports incomplete
+removal. Use `smbstatus` on the NAS to identify remote connections.
+
+After checking storage, `Start-Syzygy.ps1` checks each GitHub token it holds
+with GitHub: the Git mirror token in `vault.yml` and `repositories.ghToken` in
+`config/current/test.config.yml`. A token GitHub rejects stops the start, which names the
+file that holds it and offers three choices: **1** enter a new token, **2**
+remove it and continue without one, or **3** stop. Removing asks for the
+confirmation word, and the start reports the change as `previous -> new`. A
+start that cannot ask stops with the file to change. When GitHub cannot be
+reached, the start warns and keeps the token. The start then runs with no token
+or with a valid one.
+
+Next, `Start-Syzygy.ps1` starts or reuses the Syzygy service
+(`test/service/Start-SyzygyService.ps1`), on `syzygyService.port`, 8081 by
+default. It serves only what joining hosts and service VMs read: the Syzygy
+identity, the CA certificate, the framework archives, the test configuration
+and the host aliases. It publishes no runner state, so a Syzygy that runs no
+test cycle has no Pool hosts row. Its service VMs can appear in Extension
+hosts under its Host ID. The pool aggregator in the caching proxy polls
+the Syzygy service and reports it at `/api/v1/syzygy`, where worker setup
+finds the Syzygy. A test runner on the Syzygy starts the host service on
+port 8080 by default.
+
+After the caching proxy starts, `Start-Syzygy.ps1` enrolls the proxy's Git
+mirror signing key in this machine's `config/current/test.config.yml`, so hosts that join
+the lab copy a valid key. A proxy that reports no address, or a
+`vmStart.cachingProxyIp` that names another proxy, leaves the key out with a
+warning; a joining host then continues without one and warns.
 
 Both launchers show the saved pool and stash shares and accounts, and the
-path to `vault.yml` when it contains the configured GitHub PAT. The
-30-second prompt keeps those settings on Enter, Y, or timeout. Enter N to
-redefine the shares, accounts, passwords and PAT. Enter at the PAT prompt
-keeps the stored token. An unattended start reuses complete settings
-immediately.
+path to `vault.yml` when it contains the configured GitHub PAT. At
+**Continue with current settings?**, choose **1** (Yes), press Enter, or
+let the 30-second countdown end to keep those settings. Choose **2** (No)
+to redefine the shares, accounts, passwords and PAT. Enter at the PAT
+prompt keeps the stored token. An unattended start reuses complete
+settings immediately.
 
 On Linux and macOS, an attended start requests sudo before the settings
 review. When changing a lab's storage folder, the previous local mounts stay
@@ -107,11 +147,16 @@ that mount and run the start again. The script does not force an unmount while
 files may still be open.
 
 Use the **Lab dashboard** URL on the last line of `Start-Syzygy.ps1` output for
-the lab index. The line is green on a clean run and yellow when startup
-reports a warning or error.
+the lab index. The line appears only once joining hosts can discover the lab:
+the start waits, up to 5 minutes, until the pool aggregator confirms the
+Syzygy service, its service registry lists every service that started, and
+the dashboard serves the lab code. The line is green on a clean run and yellow
+when startup reports a warning or error. A lab that does not become
+discoverable fails the start with the reason, and no URL is shown.
 On a Hyper-V External vSwitch, the index runs on the caching proxy VM's own
-LAN address. With host forwarding, use the forwarded address. The host status
-page runs on the physical host's address, on port 8080 by default.
+LAN address. With host forwarding, use the forwarded address. A Syzygy that
+also runs the test runner shows its host status page on the physical host's
+address, on port 8080 by default.
 
 `Start-Syzygy.ps1` names the VMs and their guest hostnames `yuruna-caching-proxy-N`,
 `yuruna-stash-N`, `yuruna-pool-control-N`, and `yuruna-download-agent-N`. `N` is
@@ -157,10 +202,12 @@ Walk-through: [Lab operator](../../docs/lab-operator.md).
 
 ## Path base
 
-Scripts here that load harness modules resolve their roots through
-`Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder`,
-which walks one level up to `test/`. Pre-prelude imports use
-`Join-Path $PSScriptRoot '../modules/<name>.psm1'`.
+Scripts here that call
+`Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder`
+get their roots from it; it walks one level up to `test/`. The other
+scripts, and imports made before that call, build their paths from
+`$PSScriptRoot`: `Join-Path $PSScriptRoot '../modules/<name>.psm1'` for a
+harness module, and two levels up for the repository root.
 
 ---
 
@@ -168,6 +215,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

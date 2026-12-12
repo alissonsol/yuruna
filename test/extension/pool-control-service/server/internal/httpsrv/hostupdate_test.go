@@ -47,7 +47,7 @@ func upSigningKey(t *testing.T) *rsa.PrivateKey {
 
 const upUsable = `{"protocol":1,"availability":"available","scopes":"restart,full","reason":"","remote":"provisioned","state":"idle","caller":"remote","poolControl":"http://pool-control.example"}`
 
-// upHost is a host status service: control-status with the update object the
+// upHost is a host service: control-status with the update object the
 // test supplies, and the host-update route answering with what the test
 // supplies. It records every update call.
 type upHost struct {

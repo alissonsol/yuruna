@@ -4,6 +4,21 @@ Yuruna uses [Calendar Versioning](https://calver.org/): `YYYY.MM.DD`.
 Tags are cut from the `main` branch; entries below summarize each
 tagged release.
 
+## 2026.12.11
+
+- **Configuration moves to dedicated checkout directories.** Active settings
+  live under `config/current/` and checkout secrets under `vault/current/`.
+  Each store keeps previous versions. GitHub tokens and Resend API keys can
+  use vault references, and the host configuration page checks revisions
+  before saving. [Configuration and vault layout](config/README.md)
+- **Also in this release.** The status service becomes the host service
+  (8080), the new Syzygy service (8081) serves joining hosts, and a Syzygy is
+  a pool host only when running tests. Start-Syzygy checks its GitHub tokens
+  and enrolls its mirror key. A join without that key only warns. The
+  `statusPort` field is now `hostServicePort`, macOS Shared-NAT pool-control
+  moves to port 8091, Remove-Syzygy is fixed, hosts mount shares only in
+  cycles, and yes/no questions take numbered answers.
+
 ## 2026.12.07
 
 - **Several labs on one network.** Start-Syzygy names service VMs by host
@@ -727,6 +742,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](README.md)

@@ -719,22 +719,22 @@ whose output is being captured.
 
 <a id="42e5cdfd-0021"></a>
 
-## host/ubuntu.kvm/Enable-TestAutomation.ps1: Status-service LAN reachability (host firewall)
+## host/ubuntu.kvm/Enable-TestAutomation.ps1: Host-service LAN reachability (host firewall)
 
 Applies to:
 
 - [host/ubuntu.kvm/Enable-TestAutomation.ps1](../host/ubuntu.kvm/Enable-TestAutomation.ps1)
 
-Start-StatusService binds http://*:<port>/ (every interface), but a host
+Start-HostService binds http://*:<port>/ (every interface), but a host
 firewall silently DROPs inbound TCP on non-loopback interfaces without an
 allow rule -- so localhost answers while the pool-aggregator service (and an operator's
 browser) time out, and the host disappears from the pool dashboard. The
 Windows path opens this in Set-WindowsHostConditionSet; do the ufw equivalent
 here so an Ubuntu host is reachable too. This is the PERSISTENT fix: a host
 whose runner is stopped never re-runs the per-cycle status start, so the
-status-service self-heal cannot fire there -- the rule set once at setup is
+host-service self-heal cannot fire there -- the rule set once at setup is
 what survives. Port from test.config.yml (8080 default), the same source
-Start-StatusService reads. No-op when ufw is inactive/absent.
+Start-HostService reads. No-op when ufw is inactive/absent.
 
 The config service port (`configService.port`, 8443 by default) is the second
 inbound port a host answers on: service guests fetch their NAS credential from
@@ -1099,7 +1099,7 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0034"></a>
 
-## test/service/Start-CachingProxyServiceVM.ps1: Start the host status service
+## test/service/Start-CachingProxyServiceVM.ps1: Start the Syzygy service
 
 Applies to:
 
@@ -1108,11 +1108,14 @@ Applies to:
 The cache VM's cloud-init build block fetches the collector + parser source
 from the LOCAL host working tree (http://<host>:<port>/yuruna-repo/) rather
 than the public github mirror -- this repo is the source of truth. That needs
-the status service running on this host when the guest builds (~20-35 min into
-first boot). Start it now (detached; it persists past this script's exit) so a
-standalone cache rebuild fetches local source. Honors statusService.enabled;
-if disabled, the guest build falls back to github (the collector may be absent,
-but the inlined Grafana dashboards still deploy).
+the Syzygy service (syzygyService.port, 8081 by default) running on this host
+when the guest builds (~20-35 min into first boot). Start it now (detached; it
+persists past this script's exit) so a standalone cache rebuild fetches local
+source. The start is best-effort: if it fails, the guest build falls back to
+github (the collector may be absent, but the inlined Grafana dashboards still
+deploy). The aggregator reads the service registrations from the Syzygy service.
+When this machine also runs the test runner, its host service (8080 by default)
+publishes runner state to the pool.
 
 <a id="42e5cdfd-0035"></a>
 
@@ -1122,14 +1125,12 @@ Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-The cache VM mounts ystash-nas (for the Extension hosts crawl) and ypool-nas
-using credentials it fetches at boot AND hourly from this service over mutual
-TLS, so a rotated NAS password reaches the running VM with no rebuild (the fix
-for the bake-once staleness). mTLS scopes access to VMs THIS host created --
-each carries a client cert signed by this host's Config CA. Detached; persists
-past this script. Best-effort: if it fails, the guest falls back to its baked
-credential (rotation won't propagate until the service is up). Honors
-configService.enabled (default true).
+The cache VM fetches the pool share credential from this service over mutual
+TLS at boot and hourly, so a password rotation reaches the VM without a
+rebuild. Each service VM carries a client certificate signed by the building
+host's Config CA. The detached config service survives the start script and
+honors `configService.enabled` (default `true`). The cache gets Extension
+hosts data from service registrations.
 
 <a id="42e5cdfd-0036"></a>
 
@@ -1139,14 +1140,12 @@ Applies to:
 
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
-The ensure above is best-effort: Start-ConfigService only WARNS (it never
-fails) when its port never comes up, so verify it HERE, before Step 3 builds
-the VM. New-VM mints the cache VM's mTLS client cert from THIS host's Config CA
-(which this service initializes) and bakes it into the seed; the VM then fetches
-its ystash-nas/ypool-nas credentials from this endpoint at boot. A service that
-is DOWN at build time is the silent cause of a cache VM that bakes EMPTY mTLS
-materials, never mounts ystash-nas, and shows an empty "Extension hosts" panel.
-Surface it now (loudly) instead of leaving the operator to discover it later.
+When `configService.enabled` is true, verify the guest's mTLS handshake before
+Step 3 builds the cache VM. `New-VM` uses the host's Config CA to mint the
+client certificate. If the enabled listener fails the handshake, startup
+refuses the build. With the listener disabled, the cache can start but cannot
+fetch its pool share credential. The share remains unmounted until valid
+credentials become available through the config service.
 
 Additional implementation constraints are in the [host source rationale](https://yuruna.link/42f52e37-0010).
 
@@ -1280,7 +1279,7 @@ Applies to:
 - [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1)
 
 Persist the cache VM's LAN IP so guest provisioners and the
-status service's fast path don't have to re-discover it. The
+host service's fast path don't have to re-discover it. The
 host reaches the cache directly on the LAN (same /24); guest
 provisioners base64-embed the CA cert by fetching it via
 `curl http://<cacheIp>/yuruna-squid-ca.crt` from the host.
@@ -1366,18 +1365,18 @@ the same Mac reach the cache at $cacheIp with no env var and no
 host-side forwarder -- the guest auto-discovers it. The pwsh
 forwarders at $cacheLanIp exist ONLY for remote LAN hosts and are
 best-effort: any cycle that runs Remove-PortMap (a test run, a
-status-service restart) tears them down, so $cacheLanIp is not a
+host-service restart) tears them down, so $cacheLanIp is not a
 reliable steady-state address.
 
 Additional implementation constraints are in the [host source rationale](https://yuruna.link/42f52e37-0014).
 
 <a id="42e5cdfd-003d"></a>
 
-## test/service/Start-StatusService.ps1: Startup serialization and the non-destructive outcome
+## test/service/Start-HostService.ps1: Startup serialization and the non-destructive outcome
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 Two starts for one runtime must not interleave: a start that finds a server
 not yet answering reads it as dead, and the normal path then stops it. The
@@ -1399,13 +1398,13 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-003e"></a>
 
-## test/service/Start-StatusService.ps1: Check for an existing server
+## test/service/Start-HostService.ps1: Check for an existing server
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
-The detached server loads its runtime, Invoke-StatusServiceRuntime.ps1
+The detached server loads its runtime, Invoke-HostServiceRuntime.ps1
 (and the modules it imports at startup), into its in-memory state when it
 starts. Files under test/status/
 are served from disk per request, so frontend edits do NOT need a
@@ -1426,24 +1425,24 @@ within 600 s leaves it running, and any restart for new framework code waits
 for the next start (`runner.status_listener_busy`); a wedged or missing lease
 replaces it as before, naming the verdict. In the middle of a cycle the
 host-address beacon watches the same lease and, after two wedged passes and a
-probe that fails, runs `Start-StatusService.ps1 -NonDestructive -ReplaceWedged`,
+probe that fails, runs `Start-HostService.ps1 -NonDestructive -ReplaceWedged`,
 which stops that listener and starts a new one without the full start's
 sweeps.
 
 <a id="42e5cdfd-003f"></a>
 
-## test/service/Start-StatusService.ps1: Check for an existing server
+## test/service/Start-HostService.ps1: Check for an existing server
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 Resolve port conflicts from untracked orphan detached servers.
 Why it's needed and the Test.PortOwner.psm1 dispatch contract:
 https://yuruna.link/42d38664
 
 -Elevate: take the port even when the holder is one this account cannot stop.
-The holder in that case is almost always a status service this same harness
+The holder in that case is almost always a host service this same harness
 left behind as ROOT during an earlier sudo run -- invisible to an unprivileged
 lsof, immune to an unprivileged kill. Handing that back as instructions makes
 the operator finish a cleanup the harness caused and can do itself; it already
@@ -1456,9 +1455,9 @@ normal path tells them apart.
 
 Refuse, and make the refusal PROPAGATE. A bare `exit 1` here would only
 set $LASTEXITCODE for the call-operator invocation the shared gate runs
-(`& $StartScript`), so the parent cycle would carry on without a status
-server -- the blind-cycle trap this guards against. Throw a tagged
-exception instead: Start-YurunaStatusServiceIfEnabled recognizes the tag
+(`& $StartScript`), so the parent cycle would carry on without a host
+service -- the blind-cycle trap this guards against. Throw a tagged
+exception instead: Start-YurunaHostServiceIfEnabled recognizes the tag
 and aborts the entry point cleanly; a standalone run exits non-zero on the
 uncaught throw. The detection is OS-agnostic (HttpListener bind probe), so
 this fires identically on macOS/UTM, Ubuntu/KVM, and Windows/Hyper-V.
@@ -1467,18 +1466,18 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0040"></a>
 
-## test/service/Start-StatusService.ps1: Clean up leftovers from older layouts
+## test/service/Start-HostService.ps1: Clean up leftovers from older layouts
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 server.heartbeat: server no longer reads this; tidy up so inspectors
 don't think it's load-bearing.
 Legacy paths directly under test/status/ and under the old
 test/status/track/ (now test/status/runtime/): older on-disk layouts
 place server.pid, runner.pid, status.json, server.err,
-current-action.json, control.*-pause, .status-service.ps1 in those
+current-action.json, control.*-pause, .host-service.ps1 in those
 locations. A checkout upgrade can leave those untracked (no longer
 .gitignored), cluttering `git status`. Drop them on every start so
 operator runs land on a clean status dir.
@@ -1489,11 +1488,11 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0041"></a>
 
-## test/service/Start-StatusService.ps1: Enumerate host IPs -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
+## test/service/Start-HostService.ps1: Enumerate host IPs -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 UI footer reads this to show reachable addresses. Loopback
 (127.0.0.1, ::1) excluded -- useless for remote clients.
@@ -1505,16 +1504,16 @@ File format:
       line 2: IPv6, comma-separated (omitted if none)
 
 Split IPv4/IPv6 so the UI renders two short rows instead of one long
-run. File is overwritten on every Start-StatusService invocation so
+run. File is overwritten on every Start-HostService invocation so
 stale entries from a previous host/network are not preserved.
 
 <a id="42e5cdfd-0042"></a>
 
-## test/service/Start-StatusService.ps1: Announce the forwarder teardown's sudo
+## test/service/Start-HostService.ps1: Announce the forwarder teardown's sudo
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 macOS: the Remove-PortMap calls in the port-map region below stop every
 host-side forwarder the cache owns -- and killing the root-owned :80
@@ -1527,14 +1526,14 @@ Stop-CachingProxyServiceVM.ps1; self-contained (pidfile + /bin/ps), no import.
 
 <a id="42e5cdfd-0043"></a>
 
-## test/service/Start-StatusService.ps1: Announce the forwarder teardown's sudo
+## test/service/Start-HostService.ps1: Announce the forwarder teardown's sudo
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 This script is reached IN-PROCESS by all four service bring-ups
-(Start-YurunaStatusServiceIfEnabled), and those run with their output
+(Start-YurunaHostServiceIfEnabled), and those run with their output
 captured by whatever started them -- install/setup.ps1, a runner cycle.
 A password prompt there is invisible: the text goes to a log and the
 run waits on a keystroke nobody knows to press. So when the caller has
@@ -1545,11 +1544,11 @@ the machines least able to answer it.
 
 <a id="42e5cdfd-0044"></a>
 
-## test/service/Start-StatusService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
+## test/service/Start-HostService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 -Quiet: this probe DECORATES the dashboard banner with the cache URL
 when a cache exists. Having none is an ordinary state -- and it is the
@@ -1563,7 +1562,7 @@ cache there silently costs the whole cycle its downloads.
 Resolve the operator's configured cache FIRST. The probe consults only
 $Env:YURUNA_CACHING_PROXY_SERVICE_IP and this host's own cache-VM state
 file -- never vmStart.cachingProxyIp -- and that environment variable is
-published by the cycle's caching-proxy gate. A status service started by
+published by the cycle's caching-proxy gate. A host service started by
 anything other than a running cycle therefore probes with neither source
 set, finds nothing, and reports a remote cache that is up and serving as
 absent. The same file is where the Dashboards link comes from, so the
@@ -1638,7 +1637,7 @@ path removes host forwarders and uses the cache VM's LAN address.
 On Windows, all caching-proxy-service port mappings are repeated in every
 caller's list because Add-PortMap replaces the cache's netsh and firewall
 state with the list it is given; omitting any here would tear it down each
-status-service restart.
+host-service restart.
 
 Windows External-vSwitch fast path: when the cache
 VM is bridged to LAN (its own routable IP), remote
@@ -1696,15 +1695,15 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0045"></a>
 
-## test/service/Start-StatusService.ps1: Detached server launch
+## test/service/Start-HostService.ps1: Detached server launch
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
-The runtime lives in test/service/Invoke-StatusServiceRuntime.ps1, a
+The runtime lives in test/service/Invoke-HostServiceRuntime.ps1, a
 script with a parameter block. The launch writes a one-line launcher,
-`.status-service.ps1` in the runtime directory, that calls the runtime with
+`.host-service.ps1` in the runtime directory, that calls the runtime with
 this start's port and directories, and starts the launcher with -File. The
 launcher's path on the server's command line is what the ownership check,
 the runner reclaim and the installers match, so it stays even though it no
@@ -1712,7 +1711,7 @@ longer carries the runtime. The runtime is a script rather than a module
 because its route handlers and helpers share the request loop's
 script-scope state, which a module would split into separate session
 states.
-Drop the previously generated server script (.status-service.ps1) and its
+Drop the previously generated server script (.host-service.ps1) and its
 stdout log (server.out) so an upgrade does not leave a stale, misleading copy
 under the runtime dir that an inspector could mistake for the live server.
 Runs before the current script is written below.
@@ -1729,7 +1728,7 @@ liveness. Without -RedirectStandardOutput / -RedirectStandardError,
 this grandchild inherits the parent's console handles. The chain
 is: Start-TestRunner.ps1 spawns modules/Invoke-TestRunnerInnerLoop.ps1 with
 Start-Process -NoNewWindow (shared console); the inner here spawns
-the long-running status service which without explicit redirection
+the long-running host service which without explicit redirection
 also inherits those shared handles. When the inner cycle ends and
 the outer's WaitForExit() returns, the grandchild still holds the
 console handles open -- which on Windows can keep the outer's
@@ -1751,7 +1750,7 @@ macOS branch below achieves the same effect via '</dev/null' in the
 bash invocation -- bash's redirection accepts the device name
 directly, so no sentinel file is needed there.
 
-On macOS/Linux, detach the status service from the test-runner shell's
+On macOS/Linux, detach the host service from the test-runner shell's
 terminal job. `bash -c` runs a NON-interactive shell, so job control is
 off and a bare `&` leaves the backgrounded process in the caller's
 process group: exiting that shell then lingers because its terminal job
@@ -1766,11 +1765,11 @@ Additional implementation constraints are in the [host source rationale](https:/
 
 <a id="42e5cdfd-0046"></a>
 
-## test/service/Start-StatusService.ps1: Host-address beacon
+## test/service/Start-HostService.ps1: Host-address beacon
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 Host-address beacon. Guests resolve a moved host through the pool directory,
 and that directory can only be as current as what reaches it: its own
@@ -1787,7 +1786,7 @@ Detached rather than a timer inside the server: that process waits
 indefinitely for its next request (it wakes early only to finish a request
 body it is reading), so it has no periodic tick site.
 Same idiom as the pool push forwarder. Single-instance via its own lock, so
-the per-cycle Start-StatusService call cannot stack beacons; spawn failure is
+the per-cycle Start-HostService call cannot stack beacons; spawn failure is
 non-fatal, exactly like every other best-effort pool hook.
 
 -NonInteractive is load-bearing, not decoration: a cmdlet reached with a
@@ -1797,11 +1796,11 @@ into a logged throw the error file captures.
 
 <a id="42e5cdfd-0047"></a>
 
-## test/service/Start-StatusService.ps1: Host-address beacon
+## test/service/Start-HostService.ps1: Host-address beacon
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 Ask whether a beacon is already running BEFORE spawning, rather
 than spawning and letting its own lock turn the surplus process
@@ -1820,11 +1819,11 @@ must not wedge the next beacon out.
 
 <a id="42e5cdfd-0048"></a>
 
-## test/service/Start-StatusService.ps1: Publish where this service can be reached
+## test/service/Start-HostService.ps1: Publish where this service can be reached
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 A caller that just started this service should not have to guess its address.
 The pool-control service publishes a marker its callers read; with nothing
@@ -1833,16 +1832,16 @@ with and can spend its whole timeout on a host this service never ran on.
 
 Written as its own file rather than through the extension-service marker
 helpers: those are keyed by an extension area with a service manifest behind
-it, and the status service is host-side infrastructure rather than an
+it, and the host service is host-side infrastructure rather than an
 extension. Reusing that mechanism would mean declaring it to be one.
 
 <a id="42e5cdfd-0049"></a>
 
-## test/service/Start-StatusService.ps1: LAN reachability self-heal (all host types)
+## test/service/Start-HostService.ps1: LAN reachability self-heal (all host types)
 
 Applies to:
 
-- [test/service/Start-StatusService.ps1](../test/service/Start-StatusService.ps1)
+- [test/service/Start-HostService.ps1](../test/service/Start-HostService.ps1)
 
 The server binds to http://*:$Port so the socket is on every interface, but a
 host firewall silently DROPs inbound TCP on non-loopback interfaces without an

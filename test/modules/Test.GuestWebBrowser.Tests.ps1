@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42601c3e-5eeb-4426-a6de-7eae54f73aa7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -216,7 +216,7 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
         $null = Invoke-Launcher -Arguments @('stop', '--all')
         # A browser that a defective stop left behind must not outlive the case.
         foreach ($left in @(& pgrep -f -- "--user-data-dir=$($script:Base)/")) {
-            if ($left -match '^\d+$') { & kill -KILL $left 2>$null }
+            if ($left -match '^\d+$') { & /bin/kill -KILL $left 2>$null }
         }
     }
 
@@ -233,7 +233,7 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
         Assert-True ([string]$r.wsPath).StartsWith('/devtools/browser/') 'the browser path'
         $browserPid = [int]$r.pid
         Assert-True (Test-ProcessAlive -ProcessId $browserPid) 'the browser runs'
-        Assert-StringEqual -Expected "$browserPid" -Actual ((& ps -o sid= -p $browserPid) -join '').Trim() -Because 'the browser leads its own session'
+        Assert-StringEqual -Expected "$browserPid" -Actual ((& /bin/ps -o sid= -p $browserPid) -join '').Trim() -Because 'the browser leads its own session'
         foreach ($name in 'profile', 't', 'home', 'pid', 'ticks', 'browser.log') {
             Assert-True (Test-Path -LiteralPath (Join-Path $r.dir $name)) "the session folder holds $name"
         }
@@ -268,7 +268,7 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
         $run = Invoke-Launcher -Arguments @('start', '--id', 'a1', '--browser', $script:StandIn)
         $holder = Start-LauncherHold -Id 'a1'
         Assert-StringEqual -Expected 'holding' -Actual $holder.First.event
-        & kill -KILL ([int]$run.Result.pid)
+        & /bin/kill -KILL ([int]$run.Result.pid)
         $end = Wait-LauncherHold -Holder $holder -Seconds 30
         Assert-True $end.Exited 'the holder exited within 30 s'
         Assert-Equal -Expected 70 -Actual $end.ExitCode
@@ -286,7 +286,7 @@ Describe 'the browser launcher' -Skip:(-not $IsLinux) {
         $run = Invoke-Launcher -Arguments @('start', '--id', 'a1', '--browser', $script:StandIn)
         $holder = Start-LauncherHold -Id 'a1'
         Assert-StringEqual -Expected 'holding' -Actual $holder.First.event
-        & kill -TERM $holder.Process.Id
+        & /bin/kill -TERM $holder.Process.Id
         $end = Wait-LauncherHold -Holder $holder
         Assert-True $end.Exited 'the holder exited within 20 s'
         Assert-Equal -Expected 0 -Actual $end.ExitCode

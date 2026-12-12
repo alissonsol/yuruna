@@ -2028,18 +2028,18 @@ write_files:
       # See https://yuruna.link/429f3d06-004c
       YR_BASE="https://raw.githubusercontent.com/alissonsol/yuruna/refs/heads/main/"
       YR_SRC="github"
-      # Safe to source: host.env holds only host-baked keys (the host id, the status
+      # Safe to source: host.env holds only host-baked keys (the host id, the Syzygy
       # service and caching-proxy addresses and port, the CA hash, the framework
       # repository and ref), written from validated values and never from operator
       # free text, so sourcing it cannot run a command.
       if [ -r /etc/yuruna/host.env ]; then
           . /etc/yuruna/host.env
-          YR_H="${YURUNA_STATUS_SERVICE_IP:-}"
-          YR_P="${YURUNA_STATUS_SERVICE_PORT:-}"
+          YR_H="${YURUNA_SYZYGY_SERVICE_IP:-}"
+          YR_P="${YURUNA_SYZYGY_SERVICE_PORT:-}"
           if [ -n "$YR_H" ] && [ -n "$YR_P" ] && \
              curl -fsS --noproxy '*' -m 5 -o /dev/null "http://${YR_H}:${YR_P}/livecheck" 2>/dev/null; then
               YR_BASE="http://${YR_H}:${YR_P}/yuruna-repo/"
-              YR_SRC="local host status service"
+              YR_SRC="the Syzygy service"
           fi
       fi
 
@@ -2332,6 +2332,9 @@ write_files:
       # only a plain word qualifies.
       MODE = re.compile(r'^[a-z0-9]{1,32}$')
       LABEL = 'zot sync self-test           : '
+      # A refusal zot does not explain is asked again this many times before it
+      # counts against the release.
+      RECHECKS = 3
       # zot is local and must never be reached through a proxy from the environment;
       # an upstream is reached the way zot reaches it, which honors that proxy.
       ZOT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -2519,6 +2522,29 @@ write_files:
           return result
 
 
+      def recheck(zot, probes, results, timeout, log, upstream_url, wait_seconds):
+          """Ask zot again for the probes it refused without naming an http.compat mode.
+
+          zot answers 503 both when its release cannot handle an image and when one
+          on-demand sync failed on the way, and its log then says only that the
+          synchronization failed. A release that cannot handle an image refuses it
+          every time; a failed sync is usually gone seconds later, and one such
+          refusal must not stop the build. A refusal that names a mode is final.
+          """
+          for _ in range(RECHECKS):
+              pending = [index for index, result in enumerate(results) if result['outcome'] == 'rejected' and not result['compat']]
+              if not pending:
+                  break
+              time.sleep(wait_seconds)
+              for index in pending:
+                  first = results[index].get('firstRefusal') or describe_failure(results[index]).strip()
+                  again = probe(zot, probes[index], timeout, log, upstream_url)
+                  again['rechecks'] = results[index].get('rechecks', 0) + 1
+                  again['firstRefusal'] = first
+                  results[index] = again
+          return results
+
+
       def zot_up(zot, seconds):
           deadline = time.monotonic() + seconds
           while True:
@@ -2617,7 +2643,19 @@ write_files:
               line += '; the upstream registry serves it'
           elif upstream is not None:
               line += '; the upstream registry answers HTTP {0}'.format(upstream)
+          if result.get('rechecks'):
+              line += '; asked {0} times in all'.format(result['rechecks'] + 1)
           return line
+
+
+      def describe_recovered(probes):
+          """Lines for probes zot refused at first and synced when asked again."""
+          lines = []
+          for result in probes:
+              if result['outcome'] == 'ok' and result.get('rechecks'):
+                  lines.append('  {0} synced on attempt {1}; the first attempt got {2}'.format(
+                      result['image'], result['rechecks'] + 1, result['firstRefusal'].split(': ', 1)[-1]))
+          return lines
 
 
       def render_text(state):
@@ -2632,7 +2670,8 @@ write_files:
                   '  Check the service: sudo systemctl status zot; sudo journalctl -u zot -n 50',
               ]) + '\n'
           if verdict == 'ok':
-              return LABEL + 'OK -- {0} synced {1} of {1} probe images{2}\n'.format(release, len(probes), stamp)
+              return '\n'.join([LABEL + 'OK -- {0} synced {1} of {1} probe images{2}'.format(release, len(probes), stamp)]
+                               + describe_recovered(probes)) + '\n'
           if verdict == 'healed':
               modes = ', '.join('"{0}"'.format(mode) for mode in state['compatAdded'])
               return '\n'.join([
@@ -2681,7 +2720,7 @@ write_files:
               ]
           text += [
               '    2. Install a zot release that works: on the host that builds this VM, set',
-              '       vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in test/test.config.yml',
+              '       vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in config/current/test.config.yml',
               "       (the SHA-256 of zot-linux-{0} from that release's checksums.sha256.txt), then rebuild.".format(arch),
               '    3. Update Yuruna to a release that ships the fix, then rebuild this VM.',
               '  Contributors: python3 tools/Test-ZotRelease.py reproduces this; see docs/caching.md.',
@@ -2710,6 +2749,7 @@ write_files:
           parser.add_argument('--heal', action='store_true', help="add the http.compat mode zot's log asks for, restart zot, and test again")
           parser.add_argument('--restart-command', default='systemctl restart zot')
           parser.add_argument('--upstream-url', default='https://{upstream}/v2/{repository}/manifests/{reference}', help=argparse.SUPPRESS)
+          parser.add_argument('--recheck-seconds', type=float, default=15, help=argparse.SUPPRESS)
           parser.add_argument('--quiet', action='store_true')
           args = parser.parse_args(argv)
 
@@ -2721,11 +2761,13 @@ write_files:
           else:
               log = ZotLog(args.log)
               state['probes'] = [probe(zot, entry, args.timeout, log, args.upstream_url) for entry in probes]
+              state['probes'] = recheck(zot, probes, state['probes'], args.timeout, log, args.upstream_url, args.recheck_seconds)
               wanted = [result['compat'] for result in state['probes'] if result['outcome'] == 'rejected' and result['compat']]
               if args.heal and wanted:
                   state['compatAdded'] = heal(args.config, wanted, args.restart_command, zot)
                   if state['compatAdded']:
                       state['probes'] = [probe(zot, entry, args.timeout, log, args.upstream_url) for entry in probes]
+                      state['probes'] = recheck(zot, probes, state['probes'], args.timeout, log, args.upstream_url, args.recheck_seconds)
               state['verdict'] = verdict_of(state['probes'], state['compatAdded'])
           state['epoch'] = int(time.time())
           state['time'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(state['epoch']))
@@ -3076,14 +3118,14 @@ write_files:
     owner: root:root
     content: |
       YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
-      YURUNA_STATUS_SERVICE_IP=YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-      YURUNA_STATUS_SERVICE_PORT=YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER
+      YURUNA_SYZYGY_SERVICE_IP=YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER
+      YURUNA_SYZYGY_SERVICE_PORT=YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER
       YURUNA_CACHING_PROXY_SERVICE_IP=127.0.0.1
       YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
   # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # status service only when it proves this key. An empty file (a host with no
+  # Syzygy service only when it proves this key. An empty file (a host with no
   # key) leaves those probes unverified.
   - path: /etc/yuruna/guest-channel.key
     permissions: '0644'
@@ -3200,14 +3242,14 @@ write_files:
       set -u
       NAME="${1:-stash}"
       CDIR=/etc/yuruna/host-config
-      # host.env holds only host-baked keys (the host id, the status service and
+      # host.env holds only host-baked keys (the host id, the Syzygy service and
       # caching-proxy addresses and port, the CA hash, the framework repository and
       # ref), written from validated values and never from operator free text, so
       # sourcing is safe; operator-supplied env files must instead be sed-extracted.
       [ -r /etc/yuruna/host.env ] && . /etc/yuruna/host.env
       [ -r "$CDIR/config.env" ] && . "$CDIR/config.env"
-      HOST_IP="${YURUNA_STATUS_SERVICE_IP:-}"
-      HOST_PORT="${YURUNA_STATUS_SERVICE_PORT:-8080}"
+      HOST_IP="${YURUNA_SYZYGY_SERVICE_IP:-}"
+      HOST_PORT="${YURUNA_SYZYGY_SERVICE_PORT:-8081}"
       PORT="${YURUNA_CONFIG_SERVICE_PORT:-8443}"
       SAN="${YURUNA_CONFIG_SERVICE_SAN:-yuruna-host-config}"
       # Per-name mount point, credentials file and mount mode; this fetch is the
@@ -3576,7 +3618,7 @@ write_files:
             "id": 17,
             "type": "table",
             "title": "Extension hosts",
-            "description": "Hosts self-reporting an extension function (e.g. stash, pool-control, download-agent) -- the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+            "description": "Extension services (e.g. stash, pool-control, download-agent), one row per service. Address is the machine that serves it, usually a service VM at its own address; Host ID is the host that registered it, from the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
             "gridPos": { "h": 4, "w": 24, "x": 0, "y": 22 },
             "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
             "targets": [
@@ -3587,8 +3629,8 @@ write_files:
                 "id": "organize",
                 "options": {
                   "excludeByName": { "Time": true, "pool": true, "__name__": true, "job": true, "instance": true, "Value": true, "Value #A": true },
-                  "renameByName": { "hostId": "Host ID", "area": "Extension" },
-                  "indexByName": { "hostId": 0, "area": 1, "hostIdDashed": 2 }
+                  "renameByName": { "hostId": "Host ID", "area": "Extension", "address": "Address" },
+                  "indexByName": { "hostId": 0, "area": 1, "address": 2, "hostIdDashed": 3 }
                 }
               }
             ],
@@ -3615,6 +3657,7 @@ write_files:
                     { "id": "links", "value": [ { "title": "Open extension service UI", "url": "${aggregator}${__data.fields.goPath}", "targetBlank": true } ] }
                   ]
                 },
+                { "matcher": { "id": "byName", "options": "Address" }, "properties": [ { "id": "custom.width", "value": 200 } ] },
                 { "matcher": { "id": "byName", "options": "baseUrl" }, "properties": [ { "id": "custom.hidden", "value": true } ] },
                 { "matcher": { "id": "byName", "options": "target" }, "properties": [ { "id": "custom.hidden", "value": true } ] },
                 { "matcher": { "id": "byName", "options": "goPath" }, "properties": [ { "id": "custom.hidden", "value": true } ] },
@@ -4286,9 +4329,10 @@ write_files:
 
       The Pool hosts table groups old Loki IDs into the current Prometheus host row,
       so its size follows the live host count. The timeline retains historical
-      hosts, with one row across pool changes.
+      hosts, with one row across pool changes. Extension rows can be present in a
+      lab with no Pool workers, so their table uses its own count.
 
-      Grid geometry, the round-UP rule, the 24h-window caveat and the zero-count no-op:
+      Grid geometry, the round-UP rule, the 24h-window caveat and empty counts:
       https://yuruna.link/429f3d06-0056
       """
 
@@ -4348,6 +4392,8 @@ write_files:
                   body = json.load(resp)
           except (urllib.error.URLError, OSError, ValueError, TimeoutError):
               return None
+          if body.get("status") != "success":
+              return None
           result = (body.get("data") or {}).get("result") or []
           if not result:
               return 0
@@ -4396,28 +4442,29 @@ write_files:
               'count(topk(1, yuruna_pool_host_info{pool=~"%s"}) by (hostId) '
               'unless on(hostId) yuruna_pool_host_retired)' % POOL,
           )
-          if not prom_hosts:
-              # No collector, no hosts, or Prometheus not up yet: keep the last layout.
-              return 0
-
           extensions = query(
               PROMETHEUS, 'count(yuruna_pool_host_extension{pool=~"%s"})' % POOL
           )
-          timeline = query(
-              PROMETHEUS,
-              'count(group by (hostId) (count_over_time(yuruna_pool_host_status{pool=~"%s", hostname=""}[%s])))'
-              % (POOL, WINDOW),
-          )
-
-          pool_rows = clamp(prom_hosts)
-          ext_rows = clamp(extensions if extensions is not None else 0)
-          timeline_rows = clamp(timeline if timeline else prom_hosts)
-
-          heights = {
-              PANEL_TIMELINE: timeline_units(timeline_rows),
-              PANEL_POOL: table_units(pool_rows),
-              PANEL_EXTENSION: table_units(ext_rows),
-          }
+          pool_rows = clamp(prom_hosts) if prom_hosts is not None else None
+          ext_rows = clamp(extensions) if extensions is not None else None
+          timeline_rows = None
+          heights = {}
+          if pool_rows:
+              timeline = query(
+                  PROMETHEUS,
+                  'count(group by (hostId) (count_over_time(yuruna_pool_host_status{pool=~"%s", hostname=""}[%s])))'
+                  % (POOL, WINDOW),
+              )
+              timeline_rows = clamp(timeline or prom_hosts)
+              heights[PANEL_TIMELINE] = timeline_units(timeline_rows)
+              heights[PANEL_POOL] = table_units(pool_rows)
+          if ext_rows == 0 and not pool_rows and not query(PROMETHEUS, "max(yuruna_pool_collector_up)"):
+              # Empty counts can also mean the collector has stopped publishing.
+              ext_rows = None
+          if ext_rows is not None:
+              heights[PANEL_EXTENSION] = table_units(ext_rows)
+          if not heights:
+              return 0
 
           try:
               with open(DASHBOARD, "r", encoding="utf-8") as fh:
@@ -4428,7 +4475,8 @@ write_files:
               return 1
 
           panels = {p.get("id"): p for p in dashboard.get("panels", [])}
-          if not set(heights) <= set(panels):
+          stack = (PANEL_TIMELINE, PANEL_POOL, PANEL_EXTENSION)
+          if not set(stack) <= set(panels):
               print("yuruna-fit-pool-dashboard: dashboard has no per-host panels to size",
                     file=sys.stderr)
               return 0
@@ -4441,8 +4489,8 @@ write_files:
 
           # Re-stack every top-level panel below the summary tiles, so a resize
           # never leaves a gap or an overlap behind it.
-          y = stack_top(dashboard["panels"], [panels[pid] for pid in heights])
-          for panel_id in (PANEL_TIMELINE, PANEL_POOL, PANEL_EXTENSION):
+          y = stack_top(dashboard["panels"], [panels[pid] for pid in stack])
+          for panel_id in stack:
               if panels[panel_id]["gridPos"].get("y") != y:
                   panels[panel_id]["gridPos"]["y"] = y
                   changed = True
@@ -4487,10 +4535,10 @@ write_files:
                   os.unlink(tmp)
 
           print(
-              "yuruna-fit-pool-dashboard: hosts=%d extensions=%d timeline=%d -> "
+              "yuruna-fit-pool-dashboard: hosts=%s extensions=%s timeline=%s -> "
               "timeline h=%d, pool h=%d, extension h=%d"
-              % (pool_rows, ext_rows, timeline_rows, heights[PANEL_TIMELINE],
-                 heights[PANEL_POOL], heights[PANEL_EXTENSION])
+              % (pool_rows, ext_rows, timeline_rows,
+                 *(panels[pid]["gridPos"]["h"] for pid in stack))
           )
           return 0
 
@@ -5909,22 +5957,22 @@ runcmd:
     YR_FLAGS=""
     YR_SRC="github"
     YR_BUILD_SOURCE=github
-    # Safe to source: host.env holds only host-baked keys (the host id, the status service
+    # Safe to source: host.env holds only host-baked keys (the host id, the Syzygy service
     # and caching-proxy addresses and port, the CA hash, the framework repository and ref),
     # written from validated values and never from operator free text, so sourcing it
     # cannot run a command or abort this runcmd phase.
     if [ -r /etc/yuruna/host.env ]; then
       . /etc/yuruna/host.env
-      YR_HOST="${YURUNA_STATUS_SERVICE_IP:-}"
-      YR_PORT="${YURUNA_STATUS_SERVICE_PORT:-}"
+      YR_HOST="${YURUNA_SYZYGY_SERVICE_IP:-}"
+      YR_PORT="${YURUNA_SYZYGY_SERVICE_PORT:-}"
       if [ -n "$YR_HOST" ] && [ -n "$YR_PORT" ] && wget -q --no-proxy --tries=1 --timeout=5 -O /dev/null "http://${YR_HOST}:${YR_PORT}/livecheck"; then
         YR_BASE="http://${YR_HOST}:${YR_PORT}/yuruna-repo/"
         YR_FLAGS="--no-proxy"
-        YR_SRC="local host status service (http://${YR_HOST}:${YR_PORT})"
+        YR_SRC="the Syzygy service (http://${YR_HOST}:${YR_PORT})"
         YR_BUILD_SOURCE=host
         echo "yuruna: building monitoring services from LOCAL host repo ${YR_BASE} -- no github dependency"
       else
-        echo "== YURUNA: host status service unreachable (host.env IP='${YR_HOST:-unset}' port='${YR_PORT:-unset}'); falling back to github. Ensure the status service runs on the deploying host (Start-CachingProxyServiceVM / Start-StatusService) so a rebuild fetches the local working tree. =="
+        echo "== YURUNA: Syzygy service unreachable (host.env IP='${YR_HOST:-unset}' port='${YR_PORT:-unset}'); falling back to github. Ensure the Syzygy service runs on the deploying host (Start-CachingProxyServiceVM / Start-SyzygyService) so a rebuild fetches the local working tree. =="
       fi
     else
       echo "== YURUNA: /etc/yuruna/host.env absent -- no host coordinates in the seed; falling back to github for source fetch =="

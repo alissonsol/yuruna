@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4210ad59-ce3d-4890-bc1a-eb6a22a42087
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -56,6 +56,7 @@ if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_79ce90e85de037ab' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
+# --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_9b91b0e58e31c650') -ErrorAction Continue
     exit 1
@@ -122,7 +123,7 @@ Import-Module (Join-Path $_kvmRepoRoot 'test/modules/Test.Config.psm1') -Global 
 Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
 $YurunaHostIp = Get-GuestReachableHostIp
 if (-not $YurunaHostIp) { $YurunaHostIp = '' }
-$_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $_kvmRepoRoot
+$_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_kvmRepoRoot
 $YurunaHostPort = $_statusSeed.Port
 $ghSource = Get-YurunaGitHubSource -RepoRoot $_kvmRepoRoot
 # The bootstrap carries the repository token and the guest-channel key, the
@@ -137,7 +138,7 @@ try {
     $seedWorkspace = New-SeedMediaWorkspace -ParentPath $vmDir
     $autoSrc = $seedWorkspace.Source
     $_kvmBootstrap = New-WindowsGuestBootstrap -RepoRoot $_kvmRepoRoot `
-        -StatusServiceIp $YurunaHostIp -StatusServicePort $YurunaHostPort `
+        -HostServiceIp $YurunaHostIp -HostServicePort $YurunaHostPort `
         -GhToken $ghSource.Token `
         -FrameworkUrl $ghSource.FrameworkUrl -ProjectUrl $ghSource.ProjectUrl
 

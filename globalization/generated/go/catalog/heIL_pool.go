@@ -102,7 +102,7 @@ const DataheILpool = `{
     },
     "?"
   ],
-  "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": "פונה לכל כתובת ברשת בבקשה ל-status service של מארח Yuruna ומוסיף את המארחים\n      המשיבים למארחים המנוטרים — בין שהם במאגר ובין שלא, בין שהם רשומים ובין שלא.\n      הסריקה אינה משנה דבר במארחים עצמם.",
+  "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": "פונה לכל כתובת ברשת בבקשה ל-host service של מארח Yuruna ומוסיף את המארחים\n      המשיבים למארחים המנוטרים — בין שהם במאגר ובין שלא, בין שהם רשומים ובין שלא.\n      הסריקה אינה משנה דבר במארחים עצמם.",
   "pool.board": "לוח",
   "pool.board_live_numbers_unavailable": [
     "המספרים החיים אינם זמינים (",
@@ -263,7 +263,7 @@ const DataheILpool = `{
   "pool.detail": "פירוט",
   "pool.diagnostic_auto_enrollment_assignment": "מארחים מצורפים לכאן אוטומטית וממשיכים להריץ את הפרויקט שלהם.",
   "pool.diagnostic_configuration_absent": "אין כתובת URL של התצורה לבדיקה",
-  "pool.diagnostic_configuration_configure": "תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationGitUrl⁩ בקובץ test⁦/test.config.yml⁩ לפני בנייה מחדש.",
+  "pool.diagnostic_configuration_configure": "תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationGitUrl⁩ בקובץ ⁦config/current/test.config.yml⁩ לפני בנייה מחדש.",
   "pool.diagnostic_configuration_empty": "ריק: לא אותר מאגר תצורה דרך דגל ההפעלה או קובץ התצורה",
   "pool.diagnostic_configuration_initialize": "האחסון בהתקן NAS של המאגר נוצר בתהליך ההקמה של האורח; אם התקן NAS עוגן באיחור, הריצו שוב את סקריפט ההקמה או אתחלו את האחסון באמצעות git init --bare.",
   "pool.diagnostic_configuration_not_bare": [
@@ -413,7 +413,7 @@ const DataheILpool = `{
       "trust": "external"
     }
   ],
-  "pool.diagnostic_revision_corrupt": "קובץ הגרסה הנלווה פגום, ולכן לא ניתן לאמת את השינוי שנפרס. הורידו שוב את ארכיון התשתית מתוך status service והפעילו מחדש את ⁦pool-control-service.service⁩.",
+  "pool.diagnostic_revision_corrupt": "קובץ הגרסה הנלווה פגום, ולכן לא ניתן לאמת את השינוי שנפרס. הורידו שוב את ארכיון התשתית מתוך host service והפעילו מחדש את ⁦pool-control-service.service⁩.",
   "pool.diagnostic_revision_git": [
     {
       "arg": "revision",
@@ -422,8 +422,8 @@ const DataheILpool = `{
     },
     " (עותק עבודה של Git)"
   ],
-  "pool.diagnostic_revision_missing": "אין בעותק העבודה מידע המזהה שינוי, ולכן לא ניתן לקשר פריסה זו לקוד מקור שעבר סקירה. הורידו שוב את ארכיון התשתית מתוך status service והפעילו מחדש את ⁦pool-control-service.service⁩.",
-  "pool.diagnostic_revision_mixed": "עותק העבודה וקובץ הגרסה הנלווה שלו מתארים שינויים שונים; העץ משלב מקורות שונים. הורידו שוב את ארכיון התשתית מתוך status service והפעילו מחדש את ⁦pool-control-service.service⁩.",
+  "pool.diagnostic_revision_missing": "אין בעותק העבודה מידע המזהה שינוי, ולכן לא ניתן לקשר פריסה זו לקוד מקור שעבר סקירה. הורידו שוב את ארכיון התשתית מתוך host service והפעילו מחדש את ⁦pool-control-service.service⁩.",
+  "pool.diagnostic_revision_mixed": "עותק העבודה וקובץ הגרסה הנלווה שלו מתארים שינויים שונים; העץ משלב מקורות שונים. הורידו שוב את ארכיון התשתית מתוך host service והפעילו מחדש את ⁦pool-control-service.service⁩.",
   "pool.diagnostic_revision_no_source": [
     "אין עותק עבודה של Git ואין ",
     {

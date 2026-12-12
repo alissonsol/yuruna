@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4246a89e-2ebb-49a1-87a4-31d719f44bf1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -39,8 +39,8 @@
     test.config.yml path (forwarded to inner)
 .PARAMETER NoGitPull
     Skip git pull (forwarded; outer also skips its own pull)
-.PARAMETER NoStatusService
-    Skip the built-in HTTP status service (forwarded)
+.PARAMETER NoHostService
+    Skip the built-in HTTP host service (forwarded)
 .PARAMETER NoConfigGate
     Skip the startup and per-cycle Test-Config.ps1 gate (forwarded)
 .PARAMETER CycleDelaySeconds
@@ -74,7 +74,7 @@ test/lab/Invoke-HostRepair.ps1 -Resume.
 param(
     [string]$ConfigPath        = $null,
     [switch]$NoGitPull,
-    [switch]$NoStatusService,
+    [switch]$NoHostService,
     # Skip the pre-cycle Test-Config.ps1 gate. Use only for ad-hoc /
     # in-progress edit runs where the operator knowingly accepts that
     # a misconfigured test.config.yml / vault.yml / users.yml will fail
@@ -102,6 +102,7 @@ $script:ForwardEnvNames = @(
     'YURUNA_LOG_DIR',           # Test.YurunaDir override
     'YURUNA_LOG_LEVEL',         # cascade visibility
     'YURUNA_OCR_COMBINE',       # OCR combine mode (And|Or)
+    'YURUNA_ROOT',              # framework checkout for child entry points
     'YURUNA_CONFIG_PATH',       # operator-supplied -ConfigPath (Sync-RunnerCycleConfig + Test.Transport agree)
     'YURUNA_STATUS_PUBLIC_URL'  # off-host dashboard URL for failure-notification deep links
 )
@@ -122,7 +123,7 @@ $RepoRoot    = $paths.RepoRoot
 $ModulesDir  = $paths.ModulesDir
 $ConfigPath  = $paths.ConfigPath
 # See https://yuruna.link/42010605-0039
-$env:YURUNA_CONFIG_PATH = $ConfigPath
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 $InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
 if (-not (Test-Path -LiteralPath $InnerScript)) {
     Write-Error "Invoke-TestRunnerInnerLoop.ps1 not found at $InnerScript"
@@ -141,7 +142,7 @@ $script:RunnerTunable = Get-RunnerTunableDefault
 # -logLevel, else test.config.yml's logLevel, applied to this process and
 # published in YURUNA_LOG_LEVEL before the environment snapshot below, so the
 # jobs, workers and cycle processes this runner starts inherit it.
-$startupConfig = Read-TestConfig -Path $ConfigPath
+$startupConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
 $null = Resolve-LogLevel -CmdLineLevel $(if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel }) `
     -ConfigLevel $(if ($startupConfig -is [System.Collections.IDictionary]) { [string]$startupConfig['logLevel'] })
 
@@ -187,7 +188,7 @@ if ((Get-HostType) -eq 'host.ubuntu.kvm') {
 # Initialize-YurunaRuntimeDir / Initialize-YurunaLogDir publish the canonical
 # locations as $env:YURUNA_RUNTIME_DIR / $env:YURUNA_LOG_DIR. The inner pwsh
 # inherits these via Start-Process WITHOUT -UseNewEnvironment so the inner
-# and the status service agree on the on-disk track + log paths every cycle.
+# and the host service agree on the on-disk track + log paths every cycle.
 $null = Initialize-YurunaRuntimeDir
 $null = Initialize-YurunaLogDir
 # Stable per-host pool identity, cached on the process global so NDJSON events
@@ -245,12 +246,12 @@ if ($HandoffResume) {
         }
         Write-Warning $gateBlocks
         Write-OuterLog $gateBlocks
-        # An orphaned gate still refuses the runner but ensures the status service.
+        # An orphaned gate still refuses the runner but ensures the host service.
         # See https://yuruna.link/42f909ad-0023
-        if ($startGate.Orphaned -and -not $NoStatusService) {
+        if ($startGate.Orphaned -and -not $NoHostService) {
             try {
-                $ensureDecision = Start-YurunaStatusServiceIfEnabled -Config (Read-TestConfig -Path $ConfigPath) `
-                    -StartScript (Join-Path $RepoRoot 'test/service/Start-StatusService.ps1')
+                $ensureDecision = Start-YurunaHostServiceIfEnabled -Config (Get-YurunaConfigContent -Id test-config -Path $ConfigPath) `
+                    -StartScript (Join-Path $RepoRoot 'test/service/Start-HostService.ps1')
                 if ($ensureDecision.ShouldStart) {
                     $ensured = Format-YurunaOperatorMessage -Key 'runner.runner_gate_status_ensured' -Arguments @{ requestId = "$($startGate.RequestId)"; port = "$($ensureDecision.Port)" }
                     Write-Information $ensured -InformationAction Continue
@@ -608,7 +609,7 @@ $supervisorState = @{
     # (Invoke-TestCycleRunner.ps1) through Invoke-OuterCycleDispatch, which
     # builds that child's argument vector from these keys; a key missing here
     # would revert the child to that script's own default on every cycle.
-    NoStatusService           = [bool]$NoStatusService
+    NoHostService           = [bool]$NoHostService
     NoConfigGate              = [bool]$NoConfigGate
     CycleDelaySeconds         = $CycleDelaySeconds
     LogLevel                  = $logLevel

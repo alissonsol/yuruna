@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 423aae05-8d83-44cc-b4aa-068ce46e8c35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 
 # ConvertTo-LowerHex (SHA-256 -> lowercase-hex) is the shared leaf converter.
@@ -113,27 +114,7 @@ function Test-PerfLogEnabled {
     [CmdletBinding()]
     [OutputType([bool])]
     param()
-    $modulesDir = $PSScriptRoot
-    if (-not $modulesDir) { return $true }
-    $testRoot = Split-Path -Parent $modulesDir
-    if (-not $testRoot) { return $true }
-    $configFile = Join-Path $testRoot 'test.config.yml'
-    if (-not (Test-Path -LiteralPath $configFile)) { return $true }
-    $doc = $null
-    try {
-        # Read-TestConfig is the mtime+hash cached parse the runner already
-        # uses, so this costs nothing on the second reader in a process.
-        # ConvertFrom-Yaml is the fallback for a runspace that loaded this
-        # module without Test.Config (test eval, ad-hoc import).
-        if (Get-Command -Name Read-TestConfig -ErrorAction SilentlyContinue) {
-            $doc = Read-TestConfig -Path $configFile
-        } elseif (Get-Command -Name ConvertFrom-Yaml -ErrorAction SilentlyContinue) {
-            $doc = [System.IO.File]::ReadAllText($configFile) | ConvertFrom-Yaml -Ordered
-        }
-    } catch {
-        Write-Verbose "Test-PerfLogEnabled: config read failed, treating as enabled: $($_.Exception.Message)"
-        return $true
-    }
+    $doc = Get-YurunaConfigContent -Id test-config
     if ($doc -isnot [System.Collections.IDictionary]) { return $true }
     $tc = $doc['testCycle']
     if ($tc -isnot [System.Collections.IDictionary]) { return $true }

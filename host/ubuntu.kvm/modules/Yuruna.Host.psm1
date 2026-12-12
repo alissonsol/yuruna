@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42539052-a22b-452d-ad7f-0bbf053904ff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2422,7 +2422,7 @@ function Get-GuestReachableHostIp {
 .DESCRIPTION
     Single source of truth for guest network binding. Every install guest
     (and the caching-proxy-service) must land on the SAME network as the cache, and
-    must reach the host's status service at an address routable from that
+    must reach the host's host service at an address routable from that
     network. Get the two from here so they can never drift apart.
 
     Returns a hashtable:
@@ -2650,7 +2650,7 @@ $null = Assert-YurunaHostContractCoverage -HostType 'ubuntu.kvm' `
     'Get-Image','Get-ImagePath',
     'Send-Text','Send-Key','Send-Click','Get-VMScreenshot','Get-VMConsoleHandle',
     'Wait-VMIp','Get-VMIp','Get-VMMac','Update-GuestNeighborCache',
-    'Get-ExternalNetwork','New-ExternalNetwork','New-YurunaExternalNetwork','Get-YurunaExternalNetworkPlan','Test-CacheVMOnExternalNetwork',
+    'Get-ExternalNetwork','New-ExternalNetwork','Test-CacheVMOnExternalNetwork',
     'Add-PortMap','Remove-PortMap','Get-BestHostIp','Get-GuestReachableHostIp',
     'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVmIp',
     'Set-HostProxy','Clear-HostProxy','Remove-HostProxy','Get-HostProxyBackupPath','Assert-Virtualization',

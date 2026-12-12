@@ -936,7 +936,7 @@ prints "no non-loopback interface is carrier-up" instead -- that is a
 finding, not a pass. The distinction is
 load-bearing: "all carrier-up interfaces hold an IPv4 address" is
 vacuously true on a guest whose only interface is DOWN. Both
-post-mortem routes (SSH into the guest, and the host status service)
+post-mortem routes (SSH into the guest, and the host service)
 need exactly the network such a guest does not have, so this console
 capture is its only record and its correctness carries
 disproportionate weight.
@@ -1060,7 +1060,7 @@ relaxing egress:
   needs the trust anchor.
 - **Guest CA self-heal.** `yuruna_ca_selfheal` (in `automation/yuruna-retry.sh`,
   so every fetched script has it) detects an untrusted bump and re-fetches the
-  CA from the host status service's `/ca.crt` endpoint over the
+  CA from the host service's `/ca.crt` endpoint over the
   RFC1918-permitted plain-HTTP path (`wget --no-proxy`), then
   `update-ca-certificates` and re-probe. The
   endpoint **live-reads the current cache** (never a stale cached CA),
@@ -1213,16 +1213,16 @@ https://yuruna.link/4220a755-001a
 
 ## Cache-VM seed host binding
 
-Linux `New-VM.ps1` builders on all three drivers bake the Yuruna host's
-(status service) IP and port into the seed, in their `Yuruna host
-coordinates` phase. The caching-proxy-service builders use them so
+On all three drivers, Linux service VM builders bake the Syzygy service's
+IP and port into the seed in their `Yuruna host coordinates` phase.
+The caching-proxy-service builders use them so
 the cache VM's cloud-init build block fetches collector/parser source
 from the LOCAL host working tree (`/yuruna-repo/`) instead of public
 GitHub -- a rebuild never waits on the private->public mirror.
 `$env:YURUNA_GUEST_REACHABLE_HOST_IP` overrides the resolved host IP
 on ubuntu.kvm and macos.utm (windows.hyper-v has no override); empty
 values make the build fall back to GitHub.
-`Start-CachingProxyServiceVM.ps1` ensures the status service the baked
+`Start-CachingProxyServiceVM.ps1` ensures the Syzygy service the baked
 address points at is running. Whichever base serves a source file, the
 build compiles it only when its SHA-256 matches the manifest the
 renderer seeds (`/etc/yuruna/build-source.sha256`, from
@@ -1307,10 +1307,11 @@ baked into the guest. `Start-Syzygy.ps1` defaults to Bridged mode so each
 service VM can obtain a LAN DHCP address. Standalone service starts select
 Shared NAT automatically on Wi-Fi when no mode is set. In Shared mode,
 `Add-PortMap` publishes service endpoints through the host. Stash takes
-`:2222` because the Mac's own sshd owns `:22`; pool-control takes `:8081`
+`:2222` because the Mac's own sshd owns `:22`; pool-control takes `:8091`
 because the caching-proxy-service already forwards `:80` for its CA-cert endpoint --
 reusing it would publish the cache at the URL the
-pool-control bring-up prints; and the download-agent service takes
+pool-control bring-up prints, and the Mac's own host and Syzygy services
+listen on `:8080` and `:8081`; and the download-agent service takes
 `:8082`, the next free port clear of all three. The allocation is
 therefore fixed per service rather than picked at runtime:
 
@@ -1318,7 +1319,7 @@ therefore fixed per service rather than picked at runtime:
 |---|---|---|
 | caching-proxy-service | `80` (plus its own squid/dashboard ports) | 80 |
 | stash service | `2222` | 22 |
-| pool-control service | `8081` | 80 |
+| pool-control service | `8091` | 80 |
 | download-agent service | `8082` | 80 |
 
 Because the beacon's announce is derived from the connection's source IP
@@ -1653,9 +1654,9 @@ identity/ownership pins so it behaves the same on every host:
 ## Host address stability, and what happens without it
 
 A host that renumbers under DHCP strands every guest it provisioned. Guests
-are seeded with the host's status-service address at `New-VM` time, and
+are seeded with the host's host-service address at `New-VM` time, and
 nothing in the guest image can notice that the address has moved: the
-status service is unreachable, and the GitHub fallback cannot stand
+host service is unreachable, and the GitHub fallback cannot stand
 in for it when the framework repository is private.
 
 Two independent things address this. Pin the address where the lab allows
@@ -1778,18 +1779,18 @@ and neither implies the other.
 Identity is the constant, not the address. Each guest is seeded with two
 coordinates DHCP cannot invalidate -- the host's `hostId`, and the
 caching-proxy machine's address, which is pinned by MAC reservation -- and
-the seeded status-service address is treated as a **hint**.
+the seeded host-service address is treated as a **hint**.
 
 When that hint stops answering, `yuruna-host-locate` asks the pool
 aggregator on the caching-proxy machine where the `hostId` lives now, probes
 the answer from the guest's own vantage point, and rewrites
 `/etc/yuruna/host.env`, the `yuruna-host` alias in `/etc/hosts`, and
-`wgetrc`'s `no_proxy`. Consumers keep reading `YURUNA_STATUS_SERVICE_IP` and
+`wgetrc`'s `no_proxy`. Consumers keep reading `YURUNA_HOST_SERVICE_IP` and
 never learn it moved. It runs at the top of every `fetch-and-execute` and on
 a one-minute timer, so a step that runs for many minutes is covered too.
 
 The directory it asks is kept current from the host side by a beacon that
-announces on address change, on status-service start, and on a periodic
+announces on address change, on host-service start, and on a periodic
 beat. Without that push, the aggregator learns a host's address only by
 tailing the Squid access log -- which lags exactly when it matters, since a
 host appears there only when it or its guests pull through the proxy.
@@ -1884,10 +1885,10 @@ pool's view of this host is as old as the file.
 
 ### Defining yuruna host locate lib
 
-A guest is seeded with the host's status-service address at `New-VM` time
+A guest is seeded with the host's host-service address at `New-VM` time
 and nothing refreshes it, so a host that renumbers under DHCP strands
-every guest it provisioned: the status service is unreachable at the baked
-address, and every consumer of `YURUNA_STATUS_SERVICE_IP` -- the framework's
+every guest it provisioned: the host service is unreachable at the baked
+address, and every consumer of `YURUNA_HOST_SERVICE_IP` -- the framework's
 fetch path and the project's own scripts alike -- builds URLs at a host that
 is no longer there. Short non-sticky leases make that the normal case in a
 lab whose DHCP server is the site router.
@@ -1899,7 +1900,7 @@ named by its `hostId`, persistent across reboots, reimages and address
 changes, and the directory that resolves it lives on the caching-proxy
 machine, whose address is pinned by MAC reservation and is therefore the
 one coordinate a guest can be born knowing. Both are seeded as **facts**;
-the status-service address is seeded as a **hint**.
+the host-service address is seeded as a **hint**.
 
 Nothing here throws. A guest that cannot resolve ends up exactly where it
 would have been -- the caller degrades on a return code, and
@@ -1996,7 +1997,7 @@ from `PIPESTATUS[0]` so the fetcher's own status is reported rather than
 `head`'s, which succeeds whatever the transfer did.
 
 `__yhl_livecheck` layers the single question that decides everything else
-in this file -- does a status service answer at this base URL -- onto that
+in this file -- does a host service answer at this base URL -- onto that
 primitive, discarding the body and keeping only the verdict.
 
 <a id="4220a755-0030"></a>
@@ -2030,7 +2031,7 @@ diagnosed on one platform.
 It deliberately does **not** use `/go/host`, which answers the same question
 in one 302: that route mints a short-lived control proof into the redirect
 fragment, and a guest holding a control proof for its own host is exactly
-the capability the status service's control-route authentication exists to
+the capability the host service's control-route authentication exists to
 deny. The read routes used here mint nothing.
 
 Two routes are tried in order. `/api/v1/host-address?hostId=` answers one
@@ -2086,13 +2087,13 @@ the only safe form of asking here.
 - `wgetrc`'s `no_proxy` is belt-and-braces for the one file that names an
   address. The environment's `no_proxy` already covers the RFC1918 ranges,
   but a single stale literal here sends a plain `wget` at the host through
-  Squid, which then caches a status-service response.
+  Squid, which then caches a host-service response.
 
 <a id="4220a755-0033"></a>
 
 ### Defining host locate entrypoint
 
-`yuruna_host_locate` exports `YURUNA_STATUS_SERVICE_IP` / `_PORT` and
+`yuruna_host_locate` exports `YURUNA_HOST_SERVICE_IP` / `_PORT` and
 returns 0 when they are known-good; it returns 1 when they could not be
 established, which the caller must treat as "behave as though this file did
 not exist".
@@ -2753,7 +2754,7 @@ no better answer.
 
 The amisad fulfillment scenario resolves the edge VM's address -- the KVM
 `192.168.122.0/24` neighbor entry first, then the handoff file the host
-status service publishes -- and deploys `slice-runtime` there. When no
+host service publishes -- and deploys `slice-runtime` there. When no
 address resolves, the branch that follows can run the whole scenario
 against this one VM instead, then assert the full Target Verification
 Point over it and print `PASSED`. That is precisely the problem: a cycle
@@ -2843,6 +2844,7 @@ sudo ufw allow out to 192.168.7.0/24
 # If specific service ports are restricted, allow them explicitly
 sudo ufw allow 8888/tcp
 sudo ufw allow 8080/tcp
+sudo ufw allow 8081/tcp
 
 # Reload firewall rules
 sudo ufw reload
@@ -2896,7 +2898,7 @@ New-NetFirewallRule -DisplayName "Yuruna Service Ports" `
                     -Direction Inbound `
                     -Action Allow `
                     -Protocol TCP `
-                    -LocalPort 8080, 8888 `
+                    -LocalPort 8080, 8081, 8888 `
                     -Enabled True
 
 ```
@@ -2990,6 +2992,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

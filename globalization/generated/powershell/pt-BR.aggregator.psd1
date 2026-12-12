@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bda300-8f98-7969-bc3d-200d08e0d119
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -194,6 +194,7 @@
     'aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1' = 'tempo para remover um host da visualização do grupo após o último contato; seu estado de eliminação de duplicatas por ciclo é mantido por mais uma hora para evitar contagem dupla se ele reaparecer. Os links do painel continuam resolvendo por pelo menos 24 h. Os contadores acumulados de aprovações e falhas não expiram por este parâmetro; use POST /api/v1/forget-host'
     'aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952' = 'arquivo com o token Bearer compartilhado exigido por POST /ingest, POST /api/v1/forget-host, POST /api/v1/handover-host e GET /api/v1/host-history; caminho vazio, arquivo ausente ou arquivo vazio desativa essas operações (sem rota de controle sem autenticação)'
     'aggregator.help_framework_ring_state_file' = 'arquivo que guarda a revisão do framework que cada ciclo concluído de cada host executou, para que o anel canário sobreviva a uma reinicialização (vazio a mantém em memória)'
+    'aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7' = 'porta do serviço do hospedeiro para sondar em cada IP descoberto'
     'aggregator.help_loki_outbox_dir' = 'pasta que guarda as linhas do Loki até o Loki aceitá-las (vazio as mantém na memória, até 64 MiB, perdidas ao reiniciar)'
     'aggregator.help_loki_push_api_url_c89d9321' = 'URL da API do Loki push'
     'aggregator.help_on_startup_restore_cycle_counts_from_loki_over_this_tr_36b6bc4f' = 'ao iniciar, restaure as contagens de ciclo do Loki sobre esta janela (0 para desativar)'
@@ -204,7 +205,6 @@
     'aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce' = 'remove uma extensão anunciada automaticamente (POST /announce) que não foi atualizada durante este intervalo; 0 desativa a rota de anúncios'
     'aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959' = 'rotaciona o token de conexão de laboratório do painel de instrumentos com frequência; 0 desativa a telha do token do laboratório e a troca POST /api/v1/lab-token'
     'aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba' = 'log de acesso do Squid para descobrir os IPs dos clientes do grupo'
-    'aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7' = 'porto de serviço de estado para sondar em cada IP descoberto'
     'aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e' = 'diretório hosts/ do compartilhamento do grupo nesta máquina (por exemplo, /mnt/ypool-nas/hosts); disponibiliza os resultados arquivados dos ciclos em /archive/<hostId>/test-cycles/... e permite que /go/cycle os encontre. Um valor vazio desativa ambas as funções; a rota nem chega a ser registrada'
     'aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e' = 'Arquivo de certificado TLS (PEM); quando ambos -tls-cert e -tls-key nome legível arquivos o ouvinte é HTTPS, então HTTP simples'
     'aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018' = 'Arquivo de chave privada TLS (PEM); veja -tls-cert'
@@ -218,7 +218,7 @@
     'aggregator.invalid_control_scope' = 'escopo de controle inválido'
     'aggregator.invalid_hostid' = 'hostId inválido'
     'aggregator.invalid_hostid_or_area' = 'hostId ou área inválida'
-    'aggregator.invalid_statusport' = 'status inválidoPort'
+    'aggregator.invalid_hostserviceport' = 'hostServicePort inválido'
     'aggregator.invalid_target_address_detail' = @(
         'endereço de destino inválido: '
         @{

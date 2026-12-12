@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f1809a-b8c8-4dd4-ba80-fcc20a881d12
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -603,6 +603,36 @@ Describe 'The serial reader' {
             if ($guest) { $guest.Dispose() }
             $listener.Stop()
         }
+    }
+
+    It 'never shows a half-written account to a read while the reader rewrites it' {
+        if (-not $script:CanShim) { Set-ItResult -Skipped -Because $script:Skip; return }
+        $port = Get-YurunaTestFreePort
+        Set-ConsoleBundle -Name 'account-vm' -SerialPort $port
+        $files = Get-CaptureFile -VMName 'account-vm'
+        Assert-True (Invoke-InDriver { Start-VMSerialCapture -VMName 'account-vm' }) 'armed'
+        $listener = New-YurunaTestTcpListener -Port $port
+        $torn = 0
+        $reads = 0
+        try {
+            # Every connection and every close rewrites the account; an arming
+            # and a saved copy read it meanwhile, as these reads do.
+            for ($round = 0; $round -lt 200; $round++) {
+                $guest = Wait-GuestConnection -Listener $listener
+                $guest.Dispose()
+                $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                while ($clock.ElapsedMilliseconds -lt 10) {
+                    $reads++
+                    try {
+                        $state = [System.IO.File]::ReadAllText($files.State) | ConvertFrom-Json -ErrorAction Stop
+                        if (-not $state -or [int]$state.port -ne $port) { $torn++ }
+                    } catch { $torn++ }
+                }
+            }
+        } finally {
+            $listener.Stop()
+        }
+        Assert-Equal 0 $torn -Because "$torn of $reads reads found no whole account"
     }
 
     It 'keeps reading past full segments, so the guest never waits, and keeps the newest two' {

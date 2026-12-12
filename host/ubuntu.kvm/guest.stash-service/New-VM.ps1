@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 428fd107-ddcf-4d18-a2a8-6763e5534b41
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,6 +63,7 @@ if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_8be0c49190d15cd0' -Arguments @{ vMName = "$VMName" }) -ErrorAction Continue
     exit 1
 }
+# --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_bd4dd844e15d2f9b') -ErrorAction Continue
     exit 1
@@ -159,14 +160,14 @@ if ($networkName -eq 'default') {
 
 # --- REGION: Yuruna host coordinates
 # See https://yuruna.link/4220a755-001b
-# Bake the status-service address and storage coordinates for the selected network.
+# Bake the host-service address and storage coordinates for the selected network.
 Import-Module (Join-Path $repoRoot 'test/modules/Test.PoolStorage.psm1')  -Global -Force
 Import-Module (Join-Path $repoRoot 'test/modules/Test.YurunaDir.psm1')    -Global -Force
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1')       -Global -Force
 Import-Module (Join-Path $repoRoot 'test/modules/Test.Locale.psm1') -Global -Force
 Import-Module (Join-Path $repoRoot 'test/modules/Test.CachingProxyService.psm1') -Global -Force
 $YurunaHostIp = $guestBinding.HostIp
-$_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $repoRoot
+$_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot -Service Syzygy
 $YurunaHostPort = $_statusSeed.Port
 $tc = $_statusSeed.Config
 $serviceLanguage = Resolve-SeedLanguageTag -Config $tc
@@ -229,8 +230,8 @@ $userData = New-CloudInitUserData `
         YURUNA_ALLOW_PSEUDO_LOCALE_PLACEHOLDER = $allowPseudoLocaleValue
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
-        YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
-        YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
+        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+        YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         YSTASH_NAS_NETWORK_PATH_PLACEHOLDER  = $ystashNas.NetworkPath
         YSTASH_NAS_NETWORK_IP_PLACEHOLDER    = $ystashNas.NetworkIp
         YSTASH_NAS_NETWORK_USER_PLACEHOLDER  = $ystashNas.NetworkUser
@@ -263,6 +264,9 @@ New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
 # Copy the base image: a persistent VM cannot depend on a backing file that rotates.
 if (Test-Path -LiteralPath $diskImg) { Remove-Item -Force -LiteralPath $diskImg }
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_8531557fc4c0c787')
+# Avoid allocating unused space in the copied qcow2.
+# GNU cp's default detects already-sparse files. --sparse=always turns long
+# runs of zero bytes into holes even when the source is dense.
 & /bin/cp --sparse=always -- $baseImageFile $diskImg
 if ($LASTEXITCODE -ne 0) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_a61a7d21cdb5e750' -Arguments @{ baseImageFile = "$baseImageFile"; diskImg = "$diskImg" }) -ErrorAction Continue

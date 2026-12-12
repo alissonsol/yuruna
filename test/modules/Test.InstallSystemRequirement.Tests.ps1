@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42aa791a-a124-4a3c-98f2-d6d34623c3d2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -159,7 +159,7 @@ function Write-Warning {
     $script:Said.Add("WARN $Message")
 }
 
-# The prompt under test. Answering 'y' keeps a case that DOES gate running to
+# The prompt under test. Answering 1 (Yes) keeps a case that DOES gate running to
 # the end, so the suite can assert on everything printed after the question.
 function Read-Host {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
@@ -168,7 +168,7 @@ function Read-Host {
         Justification = 'The prompt text is irrelevant; only the fact that the prompt was reached is recorded.')]
     param([Parameter(Position = 0)][string]$Prompt)
     $script:Prompted = $true
-    'y'
+    '1'
 }
 
 function Get-CimInstance {

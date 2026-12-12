@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427a68b2-7a5f-432f-b773-6b5bb75b5a2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna status service start-cycle worker detached host-operation
+.TAGS yuruna host service start-cycle worker detached host-operation
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI

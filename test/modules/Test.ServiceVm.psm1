@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426c2f81-86df-422e-8db7-a94bd7ff61fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,6 +26,7 @@
 # a live service answers in milliseconds; this bound only decides how fast a dead
 # one is called dead.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:ServiceVmProbeTimeoutMs = 1500
 # The longest a driver's full Get-VMIp can take where a passive resolver also
 # exists. On macOS that chain is a guest-agent utmctl call, a bundle read, an
@@ -64,7 +65,7 @@ function Get-YurunaServiceVmRoster {
         never sweep a service VM by prefix.
 
         Every service VM here is DISCOVERED from its own area manifest
-        (test/extension/<area>/<area>.config.yml, `service:` block), so a new one
+        (config/template/<area>.config.yml.template, `service:` block), so a new one
         joins the sweep by existing rather than by an edit here. That includes
         the caching proxy: listing it inline instead, on the grounds that it is
         the machine the pool services run ON rather than an area of its own, is
@@ -1800,10 +1801,10 @@ function Invoke-YurunaServiceVmBuild {
     # at first boot, so the service is ensured before the guest is built.
     if (Get-Command Start-YurunaConfigServiceIfEnabled -ErrorAction SilentlyContinue) {
         $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-        $configPath = Join-Path $repoRoot 'test/test.config.yml'
+        $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot
         $config = $null
-        if ((Test-Path -LiteralPath $configPath) -and (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-            try { $config = Read-TestConfig -Path $configPath } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
+        if ((Test-Path -LiteralPath $configPath) -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+            try { $config = Get-YurunaConfigContent -Id test-config -Path $configPath } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
         }
         $null = Start-YurunaConfigServiceIfEnabled -Config $config -StartScript (Join-Path $repoRoot 'test/service/Start-ConfigService.ps1')
     }

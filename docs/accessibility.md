@@ -24,7 +24,7 @@ operators a keyboard reference, and tells contributors which gates to run.
 | status pages (5) | [`test/status/`](../test/status/) |
 | Provisioned Grafana dashboards (3) | [`host/vmconfig/caching-proxy-service.base.user-data`](../host/vmconfig/caching-proxy-service.base.user-data) |
 | Per-cycle HTML transcript | [`test/modules/Test.Log.psm1`](../test/modules/Test.Log.psm1), [`automation/Yuruna.Log.psm1`](../automation/Yuruna.Log.psm1) |
-| Log directory listings | [`test/service/Start-StatusService.ps1`](../test/service/Start-StatusService.ps1) |
+| Log directory listings | [`test/service/Start-HostService.ps1`](../test/service/Start-HostService.ps1) |
 | Cycle-failure notification email | [`test/extension/notification/default.psm1`](../test/extension/notification/default.psm1) |
 | CLI output | every entry point |
 
@@ -313,7 +313,7 @@ one phone of each and check that:
 **[`tools/Export-GeneratedPages.ps1`](../tools/Export-GeneratedPages.ps1)**
 materializes the surfaces that have no file: the two Go raw-string pages, a
 transcript written by the real log tee, a directory listing produced by the
-status service's own builder, and the HTML part of the failure email. It also
+host service's own builder, and the HTML part of the failure email. It also
 copies the status overview and the performance page into `status-populated/`
 with fixture answers at the relative URLs they read (`runtime/status.json`,
 `control/perf-aggregates`), so their tables, history and timelines are measured
@@ -336,6 +336,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

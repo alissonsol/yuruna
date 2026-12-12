@@ -303,6 +303,11 @@ func TestEveryEmbeddedLocaleIsDeclared(t *testing.T) {
 }
 
 func TestEveryDeliveredLocaleHasCompleteImmutableBrowserCatalog(t *testing.T) {
+	// The shared domain registers full keys from a packed table of suffixes.
+	statusTable := regexp.MustCompile(`(?m)^  var keys = \[([^\r\n]+)\];\n` +
+		`  var values = \[[^\r\n]+\];\n` +
+		`  var domain = byLocale\['status'\] = \{\};\n` +
+		`  for \(var i = 0; i < keys\.length; i\+\+\) \{ domain\['status\.' \+ keys\[i\]\] = values\[i\]; \}$`)
 	srv := newLocaleServer(t, Options{AllowPseudoLocale: true})
 	for _, locale := range availableLocales() {
 		for _, route := range []string{"/", "/hosts", "/pools", "/scan", "/diagnostics"} {
@@ -321,8 +326,12 @@ func TestEveryDeliveredLocaleHasCompleteImmutableBrowserCatalog(t *testing.T) {
 			}
 			response = get(t, srv, names[0], map[string]string{"Accept-Encoding": "identity"})
 			text := body(t, response)
-			if !strings.Contains(text, "pool.repo_no_access") || !strings.Contains(text, "status.cycle_paused") {
-				t.Fatalf("%s catalog omitted a service or shared chrome domain", locale)
+			if response.StatusCode != http.StatusOK || !strings.Contains(text, "'pool.repo_no_access':") {
+				t.Fatalf("%s catalog did not serve pool.repo_no_access (HTTP %d)", locale, response.StatusCode)
+			}
+			statusKeys := statusTable.FindStringSubmatch(text)
+			if len(statusKeys) != 2 || !strings.Contains(statusKeys[1], "'cycle_paused'") {
+				t.Fatalf("%s catalog did not register status.cycle_paused in the shared domain", locale)
 			}
 			if response.Header.Get("Cache-Control") != "public,max-age=31536000,immutable" {
 				t.Fatal("selected catalog is not immutable")

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 428d0026-4579-4914-a98d-4a8df192c465
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,14 +42,13 @@ BeforeAll {
 
     $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
     $script:ProjectRoot = Join-Path (Split-Path -Parent $script:RepoRoot) 'yuruna-project'
-    $script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'
+    $script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
 
     function Confirm-SiblingCheckout {
         param([Parameter(Mandatory)][string]$Path)
         $Path | Should -Exist -Because "the $(Split-Path -Leaf $Path) checkout has to sit beside the framework checkout; clone it there and run this suite again"
     }
 
-    # The status service runtime the launcher runs.
     $script:ServerText = [IO.File]::ReadAllText($script:RuntimePath)
     $script:ServerAst = [Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$null)
 
@@ -180,7 +179,7 @@ Describe 'the framework archive route excludes dev-only/ and docs/, without touc
         $parseErrors = $null
         [void][System.Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$parseErrors)
         $findings = @($parseErrors | ForEach-Object { "line $($_.Extent.StartLineNumber): $($_.Message)" })
-        Assert-NoFinding $findings 'the expanded server here-string does not parse as the status-service child will parse it'
+        Assert-NoFinding $findings 'the expanded server here-string does not parse as the host-service child will parse it'
     }
     It 'binds the framework route to -ExcludePath dev-only,docs and leaves the project route unscoped' {
         $frameworkCall = $script:ServerText.IndexOf(

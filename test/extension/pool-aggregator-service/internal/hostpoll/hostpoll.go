@@ -3,7 +3,7 @@
 // GUID: 423a1885-d68b-43e5-95b4-4e97e0bad8a9
 
 // Package hostpoll is the host-facing half of the collector's poll: the bounded
-// reads of each pool host's status service and the wire types they decode. It
+// reads of each pool host's host service and the wire types they decode. It
 // holds no pool state; the poll merges what these reads return into the pool
 // view under the view's own lock.
 package hostpoll
@@ -98,6 +98,41 @@ func FetchRegistration(client *http.Client, base string) (Registration, error) {
 	return out, nil
 }
 
+// SyzygyServiceName is the service field a Syzygy service answers in
+// /syzygy.json. A host service never serves that document, so the name is
+// what tells the machine that builds the lab's service VMs apart from
+// whatever else may listen at the configured address.
+const SyzygyServiceName = "yuruna-syzygy-service"
+
+// SyzygyIdentity is a Syzygy service's /syzygy.json: which machine answers
+// at the address the caching-proxy VM was given.
+type SyzygyIdentity struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Service       string `json:"service"`
+	HostID        string `json:"hostId"`
+	HostType      string `json:"hostType"`
+	Hostname      string `json:"hostname"`
+	Version       string `json:"version"`
+}
+
+// FetchSyzygyIdentity reads /syzygy.json from a Syzygy service base URL. It
+// only decodes; the caller decides whether the answer names the expected
+// service and machine.
+func FetchSyzygyIdentity(client *http.Client, base string) (SyzygyIdentity, error) {
+	status, body, err := Get(client, base, "/syzygy.json", 64<<10)
+	if err != nil {
+		return SyzygyIdentity{}, err
+	}
+	if status != http.StatusOK {
+		return SyzygyIdentity{}, fmt.Errorf("syzygy.json HTTP %d", status)
+	}
+	var id SyzygyIdentity
+	if err := json.Unmarshal(body, &id); err != nil {
+		return SyzygyIdentity{}, fmt.Errorf("syzygy.json parse: %w", err)
+	}
+	return id, nil
+}
+
 // GitCommitRef is one status.json gitCommits entry: the machine-routable sha +
 // repoUrl (hostname-free, so it stays safe on the unauthenticated pool surface).
 type GitCommitRef struct {
@@ -162,7 +197,7 @@ type HostStatus struct {
 	// must not escape through the unauthenticated pool snapshot.
 	History []CycleVerdict `json:"history,omitempty"`
 	// CyclePaused mirrors the host's control.cycle-pause flag (status.json sets it on
-	// every write + the status service flips it on the pause toggle). Surfaces a paused
+	// every write + the host service flips it on the pause toggle). Surfaces a paused
 	// host as its own "paused" status, the same effective-pause signal the host status
 	// page shows -- see statusLabel.
 	CyclePaused bool `json:"cyclePaused"`
@@ -554,7 +589,7 @@ const (
 // "http://192.168.7.13:8080" -> "192.168.7.13". Returns "" for an unparseable /
 // host-less URL, so a malformed Loki-recorded baseUrl can't seed a garbage probe
 // candidate. The scheme + port are dropped on purpose: the poll rebuilds the probe
-// URL from the IP + the configured -status-port.
+// URL from the IP + the configured -host-service-port.
 func HostIPFromBaseURL(baseURL string) string {
 	baseURL = strings.TrimSpace(baseURL)
 	if baseURL == "" {

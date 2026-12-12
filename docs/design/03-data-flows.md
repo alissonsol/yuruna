@@ -1,6 +1,6 @@
 # Runtime data flows
 
-This page traces deployment, guest tests, source routing, artifact downloads, shared pool storage, and host updates through the current public source.
+This page traces the data exchanged during deployment, guest tests, artifact fetches, configuration edits, and host operations.
 
 [Yuruna Architecture](../architecture.md) defines the capabilities and phase model. Each view below shows at most seven participants or boxes; grouped tools and optional paths are identified in the surrounding prose.
 
@@ -51,7 +51,7 @@ sequenceDiagram
     participant guest-vm as Guest VM
     participant test-ocr-engine-psm1 as OCR engines
     participant status-json as Status and evidence
-    participant start-status-service-ps1 as Status service
+    participant start-host-service-ps1 as Host service
     participant test-notify-psm1 as Notification extension
     test-runner-inner-loop-psm1->>yuruna-host-contract-psm1: Create and start
     yuruna-host-contract-psm1->>guest-vm: Define and boot
@@ -80,13 +80,13 @@ sequenceDiagram
             end
         end
         opt Fetch step
-            guest-vm->>start-status-service-ps1: Fetch repository payload
-            start-status-service-ps1-->>guest-vm: Payload bytes
+            guest-vm->>start-host-service-ps1: Fetch repository payload
+            start-host-service-ps1-->>guest-vm: Payload bytes
         end
         test-runner-inner-loop-psm1->>status-json: Write progress evidence
     end
-    start-status-service-ps1->>status-json: Read status artifacts
-    status-json-->>start-status-service-ps1: Status and evidence
+    start-host-service-ps1->>status-json: Read status artifacts
+    status-json-->>start-host-service-ps1: Status and evidence
     opt VM not preserved
         test-runner-inner-loop-psm1->>guest-vm: Release DHCP lease
         test-runner-inner-loop-psm1->>yuruna-host-contract-psm1: Force stop remove
@@ -101,9 +101,9 @@ sequenceDiagram
 
 `tapOn` is the pointer form of a console action: `Invoke-TapOn` in [Test.SequenceEngine.psm1](../../test/modules/Test.SequenceEngine.psm1) finds the label in the recognized frame and calls the provider's `Send-Click`, which [Test.Transport.psm1](../../test/modules/Test.Transport.psm1) implements with `SetCursorPos` and `mouse_event` in the vmconnect window on Hyper-V, CGEvent on UTM, and QEMU monitor `input-send-event` through `virsh` on KVM; a retry never repeats a click whose delivery is uncertain. The SSH start sequences, such as [start.guest.ubuntu.server.26.ssh.yml](../../test/sequences/start.guest.ubuntu.server.26.ssh.yml), drive the installer by blind key injection: they dismiss GRUB and type the autoinstall confirmation on a timer. Their `sshWaitReady` step, given `currentPassword` and `newPassword`, rotates the seed's expired password over SSH once and keeps waiting, and `authentication.SetPassword` stores the new password in the vault only after `sshExec` proves the login.
 
-Fetch steps, typed at the console or run over SSH, execute fetch-and-execute.sh in the guest, which downloads repository payloads from the status service with a runner-supplied digest; [Guest fetch source routing](#guest-fetch-source-routing) shows its fallbacks. Unless the step is sensitive, its context names `E_RECORDER_PATH`, and the guest's recorder POSTs evidence to that `diagnostics/` path on the status service. Process samples default to every 30 seconds, bounded to 240 samples and 7200 seconds; the kernel uploader sends on change or every 60 seconds. Samples include journal clients with their ages and wait channels, the `dev-log` socket queue, and `/proc/tty/driver/serial`. The collector probes `sudo -n` with a one-second bound; a hang records `recorderPrivilege=sudo-unresponsive` and collection continues unprivileged. A sensitive step uploads nothing, so the whole-guest silence rule is off there. A failed Ubuntu install's error hook in [ubuntu.server.base.user-data](../../host/vmconfig/ubuntu.server.base.user-data) PUTs its own bucket to `/log-upload/installer-fail/<hostname>/<UTC>/` on the status service: the mounts, a network snapshot that probes the proxy baked into the seed, curtin's archive and the installer logs, and apt's error lines extracted from that archive into `installer-cause.txt`. `Get-InstallerFailureCause` in [Test.SequenceFailureState.psm1](../../test/modules/Test.SequenceFailureState.psm1) reads the newest bucket written since the step started into `causeDetail.installerFailure` (`kind`, `summary`, `missingPackages`, `lines`, `artifacts`) and the `causeInstallerFailure` event field, which the infra event a lab stage sends also carries, since that event is all the pool receives from those hosts. Failed guests keep screenshots, OCR sidecars, and bounded failure diagnostics in the cycle folder; a passed guest's screen ring buffer is discarded at teardown. Teardown applies to passed guests and to failed guests unless `stopOnFailure` preserves the VM for inspection. [Test.Status.psm1](../../test/modules/Test.Status.psm1) writes status documents; the separate HTTP process [Invoke-StatusServiceRuntime.ps1](../../test/service/Invoke-StatusServiceRuntime.ps1), launched by [Start-StatusService.ps1](../../test/service/Start-StatusService.ps1), reads them and serves artifacts to browsers.
+Fetch steps, typed at the console or run over SSH, execute fetch-and-execute.sh in the guest, which downloads repository payloads from the host service with a runner-supplied digest; [Guest fetch source routing](#guest-fetch-source-routing) shows its fallbacks. Unless the step is sensitive, its context names `E_RECORDER_PATH`, and the guest's recorder POSTs evidence to that `diagnostics/` path on the host service. Process samples default to every 30 seconds, bounded to 240 samples and 7200 seconds; the kernel uploader sends on change or every 60 seconds. Samples include journal clients with their ages and wait channels, the `dev-log` socket queue, and `/proc/tty/driver/serial`. The collector probes `sudo -n` with a one-second bound; a hang records `recorderPrivilege=sudo-unresponsive` and collection continues unprivileged. A sensitive step uploads nothing, so the whole-guest silence rule is off there. A failed Ubuntu install's error hook in [ubuntu.server.base.user-data](../../host/vmconfig/ubuntu.server.base.user-data) PUTs its own bucket to `/log-upload/installer-fail/<hostname>/<UTC>/` on the host service: the mounts, a network snapshot that probes the proxy baked into the seed, curtin's archive and the installer logs, and apt's error lines extracted from that archive into `installer-cause.txt`. `Get-InstallerFailureCause` in [Test.SequenceFailureState.psm1](../../test/modules/Test.SequenceFailureState.psm1) reads the newest bucket written since the step started into `causeDetail.installerFailure` (`kind`, `summary`, `missingPackages`, `lines`, `artifacts`) and the `causeInstallerFailure` event field, which the infra event a lab stage sends also carries, since that event is all the pool receives from those hosts. Failed guests keep screenshots, OCR sidecars, and bounded failure diagnostics in the cycle folder; a passed guest's screen ring buffer is discarded at teardown. Teardown applies to passed guests and to failed guests unless `stopOnFailure` preserves the VM for inspection. [Test.Status.psm1](../../test/modules/Test.Status.psm1) writes status documents; the separate HTTP process [Invoke-HostServiceRuntime.ps1](../../test/service/Invoke-HostServiceRuntime.ps1), launched by [Start-HostService.ps1](../../test/service/Start-HostService.ps1), reads them and serves artifacts to browsers.
 
-While the Ubuntu live installer runs, an early command in [ubuntu.server.base.user-data](../../host/vmconfig/ubuntu.server.base.user-data) starts `yuruna-installer-progress`, which about every 60 seconds, for at most two hours, PUTs a bounded, redacted snapshot of the process tree, apt wait state, network state, and recent installer log lines to `/log-upload/installer-progress/<vmName>/latest.log` on the status service; `late-commands` stop it before provisioning. When a step fails, `Copy-FailureArtifactsToStatusLog` in [Test.RunnerInnerLoop.psm1](../../test/modules/Test.RunnerInnerLoop.psm1) copies a snapshot written since the later of the cycle's and the failed step's start beside the failure artifacts as `installer-progress.log`, so an install that hangs before SSH still leaves evidence.
+While the Ubuntu live installer runs, an early command in [ubuntu.server.base.user-data](../../host/vmconfig/ubuntu.server.base.user-data) starts `yuruna-installer-progress`, which about every 60 seconds, for at most two hours, PUTs a bounded, redacted snapshot of the process tree, apt wait state, network state, and recent installer log lines to `/log-upload/installer-progress/<vmName>/latest.log` on the host service; `late-commands` stop it before provisioning. When a step fails, `Copy-FailureArtifactsToStatusLog` in [Test.RunnerInnerLoop.psm1](../../test/modules/Test.RunnerInnerLoop.psm1) copies a snapshot written since the later of the cycle's and the failed step's start beside the failure artifacts as `installer-progress.log`, so an install that hangs before SSH still leaves evidence.
 
 Events raised while no cycle is open wait in `cycle-events.pending.json` in the runtime directory, bounded to 200 events and 512 KiB; past a bound the oldest are dropped and counted. The outer queues one `runner_fault` per failed attempt generation. The boot recovery sweep in [Test.Recovery.psm1](../../test/modules/Test.Recovery.psm1) queues `boot_recovery_completed`, plus `host_restart` for an orphaned cycle the host restarted under, and saves `host-restart.json` and `host-restart.txt` in that cycle's folder; for a cycle whose runner a recorded signal ended on a host that has not rebooted since it queues `runner_ended_by_signal` and saves `runner-signal.json` and `runner-signal.txt`. Each runner records how it was started (process, host boot time, SSH session, terminal program, multiplexer, and parent processes) in `runner.session.json` through `Register-YurunaRunnerExitRecord` in [Test.SingleInstance.psm1](../../test/modules/Test.SingleInstance.psm1), and its SIGHUP and SIGTERM handlers write the signal to `runner.exit.json` before it ends the process; the sweep reads both before clearing `runner.pid`, so `boot_recovery_completed` carries them as `previousRunner` with a `hostRestarted` verdict, and `/control/runner-status` reports them as `lastExit` while the runner is gone. As each cycle opens, `Start-LogFile` in [Test.Log.psm1](../../test/modules/Test.Log.psm1) calls `Add-PendingRunnerAttemptFault`, which queues in time order any fault in `runner-attempts/index.json` that finished after the newest passed attempt of another generation and that no runner queued and no recent stream carries. It then calls `Send-PendingCycleEvent`, which writes the queue oldest first ahead of `cycle_start`, each event keeping its timestamp and `eventId`, preceded by `pending_cycle_events_dropped` for any loss.
 
@@ -224,7 +224,7 @@ sequenceDiagram
     participant yuruna-host-contract-psm1 as Host provider
     participant guest-vm as Guest VM
     participant test-ocr-engine-psm1 as OCR engines
-    participant start-status-service-ps1 as Status service
+    participant start-host-service-ps1 as Host service
     participant fetch-and-execute-evidence-json as Execution evidence
     opt Compact candidate available
         test-sequence-handler-psm1->>guest-vm: SSH launcher capability
@@ -242,8 +242,8 @@ sequenceDiagram
         end
         guest-vm->>guest-vm: Validate envelope context
         alt Launcher accepts envelope
-            guest-vm->>start-status-service-ps1: Fetch bound payload
-            start-status-service-ps1-->>guest-vm: Payload bytes
+            guest-vm->>start-host-service-ps1: Fetch bound payload
+            start-host-service-ps1-->>guest-vm: Payload bytes
             guest-vm->>guest-vm: Verify then execute
         else Launcher refuses envelope
             guest-vm->>guest-vm: Record refusal evidence
@@ -267,7 +267,7 @@ sequenceDiagram
     end
 ```
 
-The accepted branch shows delivery from the status service. The source resolver
+The accepted branch shows delivery from the host service. The source resolver
 in [fetch-and-execute.sh](../../automation/fetch-and-execute.sh) also supports
 `EXEC_BASE_URL`, the caching-proxy Git mirror, and a commit-pinned GitHub
 fallback, as [Guest fetch source routing](#guest-fetch-source-routing) shows;
@@ -404,36 +404,36 @@ The worker's registry combines the seeded repository list with repositories name
 
 ## Guest fetch source routing
 
-[fetch-and-execute.sh](../../automation/fetch-and-execute.sh) selects one source before downloading. It sources [yuruna-host-locate.sh](../../automation/yuruna-host-locate.sh), which queries the pool directory route `/api/v1/host-address` that the [pool aggregator](../../test/extension/pool-aggregator-service/main.go) serves on the cache VM's port 9400; when that route returns no address, the locator reads `/api/v1/pool-status` on the same port. [Invoke-StatusServiceRuntime.ps1](../../test/service/Invoke-StatusServiceRuntime.ps1) serves `/yuruna-repo/`, and the caching proxy serves `/git-raw/<owner>/<repo>/<sha>/<path>` through [gitmirror_stream.go](../../test/extension/caching-proxy-service/gitmirror_stream.go).
+[fetch-and-execute.sh](../../automation/fetch-and-execute.sh) selects one source before downloading. It sources [yuruna-host-locate.sh](../../automation/yuruna-host-locate.sh), which queries the pool directory route `/api/v1/host-address` that the [pool aggregator](../../test/extension/pool-aggregator-service/main.go) serves on the cache VM's port 9400; when that route returns no address, the locator reads `/api/v1/pool-status` on the same port. [Invoke-HostServiceRuntime.ps1](../../test/service/Invoke-HostServiceRuntime.ps1) serves `/yuruna-repo/`, and the caching proxy serves `/git-raw/<owner>/<repo>/<sha>/<path>` through [gitmirror_stream.go](../../test/extension/caching-proxy-service/gitmirror_stream.go).
 
 ```mermaid
 sequenceDiagram
     participant guest-vm as Guest fetch
-    participant start-status-service-ps1 as Host status service
+    participant start-host-service-ps1 as Host service
     participant pool-aggregator-service as Pool directory
     participant caching-proxy-service as Caching proxy
     participant github as GitHub
     opt Host locator installed
-        guest-vm->>start-status-service-ps1: Probe recorded livecheck
+        guest-vm->>start-host-service-ps1: Probe recorded livecheck
         opt No answer, identity seeded
             loop Up to four lookups
                 guest-vm->>pool-aggregator-service: Query host address
                 pool-aggregator-service-->>guest-vm: Registered endpoint
-                guest-vm->>start-status-service-ps1: Probe returned livecheck
+                guest-vm->>start-host-service-ps1: Probe returned livecheck
             end
         end
     end
     opt Host not located
         loop Up to four probes
-            guest-vm->>start-status-service-ps1: Probe recorded livecheck
+            guest-vm->>start-host-service-ps1: Probe recorded livecheck
         end
     end
     opt Host unreachable, commit pinned
         guest-vm->>caching-proxy-service: Probe mirror status
     end
     alt Host answered
-        guest-vm->>start-status-service-ps1: GET yuruna-repo path
-        start-status-service-ps1-->>guest-vm: Payload bytes
+        guest-vm->>start-host-service-ps1: GET yuruna-repo path
+        start-host-service-ps1-->>guest-vm: Payload bytes
     else Mirror answered
         guest-vm->>caching-proxy-service: GET git-raw path
         caching-proxy-service-->>guest-vm: Bytes or 404
@@ -461,7 +461,7 @@ For `guest/*.update.sh` payloads, `Get-FetchArchiveField` in
 framework and project archive identities to the command context. Its archive
 builder is `Get-YurunaGitArchiveDigest` in
 [Test.HostGit.psm1](../../test/modules/Test.HostGit.psm1); the
-[status service](../../test/service/Invoke-StatusServiceRuntime.ps1) uses that module's
+[host service](../../test/service/Invoke-HostServiceRuntime.ps1) uses that module's
 `Export-YurunaGitArchive` to serve the same committed bytes. The guest updater
 participant groups [ubuntu.update.sh](../../guest/shared/ubuntu.update.sh),
 [Amazon Linux's updater](../../guest/amazon.linux.2023/amazon.linux.2023.update.sh),
@@ -475,25 +475,25 @@ sequenceDiagram
     participant test-sequence-handler-psm1 as Sequence handler
     participant test-host-git-psm1 as Archive builder
     participant ubuntu-update-sh as Guest updater
-    participant start-status-service-ps1 as Host status service
+    participant start-host-service-ps1 as Host service
     participant yuruna-project as Guest checkouts
     test-sequence-handler-psm1->>test-host-git-psm1: Hash committed archives
     test-host-git-psm1-->>test-sequence-handler-psm1: Commit and SHA-256
     test-sequence-handler-psm1->>ubuntu-update-sh: Send command context
     loop Framework and project
         alt Archive identity supplied
-            ubuntu-update-sh->>start-status-service-ps1: GET archive by commit
-            start-status-service-ps1->>test-host-git-psm1: Export committed archive
-            test-host-git-psm1-->>start-status-service-ps1: Archive bytes
-            start-status-service-ps1-->>ubuntu-update-sh: Archive bytes
+            ubuntu-update-sh->>start-host-service-ps1: GET archive by commit
+            start-host-service-ps1->>test-host-git-psm1: Export committed archive
+            test-host-git-psm1-->>start-host-service-ps1: Archive bytes
+            start-host-service-ps1-->>ubuntu-update-sh: Archive bytes
             alt Digest matches
                 ubuntu-update-sh->>yuruna-project: Extract verified archive
             else Digest differs
                 ubuntu-update-sh->>ubuntu-update-sh: Refuse archive extraction
             end
         else Archive identity absent
-            ubuntu-update-sh->>start-status-service-ps1: GET current archive
-            start-status-service-ps1-->>ubuntu-update-sh: Archive bytes
+            ubuntu-update-sh->>start-host-service-ps1: GET current archive
+            start-host-service-ps1-->>ubuntu-update-sh: Archive bytes
             ubuntu-update-sh->>yuruna-project: Extract unchecked archive
         end
     end
@@ -518,28 +518,28 @@ Without the key it uses the archive as served.
 
 ## Pool telemetry
 
-When installed, the aggregator's [poll](../../test/extension/pool-aggregator-service/internal/poll/poll.go) periodically discovers and polls host status services through [hostpoll](../../test/extension/pool-aggregator-service/internal/hostpoll/hostpoll.go) and tails new cycle events with [events.go](../../test/extension/pool-aggregator-service/internal/poll/events.go). [poolstate](../../test/extension/pool-aggregator-service/internal/poolstate/poolstate.go) holds the view, [incident](../../test/extension/pool-aggregator-service/internal/incident/incident.go) holds the incident and gating rules, and [routes](../../test/extension/pool-aggregator-service/internal/routes/routes.go) serves the read and ingest surfaces. [Invoke-PoolPushForwarder.ps1](../../test/modules/Invoke-PoolPushForwarder.ps1) and [Test.PoolPush.psm1](../../test/modules/Test.PoolPush.psm1) add an optional authenticated push after a cycle.
+When installed, the aggregator's [poll](../../test/extension/pool-aggregator-service/internal/poll/poll.go) periodically discovers and polls host services through [hostpoll](../../test/extension/pool-aggregator-service/internal/hostpoll/hostpoll.go) and tails new cycle events with [events.go](../../test/extension/pool-aggregator-service/internal/poll/events.go). [poolstate](../../test/extension/pool-aggregator-service/internal/poolstate/poolstate.go) holds the view, [incident](../../test/extension/pool-aggregator-service/internal/incident/incident.go) holds the incident and gating rules, and [routes](../../test/extension/pool-aggregator-service/internal/routes/routes.go) serves the read and ingest surfaces. [Invoke-PoolPushForwarder.ps1](../../test/modules/Invoke-PoolPushForwarder.ps1) and [Test.PoolPush.psm1](../../test/modules/Test.PoolPush.psm1) add an optional authenticated push after a cycle.
 
 ```mermaid
 sequenceDiagram
     participant cycle-events-ndjson as Status and cycle files
-    participant start-status-service-ps1 as Host status service
+    participant start-host-service-ps1 as Host service
     participant invoke-pool-push-forwarder-ps1 as Push forwarder
     participant caching-proxy-service as Caching proxy
     participant pool-aggregator-service as Pool aggregator
     participant loki-outbox as Loki outbox
     participant loki as Loki
     pool-aggregator-service->>loki: Restore view at startup
-    pool-aggregator-service->>start-status-service-ps1: Poll runtime status
-    start-status-service-ps1->>cycle-events-ndjson: Read status document
-    start-status-service-ps1-->>pool-aggregator-service: Host and cycle
-    pool-aggregator-service->>start-status-service-ps1: Probe runner status
-    start-status-service-ps1-->>pool-aggregator-service: Running, state, and pid
+    pool-aggregator-service->>start-host-service-ps1: Poll runtime status
+    start-host-service-ps1->>cycle-events-ndjson: Read status document
+    start-host-service-ps1-->>pool-aggregator-service: Host and cycle
+    pool-aggregator-service->>start-host-service-ps1: Probe runner status
+    start-host-service-ps1-->>pool-aggregator-service: Running, state, and pid
     pool-aggregator-service->>loki-outbox: Queue cycle transitions
     pool-aggregator-service->>loki-outbox: Queue incident lines
-    pool-aggregator-service->>start-status-service-ps1: Fetch new events
-    start-status-service-ps1->>cycle-events-ndjson: Read cycle.events.ndjson
-    start-status-service-ps1-->>pool-aggregator-service: Event lines
+    pool-aggregator-service->>start-host-service-ps1: Fetch new events
+    start-host-service-ps1->>cycle-events-ndjson: Read cycle.events.ndjson
+    start-host-service-ps1-->>pool-aggregator-service: Event lines
     pool-aggregator-service->>loki-outbox: Queue event lines
     opt Internal authentication key configured
         invoke-pool-push-forwarder-ps1->>cycle-events-ndjson: Read cycle events
@@ -557,6 +557,8 @@ sequenceDiagram
 The default poll interval is 30 seconds. Discovery combines Squid access-log client addresses, hosts already known, and host self-announcements. Each poll also reads `/control/runner-status`, the one probe `status.json` cannot replace, and labels a host whose outer runner is verifiably gone `stopped`, or `lost` (status code 10) when it died inside a cycle, leaving `runnerState` at `in-cycle` and `runner.pid` behind; both count as healthy for pool gating unless an open incident excludes the host, and a missed probe keeps the previous verdict. Push uses the internal authentication key over HTTPS pinned to the pool CA, which the forwarder fetches over HTTP from Apache on the cache VM on first use, caches as `runtime/pool-ca.crt`, and refreshes once when a batch fails. A fetched CA must pass `Resolve-YurunaPinnedProxyCa` in [Test.CachingProxyService.psm1](../../test/modules/Test.CachingProxyService.psm1): the host-owned root, the root pinned for that address, a matching legacy cached root, or a root named by a builder-signed statement verified with an enrolled mirror public key. Only a host without enrolled keys can accept an unpinned root on first use. A signed statement can authorize a rotation; a refused root produces a warning and preserves the pinned copy. The aggregator binds pushed lines to the host already discovered at the sender's address and returns 503 when no key is configured or when the outbox cannot hold the lines. Forwarding is detached, uses bounded HTTP calls, and stops at the first failed batch. Pull remains the discovery and backfill path when push is absent or fails. [Test.PoolNotifier.psm1](../../test/modules/Test.PoolNotifier.psm1) separately evaluates pool alert gauges and, when configured, maintains delivery state and sends through the notification extension.
 
 The [outbox](../../test/extension/pool-aggregator-service/internal/loki/outbox.go) holds each queued Loki push, one or more lines, as a synced file in `/var/lib/pool-aggregator-service/loki-outbox` until Loki accepts it, within the count and size limits that file sets in `DefaultMaxItems` and `DefaultMaxBytes`, or in memory within `defaultMemoryMaxBytes` when that directory is unusable. When it is full, the poll retries from its own records and ingest answers 503. At startup the aggregator waits up to two minutes for Loki and delivers what an earlier run queued. It then [restores](../../test/extension/pool-aggregator-service/internal/rehydrate/rehydrate.go) cycle counts, open incidents, and host addresses from a seven-day window, plus live announcements, before the first poll. A host incident opens at three failed cycles within two hours, and a pool-wide incident when three hosts fail with one class within 15 minutes; incident lines reach Loki as `src=incident`. A separate `pool-history-backfill` service runs [the same binary](../../test/extension/pool-aggregator-service/backfill.go) in `backfill` mode. Every 15 minutes it restores past cycles of current pool hosts, up to 90 days back, from each host or from committed copies under `hosts/`, and writes them to Loki and Prometheus.
+
+The cache seed's dashboard fitter sizes **Extension hosts** from the `yuruna_pool_host_extension` series count, separately from the live Pool host count. Extension rows can therefore resize the panel before any workers join. When a table's count is unavailable, the fitter preserves its height. When the extension count is zero and the pool count is zero or unavailable, the fitter uses `yuruna_pool_collector_up` to decide whether to resize Extension hosts to its zero-row height. [Cache seed](../../host/vmconfig/caching-proxy-service.base.user-data)
 
 ## Cached image download
 
@@ -660,7 +662,7 @@ flowchart TB
 | `images/.agent-lease.json` | Single-writer lease from [lease.go](../../test/extension/download-agent-service/server/internal/imagestore/lease.go). |
 | `download-agent-service/` | `audit.<agent>.jsonl` and `status.<agent>.json`, one pair per agent, from [agent state](../../test/extension/download-agent-service/server/internal/state/state.go). |
 | `pool-control-service/` | `audit.jsonl` and `status.json` from [control state](../../test/extension/pool-control-service/server/internal/state/state.go), and `discovered-hosts.json` from the [host scan](../../test/extension/pool-control-service/server/internal/httpsrv/scan.go). |
-| `pool-configuration.git/` | Bare configuration repository (`pools.yml`, optional `guests.compatibility.yml`) seeded when absent by [New-Lab.ps1](../../test/lab/New-Lab.ps1), the [pool administration scripts](../../test/modules/Test.PoolAdmin.psm1), the [pool-control installer](../../guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh), or the [cache seed](../../host/vmconfig/caching-proxy-service.base.user-data). Installers and New-Lab rename a legacy `pool-intent.git` into place. |
+| `pool-configuration.git/` | Bare repository holding pool membership, configured state, repository assignments, and framework rings in `pools.yml`, along with optional `guests.compatibility.yml`. [New-Lab.ps1](../../test/lab/New-Lab.ps1), [pool administration](../../test/modules/Test.PoolAdmin.psm1), the [pool-control installer](../../guest/ubuntu.server.26/ubuntu.server.26.pool-control-service.sh), and the [cache seed](../../host/vmconfig/caching-proxy-service.base.user-data) can seed it. Installers and New-Lab rename a legacy `pool-intent.git` into place. [Pool schema](../../test/schemas/pools.schema.yml). |
 | `notifications/{outgoing,sending,delivered,failed}/` | Pool-alert spool messages from [Test.PoolNotifier.psm1](../../test/modules/Test.PoolNotifier.psm1), written by a host whose `transports.yml` subscribes to `pool.alert`, plus the disabled-recovery notice any host queues for that host to deliver. |
 
 Shares from before the `hosts/` layout keep frozen `<hostId>/` roots that are never read or migrated; [Remove-PoolHost.ps1](../../test/pool/Remove-PoolHost.ps1) deletes them. Write probes and temp-then-rename files appear only briefly. The cache VM mounts pool storage read-write at `/mnt/ypool-nas` when pool storage is configured. It serves `pool-configuration.git` read-only over HTTP (`/pool-configuration.git`, legacy alias `/pool-intent.git`), reads `hosts/` archives through the aggregator and the history backfill, and replicates its services hourly. Its Git mirror worker reads `pools.yml` from that repository to register pool repositories and writes nothing to the share.
@@ -684,9 +686,11 @@ flowchart TB
 
 The stash VM mounts this share at `/mnt/ystash-nas` and selects its own `stash/<hostId>/` folder. `hostkey/` holds the stash daemon's SSH host key, and `files/yyyy/mm/dd/` holds each upload beside its `.yuruna.meta.json` sidecar. The SQLite index and the offline buffer stay on the stash VM; [Stash upload and retrieval](#stash-upload-and-retrieval) traces their use.
 
+Each pool or stash root created for a Syzygy can carry a `syzygy.tag` with the SHA-256 of the creating host's ID. The creator writes the tag only when it creates the tier directory. The tag sits directly under `yuruna.pool/` or `yuruna.stash/`. The removal command reads the saved storage paths and checks those targets after the operator confirms removal. An existing tier with a missing tag or a valid tag from another host requires a second destructive confirmation. A malformed or unreadable tag blocks removal. Before stopping services or deleting either tier, the command rechecks the saved paths and approved tag state. [Local creation](../../test/lab/New-Lab.ps1), [NAS creation](../../test/modules/Test.PoolStorage.psm1), [tag definition](../../test/modules/Test.Lab.psm1), [removal](../../test/lab/Remove-Syzygy.ps1)
+
 ## Per-host cycle archive
 
-Cycle-end hooks in [Test.RunnerOuterLoop.psm1](../../test/modules/Test.RunnerOuterLoop.psm1) launch [Invoke-PoolStorageDrain.ps1](../../test/modules/Invoke-PoolStorageDrain.ps1) for copy mode. Move mode runs the drain synchronously after a bounded wait for the push forwarder; each mount, copy, and delete is time-bounded, but the phase as a whole is not. The pool-storage participant groups the drain and [Test.PoolStorage.psm1](../../test/modules/Test.PoolStorage.psm1).
+A cycle in [Test.RunnerOuterLoop.psm1](../../test/modules/Test.RunnerOuterLoop.psm1) mounts the pool share when it starts and releases it when it ends, and its cycle-end hooks run the drain in-process before the release. Copy mode stops starting copies after 10 minutes and leaves the rest for the next cycle. Move mode runs after a bounded wait for the push forwarder; each mount, copy, and delete is time-bounded, but the phase as a whole is not. [Invoke-PoolStorageDrain.ps1](../../test/modules/Invoke-PoolStorageDrain.ps1) runs the same drain by hand. The pool-storage participant groups the drain and [Test.PoolStorage.psm1](../../test/modules/Test.PoolStorage.psm1).
 
 ```mermaid
 sequenceDiagram
@@ -813,7 +817,9 @@ sequenceDiagram
 
 ## Pool worker join
 
-A setup run in worker mode joins a host to an existing Syzygy lab from the lab's dashboard address. [Test.SyzygyDiscovery](../../test/modules/Test.SyzygyDiscovery.psm1) reads the lab and its service URLs from the [pool aggregator](../../test/extension/pool-aggregator-service/), identifies the host that built the caching proxy from the proxy's `/api/hostinfo`, or from a single live caching-proxy entry in the aggregator's registry when port 9310 is not reachable, and reads the rotating lab code from Grafana's Prometheus data source, because the aggregator's raw metrics endpoint is loopback-only. [Test.SyzygyWorker](../../test/modules/Test.SyzygyWorker.psm1) exchanges that code for the lab's internal authentication key, stores it in the host vault, and runs [Convert-ToPoolWorker](../../test/pool/Convert-ToPoolWorker.ps1) against the builder's status service. The converter syncs the lab configuration, retires the local service VMs and shares the operator consented to retire, hands the host's storage over to the lab, and verifies the result. The join then restarts the host status service unless `statusService.enabled` is false, reads a fresh lab code, and [Test.SyzygyMembership](../../test/modules/Test.SyzygyMembership.psm1) assigns the host through pool-control.
+[setup.ps1](../../install/setup.ps1) reports that it is retrieving the lab configuration after the operator supplies the dashboard address. [Test.SyzygyDiscovery](../../test/modules/Test.SyzygyDiscovery.psm1) reads the lab and service URLs from the [pool aggregator](../../test/extension/pool-aggregator-service/). It identifies the host that built the cache from the proxy's `/api/hostinfo` on port 9310 and falls back to a single live cache entry in the aggregator registry when the proxy cannot provide the identity. The aggregator's `/api/v1/syzygy` must confirm that host and gives the Syzygy service address used for configuration sync. The rotating lab code comes from Grafana's Prometheus data source because the aggregator's raw metrics endpoint listens on loopback.
+
+[Test.SyzygyWorker](../../test/modules/Test.SyzygyWorker.psm1) exchanges the code for the internal authentication key and stores the key in the host vault. It runs [Convert-ToPoolWorker](../../test/pool/Convert-ToPoolWorker.ps1) against the advertised Syzygy service. The converter syncs the configuration, retires the local service VMs and shares approved for retirement, mounts the lab storage, and checks worker readiness. The formal `Test-Config.ps1` gate runs after enrollment in [setup completion](#pool-worker-setup-completion). The join restarts the local host service when enabled, reads a fresh lab code, and uses [Test.SyzygyMembership](../../test/modules/Test.SyzygyMembership.psm1) to assign the host through pool-control.
 
 ```mermaid
 sequenceDiagram
@@ -822,25 +828,33 @@ sequenceDiagram
     participant caching-proxy-service as Caching proxy
     participant grafana as Grafana
     participant convert-to-pool-worker-ps1 as Convert-ToPoolWorker
-    participant status-service as Builder status service
+    participant syzygy-service as Syzygy service
     participant pool-control-service as Pool control
-    setup-ps1->>pool-aggregator-service: Read pool status and services
+    setup-ps1->>pool-aggregator-service: Read status and services
     pool-aggregator-service-->>setup-ps1: Lab, hosts, service URLs
     setup-ps1->>caching-proxy-service: Read builder host ID
-    caching-proxy-service-->>setup-ps1: localHostId
+    alt Proxy identifies builder
+        caching-proxy-service-->>setup-ps1: localHostId
+    else Use live registry
+        setup-ps1->>setup-ps1: Select unique cache host
+    end
+    setup-ps1->>pool-aggregator-service: Read Syzygy entry
+    pool-aggregator-service-->>setup-ps1: Confirmed service address
     setup-ps1->>grafana: Query rotating lab code
     grafana-->>setup-ps1: Six-character code
     setup-ps1->>pool-aggregator-service: Exchange code for key
     pool-aggregator-service-->>setup-ps1: Internal authentication key
     setup-ps1->>convert-to-pool-worker-ps1: Convert this host
-    convert-to-pool-worker-ps1->>status-service: Sync lab configuration
-    status-service-->>convert-to-pool-worker-ps1: Lab configuration
+    convert-to-pool-worker-ps1->>syzygy-service: Sync lab configuration
+    syzygy-service-->>convert-to-pool-worker-ps1: Lab configuration
     convert-to-pool-worker-ps1-->>setup-ps1: Worker verified
-    setup-ps1->>pool-control-service: Read pools and default pool
-    alt Host already has a pool
+    setup-ps1->>grafana: Refresh lab code
+    grafana-->>setup-ps1: Six-character code
+    setup-ps1->>pool-control-service: Read pools and default
+    alt Host already assigned
         pool-control-service-->>setup-ps1: Existing membership
-    else Syzygy pool or default exists
-        setup-ps1->>pool-control-service: Log in and add host
+    else Syzygy or default pool
+        setup-ps1->>pool-control-service: Log in, add host
         pool-control-service-->>setup-ps1: Pool assignment
     else No pool to join
         setup-ps1->>setup-ps1: Warn host stays unassigned
@@ -848,6 +862,40 @@ sequenceDiagram
 ```
 
 Setup reads membership from pool-control's `/api/state` and the pool to join from its `/api/hostinfo`: the Syzygy's pool when the configuration store holds it, otherwise `default`, the pool of a lab set up before Syzygy pools. The login uses a session from the lab code, so the internal authentication key never reaches pool-control, and a lost add response is checked against a fresh `/api/state` read before setup reports failure.
+
+## Pool worker setup completion
+
+After a successful worker join, [setup.ps1](../../install/setup.ps1) offers to run [Enable-TestAutomation.ps1](../../test/lab/Enable-TestAutomation.ps1) on an interactive test host. An unattended run uses its configured decision. The automation command receives `-SkipPoolStorage` because enrollment has already configured storage. Setup then invokes [Test.ConfigPreflight.psm1](../../test/modules/Test.ConfigPreflight.psm1) to run [Test-Config.ps1](../../test/Test-Config.ps1) with `-SkipSend` and `-ExpectStorageConfigured`, even if automation was disabled or declined.
+
+```mermaid
+sequenceDiagram
+    participant operator as Operator
+    participant setup-ps1 as setup.ps1
+    participant enable-test-automation-ps1 as Enable-TestAutomation.ps1
+    participant test-config-ps1 as Test-Config.ps1
+    participant start-runner-ps1 as Start-Runner.ps1
+    participant start-test-runner-ps1 as Start-TestRunner.ps1
+    opt Interactive test host
+        setup-ps1->>operator: Offer test automation
+        operator-->>setup-ps1: Accept or decline
+    end
+    opt Automation enabled
+        setup-ps1->>enable-test-automation-ps1: Apply host settings
+        enable-test-automation-ps1-->>setup-ps1: Outcome and conditions
+    end
+    setup-ps1->>test-config-ps1: Validate joined configuration
+    test-config-ps1-->>setup-ps1: Verdict and advisories
+    setup-ps1-->>operator: Report setup outcome
+    opt Clean interactive handoff
+        setup-ps1-->>operator: Show runner command
+        opt Operator starts runner
+            operator->>start-runner-ps1: Launch from test/
+            start-runner-ps1->>start-test-runner-ps1: Start resident process
+        end
+    end
+```
+
+The gate checks extension overrides that exist in the local configuration store. Shipped templates supply defaults for extensions without overrides. If `transports.yml` is missing and its template exists, the gate records one run-level advisory, which setup prints separately from failures. The automation step records unmet host conditions when its child returns 2. Setup leaves the operator in `test/` with `pwsh -NoProfile -File ./Start-Runner.ps1` only when automation was enabled and no setup steps failed or recorded unmet conditions. The elevated Windows child reports readiness to the original setup shell, which performs the same handoff. The launcher starts the resident runner in a child PowerShell process and forwards its arguments and exit code. [Setup](../../install/setup.ps1), [run-level advisories](../../test/modules/Test.Output.psm1), [launcher](../../test/Start-Runner.ps1), [resident runner](../../test/Start-TestRunner.ps1)
 
 ## Stash upload and retrieval
 
@@ -918,25 +966,72 @@ at most four multipart creates are received at once, and another answers 503;
 text bodies are bounded to 100 MiB plus framing, with only one large text body
 read at a time and a five-minute read deadline.
 
+## Host configuration edits
+
+The status configuration page posts a revision-checked edit to the host
+service. The diagram follows an existing registered document through the
+editor, HTTP handler, and file provider. [Configuration page](../../test/status/config.html),
+[browser editor](../../test/status/yuruna.common.js),
+[configuration routes](../../test/service/Invoke-HostServiceRuntime.ps1),
+[document store](../../automation/Yuruna.Configuration.psm1).
+
+```mermaid
+sequenceDiagram
+    participant config-html as Config editor
+    participant invoke-host-service-runtime-ps1 as Host service
+    participant yuruna-configuration-psm1 as Configuration store
+    participant config-current as Current document
+    participant config-previous as Previous revisions
+    config-html->>invoke-host-service-runtime-ps1: GET configuration
+    invoke-host-service-runtime-ps1->>yuruna-configuration-psm1: Read registered document
+    yuruna-configuration-psm1->>config-current: Read current bytes
+    config-current-->>yuruna-configuration-psm1: Document bytes
+    yuruna-configuration-psm1-->>invoke-host-service-runtime-ps1: Content and revision
+    invoke-host-service-runtime-ps1-->>config-html: Redacted view and ETag
+    config-html->>invoke-host-service-runtime-ps1: POST with If-Match
+    invoke-host-service-runtime-ps1->>yuruna-configuration-psm1: Merge and save
+    yuruna-configuration-psm1->>config-current: Recheck under lock
+    alt Revision changed
+        yuruna-configuration-psm1-->>invoke-host-service-runtime-ps1: Revision conflict
+        invoke-host-service-runtime-ps1-->>config-html: 409 Conflict
+    else Revision matches
+        opt Document content changed
+            yuruna-configuration-psm1->>config-previous: Save previous bytes
+            yuruna-configuration-psm1->>config-current: Replace current document
+        end
+        yuruna-configuration-psm1-->>invoke-host-service-runtime-ps1: Committed revision
+        invoke-host-service-runtime-ps1-->>config-html: 200 and ETag
+    end
+```
+
+`GET /control/config` lists registered configuration documents. The document
+route `/control/config/<id>` returns editable fields, read-only metadata, and
+markers for secret state. The write handler checks the revision before
+accepting a body and checks it again under the document lock before validation
+of the merged settings and replacement. A missing precondition returns 428.
+Eligible absent documents can be created with `If-None-Match: *`. The
+[data model](05-data-model.md#managed-host-configuration) shows where both
+stores retain their history.
+
 ## Host update
 
-The Diagnostics page's **Update host** button in [yuruna.common.js](../../test/status/yuruna.common.js) posts `control/host-update`, which [Invoke-StatusServiceRuntime.ps1](../../test/service/Invoke-StatusServiceRuntime.ps1) validates through [Test.StatusControlRoute.psm1](../../test/modules/Test.StatusControlRoute.psm1) and admits through [Test.HostOperationJournal.psm1](../../test/modules/Test.HostOperationJournal.psm1); `pwsh test/lab/Invoke-HostUpdate.ps1` on the host queues the same row, and pool-control's [hostupdate.go](../../test/extension/pool-control-service/server/internal/httpsrv/hostupdate.go) posts the same route for one remote host with a `yup1` proof it signs; the caller participant groups the Diagnostics page and that relay. The route launches nothing. The host controller, [Invoke-HostUpdateController.ps1](../../test/lab/Invoke-HostUpdateController.ps1) over [Test.HostUpdate.psm1](../../test/modules/Test.HostUpdate.psm1), runs under [yuruna-host-controller.service](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service) on Ubuntu KVM, under a [scheduled task](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml) on Windows, and on macOS in a `tmux` or `screen` session that an ordinary runner start from the desktop session starts; its shim ([shell](../../test/lab/yuruna-host-controller-shim.sh) or [PowerShell](../../test/lab/yuruna-host-controller-shim.ps1)) starts it from a private snapshot of the code, so a pull never changes the code running the update. The phase-step participant groups [Invoke-HostUpdateStep.ps1](../../test/lab/Invoke-HostUpdateStep.ps1) and [Test.HostUpdateStep.psm1](../../test/modules/Test.HostUpdateStep.psm1); the runner participant groups the resident [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) and its gate.
+The Diagnostics page's **Update host** button in [yuruna.common.js](../../test/status/yuruna.common.js) posts `control/host-update`, which [Invoke-HostServiceRuntime.ps1](../../test/service/Invoke-HostServiceRuntime.ps1) validates through [Test.StatusControlRoute.psm1](../../test/modules/Test.StatusControlRoute.psm1) and admits through [Test.HostOperationJournal.psm1](../../test/modules/Test.HostOperationJournal.psm1); `pwsh test/lab/Invoke-HostUpdate.ps1` on the host queues the same row, and pool-control's [hostupdate.go](../../test/extension/pool-control-service/server/internal/httpsrv/hostupdate.go) posts the same route for one remote host with a `yup1` proof it signs; the caller participant groups the Diagnostics page and that relay. The route launches nothing. The host controller, [Invoke-HostUpdateController.ps1](../../test/lab/Invoke-HostUpdateController.ps1) over [Test.HostUpdate.psm1](../../test/modules/Test.HostUpdate.psm1), runs under [yuruna-host-controller.service](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service) on Ubuntu KVM, under a [scheduled task](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml) on Windows, and on macOS in a `tmux` or `screen` session that an ordinary runner start from the desktop session starts; its shim ([shell](../../test/lab/yuruna-host-controller-shim.sh) or [PowerShell](../../test/lab/yuruna-host-controller-shim.ps1)) starts it from a private snapshot of the code, so a pull never changes the code running the update. The phase-step participant groups [Invoke-HostUpdateStep.ps1](../../test/lab/Invoke-HostUpdateStep.ps1) and [Test.HostUpdateStep.psm1](../../test/modules/Test.HostUpdateStep.psm1); the runner participant groups the resident [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) and its gate.
 
 ```mermaid
 sequenceDiagram
     participant yuruna-common-js as Diagnostics page
-    participant start-status-service-ps1 as Status service
+    participant start-host-service-ps1 as Host service
     participant host-operation-journal as Request journal
     participant invoke-host-update-controller-ps1 as Host controller
     participant invoke-host-update-step-ps1 as Phase step
     participant start-test-runner-ps1 as Resident runner
     participant host-update-state-json as Update state
-    yuruna-common-js->>start-status-service-ps1: POST control/host-update
-    alt Loopback or signed caller, controller locked
-        start-status-service-ps1->>host-operation-journal: Queue host-update row
-        start-status-service-ps1-->>yuruna-common-js: Queued and stateUrl
-    else Unsigned remote caller or no controller
-        start-status-service-ps1-->>yuruna-common-js: Refused, nothing queued
+    yuruna-common-js->>start-host-service-ps1: POST control/host-update
+    alt Authorized, controller locked
+        start-host-service-ps1->>host-operation-journal: Queue host-update row
+        start-host-service-ps1-->>yuruna-common-js: Queued and stateUrl
+    else Unauthorized or controller absent
+        start-host-service-ps1-->>yuruna-common-js: Refused, nothing queued
     end
     invoke-host-update-controller-ps1->>host-operation-journal: Claim oldest request
     loop Each scope phase
@@ -951,7 +1046,7 @@ sequenceDiagram
                 invoke-host-update-step-ps1->>invoke-host-update-step-ps1: Pull framework checkout
             end
             opt start_listener
-                invoke-host-update-step-ps1->>start-status-service-ps1: Start listener if down
+                invoke-host-update-step-ps1->>start-host-service-ps1: Start listener if down
             end
             opt start_runner
                 invoke-host-update-step-ps1->>start-test-runner-ps1: Start in console
@@ -963,9 +1058,9 @@ sequenceDiagram
         invoke-host-update-controller-ps1->>host-update-state-json: Publish progress
     end
     loop Until terminal verdict
-        yuruna-common-js->>start-status-service-ps1: GET host-update state
-        start-status-service-ps1->>host-update-state-json: Read runtime file
-        start-status-service-ps1-->>yuruna-common-js: Phase and verdict
+        yuruna-common-js->>start-host-service-ps1: GET host-update state
+        start-host-service-ps1->>host-update-state-json: Read runtime file
+        start-host-service-ps1-->>yuruna-common-js: Phase and verdict
     end
 ```
 
@@ -992,6 +1087,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

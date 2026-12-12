@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4221a024-d615-4d3e-9f0b-4a285f85b611
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -670,12 +670,20 @@ function Request-DownloadAgentImage {
                byteCount    = 0    # origin Content-Length
                lastModified = ''   # origin Last-Modified
                sha256       = ''   # the agent's hash of the artifact
-               error        = '' }
+               error        = ''
+               unavailableReason    = ''   # why the agent cannot fetch it
+               manualFallbackFolder = '' } # where it adopts a hand-placed copy
 
         The four metadata fields are the origin quadruple Write-ImageSentinel
         needs, so a host that took agent bytes writes the same 4-line sentinel
         it would have written from its own download -- which is what keeps the
         no-agent fallback path coherent on the next run.
+
+        unavailableReason and manualFallbackFolder are filled only on a 404,
+        and only when the agent's catalog record names them: a best-effort
+        family the agent cannot resolve (Windows 11 when Fido is refused) and
+        the pool folder where a copy an operator downloads by hand is adopted
+        and then served to every host.
 
         Outcomes:
 
@@ -765,6 +773,7 @@ function Request-DownloadAgentImage {
     $result = @{
         outcome = 'unavailable'; filename = ''; sourceUrl = ''
         byteCount = [int64]0; lastModified = ''; sha256 = ''; error = ''
+        unavailableReason = ''; manualFallbackFolder = ''
     }
 
     $base = ConvertTo-DownloadAgentBaseUrl -Address $BaseUrl
@@ -797,6 +806,8 @@ function Request-DownloadAgentImage {
         }
         if ($status -eq 404) {
             $result.error = "the agent serves no $identity (HTTP 404)"
+            Copy-DownloadAgentUnavailableDetail -Result $result -Uri (Get-DownloadAgentImageUri -BaseUrl $base `
+                -HostType $pool -ImageKey $ImageKey -Arch $Arch -Variant $Variant)
             return $result
         }
         if ($status -ge 500 -or $status -eq 400) {
@@ -947,6 +958,47 @@ function Copy-DownloadAgentOriginMetadata {
     $Result.byteCount    = [int64]$Image.byteCount
     $Result.lastModified = [string]$Image.lastModified
     $Result.sha256       = [string]$Image.sha256
+}
+
+function Copy-DownloadAgentUnavailableDetail {
+    <#
+    .SYNOPSIS
+        Copy the agent's reason for not serving an image, and its hand-download
+        folder, from the image's catalog record into the result hashtable.
+    .DESCRIPTION
+        Ensure answers a best-effort family the agent cannot resolve exactly as
+        it answers a family it has no resolver for, so the 404 body carries no
+        reason. The catalog record on the plain image route still names it, and
+        for a family with a hand-download path it names the pool folder where an
+        operator can drop the artifact for the agent to adopt. Reading it costs
+        one request on a path that is already giving up, and any failure leaves
+        both fields empty. Mutates $Result in place.
+    .PARAMETER Result
+        Result hashtable to fill.
+    .PARAMETER Uri
+        Fully composed image-route URL, without the ensure suffix.
+    #>
+    [CmdletBinding()]
+    [OutputType([void])]
+    param(
+        [Parameter(Mandatory)][hashtable]$Result,
+        [Parameter(Mandatory)][string]$Uri
+    )
+    $image = $null
+    try {
+        # A 404 is the expected answer here: the record rides on it.
+        $response = Invoke-WebRequest -Uri $Uri -Method Get -TimeoutSec $script:ApiTimeoutSeconds `
+            -SkipCertificateCheck -SkipHttpErrorCheck -ErrorAction Stop
+        $image = ($response.Content | ConvertFrom-Json -ErrorAction Stop).image
+    } catch {
+        Write-Verbose "Copy-DownloadAgentUnavailableDetail: $Uri failed: $($_.Exception.Message)"
+        return
+    }
+    if ($null -eq $image) { return }
+    $Result.unavailableReason = [string]$image.unavailableReason
+    if ($null -ne $image.manualFallback) {
+        $Result.manualFallbackFolder = [string]$image.manualFallback.folder
+    }
 }
 
 # --- REGION: Exports

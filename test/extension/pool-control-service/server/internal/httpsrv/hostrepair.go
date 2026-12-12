@@ -26,7 +26,7 @@ import (
 )
 
 // Per-host repair: one operator request, for one host, carried to that host's
-// status service with two proofs -- the legacy control proof its transport
+// host service with two proofs -- the legacy control proof its transport
 // gate checks, and a repair proof bound to this host, this request id, this
 // tier and ceiling, minted here from the provisioned signing authority.
 //

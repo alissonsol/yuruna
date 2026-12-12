@@ -103,7 +103,7 @@ const DataenUSpool = `{
     },
     "?"
   ],
-  "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": "Asks every address in the network for a Yuruna host status service and adds the ones\n      that answer to the monitored hosts — pooled or not, enrolled or not.\n      Scanning changes nothing on the hosts themselves.",
+  "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": "Asks every address in the network for a Yuruna host service and adds the ones\n      that answer to the monitored hosts — pooled or not, enrolled or not.\n      Scanning changes nothing on the hosts themselves.",
   "pool.board": "Board",
   "pool.board_live_numbers_unavailable": [
     "Live numbers unavailable (",
@@ -264,7 +264,7 @@ const DataenUSpool = `{
   "pool.detail": "Detail",
   "pool.diagnostic_auto_enrollment_assignment": "Hosts land here automatically and keep running their own project.",
   "pool.diagnostic_configuration_absent": "no configuration URL to check",
-  "pool.diagnostic_configuration_configure": "The guest bring-up creates a writable store on the pool NAS when one is absent; an empty value here means the NAS was not mounted at bring-up. Set POOL_CONTROL_CONFIGURATION_GIT_URL in /etc/yuruna/pool-control-service.env (re-read per request, no restart needed), or pool.configurationGitUrl in test/test.config.yml before rebuilding.",
+  "pool.diagnostic_configuration_configure": "The guest bring-up creates a writable store on the pool NAS when one is absent; an empty value here means the NAS was not mounted at bring-up. Set POOL_CONTROL_CONFIGURATION_GIT_URL in /etc/yuruna/pool-control-service.env (re-read per request, no restart needed), or pool.configurationGitUrl in config/current/test.config.yml before rebuilding.",
   "pool.diagnostic_configuration_empty": "empty: no configuration store resolved from the launch flag or the config file",
   "pool.diagnostic_configuration_initialize": "The pool NAS store is created by the guest bring-up; if the NAS mounted late, re-run the bring-up script or git init --bare it.",
   "pool.diagnostic_configuration_not_bare": [
@@ -414,7 +414,7 @@ const DataenUSpool = `{
       "trust": "external"
     }
   ],
-  "pool.diagnostic_revision_corrupt": "The revision sidecar is corrupt, so the deployed commit is unprovable. Re-fetch the framework archive from the status service and restart pool-control-service.service.",
+  "pool.diagnostic_revision_corrupt": "The revision sidecar is corrupt, so the deployed commit is unprovable. Re-fetch the framework archive from the host service and restart pool-control-service.service.",
   "pool.diagnostic_revision_git": [
     {
       "arg": "revision",
@@ -423,8 +423,8 @@ const DataenUSpool = `{
     },
     " (Git checkout)"
   ],
-  "pool.diagnostic_revision_missing": "Nothing in the checkout names a commit, so this deployment cannot be tied to reviewed source. Re-fetch the framework archive from the status service and restart pool-control-service.service.",
-  "pool.diagnostic_revision_mixed": "The checkout and its revision sidecar describe different commits; the tree is a mix of sources. Re-fetch the framework archive from the status service and restart pool-control-service.service.",
+  "pool.diagnostic_revision_missing": "Nothing in the checkout names a commit, so this deployment cannot be tied to reviewed source. Re-fetch the framework archive from the host service and restart pool-control-service.service.",
+  "pool.diagnostic_revision_mixed": "The checkout and its revision sidecar describe different commits; the tree is a mix of sources. Re-fetch the framework archive from the host service and restart pool-control-service.service.",
   "pool.diagnostic_revision_no_source": [
     "no Git checkout and no ",
     {

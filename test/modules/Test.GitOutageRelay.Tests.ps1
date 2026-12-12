@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d6fef3-6ad4-49be-88bf-13de72c99714
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,10 +26,15 @@ BeforeAll {
     [IO.File]::WriteAllText($script:control, '{"mode":"reset"}')
     @{repositories=@{'alissonsol/yuruna'=$script:bare};controlPath=$script:control;evidencePath=$script:evidence} |
         ConvertTo-Json | Set-Content $script:config
-    $python = Get-Command python3,python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $python) { throw 'The native outage relay requires Python 3.' }
-    $script:relayPythonPath = $python.Source
-    $start = [Diagnostics.ProcessStartInfo]::new($python.Source)
+    # Serve the relay with the interpreter the outage drill itself selects.
+    $outageAst = [Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $script:relayRoot 'tools/Invoke-GitMirrorNativeOutage.ps1'), [ref]$null, [ref]$null)
+    . ([scriptblock]::Create($outageAst.Find({
+                    param($node)
+                    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Resolve-NativeOutagePython'
+                }, $true).Extent.Text))
+    $script:relayPythonPath = Resolve-NativeOutagePython
+    $start = [Diagnostics.ProcessStartInfo]::new($script:relayPythonPath)
     foreach ($argument in @((Join-Path $script:relayRoot 'tools/git_mirror_outage_fixture.py'),'--config',$script:config,'--exit-on-stdin-close')) { $start.ArgumentList.Add($argument) }
     $start.UseShellExecute=$false; $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true; $start.RedirectStandardInput=$true
     $script:relay = [Diagnostics.Process]::Start($start)
@@ -106,6 +111,18 @@ AfterAll {
         if (-not $script:relay.WaitForExit(5000)) { $script:relay.Kill($true); $null=$script:relay.WaitForExit(5000) }
     }
     if ($script:relay) { $script:relay.Dispose() }
+    # Git loose objects are read-only on Windows; Pester deletes TestDrive
+    # through Directory.Delete, which cannot remove those fixture files.
+    if ($IsWindows) {
+        foreach ($objects in (Join-Path $TestDrive 'source/.git/objects'), (Join-Path $script:bare 'objects')) {
+            $directory = Get-Item -LiteralPath $objects -Force -ErrorAction SilentlyContinue
+            if ($directory -and -not ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                Get-ChildItem -LiteralPath $objects -Recurse -Force -File |
+                    Where-Object { $_.IsReadOnly -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+                    ForEach-Object { $_.IsReadOnly = $false }
+            }
+        }
+    }
 }
 
 Describe 'The native outage relay changes transport without changing Git content' {

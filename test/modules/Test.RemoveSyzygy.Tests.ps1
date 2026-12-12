@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.05
+.VERSION 2026.12.11
 .GUID 42e203a2-8fd4-4a0e-b7dd-566ba08ff0b1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,6 +29,8 @@
 BeforeAll {
     $script:RepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     $script:RemoveSource = Join-Path $script:RepoRoot 'test/lab/Remove-Syzygy.ps1'
+    $script:LocalHostTag = 'a' * 64
+    $script:ForeignHostTag = 'b' * 64
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
     function New-RemoveSyzygyFixture {
@@ -40,7 +42,7 @@ BeforeAll {
 
         $root = Join-Path $TestRoot ('remove-' + [guid]::NewGuid().ToString('N'))
         foreach ($path in 'test/lab', 'test/modules', 'test/service', 'test/status/extension/authentication',
-            'automation', 'pool-backing/syzygy/ubuntu', 'stash-backing/syzygy/ubuntu', 'stash-backing/syzygy/other',
+            'automation', 'pool-backing/syzygy/ubuntu/yuruna.pool', 'stash-backing/syzygy/ubuntu/yuruna.stash', 'stash-backing/syzygy/other',
             'local-backing/syzygy/ubuntu/yuruna.pool', 'local-backing/syzygy/ubuntu/yuruna.stash', 'local-backing/syzygy/other') {
             $null = New-Item -ItemType Directory -Path (Join-Path $root $path) -Force
         }
@@ -56,31 +58,33 @@ repositories:
   projectUrl: file:///operator/project
 '@
         Set-Content -LiteralPath (Join-Path $root 'test/status/extension/authentication/vault.yml') -NoNewline -Value 'operator-vault-fixture'
-        Set-Content -LiteralPath (Join-Path $root 'pool-backing/syzygy/ubuntu/pool.txt') -Value 'pool data'
-        Set-Content -LiteralPath (Join-Path $root 'stash-backing/syzygy/ubuntu/stash.txt') -Value 'stash data'
+        Set-Content -LiteralPath (Join-Path $root 'pool-backing/syzygy/ubuntu/yuruna.pool/pool.txt') -Value 'pool data'
+        Set-Content -LiteralPath (Join-Path $root 'stash-backing/syzygy/ubuntu/yuruna.stash/stash.txt') -Value 'stash data'
         Set-Content -LiteralPath (Join-Path $root 'stash-backing/syzygy/other/keep.txt') -Value 'other lab'
         Set-Content -LiteralPath (Join-Path $root 'local-backing/syzygy/ubuntu/yuruna.pool/pool.txt') -Value 'local pool data'
         Set-Content -LiteralPath (Join-Path $root 'local-backing/syzygy/ubuntu/yuruna.stash/stash.txt') -Value 'local stash data'
         Set-Content -LiteralPath (Join-Path $root 'local-backing/syzygy/other/keep.txt') -Value 'other local lab'
+        foreach ($tier in 'pool-backing/syzygy/ubuntu/yuruna.pool', 'stash-backing/syzygy/ubuntu/yuruna.stash',
+            'local-backing/syzygy/ubuntu/yuruna.pool', 'local-backing/syzygy/ubuntu/yuruna.stash') {
+            Set-Content -LiteralPath (Join-Path $root "$tier/syzygy.tag") -Value $script:LocalHostTag
+        }
         Set-Content -LiteralPath (Join-Path $root 'mount-count.txt') -NoNewline -Value '0'
 
         $config = @'
-function Read-TestConfig {
-    param([string]$Path, [switch]$NoCache)
-    $storage = @{
-        labFolder = 'syzygy/ubuntu'
-        poolStorageNetworkPath = '//ypool-nas/work/syzygy/ubuntu/yuruna.pool'
-        poolStorageNetworkUser = 'pool-user'
-        stashStorageNetworkPath = '//ystash-nas/work/syzygy/ubuntu/yuruna.stash'
-        stashStorageNetworkUser = 'stash-user'
+function Get-YurunaConfigPath { param([string]$Id, [string]$RepoRoot) Join-Path $RepoRoot 'test/test.config.yml' }
+function Get-YurunaConfigContent {
+    param([string]$Id, [string]$Path, [string]$RepoRoot, [switch]$NoCache, [switch]$ThrowOnError)
+    if (-not $Path) { $Path = Get-YurunaConfigPath -Id $Id -RepoRoot $RepoRoot }
+    $storage = @{}
+    $body = [regex]::Match([IO.File]::ReadAllText($Path), '(?m)^networkStorage:\r?\n(?:  [^\r\n]+\r?\n?)*').Value
+    foreach ($row in [regex]::Matches($body, '(?m)^  (?<key>\w+): (?<value>[^\r\n]*)')) {
+        $storage[$row.Groups['key'].Value] = $row.Groups['value'].Value
     }
-    $localRoot = [regex]::Match([IO.File]::ReadAllText($Path), '(?m)^  labStorageRoot: ([^\r\n]+)').Groups[1].Value
-    if ($localRoot) { $storage.labStorageRoot = $localRoot }
     return @{ networkStorage = $storage }
 }
-Export-ModuleMember -Function Read-TestConfig
+Export-ModuleMember -Function Get-YurunaConfigPath, Get-YurunaConfigContent
 '@
-        Set-Content -LiteralPath (Join-Path $root 'test/modules/Test.Config.psm1') -Value $config
+        Set-Content -LiteralPath (Join-Path $root 'automation/Yuruna.Configuration.psm1') -Value $config
 
         $lab = @'
 function Resolve-YurunaLabFolder {
@@ -89,7 +93,8 @@ function Resolve-YurunaLabFolder {
         $LabFolder.Split('/') -contains '..') { throw 'Invalid LabFolder.' }
     return $LabFolder
 }
-Export-ModuleMember -Function Resolve-YurunaLabFolder
+function Get-YurunaSyzygyHostTag { return 'a' * 64 }
+Export-ModuleMember -Function Resolve-YurunaLabFolder, Get-YurunaSyzygyHostTag
 '@
         Set-Content -LiteralPath (Join-Path $root 'test/modules/Test.Lab.psm1') -Value $lab
 
@@ -155,13 +160,14 @@ function Get-PoolStorageLabMountPoint {
     $counter = Join-Path $PSScriptRoot '../../mount-count.txt'
     $number = [int][IO.File]::ReadAllText($counter)
     [IO.File]::WriteAllText($counter, [string]($number + 1))
-    if ($number -eq 0) { return (Join-Path $PSScriptRoot '../../pool-mount') }
-    return (Join-Path $PSScriptRoot '../../stash-mount')
+    $name = if ($number -eq 0) { 'pool-mount' } else { 'stash-mount' }
+    return [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "../../$name"))
 }
 function Connect-YurunaPoolStorage {
     [CmdletBinding(SupportsShouldProcess)]
-    param([pscustomobject]$Config, [securestring]$SecurePassword, [switch]$Temporary)
+    param([pscustomobject]$Config, [securestring]$SecurePassword, [switch]$Temporary, [switch]$SkipWriteProbe)
     Write-FixtureCall 'Connect-YurunaPoolStorage' "$($Config.NetworkPath)|$($Config.NetworkUser)|$($Config.LocalPath)|$Temporary"
+    if (-not $Temporary -or -not $SkipWriteProbe -or $SecurePassword.Length -eq 0) { throw 'Expected a temporary inspection mount with saved credentials and no write probe.' }
     if ($env:YURUNA_REMOVE_FIXTURE_FAIL -and $Config.NetworkPath -eq $env:YURUNA_REMOVE_FIXTURE_FAIL) { return $false }
     if ($env:YURUNA_REMOVE_FIXTURE_NESTED_PARENT -and $Config.NetworkPath -like '//ypool-nas/work*') {
         $null = New-Item -ItemType Directory -Path $Config.LocalPath -Force
@@ -183,9 +189,15 @@ function Connect-YurunaPoolStorage {
         $script:Mounted[$Config.LocalPath] = $Config.NetworkPath
         return $true
     }
-    $backing = if ($env:YURUNA_REMOVE_FIXTURE_SAME_SHARE) {
-        $Config.LocalPath.Replace('stash-mount', 'pool-backing').Replace('pool-mount', 'pool-backing')
-    } else { $Config.LocalPath.Replace('-mount', '-backing') }
+    if ($env:YURUNA_REMOVE_FIXTURE_SAME_SHARE) {
+        # Both aliases must see the same live directory, including tag and empty folder removals.
+        $linkType = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+        $backing = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../pool-backing'))
+        $null = New-Item -ItemType $linkType -Path $Config.LocalPath -Target $backing
+        $script:Mounted[$Config.LocalPath] = $Config.NetworkPath
+        return $true
+    }
+    $backing = $Config.LocalPath.Replace('-mount', '-backing')
     $null = New-Item -ItemType Directory -Path $Config.LocalPath -Force
     foreach ($child in @(Get-ChildItem -LiteralPath $backing -Force)) {
         Copy-Item -LiteralPath $child.FullName -Destination $Config.LocalPath -Recurse -Force
@@ -215,6 +227,8 @@ function Test-PoolStorageMountEntry {
 function Dismount-PoolStorageShare {
     param([string]$MountPoint)
     Write-FixtureCall 'Dismount-PoolStorageShare' $MountPoint
+    # A mount listed only in the fixture's mount table has no backing tree.
+    if ($MountPoint -notlike '*-mount') { return @{ Ok = $true; Detail = '' } }
     # The marker holds how many releases still report open handles; -1 keeps every release busy.
     $busy = Join-Path $PSScriptRoot '../temp-release-busy'
     if (Test-Path -LiteralPath $busy) {
@@ -250,9 +264,12 @@ function Dismount-PoolStorageShare {
         $script:Mounted.Remove($MountPoint)
         return @{ Ok = $true; Detail = '' }
     }
-    $backing = if ($env:YURUNA_REMOVE_FIXTURE_SAME_SHARE) {
-        $MountPoint.Replace('stash-mount', 'pool-backing').Replace('pool-mount', 'pool-backing')
-    } else { $MountPoint.Replace('-mount', '-backing') }
+    if ($env:YURUNA_REMOVE_FIXTURE_SAME_SHARE) {
+        [IO.Directory]::Delete($MountPoint, $false)
+        $script:Mounted.Remove($MountPoint)
+        return @{ Ok = $true; Detail = '' }
+    }
+    $backing = $MountPoint.Replace('-mount', '-backing')
     foreach ($child in @(Get-ChildItem -LiteralPath $backing -Force)) {
         Remove-Item -LiteralPath $child.FullName -Recurse -Force
     }
@@ -272,23 +289,31 @@ function Dismount-PoolStorageLabMount {
 }
 function Remove-PoolStorageTree {
     [CmdletBinding(SupportsShouldProcess)]
-    param([string]$Path)
+    param([string]$Path, [int]$BudgetSeconds = 60)
     Write-FixtureCall 'Remove-PoolStorageTree' $Path
     if (-not $PSCmdlet.ShouldProcess($Path, 'Remove fixture tree')) { return $false }
     if ($env:YURUNA_REMOVE_FIXTURE_DELETE_FAIL -and $Path -like "*$env:YURUNA_REMOVE_FIXTURE_DELETE_FAIL*") {
         return $false
     }
     Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
-    if ($env:YURUNA_REMOVE_FIXTURE_SAME_SHARE) {
-        $other = $Path.Replace('pool-mount', 'stash-mount')
-        if ($other -eq $Path) { $other = $Path.Replace('stash-mount', 'pool-mount') }
-        if (Test-Path -LiteralPath $other) { Remove-Item -LiteralPath $other -Recurse -Force -ErrorAction Stop }
-    }
     return $true
 }
 function Test-PoolStorageCifsHelper { return $true }
 function Set-PoolStorageSudoers { return @{ Action = 'present'; Message = '' } }
-Export-ModuleMember -Function Get-PoolStorageUncPath, Get-PoolStorageLabMountPoint, Connect-YurunaPoolStorage, Get-PoolStorageLastMountError, Test-PoolStorageMountEntry, Dismount-PoolStorageShare, Dismount-PoolStorageLabMount, Remove-PoolStorageTree, Test-PoolStorageCifsHelper, Set-PoolStorageSudoers
+function Get-PoolStorageMountLine {
+    $lines = Join-Path $PSScriptRoot '../mount-lines.txt'
+    if (Test-Path -LiteralPath $lines) { return @(Get-Content -LiteralPath $lines) }
+    return @()
+}
+function ConvertFrom-PoolStorageMountLine {
+    param([string]$MountLine)
+    $m = [regex]::Match($MountLine, '^(?<remote>\S+) on (?<point>.+?) type ')
+    if (-not $m.Success) { return $null }
+    $bare = $m.Groups['remote'].Value.TrimStart('/') -replace '^[^@/]+@', ''
+    return @{ Remote = $m.Groups['remote'].Value; RemoteBare = $bare; MountPoint = $m.Groups['point'].Value; HostName = $bare.Split('/')[0] }
+}
+function Get-PoolStorageComparableMountPoint { param([string]$Path) return "$Path".TrimEnd('/', '\') }
+Export-ModuleMember -Function Get-PoolStorageUncPath, Get-PoolStorageLabMountPoint, Connect-YurunaPoolStorage, Get-PoolStorageLastMountError, Test-PoolStorageMountEntry, Dismount-PoolStorageShare, Dismount-PoolStorageLabMount, Remove-PoolStorageTree, Test-PoolStorageCifsHelper, Set-PoolStorageSudoers, Get-PoolStorageMountLine, ConvertFrom-PoolStorageMountLine, Get-PoolStorageComparableMountPoint
 '@
         Set-Content -LiteralPath (Join-Path $root 'test/modules/Test.PoolStorage.psm1') -Value $pool
 
@@ -328,11 +353,16 @@ function Invoke-SyzygyServiceVmStop {
         [IO.File]::WriteAllText((Join-Path $PSScriptRoot '../vms-stopped'), '')
     }
 }
-function Stop-SyzygyHostService {
+function Stop-SyzygyLocalService {
     param([string]$RepoRoot, [hashtable]$StopParameters)
-    Write-FixtureCall 'Stop-SyzygyHostService' "Confirm=$($StopParameters['Confirm'])"
+    Write-FixtureCall 'Stop-SyzygyLocalService' "Confirm=$($StopParameters['Confirm'])"
 }
-Export-ModuleMember -Function Get-SyzygyServiceVmStopTarget, Get-SyzygyActiveServiceVm, Invoke-SyzygyServiceVmStop, Stop-SyzygyHostService
+function Get-SyzygyStorageBinding {
+    param([string]$RepoRoot, $Config)
+    $conflict = Test-Path -LiteralPath (Join-Path $PSScriptRoot '../storage-binding-conflict')
+    return [pscustomobject]@{ Recorded = $conflict; Rebuild = $conflict }
+}
+Export-ModuleMember -Function Get-SyzygyServiceVmStopTarget, Get-SyzygyActiveServiceVm, Invoke-SyzygyServiceVmStop, Stop-SyzygyLocalService, Get-SyzygyStorageBinding
 '@
         Set-Content -LiteralPath (Join-Path $root 'test/modules/Test.Syzygy.psm1') -Value $syzygy
         $hostDetection = @'
@@ -352,7 +382,15 @@ Export-ModuleMember -Function Get-HostType, Test-YurunaCanPrompt, Initialize-Sud
         $extension = @'
 function Get-YurunaMachineCredential { return 'stored-fixture' }
 function Import-Extension { param([string]$Area, [switch]$RequireSingle) }
-Export-ModuleMember -Function Get-YurunaMachineCredential, Import-Extension
+function Get-Password {
+    param([string]$Username, [switch]$ReadOnly, [switch]$AsSecureString)
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../calls.jsonl'), (@{ Name = 'Get-Password'; Value = "$Username|$ReadOnly" } | ConvertTo-Json -Compress) + "`n")
+    if (-not $ReadOnly) { throw 'Expected a read-only credential lookup.' }
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "../missing-$Username")) { return $null }
+    if ($AsSecureString) { return ConvertTo-SecureString 'fixture-password' -AsPlainText -Force }
+    return 'fixture-password'
+}
+Export-ModuleMember -Function Get-YurunaMachineCredential, Get-Password, Import-Extension
 '@
         Set-Content -LiteralPath (Join-Path $root 'test/modules/Test.Extension.psm1') -Value $extension
 
@@ -364,9 +402,23 @@ function Initialize-SudoCache {
     [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../test/calls.jsonl'), (@{ Name = 'Initialize-SudoCache'; Value = ($Reasons -join ',') } | ConvertTo-Json -Compress) + "`n")
     return $true
 }
-Export-ModuleMember -Function Test-YurunaCanPrompt, Test-IsAdministrator, Initialize-SudoCache
+function Invoke-YurunaSudo {
+    param([string[]]$Argument, [string]$Reason)
+    [IO.File]::AppendAllText((Join-Path $PSScriptRoot '../test/calls.jsonl'), (@{ Name = 'Invoke-YurunaSudo'; Value = "$($Argument -join ' ')|$Reason" } | ConvertTo-Json -Compress) + "`n")
+    $path = $Argument[-1]
+    switch ($Argument[0]) {
+        'rm' { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
+        'rmdir' { [IO.Directory]::Delete($path, $false) }
+        default { throw "fixture sudo has no stand-in for '$($Argument[0])'" }
+    }
+    return @{ ExitCode = 0; Output = ''; Blocked = $false }
+}
+Export-ModuleMember -Function Test-YurunaCanPrompt, Test-IsAdministrator, Initialize-SudoCache, Invoke-YurunaSudo
 '@
         Set-Content -LiteralPath (Join-Path $root 'automation/Yuruna.Common.psm1') -Value $common
+        # Read-YurunaYesNo is mocked in the suite's scope, which the script's
+        # calls resolve to; the module only has to exist for the import.
+        Set-Content -LiteralPath (Join-Path $root 'automation/Yuruna.Globalization.psm1') -Value 'Export-ModuleMember -Function @()'
 
         $stop = @'
 [CmdletBinding(SupportsShouldProcess)]
@@ -390,10 +442,29 @@ if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '../stop-fail')) { throw 'fi
         }
     }
 
+    function Read-YurunaYesNo {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
+            Justification = 'The signature is what the mocks bind to; the body only refuses an unmocked call.')]
+        param([string]$Question, [switch]$DefaultYes, [switch]$Destructive)
+        throw 'Read-YurunaYesNo must be mocked.'
+    }
+
     function Read-RemoveSyzygyCallLog {
         param([Parameter(Mandatory)][string]$Path)
         if (-not (Test-Path -LiteralPath $Path)) { return @() }
         return @(Get-Content -LiteralPath $Path | ConvertFrom-Json)
+    }
+
+    function Confirm-RemoveFixtureUnchanged {
+        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
+        @($calls | Where-Object { $_.Name -like 'Stop-*ServiceVM.ps1' -or
+                $_.Name -in 'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyLocalService', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree', 'Invoke-YurunaSudo' }).Count | Should -Be 0
+        @($calls | Where-Object { $_.Name -eq 'Dismount-PoolStorageShare' -and $_.Value -notin @(
+                    (Join-Path $script:Fixture.Root 'pool-mount'), (Join-Path $script:Fixture.Root 'stash-mount')) }).Count | Should -Be 0
+        [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
+        [IO.File]::ReadAllText($script:Fixture.Vault) | Should -BeExactly $script:SavedVault
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
     }
 }
 
@@ -413,21 +484,24 @@ Describe 'Remove-Syzygy lab deletion' {
         $env:YURUNA_REMOVE_FIXTURE_NESTED_PARENT = $null
         $env:YURUNA_REMOVE_FIXTURE_HOST_TYPE = $null
         $env:YURUNA_REMOVE_FIXTURE_CALLS = $script:Fixture.Calls
-        Mock Read-Host {
-            $answer = if ($Prompt -cmatch '\bSTOP\b') { 'STOP' } else { 'DELETE' }
-            [IO.File]::AppendAllText($env:YURUNA_REMOVE_FIXTURE_CALLS, (@{ Name = 'Read-Host'; Value = $answer } | ConvertTo-Json -Compress) + "`n")
+        Mock Read-YurunaYesNo {
+            if (-not $Destructive) { throw "A removal question must be asked as destructive: $Question" }
+            $answer = if ($Question -like '*tagged by another*') { 'FOREIGN' }
+                elseif ($Question -like '*without a syzygy.tag*') { 'UNTAGGED' }
+                else { 'DELETE' }
+            [IO.File]::AppendAllText($env:YURUNA_REMOVE_FIXTURE_CALLS, (@{ Name = 'Read-YurunaYesNo'; Value = $answer } | ConvertTo-Json -Compress) + "`n")
             Write-Information "Fixture prompt: $answer" -InformationAction Continue
-            return $answer
+            return $true
         }
     }
     AfterEach {
         Restore-YurunaTestEnvironment -Saved $script:SavedEnvironment
     }
 
-    It 'deletes both complete LabFolder trees, prunes only empty ancestors, and retains configuration' {
+    It 'deletes saved tier roots and empty LabFolders while preserving parents and configuration' {
         $records = @(& $script:Fixture.Script -Confirm:$false 6>&1)
         Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/other/keep.txt') | Should -BeTrue
         Test-Path -LiteralPath $script:Fixture.Pool | Should -BeTrue
@@ -435,31 +509,109 @@ Describe 'Remove-Syzygy lab deletion' {
         [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
         [IO.File]::ReadAllText($script:Fixture.Vault) | Should -BeExactly $script:SavedVault
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        if (-not $IsWindows) { $calls[0].Name | Should -BeExactly 'Initialize-SudoCache' }
-        @($calls | Where-Object Name -eq 'Read-LabFolder').Count | Should -Be 1
-        @($calls | Where-Object Name -eq 'Read-LabStorageText').Value -join ',' |
-            Should -BeExactly 'NAS parent directory for the pool|//ypool-nas/work,Pool NAS account|pool-user,NAS parent directory for the stash|//ystash-nas/work,Stash NAS account|stash-user'
-        @($calls | Where-Object Name -eq 'Read-LabNasPassword').Value -join ',' | Should -BeExactly 'pool-user,stash-user'
+        @($calls | Where-Object Name -in 'Read-LabFolder', 'Read-LabStorageText', 'Read-LabNasPassword').Count | Should -Be 0
+        @($calls | Where-Object Name -eq 'Get-Password').Value | Should -Be @('pool-user|True', 'stash-user|True')
         @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be 4
-        @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 2
-        ($records -join "`n") | Should -Match ([regex]::Escape('//ypool-nas/work/syzygy/ubuntu'))
-        ($records -join "`n") | Should -Match ([regex]::Escape('//ystash-nas/work/syzygy/ubuntu'))
+        @($calls | Where-Object Name -eq 'Remove-PoolStorageTree' | ForEach-Object { $_.Value.Replace('\', '/') }) | Should -Be @(
+            (Join-Path $script:Fixture.Root 'pool-mount/syzygy/ubuntu/yuruna.pool/pool.txt').Replace('\', '/'),
+            (Join-Path $script:Fixture.Root 'stash-mount/syzygy/ubuntu/yuruna.stash/stash.txt').Replace('\', '/'))
+        @($calls | Where-Object Name -eq 'Read-YurunaYesNo').Value | Should -Be @('DELETE')
+        ($records -join "`n") | Should -Match ([regex]::Escape('//ypool-nas/work/syzygy/ubuntu/yuruna.pool'))
+        ($records -join "`n") | Should -Match ([regex]::Escape('//ystash-nas/work/syzygy/ubuntu/yuruna.stash'))
     }
 
-    It 'ends before any storage question or mount when stopping the guests is declined' {
-        Mock Read-Host { return 'stop' }
+    It 'preserves unrelated contents beside both verified tier roots' {
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/keep.txt') -Value 'other pool data'
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/keep.txt') -Value 'other stash data'
+        & $script:Fixture.Script -Confirm:$false 6>$null
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash') | Should -BeFalse
+        Get-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/keep.txt') -Raw | Should -Match 'other pool data'
+        Get-Content -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/keep.txt') -Raw | Should -Match 'other stash data'
+    }
+
+    It 'preserves empty <Storage> LabFolders when no tier in them was verified' -ForEach @(
+        @{ Storage = 'local' }
+        @{ Storage = 'NAS' }
+    ) {
+        if ($Storage -eq 'local') {
+            $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu', "  labFolder: syzygy/ubuntu$([Environment]::NewLine)  labStorageRoot: $($script:Fixture.Local)")
+            [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+            $labFolders = @(Join-Path $script:Fixture.Local 'syzygy/ubuntu')
+            $pool = $labFolders[0]
+            $stash = $labFolders[0]
+        } else {
+            $pool = Join-Path $script:Fixture.Pool 'syzygy/ubuntu'
+            $stash = Join-Path $script:Fixture.Stash 'syzygy/ubuntu'
+            $labFolders = @($pool, $stash)
+        }
+        Remove-Item -LiteralPath (Join-Path $pool 'yuruna.pool'), (Join-Path $stash 'yuruna.stash') -Recurse -Force
+        & $script:Fixture.Script -Confirm:$false 6>$null
+        foreach ($folder in $labFolders) {
+            Test-Path -LiteralPath $folder -PathType Container | Should -BeTrue
+            @(Get-ChildItem -LiteralPath $folder -Force).Count | Should -Be 0
+        }
+        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
+        @($calls | Where-Object Name -in 'Remove-PoolStorageTree', 'Invoke-YurunaSudo').Count | Should -Be 0
+    }
+
+    It 'refuses an existing <TagState> tier before any teardown' -ForEach @(
+        @{ TagState = 'malformed-tag' }
+        @{ TagState = 'directory-tag' }
+    ) {
+        $tagPath = Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag'
+        switch ($TagState) {
+            'malformed-tag' { [IO.File]::WriteAllText($tagPath, ('B' * 64)) }
+            'directory-tag' {
+                [IO.File]::Delete($tagPath)
+                $null = New-Item -ItemType Directory -Path $tagPath
+            }
+        }
+        { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*tag*'
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly
+        Confirm-RemoveFixtureUnchanged
+    }
+
+    It 'leaves the lab running and skips storage inspection when the first confirmation is declined' {
+        Mock Read-YurunaYesNo { return $false }
         $records = @(& $script:Fixture.Script -Confirm:$false 6>&1)
-        ($records -join "`n") | Should -Match 'Removal canceled\. No lab data was deleted\.'
+        ($records -join "`n") | Should -Match 'Removal canceled'
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
+        Confirm-RemoveFixtureUnchanged
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -in 'Read-LabFolder', 'Read-LabStorageText', 'Read-LabNasPassword', 'Connect-YurunaPoolStorage').Count | Should -Be 0
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        @($calls | Where-Object Name -in 'Get-Password', 'Connect-YurunaPoolStorage', 'Dismount-PoolStorageShare').Count | Should -Be 0
+    }
+
+    It 'refuses changed storage covered by an existing successful binding without mounting or stopping' {
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/storage-binding-conflict') -Value ''
+        { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*storage*'
+        Should -Invoke Read-YurunaYesNo -Times 0 -Exactly
+        Confirm-RemoveFixtureUnchanged
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be 0
-        @($calls | Where-Object Name -in 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree').Count | Should -Be 0
-        Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -cmatch '\bSTOP\b' }
-        Should -Invoke Read-Host -Times 0 -Exactly -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
-        [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
+        @($calls | Where-Object Name -in 'Connect-YurunaPoolStorage', 'Get-Password').Count | Should -Be 0
+    }
+
+    It 'refuses a missing saved NAS credential without requesting new credentials' {
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/missing-stash-user') -Value ''
+        { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*stash-user*'
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly
+        Confirm-RemoveFixtureUnchanged
+        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
+        @($calls | Where-Object Name -in 'Read-LabFolder', 'Read-LabStorageText', 'Read-LabNasPassword').Count | Should -Be 0
+    }
+
+    It 'refuses an unreadable tag even when the other local tier is verified' {
+        $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu', "  labFolder: syzygy/ubuntu`n  labStorageRoot: $($script:Fixture.Local)")
+        [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+        $tag = Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.stash/syzygy.tag'
+        $stream = [IO.File]::Open($tag, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+        try { { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*tag*' }
+        finally { $stream.Dispose() }
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly
+        Confirm-RemoveFixtureUnchanged
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
     }
 
     It 'checks and stops the running guests before deleting <Storage> storage on <FixtureHost>' -ForEach @(
@@ -472,6 +624,16 @@ Describe 'Remove-Syzygy lab deletion' {
     ) {
         $env:YURUNA_REMOVE_FIXTURE_HOST_TYPE = $FixtureHost
         Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/active-vms.txt') -Value @('stash', 'download-agent')
+        if ($Storage -eq 'local' -and $IsLinux) {
+            Mock Get-Content { Microsoft.PowerShell.Management\Get-Content @PesterBoundParameters }
+            Mock Get-Content {
+                $root = Split-Path -Parent (Split-Path -Parent $env:YURUNA_REMOVE_FIXTURE_CALLS)
+                $local = Join-Path $root 'local-backing'
+                "41 21 0:30 / $local rw - ext4 /dev/fixture-local rw"
+                $sibling = Join-Path $local 'syzygy/other'
+                "42 41 0:31 / $sibling rw - tmpfs fixture-sibling rw"
+            } -ParameterFilter { $LiteralPath -eq '/proc/self/mountinfo' }
+        }
         if ($Storage -eq 'local') {
             $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu', "  labFolder: syzygy/ubuntu`n  labStorageRoot: $($script:Fixture.Local)")
             [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
@@ -482,101 +644,203 @@ Describe 'Remove-Syzygy lab deletion' {
         $output | Should -Match 'yuruna-download-agent-42'
         $output | Should -Match 'yuruna-stash-42'
         $output | Should -Not -Match 'yuruna-(pool-control|caching-proxy)-42'
-        $stopPrompt = $output.IndexOf('Fixture prompt: STOP', [StringComparison]::Ordinal)
+        $stopPrompt = $output.IndexOf('Fixture prompt: DELETE', [StringComparison]::Ordinal)
         $stopPrompt | Should -BeGreaterThan ($output.IndexOf('yuruna-download-agent-42', [StringComparison]::Ordinal))
         $stopPrompt | Should -BeGreaterThan ($output.IndexOf('yuruna-stash-42', [StringComparison]::Ordinal))
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -eq 'Get-SyzygyActiveServiceVm').Value | Should -Be @($FixtureHost, $FixtureHost, $FixtureHost)
+        @($calls | Where-Object Name -eq 'Get-SyzygyActiveServiceVm').Value | Should -Contain $FixtureHost
         @($calls | Where-Object Name -eq 'Invoke-SyzygyServiceVmStop').Value | Should -Be @('yuruna-download-agent-42|yuruna-stash-42')
         @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Value | Should -Be @('yuruna-download-agent-42', 'yuruna-stash-42')
         $operations = @($calls | ForEach-Object {
-            if ($_.Name -eq 'Read-Host') { $_.Value }
-            elseif ($_.Name -in 'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyHostService', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree') { $_.Name }
+            if ($_.Name -eq 'Read-YurunaYesNo') { $_.Value }
+            elseif ($_.Name -in 'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyLocalService', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree', 'Invoke-YurunaSudo') { $_.Name }
         })
-        $expected = @('STOP', 'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyHostService', 'DELETE', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree')
-        @($calls | Where-Object Name -eq 'Stop-SyzygyHostService').Value | Should -Be @('Confirm=False')
+        # The local tree holds files the share accounts own, so only an
+        # Administrator or root can delete it.
+        $treeRemoval = if ($Storage -eq 'local' -and -not $IsWindows) { 'Invoke-YurunaSudo' } else { 'Remove-PoolStorageTree' }
+        @($calls | Where-Object Name -eq 'Stop-SyzygyLocalService').Value | Should -Be @('Confirm=False')
+        $teardownPrefix = @('DELETE', 'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyLocalService')
+        $operations[0..2] | Should -Be $teardownPrefix
+        [Array]::LastIndexOf($operations, 'Dismount-SyzygyLabStorage') | Should -BeLessThan ([Array]::IndexOf($operations, $treeRemoval))
         if ($Storage -eq 'local') {
             $localTarget = Join-Path $script:Fixture.Local 'syzygy/ubuntu'
-            @($calls | Where-Object Name -in 'Read-LabNasPassword', 'Connect-YurunaPoolStorage').Count | Should -Be 0
-            [IO.Path]::GetFullPath(($calls | Where-Object Name -eq 'Dismount-SyzygyLabStorage').Value) | Should -BeExactly ([IO.Path]::GetFullPath($localTarget))
+            @($calls | Where-Object Name -in 'Read-LabNasPassword', 'Get-Password', 'Connect-YurunaPoolStorage').Count | Should -Be 0
+            @($calls | Where-Object Name -eq 'Dismount-SyzygyLabStorage' | ForEach-Object { [IO.Path]::GetFullPath($_.Value) }) | Should -Be @(
+                (Join-Path $localTarget 'yuruna.pool'), (Join-Path $localTarget 'yuruna.stash'))
             Test-Path -LiteralPath $localTarget | Should -BeFalse
             Test-Path -LiteralPath (Join-Path $script:Fixture.Local 'syzygy/other/keep.txt') | Should -BeTrue
-            Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-            Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+            Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+            Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
         } else {
-            $expected += 'Remove-PoolStorageTree'
             @($calls | Where-Object Name -eq 'Dismount-SyzygyLabStorage').Value |
-                Should -Be @('//ypool-nas/work/syzygy/ubuntu|//ystash-nas/work/syzygy/ubuntu')
+                Should -Be @('//ypool-nas/work/syzygy/ubuntu/yuruna.pool|//ystash-nas/work/syzygy/ubuntu/yuruna.stash')
             Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
             Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu') | Should -BeFalse
             Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/other/keep.txt') | Should -BeTrue
             Test-Path -LiteralPath (Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
         }
-        $operations | Should -Be $expected
-        $names = @($calls.Name)
-        $stopped = [Array]::IndexOf($names, 'Invoke-SyzygyServiceVmStop')
-        $firstStorage = @(for ($i = 0; $i -lt $names.Count; $i++) {
-                if ($names[$i] -in 'Read-LabFolder', 'Read-LabStorageText', 'Read-LabNasPassword', 'Connect-YurunaPoolStorage') { $i }
-            })[0]
-        $firstStorage | Should -BeGreaterThan $stopped -Because 'running guests are stopped before any storage question or mount'
         [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
         [IO.File]::ReadAllText($script:Fixture.Vault) | Should -BeExactly $script:SavedVault
+    }
+
+    It 'removes the local tier roots and empty named LabFolder with sudo' -Skip:$IsWindows {
+        # The fixture refuses the operator's own delete of the local tree, as
+        # the file system does for files the pool and stash accounts own.
+        $env:YURUNA_REMOVE_FIXTURE_DELETE_FAIL = 'local-backing'
+        $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu', "  labFolder: syzygy/ubuntu`n  labStorageRoot: $($script:Fixture.Local)")
+        [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+        Remove-Item -LiteralPath (Join-Path $script:Fixture.Local 'syzygy/other') -Recurse -Force
+        $localTarget = Join-Path $script:Fixture.Local 'syzygy/ubuntu'
+
+        $records = @(& $script:Fixture.Script -Confirm:$false 6>&1)
+
+        Test-Path -LiteralPath $localTarget | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Local 'syzygy') | Should -BeTrue
+        Test-Path -LiteralPath $script:Fixture.Local | Should -BeTrue
+        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
+        @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
+        @($calls | Where-Object Name -eq 'Invoke-YurunaSudo' | ForEach-Object { $_.Value.Split('|')[0] }) | Should -Be @(
+            "rm -rf -- $(Join-Path $localTarget 'yuruna.pool/pool.txt')"
+            "rmdir -- $(Join-Path $localTarget 'yuruna.pool')"
+            "rm -rf -- $(Join-Path $localTarget 'yuruna.stash/stash.txt')"
+            "rmdir -- $(Join-Path $localTarget 'yuruna.stash')"
+            "rmdir -- $localTarget")
+        @($calls | Where-Object Name -eq 'Initialize-SudoCache').Count | Should -BeGreaterThan 0
+        ($records -join "`n") | Should -Match ([regex]::Escape((Join-Path $localTarget 'yuruna.pool')))
+        [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
     }
 
     It 'asks only to delete when no Syzygy guest is active' {
         [IO.File]::WriteAllText((Join-Path $script:Fixture.Root 'test/active-vms.txt'), '')
         & $script:Fixture.Script -Confirm:$false 6>$null
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -eq 'Read-Host').Value | Should -Be @('DELETE')
+        @($calls | Where-Object Name -eq 'Read-YurunaYesNo').Value | Should -Be @('DELETE')
         @($calls | Where-Object Name -eq 'Invoke-SyzygyServiceVmStop').Count | Should -Be 0
         @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be 0
-        @($calls | Where-Object Name -eq 'Stop-SyzygyHostService').Count | Should -Be 0
+        @($calls | Where-Object Name -eq 'Stop-SyzygyLocalService').Count | Should -Be 0
         @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 2
     }
 
-    It 'leaves both trees and host mappings intact when deletion is declined after stopping the guests' {
-        Mock Read-Host { return 'delete' } -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
-        & $script:Fixture.Script -Confirm:$false 6>$null
+    It 'leaves both trees, VMs, services, and host mappings intact when foreign-tag approval is declined' {
+        $foreignTag = Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag'
+        Set-Content -LiteralPath $foreignTag -Value $script:ForeignHostTag
+        Mock Read-YurunaYesNo { return $false } -ParameterFilter { $Question -like '*tagged by another*' }
+        & $script:Fixture.Script -Confirm:$false 3>$null 6>$null
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like '*tagged by another*' }
+        Confirm-RemoveFixtureUnchanged
+        Get-Content -LiteralPath $foreignTag | Should -BeExactly $script:ForeignHostTag
+    }
+
+    It 'requires both confirmations before any teardown with <Pool> pool and <Stash> stash tags' -ForEach @(
+        @{ Pool = 'local'; Stash = 'foreign'; Second = 'FOREIGN' }
+        @{ Pool = 'local'; Stash = 'missing'; Second = 'UNTAGGED' }
+        @{ Pool = 'missing'; Stash = 'missing'; Second = 'UNTAGGED' }
+        @{ Pool = 'foreign'; Stash = 'missing'; Second = 'FOREIGN' }
+    ) {
+        $poolTag = Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/syzygy.tag'
+        $stashTag = Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag'
+        if ($Pool -eq 'missing') { [IO.File]::Delete($poolTag) }
+        if ($Pool -eq 'foreign') { [IO.File]::WriteAllText($poolTag, $script:ForeignHostTag) }
+        if ($Stash -eq 'missing') { [IO.File]::Delete($stashTag) }
+        if ($Stash -eq 'foreign') { [IO.File]::WriteAllText($stashTag, $script:ForeignHostTag) }
+        $records = @(& $script:Fixture.Script -Confirm:$false 3>&1 6>&1)
+        $messages = $records -join "`n"
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be 4
-        @($calls | Where-Object Name -in 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree').Count | Should -Be 0
-        @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare').Count | Should -Be 2
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        $effects = @($calls | ForEach-Object {
+            if ($_.Name -eq 'Read-YurunaYesNo') { $_.Value }
+            elseif ($_.Name -in 'Connect-YurunaPoolStorage', 'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyLocalService',
+                'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree') { $_.Name }
+        })
+        $effects | Should -Be @('DELETE', 'Connect-YurunaPoolStorage', 'Connect-YurunaPoolStorage', $Second,
+            'Invoke-SyzygyServiceVmStop', 'Stop-SyzygyLocalService',
+            'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree', 'Remove-PoolStorageTree')
+        Should -Invoke Read-YurunaYesNo -Times 2 -Exactly -ParameterFilter { $Destructive -and -not $DefaultYes }
+        $messages | Should -Match ([regex]::Escape('//ystash-nas/work/syzygy/ubuntu/yuruna.stash'))
+        if ($Stash -eq 'missing') {
+            $warnings = @($records | Where-Object { $_ -is [Management.Automation.WarningRecord] -and $_.Message -like '*syzygy.tag*' })
+            $warnings.Count | Should -Be 1
+            $warningStart = $messages.IndexOf($warnings[0].Message, [StringComparison]::Ordinal)
+            $promptStart = $messages.IndexOf("Fixture prompt: $Second", [StringComparison]::Ordinal)
+            $promptStart | Should -BeGreaterThan $warningStart
+            $notice = $messages.Substring($warningStart, $promptStart - $warningStart)
+            $notice | Should -Match ([regex]::Escape('//ystash-nas/work/syzygy/ubuntu/yuruna.stash'))
+            if ($Pool -eq 'missing') {
+                $notice | Should -Match ([regex]::Escape('//ypool-nas/work/syzygy/ubuntu/yuruna.pool'))
+            }
+            Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like '*without a syzygy.tag*' }
+        }
+        if ($Pool -eq 'foreign') {
+            Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like '*tagged by another*' }
+        }
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/other/keep.txt') | Should -BeTrue
+        [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
+        [IO.File]::ReadAllText($script:Fixture.Vault) | Should -BeExactly $script:SavedVault
+    }
+
+    It 'leaves both trees and the lab running when approval for an untagged tier is declined' {
+        $tag = Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag'
+        [IO.File]::Delete($tag)
+        Mock Read-YurunaYesNo { return $false } -ParameterFilter { $Question -like '*without a syzygy.tag*' }
+        $records = @(& $script:Fixture.Script -Confirm:$false 3>&1 6>&1)
+        ($records -join "`n") | Should -Match 'Removal canceled'
+        Should -Invoke Read-YurunaYesNo -Times 2 -Exactly -ParameterFilter { $Destructive -and -not $DefaultYes }
+        Confirm-RemoveFixtureUnchanged
+        Test-Path -LiteralPath $tag | Should -BeFalse
+    }
+
+    It 'refuses all teardown when a tier tag is <Change> during confirmation' -ForEach @(
+        @{ Change = 'replaced' }
+        @{ Change = 'removed' }
+        @{ Change = 'added' }
+    ) {
+        $poolTag = Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/syzygy.tag'
+        $stashTag = Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag'
+        [IO.File]::WriteAllText($poolTag, $script:ForeignHostTag)
+        if ($Change -eq 'added') { [IO.File]::Delete($stashTag) }
+        Mock Read-YurunaYesNo {
+            $root = Split-Path -Parent (Split-Path -Parent $env:YURUNA_REMOVE_FIXTURE_CALLS)
+            $mountedTag = Join-Path $root 'stash-mount/syzygy/ubuntu/yuruna.stash/syzygy.tag'
+            if ($Change -eq 'removed') { [IO.File]::Delete($mountedTag) }
+            else { [IO.File]::WriteAllText($mountedTag, ('b' * 64)) }
+            return $true
+        } -ParameterFilter { $Question -like '*tagged by another*' }
+        { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*storage identity*'
+        Confirm-RemoveFixtureUnchanged
     }
 
     It 'preserves storage when the host cannot verify whether Syzygy guests are active' {
         Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/inventory-fail') -Value ''
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*fixture VM inventory unavailable*'
-        Should -Invoke Read-Host -Times 0 -Exactly
+        Should -Invoke Read-YurunaYesNo -Times 0 -Exactly
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -in 'Read-LabFolder', 'Connect-YurunaPoolStorage').Count | Should -Be 0
         @($calls | Where-Object Name -in 'Invoke-SyzygyServiceVmStop', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree').Count | Should -Be 0
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
     }
 
     It 'refuses deletion when a guest remains active after the stop workflow' {
         Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/stop-no-effect') -Value ''
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*yuruna-download-agent-42*'
-        Should -Invoke Read-Host -Times 0 -Exactly -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be 4
-        @($calls | Where-Object Name -in 'Stop-SyzygyHostService', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree').Count | Should -Be 0
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        @($calls | Where-Object Name -in 'Stop-SyzygyLocalService', 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree').Count | Should -Be 0
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
     }
 
-    It 'refuses host mount release and deletion when a guest starts during final confirmation' {
-        Mock Read-Host {
+    It 'refuses all teardown when an unapproved guest starts during final confirmation' {
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/active-vms.txt') -Value @('stash')
+        Mock Read-YurunaYesNo {
             [IO.File]::WriteAllText((Join-Path ([IO.Path]::GetDirectoryName($env:YURUNA_REMOVE_FIXTURE_CALLS)) 'vm-restarted'), '')
-            return 'DELETE'
-        } -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+            return $true
+        } -ParameterFilter { $Question -like 'Permanently remove *' }
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*yuruna-download-agent-42*'
-        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -in 'Dismount-SyzygyLabStorage', 'Remove-PoolStorageTree').Count | Should -Be 0
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Confirm-RemoveFixtureUnchanged
     }
 
     It 'preserves both trees when an affected host mount is busy' {
@@ -585,8 +849,8 @@ Describe 'Remove-Syzygy lab deletion' {
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -eq 'Dismount-SyzygyLabStorage').Count | Should -Be 1
         @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
     }
 
     It 'loads the updated NAS helper already imported in this PowerShell session' {
@@ -599,39 +863,42 @@ Describe 'Remove-Syzygy lab deletion' {
                 Import-Module $modulePath -Global -Force -DisableNameChecking
             } finally { [IO.File]::WriteAllText($modulePath, $updatedModule) }
 
-            Mock Read-Host { return 'cancel' } -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+            Set-Content -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag') -Value $script:ForeignHostTag
+            Mock Read-YurunaYesNo { return $false } -ParameterFilter { $Question -like '*tagged by another*' }
             & $script:Fixture.Script -Confirm:$false 6>$null
 
             $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
             @($calls | Where-Object Name -eq 'Connect-YurunaPoolStorage').Count | Should -Be 2
             @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare').Count | Should -Be 2
             @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
-            Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+            Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like '*tagged by another*' }
             Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'pool-mount') | Should -BeFalse
             Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'stash-mount') | Should -BeFalse
-            Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-            Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+            Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+            Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
         } finally {
             Get-Module Test.PoolStorage | Where-Object Path -EQ $modulePath | Remove-Module
         }
     }
 
-    It 'handles two aliases of the same NAS share when the second tree has already disappeared' {
+    It 'removes both named tiers when the saved NAS paths use aliases of the same share' {
         $env:YURUNA_REMOVE_FIXTURE_SAME_SHARE = '1'
-        Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/stash.txt') -Value 'same share stash data'
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.stash')
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.stash/stash.txt') -Value 'same share stash data'
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.stash/syzygy.tag') -Value $script:LocalHostTag
         & $script:Fixture.Script -Confirm:$false 6>$null
         Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
         Test-Path -LiteralPath $script:Fixture.Pool | Should -BeTrue
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -eq 'Connect-YurunaPoolStorage').Count | Should -Be 2
-        @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 1
+        @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 2
     }
 
     It 'refuses a linked LabFolder component without touching its outside target' {
         $env:YURUNA_REMOVE_FIXTURE_LINK_COMPONENT = 'pool'
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*linked directory*'
         Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'outside/survivor.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object { $_.Name -eq 'Remove-PoolStorageTree' -and $_.Value -like '*pool-mount*' }).Count | Should -Be 0
     }
@@ -640,84 +907,141 @@ Describe 'Remove-Syzygy lab deletion' {
         $env:YURUNA_REMOVE_FIXTURE_LINK_COMPONENT = 'stash'
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*linked directory*'
         Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'outside/survivor.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
-        Should -Invoke Read-Host -Times 0 -Exactly -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
     }
 
     It 'refuses a linked directory in the selected NAS parent before deleting' {
         $env:YURUNA_REMOVE_FIXTURE_NESTED_PARENT = 'link'
-        $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture.Root 'nested-outside/syzygy/ubuntu') -Force
-        Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'nested-outside/syzygy/ubuntu/pool.txt') -Value 'outside pool data'
+        $script:SavedConfig = $script:SavedConfig.Replace('//ypool-nas/work/syzygy', '//ypool-nas/work/nested/syzygy')
+        [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture.Root 'nested-outside/syzygy/ubuntu/yuruna.pool') -Force
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'nested-outside/syzygy/ubuntu/yuruna.pool/pool.txt') -Value 'outside pool data'
         $failure = $null
         try { & $script:Fixture.Script -Confirm:$false 6>$null } catch { $failure = $_.Exception.Message }
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'nested-outside/syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'nested-outside/syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
-        Should -Invoke Read-Host -Times 0 -Exactly -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
         $failure | Should -Match 'linked directory'
     }
 
     It 'removes a LabFolder under an ordinary nested NAS parent while retaining the parent and siblings' {
         $env:YURUNA_REMOVE_FIXTURE_NESTED_PARENT = 'plain'
-        Remove-Item -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy') -Recurse -Force
-        $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture.Pool 'nested/syzygy/ubuntu') -Force
+        $script:SavedConfig = $script:SavedConfig.Replace('//ypool-nas/work/syzygy', '//ypool-nas/work/nested/syzygy')
+        [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture.Pool 'nested')
+        Move-Item -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy') -Destination (Join-Path $script:Fixture.Pool 'nested')
         $null = New-Item -ItemType Directory -Path (Join-Path $script:Fixture.Pool 'outside') -Force
-        Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'nested/syzygy/ubuntu/pool.txt') -Value 'nested pool data'
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'nested/syzygy/ubuntu/yuruna.pool/pool.txt') -Value 'nested pool data'
         Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'outside/keep.txt') -Value 'sibling data'
         & $script:Fixture.Script -Confirm:$false 6>$null
         Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'nested') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'nested/syzygy') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'nested/syzygy') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'nested/syzygy/ubuntu') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'outside/keep.txt') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu') | Should -BeFalse
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object { $_.Name -eq 'Remove-PoolStorageTree' -and $_.Value.Replace('\', '/') -like '*/pool-mount/nested/syzygy/ubuntu' }).Count |
+        @($calls | Where-Object { $_.Name -eq 'Remove-PoolStorageTree' -and $_.Value.Replace('\', '/') -like '*/pool-mount/nested/syzygy/ubuntu/yuruna.pool/pool.txt' }).Count |
             Should -Be 1
     }
 
     It 'leaves both trees intact when a recorded service VM cannot stop' {
         Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/stop-fail') -Value ''
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*fixture VM stop refused*'
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
     }
 
     It 'revalidates both mounts after <Stage> before deleting either tree' -ForEach @(
-        @{ Stage = 'the final confirmation'; Marker = ''; ReleaseCount = 0 }
-        @{ Stage = 'releasing the host mounts'; Marker = 'replace-stash-mount-on-release'; ReleaseCount = 1 }
+        @{ Stage = 'the final confirmation'; Marker = ''; ReleaseCount = 0; StopCount = 0 }
+        @{ Stage = 'releasing the host mounts'; Marker = 'replace-stash-mount-on-release'; ReleaseCount = 1; StopCount = 4 }
     ) {
         if ($Marker) {
             Set-Content -LiteralPath (Join-Path $script:Fixture.Root "test/$Marker") -Value ''
         } else {
-            Mock Read-Host {
+            Set-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/syzygy.tag') -Value $script:ForeignHostTag
+            Mock Read-YurunaYesNo {
                 [IO.File]::WriteAllText((Join-Path ([IO.Path]::GetDirectoryName($env:YURUNA_REMOVE_FIXTURE_CALLS)) 'stash-mount-replaced'), '')
-                return 'DELETE'
-            } -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+                return $true
+            } -ParameterFilter { $Question -like '*tagged by another*' }
         }
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*stash*mount*'
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be 4
+        @($calls | Where-Object Name -like 'Stop-*ServiceVM.ps1').Count | Should -Be $StopCount
         @($calls | Where-Object Name -eq 'Dismount-SyzygyLabStorage').Count | Should -Be $ReleaseCount
         @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 0
         @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare' | ForEach-Object { [IO.Path]::GetFullPath($_.Value) }) |
             Should -Be @(Join-Path $script:Fixture.Root 'pool-mount')
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
     }
 
-    It 'attempts the other tier and reports partial removal when one tree fails to delete' {
+    It 'attempts the other tier and preserves the failed tier tag for a retry' {
         $env:YURUNA_REMOVE_FIXTURE_DELETE_FAIL = 'pool-mount'
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*LabFolder removal was incomplete*'
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Get-Content -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/syzygy.tag') | Should -BeExactly $script:LocalHostTag
         Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu') | Should -BeFalse
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object Name -eq 'Remove-PoolStorageTree').Count | Should -Be 2
+        # A tree that still has content after the short first pass gets the rest of the minute.
+        @($calls | Where-Object { $_.Name -eq 'Remove-PoolStorageTree' -and $_.Value -like '*pool-mount*' }).Count | Should -Be 2
+        @($calls | Where-Object { $_.Name -eq 'Remove-PoolStorageTree' -and $_.Value -like '*stash-mount*' }).Count | Should -Be 1
         [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
+
+        $env:YURUNA_REMOVE_FIXTURE_DELETE_FAIL = $null
+        [IO.File]::WriteAllText((Join-Path $script:Fixture.Root 'mount-count.txt'), '0')
+        & $script:Fixture.Script -Confirm:$false 6>$null
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu') | Should -BeFalse
+    }
+
+    It 'releases this host''s mount inside an approved tier and keeps share-root and sibling mounts' {
+        $stale = Join-Path $script:Fixture.Root 'stale'
+        $shareRoot = Join-Path $script:Fixture.Root 'share-root'
+        $sibling = Join-Path $script:Fixture.Root 'sibling'
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Root 'test/mount-lines.txt') -Value @(
+            "//yuruna-pool@ypool-nas/work/syzygy/ubuntu/yuruna.pool on $stale type cifs (rw)"
+            "//ypool-nas/work on $shareRoot type cifs (rw)"
+            "//ypool-nas/work/syzygy/ubuntu/sibling on $sibling type cifs (rw)"
+            "//other-nas/work/syzygy/ubuntu on $(Join-Path $script:Fixture.Root 'other') type cifs (rw)")
+        $records = @(& $script:Fixture.Script -Confirm:$false 6>&1)
+        ($records -join "`n") | Should -Match ([regex]::Escape("Released this host's mount of //yuruna-pool@ypool-nas/work/syzygy/ubuntu/yuruna.pool at $stale."))
+        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
+        $names = @($calls.Name)
+        @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare' | ForEach-Object Value) | Should -Contain $stale
+        @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare' | ForEach-Object Value) | Should -Not -Contain $shareRoot
+        @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare' | ForEach-Object Value) | Should -Not -Contain $sibling
+        [Array]::IndexOf($names, 'Dismount-PoolStorageShare') | Should -BeLessThan ([Array]::IndexOf($names, 'Remove-PoolStorageTree'))
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
+    }
+
+    It 'names recent Pool hosts before the additional confirmation for foreign-tagged storage' {
+        Set-Content -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/syzygy.tag') -Value $script:ForeignHostTag
+        $hosts = Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/hosts'
+        $null = New-Item -ItemType Directory -Path (Join-Path $hosts '423c7aabb6260c31c4032c08a60e35ec/test-cycles') -Force
+        $recent = [datetime]::UtcNow.AddHours(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+        $old = [datetime]::UtcNow.AddDays(-3).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+        Set-Content -LiteralPath (Join-Path $hosts 'info.423c7aabb6260c31c4032c08a60e35ec.yml') -Value @(
+            'hostUuid: 423c7aabb6260c31c4032c08a60e35ec', 'hostname: Alius202608a.local', 'hostType: host.macos.utm',
+            "lastSeenUtc: $recent", 'hardware:', '  smbiosUuid: ""')
+        Set-Content -LiteralPath (Join-Path $hosts 'info.4200000000000000000000000000beef.yml') -Value @(
+            'hostUuid: 4200000000000000000000000000beef', 'hostname: retired-host', "lastSeenUtc: $old")
+
+        $records = @(& $script:Fixture.Script -Confirm:$false 3>&1 6>&1)
+        $output = $records -join "`n"
+        $listed = $output.IndexOf('Alius202608a.local (423c7aabb6260c31c4032c08a60e35ec), last seen', [StringComparison]::Ordinal)
+        $listed | Should -BeGreaterThan -1
+        $listed | Should -BeLessThan ($output.IndexOf('Fixture prompt: FOREIGN', [StringComparison]::Ordinal))
+        $output | Should -Match 'These Pool hosts used this LabFolder in the last 24 hours'
+        $output | Should -Not -Match 'retired-host'
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu') | Should -BeFalse
     }
 
     It 'retries a temporary mount that is still busy after the deletion and then releases it' {
@@ -757,27 +1081,83 @@ Describe 'Remove-Syzygy lab deletion' {
         { & $script:Fixture.Script -Confirm:$false 6>$null 3>&1 | ForEach-Object { $warnings.Add($_) } } |
             Should -Throw '*LabFolder removal was incomplete*'
         @($warnings | Where-Object { $_ -is [Management.Automation.WarningRecord] -and $_.Message -like '*temporary NAS mount*' }).Count | Should -Be 2
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'pool-mount/syzygy/ubuntu/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'pool-mount/syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $script:Fixture.Root 'stash-mount/syzygy/ubuntu') | Should -BeFalse
     }
 
-    It 'makes a WhatIf preview without prompting, mounting, stopping, or deleting' {
-        & $script:Fixture.Script -WhatIf -Confirm:$false 6>$null
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
-        Should -Invoke Read-Host -Times 0
+    if ($IsLinux) {
+        It 'refuses teardown when another filesystem is mounted within an approved local tier' {
+            $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu', "  labFolder: syzygy/ubuntu`n  labStorageRoot: $($script:Fixture.Local)")
+            [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+            $tier = Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.pool'
+            $nested = Join-Path $tier 'foreign data'
+            $null = New-Item -ItemType Directory -Path $nested
+            $outsideData = Join-Path $nested 'keep.txt'
+            Set-Content -LiteralPath $outsideData -Value 'another filesystem'
+            Mock Get-Content { Microsoft.PowerShell.Management\Get-Content @PesterBoundParameters }
+            Mock Get-Content {
+                $root = Split-Path -Parent (Split-Path -Parent $env:YURUNA_REMOVE_FIXTURE_CALLS)
+                $local = Join-Path $root 'local-backing'
+                "41 21 0:30 / $local rw - ext4 /dev/fixture-local rw"
+                $point = (Join-Path $local 'syzygy/ubuntu/yuruna.pool/foreign data').Replace(' ', '\040')
+                "42 41 0:31 / $point rw - tmpfs fixture-foreign rw"
+            } -ParameterFilter { $LiteralPath -eq '/proc/self/mountinfo' }
+            $failure = $null
+            try { & $script:Fixture.Script -Confirm:$false 6>$null } catch { $failure = $_.Exception.Message }
+            Test-Path -LiteralPath $outsideData | Should -BeTrue
+            Confirm-RemoveFixtureUnchanged
+            $failure | Should -BeLike '*separate filesystem is mounted at*foreign data*'
+            Get-Content -LiteralPath $outsideData | Should -BeExactly 'another filesystem'
+            Test-Path -LiteralPath (Join-Path $tier 'syzygy.tag') | Should -BeTrue
+        }
+    }
+
+    if (-not $IsWindows) {
+        It 'refuses to preview a POSIX local storage parent containing a literal backslash' {
+            $invalidParent = $script:Fixture.Local + '/literal\backslash'
+            $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu',
+                "  labFolder: syzygy/ubuntu$([Environment]::NewLine)  labStorageRoot: $invalidParent")
+            [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+            { & $script:Fixture.Script -WhatIf -Confirm:$false 6>$null } | Should -Throw '*saved local lab storage parent cannot contain a backslash*'
+            Should -Invoke Read-YurunaYesNo -Times 0 -Exactly
+            Confirm-RemoveFixtureUnchanged
+        }
+    }
+
+    It 'makes a <Storage> WhatIf preview without prompting, mounting, stopping, or deleting' -ForEach @(
+        @{ Storage = 'NAS' }
+        @{ Storage = 'local' }
+    ) {
+        if ($Storage -eq 'local') {
+            $script:SavedConfig = $script:SavedConfig.Replace('  labFolder: syzygy/ubuntu', "  labFolder: syzygy/ubuntu`n  labStorageRoot: $($script:Fixture.Local)")
+            [IO.File]::WriteAllText($script:Fixture.Config, $script:SavedConfig)
+        }
+        $records = @(& $script:Fixture.Script -LabFolder 'syzygy/ubuntu' -WhatIf -Confirm:$false 6>&1)
+        $preview = $records -join "`n"
+        $preview | Should -Match ([regex]::Escape('//ypool-nas/work/syzygy/ubuntu/yuruna.pool'))
+        $preview | Should -Match ([regex]::Escape('//ystash-nas/work/syzygy/ubuntu/yuruna.stash'))
+        if ($Storage -eq 'local') {
+            $preview | Should -Match ([regex]::Escape((Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.pool') +
+                    ' (published SMB path: //ypool-nas/work/syzygy/ubuntu/yuruna.pool)'))
+            $preview | Should -Match ([regex]::Escape((Join-Path $script:Fixture.Local 'syzygy/ubuntu/yuruna.stash') +
+                    ' (published SMB path: //ystash-nas/work/syzygy/ubuntu/yuruna.stash)'))
+        }
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
+        Should -Invoke Read-YurunaYesNo -Times 0
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
-        @($calls | Where-Object { $_.Name -in 'Connect-YurunaPoolStorage', 'Remove-PoolStorageTree' -or
+        @($calls | Where-Object { $_.Name -in 'Get-Password', 'Connect-YurunaPoolStorage', 'Remove-PoolStorageTree' -or
                 $_.Name -like 'Stop-*ServiceVM.ps1' }).Count | Should -Be 0
         [IO.File]::ReadAllText($script:Fixture.Config) | Should -BeExactly $script:SavedConfig
     }
 
-    It 'stops before confirmation or deletion when a NAS parent cannot mount' {
+    It 'stops after the first confirmation without teardown when a NAS parent cannot mount' {
         $env:YURUNA_REMOVE_FIXTURE_FAIL = '//ystash-nas/work'
         { & $script:Fixture.Script -Confirm:$false 6>$null } | Should -Throw '*fixture mount refused*'
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/stash.txt') | Should -BeTrue
-        Should -Invoke Read-Host -Times 0 -Exactly -ParameterFilter { $Prompt -cmatch '\bDELETE\b' }
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/ubuntu/yuruna.stash/stash.txt') | Should -BeTrue
+        Should -Invoke Read-YurunaYesNo -Times 1 -Exactly -ParameterFilter { $Question -like 'Permanently remove the listed *' }
+        Confirm-RemoveFixtureUnchanged
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object Name -eq 'Dismount-PoolStorageShare' | ForEach-Object { [IO.Path]::GetFullPath($_.Value) }) |
             Should -Be @(Join-Path $script:Fixture.Root 'pool-mount')
@@ -787,10 +1167,19 @@ Describe 'Remove-Syzygy lab deletion' {
 
     It 'rejects a LabFolder escape before stopping a VM, mounting, or deleting' {
         { & $script:Fixture.Script -LabFolder '../elsewhere' -Confirm:$false 6>$null } | Should -Throw '*LabFolder*'
-        Should -Invoke Read-Host -Times 0 -Exactly
+        Should -Invoke Read-YurunaYesNo -Times 0 -Exactly
         $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
         @($calls | Where-Object { $_.Name -in 'Connect-YurunaPoolStorage', 'Remove-PoolStorageTree' -or $_.Name -like 'Stop-*ServiceVM.ps1' }).Count | Should -Be 0
-        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/pool.txt') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Pool 'syzygy/ubuntu/yuruna.pool/pool.txt') | Should -BeTrue
+    }
+
+    It 'treats a different valid LabFolder argument as an assertion failure instead of a new target' {
+        { & $script:Fixture.Script -LabFolder 'syzygy/other' -Confirm:$false 6>$null } | Should -Throw '*LabFolder*'
+        Should -Invoke Read-YurunaYesNo -Times 0 -Exactly
+        Confirm-RemoveFixtureUnchanged
+        $calls = @(Read-RemoveSyzygyCallLog -Path $script:Fixture.Calls)
+        @($calls | Where-Object Name -in 'Get-Password', 'Connect-YurunaPoolStorage').Count | Should -Be 0
+        Test-Path -LiteralPath (Join-Path $script:Fixture.Stash 'syzygy/other/keep.txt') | Should -BeTrue
     }
 }
 
@@ -861,8 +1250,10 @@ Describe 'Remove-Syzygy directory handles' {
             . ([scriptblock]::Create($definition.Extent.Text))
         }
         function Remove-PoolStorageTree {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'BudgetSeconds',
+                Justification = 'The script passes a retry budget; this stand-in deletes at once.')]
             [CmdletBinding(SupportsShouldProcess)]
-            param([string]$Path)
+            param([string]$Path, [int]$BudgetSeconds = 60)
             if (-not $PSCmdlet.ShouldProcess($Path, 'Remove fixture tree')) { return $false }
             Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
             return $true
@@ -873,12 +1264,103 @@ Describe 'Remove-Syzygy directory handles' {
             $null = New-Item -ItemType Directory -Path (Join-Path $root $path) -Force
         }
         Set-Content -LiteralPath (Join-Path $root 'syzygy/windows/keep.txt') -Value 'sibling data'
+        $target = Join-Path $root 'syzygy/macos/yuruna.pool'
+        Set-Content -LiteralPath (Join-Path $target 'syzygy.tag') -Value $script:LocalHostTag
+        Set-Content -LiteralPath (Join-Path $target 'fixture.txt') -Value 'approved tier data'
         @(Get-OpenHandleUnder -Marker $marker) | Should -BeNullOrEmpty -Because 'the fixture starts with no open handles'
 
-        Remove-SyzygyLabTree -MountPoint $root -Folder 'syzygy/macos' -Confirm:$false
+        Remove-SyzygyLabTree -Target $target -Tag $script:LocalHostTag -Confirm:$false
+        Remove-SyzygyEmptyDirectory -Path (Join-Path $root 'syzygy/macos') -Confirm:$false
 
         Test-Path -LiteralPath (Join-Path $root 'syzygy/macos') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $root 'syzygy/windows/keep.txt') | Should -BeTrue
         @(Get-OpenHandleUnder -Marker $marker) | Should -BeNullOrEmpty -Because 'the release that follows needs every handle closed'
+    }
+}
+
+Describe 'Remove-Syzygy folders the NAS still holds' {
+    BeforeAll {
+        $tokens = $null
+        $errors = $null
+        $script:RemoveAst = [Management.Automation.Language.Parser]::ParseFile($script:RemoveSource, [ref]$tokens, [ref]$errors)
+    }
+
+    BeforeEach {
+        foreach ($definition in $script:RemoveAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        # Stands in for the NAS: the delete of a held folder reports success, as
+        # Linux and macOS clients report delete pending, while the folder stays listed.
+        function Remove-SyzygyShareEntry {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                Justification = 'Stands in for the script function of the same name, which has no ShouldProcess of its own.')]
+            param([string]$Path)
+            if ([IO.Path]::GetFileName($Path) -eq 'yuruna.pool') { return }
+            if ([IO.Directory]::Exists($Path)) { [IO.Directory]::Delete($Path, $false) } else { [IO.File]::Delete($Path) }
+        }
+        $script:Root = Join-Path $TestDrive ('held-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:Root 'syzygy/ubuntu/yuruna.pool') -Force
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:Root 'syzygy/ubuntu/yuruna.stash/cache') -Force
+    }
+
+    It 'deletes the emptied folders and reports only the entries the share still lists' {
+        $result = Remove-SyzygyHeldRemainder -Path (Join-Path $script:Root 'syzygy/ubuntu')
+        $result.OnlyHeld | Should -BeTrue
+        $result.Held | Should -Be @(Join-Path $script:Root 'syzygy/ubuntu/yuruna.pool')
+        Test-Path -LiteralPath (Join-Path $script:Root 'syzygy/ubuntu/yuruna.stash') | Should -BeFalse
+    }
+
+    It 'does not call a tree held when a file that still opens is left' {
+        $blob = Join-Path $script:Root 'syzygy/ubuntu/yuruna.stash/cache/blob'
+        Set-Content -LiteralPath $blob -Value 'stash data'
+        $result = Remove-SyzygyHeldRemainder -Path (Join-Path $script:Root 'syzygy/ubuntu')
+        $result.OnlyHeld | Should -BeFalse
+        Test-Path -LiteralPath $blob | Should -BeTrue -Because 'content the tree delete left is reported, not deleted by the walk'
+    }
+
+    It 'does not call a tree held when a folder fails to delete for another reason' {
+        function Remove-SyzygyShareEntry {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                Justification = 'Stands in for the script function of the same name, which has no ShouldProcess of its own.')]
+            param([string]$Path)
+            if ([IO.Path]::GetFileName($Path) -eq 'cache') { throw [UnauthorizedAccessException]::new("Access to the path '$Path' is denied.") }
+        }
+        $result = Remove-SyzygyHeldRemainder -Path (Join-Path $script:Root 'syzygy/ubuntu')
+        $result.OnlyHeld | Should -BeFalse
+    }
+
+    It 'returns the held folder after one short pass instead of retrying for a minute' {
+        $script:Budgets = [Collections.Generic.List[int]]::new()
+        function Remove-PoolStorageTree {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Path',
+                Justification = 'Stands in for a share that refuses the whole tree; the walk does the deleting.')]
+            [CmdletBinding(SupportsShouldProcess)]
+            param([string]$Path, [int]$BudgetSeconds = 60)
+            $script:Budgets.Add($BudgetSeconds)
+            return $false
+        }
+        $target = Join-Path $script:Root 'syzygy/ubuntu'
+        Remove-Item -LiteralPath (Join-Path $target 'yuruna.stash') -Recurse -Force
+        Set-Content -LiteralPath (Join-Path $target 'syzygy.tag') -Value $script:LocalHostTag
+        $held = @(Remove-SyzygyLabTree -Target $target -Tag $script:LocalHostTag -Confirm:$false 6>$null)
+        $held | Should -Be @(Join-Path $target 'yuruna.pool')
+        $script:Budgets | Should -Be @(15)
+        Get-Content -LiteralPath (Join-Path $target 'syzygy.tag') | Should -BeExactly $script:LocalHostTag
+        Test-Path -LiteralPath (Join-Path $script:Root 'syzygy') | Should -BeTrue -Because 'an ancestor of a held folder is not pruned'
+    }
+
+    It 'says where to look when no mount on this host can hold the folder' {
+        $text = Format-SyzygyHeldWarning -Kind pool -Target '//ypool-nas/work/syzygy/ubuntu' -Held @('//ypool-nas/work/syzygy/ubuntu/yuruna.pool')
+        $text | Should -BeLike 'The pool data in //ypool-nas/work/syzygy/ubuntu is deleted, but the NAS keeps //ypool-nas/work/syzygy/ubuntu/yuruna.pool *'
+        $text | Should -BeLike '*This host has no other mount of the storage server*'
+        $text | Should -BeLike "*'smbstatus -L'*'smbstatus -b'*"
+        $text | Should -BeLike '*run Remove-Syzygy.ps1 again*'
+    }
+
+    It 'names the mounts this host still has of the storage server' {
+        $other = [pscustomobject]@{ Remote = '//ypool-nas/work'; MountPoint = '/mnt/work' }
+        $text = Format-SyzygyHeldWarning -Kind stash -Target '//ystash-nas/work/syzygy/ubuntu' -Held @('//ystash-nas/work/syzygy/ubuntu/yuruna.pool') -OtherMount @($other)
+        $text | Should -BeLike '*This host still has these mounts of the storage server*//ypool-nas/work at /mnt/work. Release them*'
+        $text | Should -Not -BeLike '*smbstatus*'
     }
 }

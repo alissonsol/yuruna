@@ -375,6 +375,7 @@ $defs:
             sensitive:    { type: boolean }
             charDelayMs:  { type: integer, minimum: 0 }
             delaySeconds: { type: number,  minimum: 0 }
+            acknowledgeWithinSeconds: { type: integer, minimum: 0 }
 
       - if: { properties: { action: { const: passwdPrompt } } }
         then:
@@ -539,6 +540,9 @@ $defs:
             # The wait is for the install's own power-off, not for a requested
             # shutdown: a VM that never stops is the install not finishing.
             installPowerOff: { type: boolean, default: false }
+            # Seconds between console frames saved during the wait; 0 saves
+            # none.
+            frameIntervalSeconds: { type: integer, minimum: 0 }
             # Console text that ends the wait, because after it the VM will
             # not reach the stopped state on its own.
             failurePatterns: { $ref: "#/$defs/patternOrArray" }

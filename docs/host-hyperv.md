@@ -102,8 +102,8 @@ The Ubuntu Server overlay
 ([ubuntu.server.hyperv.overlay.yml](../host/vmconfig/ubuntu.server.hyperv.overlay.yml))
 picks the serial device inside the installer, where the kernel already
 runs the target's architecture: `ttyAMA0` when `uname -m` reports
-`aarch64`, `ttyS0` elsewhere, for both journald's `TTYPath=` and the
-kernel's `console=` argument, with `console=tty0` still last. The reader's
+`aarch64` and `ttyS0` elsewhere, for both `yuruna-serial-journal.service` and
+the kernel's `console=` argument, with `console=tty0` still last. The reader's
 side of the same question is in `serial-console.info.txt`, beside
 `serial-console.log` in the failure folder: `attempts:` and `connects:`
 count how often the host-side reader tried to open the COM1 pipe and how
@@ -1056,6 +1056,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

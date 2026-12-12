@@ -9,6 +9,15 @@ package catalog
 // DatazhCNautomation is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DatazhCNautomation = `{
+  "automation.config_github_token_unreadable": [
+    "无法解析 ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "external"
+    },
+    " 中的 GitHub 令牌。来宾初始化配置将不包含令牌。"
+  ],
   "automation.deploy_phase_reused": [
     "已跳过",
     {
@@ -932,7 +941,7 @@ const DatazhCNautomation = `{
     "个步骤失败——此计算机尚未完成全部设置。上方的失败列表列出了各个步骤。"
   ],
   "automation.operator_2cf639068f11200e": [
-    "test/test.config.yml中的downloadAgentService.enabled: false仅跳过下载代理",
+    "config/current/test.config.yml中的downloadAgentService.enabled: false仅跳过下载代理",
     {
       "arg": "daSize",
       "type": "detail",
@@ -1198,17 +1207,17 @@ const DatazhCNautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    "中的YURUNA_STATUS_SERVICE_IP缺失或为空"
+    "中的YURUNA_HOST_SERVICE_IP缺失或为空"
   ],
   "automation.operator_3ae794313d668573": "  编译探测：成功（已生成二进制文件；Vision OCR快速路径可以构建）",
   "automation.operator_3afa1715b4f04e1b": [
-    "host.env配置：YURUNA_STATUS_SERVICE_IP=",
+    "host.env配置：YURUNA_HOST_SERVICE_IP=",
     {
       "arg": "hostIp",
       "type": "detail",
       "trust": "external"
     },
-    " YURUNA_STATUS_SERVICE_PORT=",
+    " YURUNA_HOST_SERVICE_PORT=",
     {
       "arg": "hostPort",
       "type": "detail",
@@ -1697,7 +1706,7 @@ const DatazhCNautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    "，但YURUNA_STATUS_SERVICE_IP为",
+    "，但YURUNA_HOST_SERVICE_IP为",
     {
       "arg": "hostIp",
       "type": "detail",
@@ -1723,7 +1732,7 @@ const DatazhCNautomation = `{
     }
   ],
   "automation.operator_55a6da533049c54d": [
-    "/livecheck的JSON未标识为yuruna-status-service（service='",
+    "/livecheck的JSON未标识为yuruna-host-service（service='",
     {
       "arg": "service",
       "type": "detail",
@@ -2036,7 +2045,7 @@ const DatazhCNautomation = `{
     }
   ],
   "automation.operator_655a3cbad32833be": "本次安装现在需要使用一次sudo，以执行以下操作：",
-  "automation.operator_657d36ac7fd4580a": "请先确保status service正在宿主机上运行：",
+  "automation.operator_657d36ac7fd4580a": "请先确保host service正在宿主机上运行：",
   "automation.operator_659703929bd102c5": [
     {
       "arg": "nameUrl",
@@ -2264,7 +2273,7 @@ const DatazhCNautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_74cd64678d9ced5d": "无法访问宿主机上的status service。受支持的修复方法是重建",
+  "automation.operator_74cd64678d9ced5d": "无法访问宿主机上的host service。受支持的修复方法是重建",
   "automation.operator_74de2e28a089729b": "libvirt客户机网络（租约、网桥、dnsmasq）",
   "automation.operator_7547f4a3d66ac1fb": [
     "REGISTRY：缓存自身的清单探测在",
@@ -2474,7 +2483,7 @@ const DatazhCNautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    "（与YURUNA_STATUS_SERVICE_IP一致）。"
+    "（与YURUNA_HOST_SERVICE_IP一致）。"
   ],
   "automation.operator_806ec1c40ae4b734": "DOCKER：无法访问守护进程（docker info失败）。",
   "automation.operator_80a91c7136b5ea24": [
@@ -2530,7 +2539,7 @@ const DatazhCNautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    "中的YURUNA_STATUS_SERVICE_PORT缺失或为空"
+    "中的YURUNA_HOST_SERVICE_PORT缺失或为空"
   ],
   "automation.operator_842502c243d9b6fe": [
     "可用：",
@@ -5048,6 +5057,28 @@ const DatazhCNautomation = `{
       "trust": "external"
     }
   ],
+  "automation.prompt_choice": "选择",
+  "automation.prompt_default_option": [
+    {
+      "arg": "label",
+      "type": "text",
+      "trust": "internal"
+    },
+    "（默认）"
+  ],
+  "automation.prompt_destructive_confirm": [
+    "请输入",
+    {
+      "arg": "word",
+      "type": "token",
+      "trust": "internal"
+    },
+    "以确认此破坏性操作"
+  ],
+  "automation.prompt_destructive_confirmed": "已确认。正在继续；这可能需要一些时间。",
+  "automation.prompt_destructive_word": "确认",
+  "automation.prompt_no": "否",
+  "automation.prompt_yes": "是",
   "automation.retry_already_applied": [
     {
       "arg": "label",
@@ -5399,7 +5430,7 @@ const DatazhCNautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " 个探测镜像被拒绝）。重新运行无济于事。无需修改代码的修复方法：在缓存上运行 sudo /usr/local/bin/zot-sync-selftest.py --heal；或者在 test/test.config.yml 中将 vmStart.cachingProxyZotVersion 和 vmStart.cachingProxyZotSha256 设为可用的 zot 版本并重建缓存；或者更新 Yuruna 并重建缓存。详情：",
+    " 个探测镜像被拒绝）。重新运行无济于事。无需修改代码的修复方法：在缓存上运行 sudo /usr/local/bin/zot-sync-selftest.py --heal；或者在 config/current/test.config.yml 中将 vmStart.cachingProxyZotVersion 和 vmStart.cachingProxyZotSha256 设为可用的 zot 版本并重建缓存；或者更新 Yuruna 并重建缓存。详情：",
     {
       "arg": "healthUrl",
       "type": "detail",
@@ -5431,7 +5462,7 @@ const DatazhCNautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " 个探测镜像被拒绝）。重新运行无济于事。无需修改代码的修复方法：按照健康页面上 zot 日志行的提示修改缓存上的 /etc/zot/config.json，重启 zot 并运行 sudo /usr/local/bin/zot-sync-selftest.py；或者在 test/test.config.yml 中将 vmStart.cachingProxyZotVersion 和 vmStart.cachingProxyZotSha256 设为可用的 zot 版本并重建缓存；或者更新 Yuruna 并重建缓存。详情：",
+    " 个探测镜像被拒绝）。重新运行无济于事。无需修改代码的修复方法：按照健康页面上 zot 日志行的提示修改缓存上的 /etc/zot/config.json，重启 zot 并运行 sudo /usr/local/bin/zot-sync-selftest.py；或者在 config/current/test.config.yml 中将 vmStart.cachingProxyZotVersion 和 vmStart.cachingProxyZotSha256 设为可用的 zot 版本并重建缓存；或者更新 Yuruna 并重建缓存。详情：",
     {
       "arg": "healthUrl",
       "type": "detail",

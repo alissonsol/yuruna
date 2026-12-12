@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4224d5e4-9d07-4231-afd5-1a7a005a431d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -186,11 +186,11 @@ try {
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $YurunaHostIp = Get-GuestReachableHostIp -NetworkMode $NetworkMode
     if (-not $YurunaHostIp) { $YurunaHostIp = '' }
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $_utmRepoRoot
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_utmRepoRoot
     $YurunaHostPort = $_statusSeed.Port
     $ghSource = Get-YurunaGitHubSource -RepoRoot $_utmRepoRoot
     $_utmBootstrap = New-WindowsGuestBootstrap -RepoRoot $_utmRepoRoot `
-        -StatusServiceIp $YurunaHostIp -StatusServicePort $YurunaHostPort `
+        -HostServiceIp $YurunaHostIp -HostServicePort $YurunaHostPort `
         -GhToken $ghSource.Token `
         -FrameworkUrl $ghSource.FrameworkUrl -ProjectUrl $ghSource.ProjectUrl
 

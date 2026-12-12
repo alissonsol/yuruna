@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42570333-9ac2-4031-a0fd-695d1459461e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -125,7 +125,7 @@ function Get-TesseractInstallGuidance {
         "Tesseract not found in PATH or common install locations."
         ""
         "Install via one of:"
-        "  winget install UB-Mannheim.TesseractOCR   (Windows)"
+        "  winget install --id tesseract-ocr.tesseract --exact   (Windows)"
         "  choco install tesseract                    (Windows)"
         "  scoop install tesseract                    (Windows)"
         "  brew install tesseract                     (macOS)"

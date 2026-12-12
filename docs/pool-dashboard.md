@@ -87,14 +87,21 @@ is what turns a measurement back into an estimate.
 
 ## Extension hosts
 
-Hosts running an **extension function** (currently the Stash, Pool-control, and
-Download-agent services), learned from each host's registration record
-(`activeExtensions`). No ystash-nas mount or config service is consulted: a host
-self-reports the service it runs, and the aggregator already polls its registration.
-The table is driven by `yuruna_pool_host_extension`.
+One row per **extension service** (currently the Caching-proxy, Stash, Pool-control,
+and Download-agent services), learned from the registration record of the host that
+registered it (`activeExtensions`) and from the services' own announcements. A service
+VM is a machine of its own, even when a host built it: **Address** is the machine that
+serves it, usually the VM's own IP address, with a port when its host publishes it
+through a forwarded port (macOS Shared NAT does), and **Host ID** is the host that
+registered it. The services a Syzygy builds are therefore listed under the Syzygy's
+Host ID, while the Syzygy service itself, which runs on the Syzygy machine, is never
+listed. No ystash-nas mount or config service is consulted: a host self-reports the
+service it runs, and the aggregator already polls its registration. The table is driven
+by `yuruna_pool_host_extension`.
 
 It shares the opaque **Host ID** namespace with the *Pool hosts* table, so a host that
-both runs cycles and hosts a stash service shows the same Host ID in both. The column
+both runs cycles and registers a stash service, such as a Syzygy that also runs the test
+runner, shows the same Host ID in both. The column
 shows the first 8 characters -- what tells a dozen near-identical 42-prefixed ids apart
 at a glance. Clicking the cell opens a menu whose **first entry is that host's full id,
 GUID-formatted (8-4-4-4-12)**, checkable by eye and copyable into a command; it names
@@ -123,9 +130,9 @@ is meant to have retired its own service VMs
 ([lab-operator](https://yuruna.link/42383647)), and a second row for a service the lab
 already provides is how a survivor announces itself.
 
-Panel height tracks the extension-host count, maintained by
-`yuruna-fit-pool-dashboard.timer` on the proxy -- the `gridPos.h` in the dashboard file
-is only the pre-collector default.
+Panel height tracks the extension row count, up to 60 rows, independently
+of the Pool hosts count. The proxy's `yuruna-fit-pool-dashboard.timer` recalculates it every
+five minutes. The dashboard file's `gridPos.h` is the pre-collector default.
 
 <a id="422226cb-0006"></a>
 
@@ -135,14 +142,20 @@ One row per discovered host, identified by its opaque **Host ID** -- the stable 
 UUID, shown as its first 8 characters. No hostname is disclosed, so this summary stays
 safe to expose unauthenticated.
 
+`Start-Syzygy.ps1` starts the Syzygy service (8081 by default) and brings up
+the service VMs. The aggregator polls the Syzygy service separately and
+reports it at `/api/v1/syzygy` for hosts that join the lab. A Syzygy appears
+in the Pool hosts table when it also runs the test runner, which publishes
+runner state through its host service (8080 by default).
+
 **Status** folds in reachability, whether anything is still driving the host, and its
 pause state. Reachability comes first; a host that answers then reads the same ladder
 its own status banner shows:
 
-- **unreachable** -- the host's status service did not answer the last poll. It
+- **unreachable** -- the host's host service did not answer the last poll. It
   outranks every other reading: the collector cannot ask a host that does not answer
   about its runner, its cycle or its pause flags. A host restart reads this way, never
-  as **runner lost mid-cycle**: the runner starts the status service, so a restart
+  as **runner lost mid-cycle**: the runner starts the host service, so a restart
   takes both down, and the host stays unreachable until its runner is started again.
   After 5 minutes without an answer the collector writes a `host_unreachable` event;
   once the host TTL (24h by default) passes, it drops the host from the view and
@@ -152,7 +165,7 @@ its own status banner shows:
   every other reading of a host that answers, for exactly that reason.
 - **runner lost mid-cycle** -- as **runner stopped**, but the runner died inside a
   cycle rather than being stopped: a closed terminal window, a dropped SSH session or
-  a kill took it down while the host and its status service stayed up, and nothing
+  a kill took it down while the host and its host service stayed up, and nothing
   restarts it. `lastExit` on the host's runner-status route records how it ended, and
   the collector copies it into a `runner_lost` event
   ([Drill-down](#422226cb-0009)); restarting the runner archives the cycle it left,
@@ -235,9 +248,10 @@ inside the instant query's staleness window for about five minutes. The table us
 so those retained series do not become duplicate rows. The pool-control service's
 *Pool hosts* page also keeps one row per host, with these values stored as fields.
 
-Panel height tracks the host count (`yuruna-fit-pool-dashboard.timer`) so the table
-never scrolls -- the `gridPos.h` in the dashboard file is only the pre-collector
-default.
+`yuruna-fit-pool-dashboard.timer` adjusts the panel height to the live host
+count, up to 60 rows. The dashboard file's `gridPos.h` is the pre-collector
+default. The table can scroll above that limit or while waiting for the next
+fit.
 
 <a id="422226cb-0007"></a>
 
@@ -349,7 +363,7 @@ The collapsed row under the timeline. Its panels share the dashboard time range:
   - `host_unreachable` -- a host the collector had reached that has not answered for
     5 minutes, once per stretch without an answer. It carries `lastSeenUtc`, `lastIp`
     and `lastError`, why the last probe failed: a refused connection came from a
-    machine that is up without its status service, while a timeout leaves open
+    machine that is up without its host service, while a timeout leaves open
     whether the machine is up at all.
   - `host_dropped` -- the host TTL removed a host from the view, which takes it off
     the table and the timeline until it answers again. It carries `lastSeenUtc` and
@@ -486,12 +500,12 @@ reading stays unavailable rather than becoming a zero-byte reading.
 
 Windows uses `windows_exporter` on port 9182 (or the configured host metrics port).
 Ubuntu and macOS expose native `yuruna_host_memory_*` metrics at `/metrics` on
-their existing status service, normally port 8080; no extra exporter package or
+their existing host service, normally port 8080; no extra exporter package or
 listener is needed. Discovery uses each confirmed status endpoint, including an
 announced custom port. Failed native memory collection returns HTTP 503 so the
 **Exporter** column reports **Down** instead of implying a successful reading.
 The proxy's metric allowlist keeps both Windows and native Unix memory metrics.
-Existing installations need the updated Unix status service, collector discovery,
+Existing installations need the updated Unix host service, collector discovery,
 Prometheus allowlist, and dashboard before Unix readings appear. Memory samples
 begin when scraping starts; cycle-history backfill cannot recover earlier memory
 readings.
@@ -504,7 +518,7 @@ host endpoint. Keep their configured repository and branch when updating them.
 
 A host repair preserves an already-running status listener. After the framework
 update, a normal test cycle restarts it when the installed commit changes;
-copied working-tree changes require an explicit status-service restart using the
+copied working-tree changes require an explicit host-service restart using the
 host's existing configuration. Updating files alone does not activate `/metrics`.
 
 <a id="422226cb-000c"></a>
@@ -550,13 +564,13 @@ What it cannot restore:
 
 **Pace.** The job runs at the lowest CPU and I/O priority, under a systemd CPU limit of a
 tenth of the VM less a point (`CPUQuota`), and it spaces its requests: at most one every
-2 seconds to any host's status service, 120 cycles a minute in all, and 1 MB/s of
+2 seconds to any host's host service, 120 cycles a minute in all, and 1 MB/s of
 writes to Loki. Each sweep writes at most 200 cycles per host, newest first: the
 board refills backwards from the rebuild moment -- the cycles just before it land
 first, then yesterday's, then the day before's, out to the horizon. While history is
 left it sweeps every minute, then every 15.
 It asks a host for its cycle listing once and then at most hourly, working in between
-from the folders that listing found and from the pool share. A host's status service
+from the folders that listing found and from the pool share. A host's host service
 answers one request at a time, so a listing that takes longer than 10 seconds keeps
 that host's guests waiting: the job then sends the host nothing for a day, still restores
 its cycles from the pool share and recent timeline intervals from the collector's
@@ -601,6 +615,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42868239-781f-4ddc-aaee-46ec6e6ae1bc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -146,7 +146,10 @@ BeforeAll {
 
     function Get-TreeListing {
         param([Parameter(Mandatory)][string]$Path)
-        @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } | Sort-Object) -join ';'
+        # Refresh reads each item's own times: on NTFS an enumeration returns
+        # the copy in the parent's index, which catches up only when the item
+        # is next opened, so a read-only step would seem to change folders.
+        @(Get-ChildItem -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Refresh(); "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } | Sort-Object) -join ';'
     }
 
     function Use-VerifiedHome {
@@ -384,7 +387,10 @@ Describe 'the prologue and the preflight' {
         @{ Case = 'a held one-shot lease'; Reason = 'one_shot_active'; Action = 'end_one_shot'; Setup = {
                 param($F)
                 Use-VerifiedHome
-                $holder = Start-StandInProcess -ScriptPath (Join-Path $F.Home 'oneshot.sh')
+                # The lease is read from the holder's pid and start time alone,
+                # so any live process of this suite holds it.
+                $holder = [System.Diagnostics.Process]::Start($script:Pwsh, '-NoProfile -NonInteractive -Command Start-Sleep -Seconds 120')
+                $script:Spawned.Add($holder)
                 Write-TestRecord -Runtime $F.Runtime -Stem 'oneshot' -Process $holder
             } }
         @{ Case = 'a VM kept for diagnosis'; Reason = 'diagnostic_hold'; Action = 'release_diagnostic_hold'; Setup = {
@@ -538,10 +544,13 @@ Describe 'the prologue and the preflight' {
         Assert-Equal -Expected 0 -Actual $script:MockSeen.Native 'and runs no native call for it'
     }
 
+    # The step child finds its controller root under the scratch HOME it is
+    # given; on Windows that root is the machine-wide folder under
+    # %ProgramData%, which no child of this suite may reach.
     It 'fails <Reason> from the entry script and writes the result it exits with' -ForEach @(
         @{ Reason = 'runtime_unresolved'; Break = 'runtime' }
         @{ Reason = 'host_identity_unresolved'; Break = 'uuid' }
-    ) {
+    ) -Skip:$IsWindows {
         $fixture = New-StepFixture
         $runtime = $fixture.Runtime
         if ($Break -eq 'runtime') { $runtime = Join-Path $fixture.Home 'no-such-runtime' }
@@ -720,12 +729,12 @@ Describe 'the source update' -Skip:$IsWindows {
 Describe 'the listener start' {
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:SavedEnvironment -RemoveOthers }
 
-    It 'skips the listener when the launch record says NoStatusService' {
+    It 'skips the listener when the launch record says NoHostService' {
         $fixture = New-StepFixture
-        Set-TestLaunchRecord -Parameters @{ NoStatusService = $true }
-        Mock Read-TestConfig -ModuleName Test.HostUpdateStep { @{ statusService = @{ enabled = $true; port = 8123 } } }
+        Set-TestLaunchRecord -Parameters @{ NoHostService = $true }
+        Mock Get-YurunaConfigContent -ModuleName Test.HostUpdateStep { @{ hostService = @{ enabled = $true; port = 8123 } } }
         $script:MockSeen = @{ Count = 0 }
-        Mock Start-HostOperationStatusService -ModuleName Test.HostUpdateStep { $script:MockSeen.Count++; [pscustomobject]@{ Outcome = 'started'; Reason = 'started' } }
+        Mock Start-HostOperationHostService -ModuleName Test.HostUpdateStep { $script:MockSeen.Count++; [pscustomobject]@{ Outcome = 'started'; Reason = 'started' } }
         $run = Invoke-TestStep -Fixture $fixture -Step start_listener
         Assert-Equal -Expected 'skipped' -Actual $run.File['outcome']
         Assert-Equal -Expected 'listener_disabled' -Actual (@($run.File['remarks']) -join ',')
@@ -741,8 +750,8 @@ Describe 'the listener start' {
         $fixture = New-StepFixture
         Set-TestLaunchRecord -Parameters @{ ConfigPath = '/srv/runner.config.yml' }
         $script:MockSeen = @{ Outcome = $Outcome; Listener = @{} }
-        Mock Read-TestConfig -ModuleName Test.HostUpdateStep { $script:MockSeen.ConfigPath = $PesterBoundParameters['Path']; @{ statusService = @{ enabled = $true; port = 8123 } } }
-        Mock Start-HostOperationStatusService -ModuleName Test.HostUpdateStep {
+        Mock Get-YurunaConfigContent -ModuleName Test.HostUpdateStep { $script:MockSeen.ConfigPath = $PesterBoundParameters['Path']; @{ hostService = @{ enabled = $true; port = 8123 } } }
+        Mock Start-HostOperationHostService -ModuleName Test.HostUpdateStep {
             foreach ($key in $PesterBoundParameters.Keys) { $script:MockSeen.Listener[$key] = $PesterBoundParameters[$key] }
             [pscustomobject]@{ Outcome = $script:MockSeen.Outcome; Reason = $script:MockSeen.Outcome }
         }

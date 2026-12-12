@@ -66,7 +66,7 @@ interactive one.
    `/mnt/ypool-nas/pool-configuration.git` and serves it **read-only over HTTP** at
    `http://<proxy>/pool-configuration.git`. Set up automatically when the caching-proxy-service is
    provisioned.
-2. **Each host has opted in.** In each host's `test/test.config.yml`, set the `pool` block:
+2. **Each host has opted in.** In each host's `config/current/test.config.yml`, set the `pool` block:
    ```yaml
    pool:
      enabled: true
@@ -430,7 +430,7 @@ so the UI and the command line cannot diverge.
   the reason. Columns: **Host ID** (links to that host's status page),
   **Hostname**, **Type** (the host type without its `host.` prefix, e.g.
   `ubuntu.kvm`), **Memory**, **Cores**, **Total storage** and **Free storage**
-  (each host's own report of its hardware, read from its status service),
+  (each host's own report of its hardware, read from its host service),
   **Control** (the wire value: `ready` / `none` / `mismatch` /
   `skew`), **Framework** and **Project** (below), **Runner** (the commit the
   host's resident runner loaded and since when, which only a runner restart
@@ -471,7 +471,7 @@ as Step 4, so members behave exactly as on the CLI path in Steps 3-4 above.
 ### Framework and Project -- which repositories is each host on?
 
 The two repository columns on `/hosts` are each host's own account of what it
-runs on: the **framework** checkout its status service runs from, and the
+runs on: the **framework** checkout its host service runs from, and the
 **project** clone beside it. Each cell names the repository -- the last segment
 of that clone's `remote.origin.url`, so `https://github.com/alius-git/amisad.dev`
 reads `amisad.dev` -- which makes the table a lab-wide inventory: one glance says
@@ -726,9 +726,9 @@ depends on it being up. Full design:
 [the aggregator's own README](../test/extension/pool-aggregator-service/README.md).
 
 **Why every extension service self-announces (beacons) independently of the
-host.** A host's own status service also reports that service in its
+host.** A host's own host service also reports that service in its
 registration record, but the dashboard reads that record *through* the host's
-status service -- so the moment that process is down, which a host reboot
+host service -- so the moment that process is down, which a host reboot
 routinely leaves behind, the Extension hosts row vanishes even though the
 service itself is still up and serving. The beacon (`POST /announce`, a hello
 retried at boot, a re-announce every interval, and a best-effort goodbye at
@@ -794,7 +794,7 @@ all of these hold:
 - the host has installed its own verifier key;
 - the host runs on a platform that qualifies for remote repair -- today
   Ubuntu KVM only; macOS and Windows hosts report `unqualified`;
-- the host's status service advertises repair as available, and the pool
+- the host's host service advertises repair as available, and the pool
   aggregator read that advertisement recently (the host's `repair` object on
   the Hosts page and in `/api/hosts`).
 
@@ -1108,14 +1108,14 @@ there, use **Clear** on the Pools page or
 ### Network scan -- finding hosts nobody registered
 
 A host reaches the pool's pages by registering with the aggregator. A machine
-that is running a Yuruna status service but has never enrolled is therefore
+that is running a Yuruna host service but has never enrolled is therefore
 invisible to every pool UI, even while it sits on the same subnet answering
 probes. The **Scan** page asks the network instead.
 
 **What it does.** Every address in the network you give it is asked for
-`/livecheck` on the host status-service port (8080 by default,
+`/livecheck` on the host-service port (8080 by default,
 `--scan-port`). An address counts as a Yuruna host only when that answer
-*identifies itself* as `yuruna-status-service` &mdash; a 200 from some other web
+*identifies itself* as `yuruna-host-service` &mdash; a 200 from some other web
 server on the same port is not enough. Each host that answers is then asked for
 its own registration record, which is where its host id, hostname and type come
 from; a host that will not name itself is still recorded, by address.
@@ -1366,6 +1366,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

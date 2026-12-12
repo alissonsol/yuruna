@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f3d4d7-d8b5-4931-a70a-4825cc9dc2b2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -178,7 +178,7 @@ Describe 'Boot recovery names each pause flag it clears, with when it was set' {
             $runtime = Join-Path $root 'runtime'
             $log = Join-Path $root 'log'
             $null = New-Item -ItemType Directory -Path $runtime, $log -Force
-            # What the status service and the lab gate write into these files.
+            # What the host service and the lab gate write into these files.
             [IO.File]::WriteAllText((Join-Path $runtime 'control.cycle-pause'), "2026-11-08T08:30:02.1234567-08:00`n")
             [IO.File]::WriteAllText((Join-Path $runtime 'control.lab-hold'), 'stash,pool')
             [IO.File]::WriteAllText((Join-Path $runtime 'lab-hold.json'), '{"schemaVersion":1,"since":"2026-11-08T16:31:00Z","attempt":2,"areas":[]}')

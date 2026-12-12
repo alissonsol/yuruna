@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424d8a56-b48d-45fb-82a4-dcd615a7bce8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -11,7 +11,7 @@
 .SYNOPSIS
     Exercise shipping guest materialization over an authenticated disposable guest.
 .DESCRIPTION
-    Unix rows require a provisioned guest whose seeded host status service is
+    Unix rows require a provisioned guest whose seeded host service is
     unavailable; the driver measures that condition before executing the actual
     fetcher or materializer. Windows rows render the old or candidate seed and
     execute the candidate updater's complete framework block in a fresh guest
@@ -74,8 +74,8 @@ try {
         }
         $module = Import-Module (Join-Path $seedRoot 'automation/Yuruna.GuestSeed.psm1') -Force -PassThru -DisableNameChecking
         $seed = & $module { param($source, $mirror)
-            New-WindowsGuestBootstrap -RepoRoot $source -StatusServiceIp 127.0.0.1 `
-                -StatusServicePort 1 -HostId qualification -CachingProxyIp $mirror `
+            New-WindowsGuestBootstrap -RepoRoot $source -HostServiceIp 127.0.0.1 `
+                -HostServicePort 1 -HostId qualification -CachingProxyIp $mirror `
                 -FrameworkUrl https://github.com/alissonsol/yuruna.git -ProjectUrl '' -GhToken ''
         } $seedRoot $MirrorAddress
         $environment = [regex]::Match($seed.Files['yuruna-bootstrap.ps1'], '(?ms)^\s*YURUNA_HOST_ID=.*?^(?="@)')
@@ -102,7 +102,7 @@ try {
     foreach ($line in ($p.seed -split '\r?\n')) {
         if ($line -match '^([A-Z_]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
     }
-    $env:YURUNA_STATUS_SERVICE_PORT = [string]$socket.LocalEndPoint.Port
+    $env:YURUNA_HOST_SERVICE_PORT = [string]$socket.LocalEndPoint.Port
     $env:GIT_CONFIG_COUNT = '3'
     $env:GIT_CONFIG_KEY_0 = "url.http://$($p.mirror)/git/$($p.repository).git.insteadOf"
     $env:GIT_CONFIG_VALUE_0 = "https://github.com/$($p.repository).git"
@@ -160,12 +160,12 @@ try:
             environment[key] = value.strip().strip('"')
     if environment.get("YURUNA_CACHING_PROXY_SERVICE_IP") != p["mirror"]:
         raise RuntimeError("Guest seed names a different mirror")
-    host_url = "http://" + environment["YURUNA_STATUS_SERVICE_IP"] + ":" + environment["YURUNA_STATUS_SERVICE_PORT"] + "/livecheck"
+    host_url = "http://" + environment["YURUNA_HOST_SERVICE_IP"] + ":" + environment["YURUNA_HOST_SERVICE_PORT"] + "/livecheck"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(host_url, timeout=2) as response:
             if response.status == 200:
-                raise ValueError("The seeded host status service is available; this is not a fallback drill")
+                raise ValueError("The seeded host service is available; this is not a fallback drill")
     except ValueError:
         raise
     except Exception:

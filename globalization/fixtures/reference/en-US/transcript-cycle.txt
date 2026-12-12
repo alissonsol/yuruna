@@ -39,7 +39,7 @@ h1 { font: inherit; font-weight: 700; margin: 0 0 8px; }
 <span class="log-information log-step" role="heading" aria-level="2">----- [1/3] initialize-lab : PASS -----</span>
 <span class="log-information log-step" role="heading" aria-level="2">----- [2/3] workload.guest.ubuntu.server.26.amisad-core.s001 -----</span>
 <span class="log-warning">Cycle pass with 1 host address change(s) inside it.</span>
-<span class="log-information">A line long enough to need wrapping: /usr/bin/env pwsh -NoProfile -File <root>/test/service/Start-StatusService.ps1 -Port 8080 -RuntimeDir /var/lib/yuruna/runtime</span>
+<span class="log-information">A line long enough to need wrapping: /usr/bin/env pwsh -NoProfile -File <root>/test/service/Start-HostService.ps1 -Port 8080 -RuntimeDir /var/lib/yuruna/runtime</span>
 <span class="log-information log-step" role="heading" aria-level="2">----- [2/3] workload.guest.ubuntu.server.26.amisad-core.s001 : PASS -----</span>
 <span class="log-information log-step" role="heading" aria-level="2">----- [3/3] finalize -----</span>
 <span class="log-error">guest did not answer within 300 s</span>

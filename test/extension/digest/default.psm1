@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 428d03de-5680-40f0-8f54-b0a9cc822c77
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -15,13 +15,14 @@
 #>
 
 #requires -version 7
+Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 # --- REGION: Digest extension
 # See https://yuruna.link/42e220c4-0013
 function Get-DigestRepoRoot {
     <#
     .SYNOPSIS
-        The framework checkout root: the base the status service serves at
+        The framework checkout root: the base the host service serves at
         /yuruna-repo, three levels above this module (test/extension/digest/).
     #>
     [CmdletBinding()]
@@ -48,7 +49,7 @@ function Get-FileSha256 {
         SHA-256 of a file under the framework checkout, for
         ${ext:digest.GetFileSha256(<path>)}.
     .DESCRIPTION
-        The path is relative to the checkout root, the same base the status
+        The path is relative to the checkout root, the same base the host
         service serves at /yuruna-repo and fetch-and-execute hashes its payload
         from, so the digest is of the bytes a guest receives from
         /yuruna-repo/<path>: the working-tree file, byte for byte, line endings
@@ -98,12 +99,12 @@ function Get-FileSha256 {
     }
 }
 
-function Get-StatusServiceLoopbackUrl {
+function Get-HostServiceLoopbackUrl {
     <#
     .SYNOPSIS
-        Base URL of THIS host's status service on the loopback interface.
+        Base URL of THIS host's host service on the loopback interface.
     .DESCRIPTION
-        The port is test.config.yml's statusService.port (8080 when unset), the
+        The port is test.config.yml's hostService.port (8080 when unset), the
         value the service itself binds. The loopback address is used instead of
         a LAN address because the service always answers on it and the question
         asked here ("what do you serve?") has the same answer from anywhere.
@@ -114,14 +115,9 @@ function Get-StatusServiceLoopbackUrl {
     $port = 8080
     try {
         $repoRoot = Get-DigestRepoRoot
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -DisableNameChecking -Verbose:$false
-        }
-        $configPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else { Join-Path $repoRoot 'test/test.config.yml' }
-        if (Test-Path -LiteralPath $configPath) {
-            $configured = Get-TestConfigValue -Config (Read-TestConfig -Path $configPath) -Path 'statusService.port'
-            if ($configured -and [int]::TryParse([string]$configured, [ref]$null)) { $port = [int]$configured }
-        }
+        $config = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot
+        $configured = $config.hostService.port
+        if ($configured -and [int]::TryParse([string]$configured, [ref]$null)) { $port = [int]$configured }
     } catch {
         Write-Verbose "digest: the configured status port is unreadable, using $port ($($_.Exception.Message))."
     }
@@ -131,11 +127,11 @@ function Get-StatusServiceLoopbackUrl {
 function Get-ArchiveSha256 {
     <#
     .SYNOPSIS
-        SHA-256 of the committed-content tarball the status service serves, for
+        SHA-256 of the committed-content tarball the host service serves, for
         ${ext:digest.GetArchiveSha256(project)}.
     .DESCRIPTION
         The tarball is cut on demand from the clone's HEAD (git archive), so
-        there is no file on disk to hash. This asks the status service itself
+        there is no file on disk to hash. This asks the host service itself
         for it over loopback and hashes the bytes it answers with. A digest
         means something only if the bytes hashed are the bytes served, and
         asking the server removes the possibility of a second, drifting
@@ -144,7 +140,7 @@ function Get-ArchiveSha256 {
         The server keeps what it cut, keyed by commit, and a re-cut is
         byte-identical for the same commit: tar entries carry the commit time
         and fixed ownership and the gzip header carries no timestamp (the
-        status-service archive suite holds that property). So the guest's
+        host-service archive suite holds that property). So the guest's
         later download gets the bytes hashed here for as long as the clone's
         HEAD is the commit that was hashed. If HEAD moves in between, the
         guest's digest check refuses the download; the step is re-run to
@@ -153,7 +149,7 @@ function Get-ArchiveSha256 {
         'project' for /yuruna-project-archive.tar.gz (the project clone's HEAD)
         or 'framework' for /yuruna-archive.tar.gz (this checkout's HEAD).
     .PARAMETER BaseUrl
-        Status service base URL. Defaults to this host's, on loopback.
+        Host service base URL. Defaults to this host's, on loopback.
     .PARAMETER TimeoutSeconds
         Per-attempt deadline for the request.
     .PARAMETER Attempts
@@ -180,7 +176,7 @@ function Get-ArchiveSha256 {
         Write-Warning "digest.GetArchiveSha256: '$Name' is not an archive name; use 'project' or 'framework'."
         return ''
     }
-    if ([string]::IsNullOrWhiteSpace($BaseUrl)) { $BaseUrl = Get-StatusServiceLoopbackUrl }
+    if ([string]::IsNullOrWhiteSpace($BaseUrl)) { $BaseUrl = Get-HostServiceLoopbackUrl }
     $uri = $BaseUrl.TrimEnd('/') + '/' + $route
     $handler = [Net.Http.HttpClientHandler]::new()
     $handler.UseProxy = $false
@@ -210,7 +206,7 @@ function Get-ArchiveSha256 {
                 if ($attempt -lt $Attempts) { Start-Sleep -Seconds 2 }
             }
         }
-        Write-Warning "digest.GetArchiveSha256: $uri could not be fetched after $Attempts attempt(s): $lastReason. The status service must be running on this host; it serves the same bytes to the guest."
+        Write-Warning "digest.GetArchiveSha256: $uri could not be fetched after $Attempts attempt(s): $lastReason. The host service must be running on this host; it serves the same bytes to the guest."
         return ''
     } finally {
         $client.Dispose()
@@ -227,7 +223,7 @@ function Get-DigestPublicationPath {
         The runtime directory is $env:YURUNA_RUNTIME_DIR, defaulting to
         test/status/runtime beside the other per-host sidecar state (the same
         place stash-host.txt is published). Everything there is gitignored.
-        The file is public by design: a digest is not a secret, and the status
+        The file is public by design: a digest is not a secret, and the host
         service never accepts a write into this directory.
     #>
     [CmdletBinding()]

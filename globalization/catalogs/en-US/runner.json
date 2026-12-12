@@ -3,6 +3,127 @@
   "domain": "runner",
   "locale": "en-US",
   "messages": {
+    "runner.config_secret_lookup_warning": {
+      "message": "Could not resolve the vault entry for {path}. Check the authentication provider and vault access.",
+      "description": "A configuration validation warning when the configured provider cannot resolve a vault secret.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "repositories.ghToken"
+        }
+      }
+    },
+    "runner.config_literal_secret_warning": {
+      "message": "{path} stores a secret directly. On the host, run Set-Password -Username {entry} and then set {path} to vault:{entry}.",
+      "description": "A configuration validation warning for an inline secret. Keep the two host instructions and never include the value.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "repositories.ghToken"
+        },
+        "entry": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "github-token"
+        }
+      }
+    },
+    "runner.config_dangling_secret_warning": {
+      "message": "{path} refers to a missing vault entry, {entry}. On the host, run Set-Password -Username {entry} and set {path} to vault:{entry}.",
+      "description": "A configuration validation warning for a vault reference whose raw entry is absent.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "repositories.ghToken"
+        },
+        "entry": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "github-token"
+        }
+      }
+    },
+    "runner.config_invalid_secret_warning": {
+      "message": "{path} contains a malformed vault reference. On the host, run Set-Password -Username {entry} and then set {path} to vault:{entry}.",
+      "description": "A configuration validation warning for a malformed vault reference.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "repositories.ghToken"
+        },
+        "entry": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "github-token"
+        }
+      }
+    },
+    "runner.syzygy_github_token_replaced": {
+      "message": "repositories.ghToken: <set> -> <set> (previous value retained in the vault entry '{entry}').",
+      "description": "A masked before-write report for rotation of the raw vault entry already named by the configuration.",
+      "lifecycle": "active",
+      "placeholders": {
+        "entry": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "github-token"
+        }
+      }
+    },
+    "runner.syzygy_github_token_set_help": {
+      "message": "Run Set-Password -Username {entry} on the host, then set repositories.ghToken to vault:{entry} in {path}.",
+      "description": "The two host-side actions for setting a test repository token.",
+      "lifecycle": "active",
+      "placeholders": {
+        "entry": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "github-token"
+        },
+        "path": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "/opt/yuruna/config/current/test.config.yml"
+        }
+      }
+    },
+    "runner.syzygy_github_token_dangling": {
+      "message": "GitHub token for the test repositories: dangling vault entry '{entry}'. {instructions}",
+      "description": "A Syzygy startup warning for a vault entry that does not exist.",
+      "lifecycle": "active",
+      "placeholders": {
+        "entry": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "github-token"
+        },
+        "instructions": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "Run Set-Password on the host and set the reference."
+        }
+      }
+    },
+    "runner.syzygy_github_token_invalid": {
+      "message": "GitHub token for the test repositories: invalid vault reference. {instructions}",
+      "description": "A Syzygy startup warning for a malformed vault reference.",
+      "lifecycle": "active",
+      "placeholders": {
+        "instructions": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "Run Set-Password on the host and set the reference."
+        }
+      }
+    },
     "runner.gallery_package_digest_mismatch": {
       "message": "Refusing to install {name} {version}: the downloaded package's SHA-512 ({actual}) does not match the pinned digest ({expected}).",
       "description": "Host dependency bootstrap: a PowerShell Gallery package failed its pinned SHA-512 check, so nothing was installed. Preserve the module name, version and the base64 digests.",
@@ -89,25 +210,122 @@
       }
     },
     "runner.config_value_replaced": {
-      "message": "test.config.yml: {path}: {previous} -> {current}. The template overlay must keep every value you set, so this replacement is a defect in the overlay, not a schema change; restore the previous value by hand if it was not intended and report the defect.",
-      "description": "Whole Write-Warning message in test/modules/Test.ConfigSync.psm1 (Update-TestConfigFromTemplate), one per leaf whose value differs after the merge, printed before the file is rewritten so the previous value is on record; preserve the path and the arrow between the two values.",
+      "message": "{document}: {path}: {previous} -> {current}. The template overlay must keep every value you set, so this replacement is a defect in the overlay, not a schema change; restore the previous value by hand if it was not intended and report the defect.",
+      "description": "Report one set value unexpectedly replaced by template reconciliation, before the write. Preserve the document, path and arrow between the two values.",
       "lifecycle": "active",
       "placeholders": {
+        "document": { "type": "identifier", "trust": "internal", "example": "test.config.yml" },
         "path": { "type": "identifier", "trust": "internal", "example": "repositories.projectUrl" },
         "previous": { "type": "detail", "trust": "external", "example": "file:///Users/operator/git/project" },
         "current": { "type": "detail", "trust": "external", "example": "https://github.com/alissonsol/yuruna-project" }
       }
     },
-    "runner.config_naming_backup": {
-      "message": "Back up configuration to {backupPath}",
-      "description": "Configuration migration persistence and backup diagnostics. Preserve paths and external details.",
+    "runner.config_reconciliation_seeded": {
+      "message": "Created the current configuration at {path}.",
+      "description": "The runner created the missing current file from its tracked template.",
       "lifecycle": "active",
       "placeholders": {
-        "backupPath": {
+        "path": {
           "type": "detail",
           "trust": "external",
-          "example": "test/test.config.yml.pre-renaming"
+          "example": "config/current/test.config.yml"
         }
+      }
+    },
+    "runner.config_reconciliation_dropped": {
+      "message": "The template removed unrecognized settings ({keys}). The previous version is {previousPath}. Use Restore-YurunaConfigDocument to recover the previous version.",
+      "description": "A reconciliation removed populated fields. Show their names and where to find the prior version.",
+      "lifecycle": "active",
+      "placeholders": {
+        "keys": {
+          "type": "detail",
+          "trust": "external",
+          "example": "testCycle.retiredSetting"
+        },
+        "previousPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "config/previous/test.config.yml/version.yml"
+        }
+      }
+    },
+    "runner.config_corrupt_restore": {
+      "message": "Could not read {path}. Inspect the previous versions in {previousPath} and run Restore-YurunaConfigDocument with the version you want to recover.",
+      "description": "Recovery guidance for an unreadable current test configuration.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "detail",
+          "trust": "external",
+          "example": "config/current/test.config.yml"
+        },
+        "previousPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "config/previous/test.config.yml"
+        }
+      }
+    },
+    "runner.config_owner_only_warning": {
+      "message": "{path} lacks owner-only permissions. Run {command}.",
+      "description": "Report an existing managed file or directory with open permissions and the host command to tighten them.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "detail",
+          "trust": "external",
+          "example": "vault/current/vault.yml"
+        },
+        "command": {
+          "type": "detail",
+          "trust": "external",
+          "example": "chmod 600 -- 'vault/current/vault.yml'"
+        }
+      }
+    },
+    "runner.config_document_value_replaced_no_history": {
+      "message": "{document}: {path}: {previous} -> {current} (writer {writer})",
+      "description": "Report a configuration replacement before writing for documents that do not keep a previous version. Secret values are masked before formatting.",
+      "lifecycle": "active",
+      "placeholders": {
+        "document": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "test.config.yml"
+        },
+        "path": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "repositories.projectUrl"
+        },
+        "previous": {
+          "type": "detail",
+          "trust": "external",
+          "example": "file:///operator/project"
+        },
+        "current": {
+          "type": "detail",
+          "trust": "external",
+          "example": "https://github.com/alissonsol/yuruna-project"
+        },
+        "writer": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "status-editor"
+        }
+      }
+    },
+    "runner.config_document_value_replaced": {
+      "message": "{document}: {path}: {previous} -> {current} (writer {writer}, previous version: {previousPath})",
+      "description": "Report a configuration replacement before writing, including the path where the old version can be recovered. Secret values are masked before formatting.",
+      "lifecycle": "active",
+      "placeholders": {
+        "document": { "type": "identifier", "trust": "internal", "example": "test.config.yml" },
+        "path": { "type": "identifier", "trust": "external", "example": "repositories.projectUrl" },
+        "previous": { "type": "detail", "trust": "external", "example": "file:///operator/project" },
+        "current": { "type": "detail", "trust": "external", "example": "https://github.com/alissonsol/yuruna-project" },
+        "writer": { "type": "identifier", "trust": "external", "example": "status-editor" },
+        "previousPath": { "type": "detail", "trust": "external", "example": "/checkout/config/previous/test.config.yml/version.yml" }
       }
     },
     "runner.fetch_context_rejected": {
@@ -1004,23 +1222,6 @@
         }
       }
     },
-    "runner.host_repair_config_ambiguous": {
-      "message": "Invoke-HostRepair: {count} configuration snapshots in {runtimeDir} name different source files; pass -ConfigPath to choose one.",
-      "description": "Warning from Invoke-HostRepairWorker in test/modules/Test.HostRepair.psm1 when the runtime holds snapshots of several configurations; preserve command names, parameter names, codes and paths.",
-      "lifecycle": "active",
-      "placeholders": {
-        "count": {
-          "type": "integer",
-          "trust": "internal",
-          "example": "2"
-        },
-        "runtimeDir": {
-          "type": "detail",
-          "trust": "internal",
-          "example": "/home/u/yuruna/test/status/runtime"
-        }
-      }
-    },
     "runner.host_repair_config_conflict": {
       "message": "Invoke-HostRepair: -ConfigPath {configPath} differs from the runner's recorded configuration {recordedPath}; refusing rather than restart the runner on a different file.",
       "description": "Warning from Invoke-HostRepairWorker in test/modules/Test.HostRepair.psm1 when an explicit configuration differs from the runner launch record; preserve command names, parameter names, codes and paths.",
@@ -1034,7 +1235,7 @@
         "recordedPath": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/u/yuruna/test/test.config.yml"
+          "example": "/home/u/yuruna/config/current/test.config.yml"
         }
       }
     },
@@ -1046,7 +1247,7 @@
         "configPath": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/u/yuruna/test/test.config.yml"
+          "example": "/home/u/yuruna/config/current/test.config.yml"
         }
       }
     },
@@ -2134,7 +2335,7 @@
       "lifecycle": "active"
     },
     "runner.host_repair_rung_reason_no_reboot_supervision": {
-      "message": "no verified runner and status-service supervision exists across a host reboot",
+      "message": "no verified runner and host-service supervision exists across a host reboot",
       "description": "Rung unavailable reason (code no-reboot-supervision) rendered by Get-VirtualizationRepairRung in test/modules/Test.HostRepair.psm1; shown after a rung name in summaries; preserve command names, parameter names, codes and paths.",
       "lifecycle": "active"
     },
@@ -2272,7 +2473,7 @@
     },
     "runner.host_operation_should_process_listener": {
       "message": "Start the status listener in non-destructive mode",
-      "description": "ShouldProcess action text in Start-HostOperationStatusService in test/modules/Test.HostRepair.psm1; preserve command names, parameter names, codes and paths.",
+      "description": "ShouldProcess action text in Start-HostOperationHostService in test/modules/Test.HostRepair.psm1; preserve command names, parameter names, codes and paths.",
       "lifecycle": "active"
     },
     "runner.host_repair_should_process_publish": {
@@ -2327,7 +2528,7 @@
         "configPath": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/u/yuruna/test/test.config.yml"
+          "example": "/home/u/yuruna/config/current/test.config.yml"
         },
         "configSource": {
           "type": "identifier",
@@ -2971,7 +3172,7 @@
       "lifecycle": "active"
     },
     "runner.operator_00c73542efa24411": {
-      "message": "start the status service and confirm runtime/hostaddress.changes.ndjson appears; see docs/network.md, 'Host address stability'.",
+      "message": "start the host service and confirm runtime/hostaddress.changes.ndjson appears; see docs/network.md, 'Host address stability'.",
       "description": "Whole display-assignment-$report.remedy message in test/modules/Test.HostAddressBeacon.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -3128,19 +3329,19 @@
       "lifecycle": "active"
     },
     "runner.operator_025b1d211de4d9b7": {
-      "message": "inbound TCP Block rule on the status-service port {statusPort}",
+      "message": "inbound TCP Block rule on the host-service port {hostServicePort}",
       "description": "Whole operator-report-list message in test/modules/Test.HostCondition.Windows.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "statusPort": {
+        "hostServicePort": {
           "type": "detail",
           "trust": "external",
-          "example": "$statusPort"
+          "example": "$hostServicePort"
         }
       }
     },
     "runner.operator_026b26a8abe44831": {
-      "message": "status/extension/notification/transports.yml missing -- until it exists this host sends NO notifications: a failed cycle emails nobody and is visible only in the dashboard and logs. Copy from transports.yml.template and populate before the next cycle: {notificationTmplPath} -> {notificationCfgPath}",
+      "message": "config/current/transports.yml missing -- until it exists this host sends NO notifications: a failed cycle emails nobody and is visible only in the dashboard and logs. Copy from transports.yml.template and populate before the next cycle: {notificationTmplPath} -> {notificationCfgPath}",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -3348,7 +3549,7 @@
     },
     "runner.operator_05564109830bf14c": {
       "message": "Caching-proxy service: detected, port map deferred -- written to {cachingProxyServiceFile}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "cachingProxyServiceFile": {
@@ -3371,7 +3572,7 @@
       }
     },
     "runner.operator_0585c7357ad852f5": {
-      "message": "'statusService' block present (enabled={enabled}, port={port}).",
+      "message": "'hostService' block present (enabled={enabled}, port={port}).",
       "description": "Whole Write-Pass message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -3712,16 +3913,8 @@
       "lifecycle": "active"
     },
     "runner.operator_0a49d84adf649a98": {
-      "message": "the SMB client reports {result} open handle(s) on it",
       "description": "Whole display-result-Detail message in test/modules/Test.PoolStorage.psm1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "result": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$([int]$open.Result)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_0a588e19ce2a651f": {
       "message": "  networkUser (storage-only NAS account){curUser}",
@@ -3819,7 +4012,7 @@
       }
     },
     "runner.operator_0b5b89a98217c515": {
-      "message": "{referenceHost} is not serving its configuration on :{statusPort} ({message}). Start the status service there (pwsh test/service/Start-StatusService.ps1) and re-run.",
+      "message": "{referenceHost} is not serving its configuration on :{hostServicePort} ({message}). Start the host service there (pwsh test/service/Start-HostService.ps1) and re-run.",
       "description": "Whole Write-Error message in test/pool/Convert-ToPoolWorker.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -3828,10 +4021,10 @@
           "trust": "external",
           "example": "$ReferenceHost"
         },
-        "statusPort": {
+        "hostServicePort": {
           "type": "detail",
           "trust": "external",
-          "example": "$StatusPort"
+          "example": "$ReferencePort"
         },
         "message": {
           "type": "detail",
@@ -3938,8 +4131,8 @@
       }
     },
     "runner.operator_0c4975f10de7b90a": {
-      "message": "Status service is already running on the current framework SHA (PID {oldPid}, port {port}, sha {length}).",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Host service is already running on the current framework SHA (PID {oldPid}, port {port}, sha {length}).",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "oldPid": {
@@ -4468,7 +4661,7 @@
       }
     },
     "runner.operator_103bc82ee070925d": {
-      "message": "  2. Set networkStorage.* in test/test.config.yml on each host.",
+      "message": "  2. Set networkStorage.* in config/current/test.config.yml on each host.",
       "description": "Whole Write-Output message in test/lab/New-Lab.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -4705,7 +4898,7 @@
       }
     },
     "runner.operator_119f0ffa59a9f297": {
-      "message": "    {label} Paused (status-service request). Waiting for resume...",
+      "message": "    {label} Paused (host-service request). Waiting for resume...",
       "description": "Whole Write-Information message in test/modules/Test.SequenceEngine.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -4979,8 +5172,8 @@
       "lifecycle": "active"
     },
     "runner.operator_13739a97fa0dd2d6": {
-      "message": "networkStorage: install the passwordless-sudo drop-in now so the mount works (sudo will prompt once for your password)? [y/N]",
-      "description": "Whole Read-Host message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "networkStorage: install the passwordless-sudo drop-in now so the mount works (sudo will prompt once for your password)?",
+      "description": "Yes/no question in test/Test-Config.ps1, asked with numbered Yes and No options after it; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_137d30041e9fa016": {
@@ -5611,7 +5804,7 @@
       }
     },
     "runner.operator_18c33024888b3413": {
-      "message": "    To change it, sync from a reference host (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) or edit test/test.config.yml.",
+      "message": "    To change it, sync from a reference host (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) or edit config/current/test.config.yml.",
       "description": "Whole Write-HostIdentityLine message in test/modules/Test.HostIdentity.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -5731,8 +5924,8 @@
       "lifecycle": "active"
     },
     "runner.operator_1ab8b41c49078fda": {
-      "message": "Stop with: .\\service\\Stop-StatusService.ps1",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Stop with: .\\service\\Stop-HostService.ps1",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_1ad8e252ab885e3a": {
@@ -5858,7 +6051,7 @@
       }
     },
     "runner.operator_1c454b2f57b2a09f": {
-      "message": "projectUrl is a file:// URL -- only the host can resolve it. Guests that hit the tarball-fallback path (status service 404 on /yuruna-project-archive.tar.gz) will attempt 'git clone {projectUrlConfigured}' on their OWN Linux filesystem and fail. Use an HTTPS/SSH URL guests can reach if you rely on the guest fallback.",
+      "message": "projectUrl is a file:// URL -- only the host can resolve it. Guests that hit the tarball-fallback path (host service 404 on /yuruna-project-archive.tar.gz) will attempt 'git clone {projectUrlConfigured}' on their OWN Linux filesystem and fail. Use an HTTPS/SSH URL guests can reach if you rely on the guest fallback.",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -6054,7 +6247,7 @@
       "lifecycle": "active"
     },
     "runner.operator_1e450b2204f014ac": {
-      "message": "[outer cycle {cycle}] status-service re-ensure after inner failure failed: {message}",
+      "message": "[outer cycle {cycle}] host-service re-ensure after inner failure failed: {message}",
       "description": "Whole Write-OuterLog message in test/modules/Test.RunnerOuterLoop.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -6524,8 +6717,8 @@
       }
     },
     "runner.operator_22a9eb2cecee6010": {
-      "message": "Status service started (PID {serverPid}, port {port}).",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Host service started (PID {serverPid}, port {port}).",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "serverPid": {
@@ -6702,7 +6895,7 @@
       }
     },
     "runner.operator_24aa5f00a8cd0037": {
-      "message": "no verified automatic runner/status-service supervision across a host reboot",
+      "message": "no verified automatic runner/host-service supervision across a host reboot",
       "description": "Whole New-YurunaRepairRung -UnavailableReason message in test/modules/Test.HostRepair.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -7319,7 +7512,7 @@
     },
     "runner.operator_298b29b58a48d4d4": {
       "message": "LAN reachability: {message}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -7451,7 +7644,7 @@
       "lifecycle": "active"
     },
     "runner.operator_2abc7b8438379497": {
-      "message": "{label} paused (status-service request); waiting for resume.",
+      "message": "{label} paused (host-service request); waiting for resume.",
       "description": "Whole Write-OrchestratorLine message in test/modules/Test.Orchestrator.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -7815,16 +8008,8 @@
       "lifecycle": "active"
     },
     "runner.operator_2d081dc4f844e0a1": {
-      "message": "networkStorage stash: created the missing target folder '{networkPath}' on the share.",
       "description": "Whole Write-Pass message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "networkPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.NetworkPath)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_2d0a11d52e180ee9": {
       "message": "VNC text send failed: {value}",
@@ -8376,11 +8561,6 @@
         }
       }
     },
-    "runner.operator_3253a16415bb3bf0": {
-      "message": "Publish test.config.yml snapshot",
-      "description": "Whole ShouldProcess-prompt message in test/modules/Test.Config.psm1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active"
-    },
     "runner.operator_3263486b5384197b": {
       "message": "UTM.app quits with its last window (com.utmapp.UTM KeepRunningAfterLastWindowClosed not set to 1); closing a VM window would suspend every running VM.",
       "description": "Whole display-assignment-$issues message in test/modules/Test.HostCondition.Mac.psm1; preserve command names, paths, codes, and argument boundaries.",
@@ -8460,7 +8640,7 @@
       }
     },
     "runner.operator_33ef5efa4b4f6f93": {
-      "message": "networkStorage: the reference host has no {tier} storage configured; the local {tier} values are being cleared (previous file kept in the .backup).",
+      "message": "networkStorage: the reference host has no {tier} storage configured. The local {tier} values are being cleared. Configuration history keeps the previous version.",
       "description": "Whole operator-report-list message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -9008,7 +9188,7 @@
       }
     },
     "runner.operator_38846d9c2742bec3": {
-      "message": "secrets.resend is set in test.config.yml -- this block has moved to test/status/extension/notification/transports.yml (transports.resend). Move it manually before the next cycle.",
+      "message": "secrets.resend is set in test.config.yml -- this block has moved to config/current/transports.yml (transports.resend). Move it manually before the next cycle.",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -9157,7 +9337,7 @@
       }
     },
     "runner.operator_39df6dc9ec54e3b4": {
-      "message": "status/extension/authentication/users.yml AND its template are both missing. Restore {usersTemplate} from the repository.",
+      "message": "config/current/users.yml AND its template are both missing. Restore {usersTemplate} from the repository.",
       "description": "Whole Write-Fail message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -9431,12 +9611,12 @@
       }
     },
     "runner.operator_3d611df3f14a3a66": {
-      "message": "the status service answers on loopback but at none of the addresses a guest is handed, so the guest's fetch would fail",
+      "message": "the Syzygy service answers on loopback but at none of the addresses a guest is handed, so the guest's fetch would fail",
       "description": "Whole display-assignment-$summary message in test/modules/Test.FrameworkSource.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_3d774626ea2cc3a3": {
-      "message": "     See test/extension/authentication/users.yml.template for how",
+      "message": "     See config/template/users.yml.template for how",
       "description": "Whole Write-Information message in test/New-LocalTestUser.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -10029,21 +10209,8 @@
       }
     },
     "runner.operator_42325e069d98407d": {
-      "message": "[outer cycle {cycle}] poolStorage drain spawn error (non-fatal): {message}",
       "description": "Whole Write-Warning message in test/modules/Test.RunnerOuterLoop.psm1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "cycle": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$cycle"
-        },
-        "message": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($_.Exception.Message)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_429270c31c75cd44": {
       "message": "{storageGap} -- {incomplete}. See docs/test-config.md.",
@@ -10377,7 +10544,7 @@
       "lifecycle": "active"
     },
     "runner.operator_45df46c63b590ee5": {
-      "message": "vault: that internal authentication key is not the one {referenceHost} holds, so no credential can be fetched. Enroll this host with the dashboard's Lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService) and re-run this sync.",
+      "message": "vault: that internal authentication key is not the one {referenceHost} holds, so no credential can be fetched. Enroll this host with the dashboard's Lab token (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService) and re-run this sync.",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -10574,7 +10741,7 @@
       "lifecycle": "tombstone"
     },
     "runner.operator_47371277eaeea492": {
-      "message": "Status-service bounce could not start: {message}",
+      "message": "Host-service bounce could not start: {message}",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -11194,7 +11361,7 @@
       }
     },
     "runner.operator_4c14858ef689505d": {
-      "message": "the status service is serving this enlistment at {join}",
+      "message": "the Syzygy service is serving this enlistment at {join}",
       "description": "Whole display-result-Summary message in test/modules/Test.FrameworkSource.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -11206,7 +11373,7 @@
       }
     },
     "runner.operator_4c43a7e1778e8b3d": {
-      "message": "this host runs no status service, so the guest has nothing to fetch this enlistment from",
+      "message": "this host runs no Syzygy service, so the service VM has nothing to fetch this enlistment from",
       "description": "Whole display-result-Summary message in test/modules/Test.FrameworkSource.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -11453,7 +11620,7 @@
     },
     "runner.operator_4e4329f6b3a6f23d": {
       "message": "Caching-proxy service: not detected -- written to {cachingProxyServiceFile}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "cachingProxyServiceFile": {
@@ -11594,7 +11761,7 @@
       "lifecycle": "active"
     },
     "runner.operator_4f7e838f26c3bf54": {
-      "message": "[5/{steps}] status service: restarting so the running process re-reads users.yml now (up to {bounceTimeoutSeconds}s) ...",
+      "message": "[5/{steps}] host service: restarting so the running process re-reads users.yml now (up to {bounceTimeoutSeconds}s) ...",
       "description": "Whole Write-Information message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -11662,8 +11829,8 @@
       }
     },
     "runner.operator_4fedc1c554253c53": {
-      "message": "networkStorage pool: store the NAS password for '{who}' in the vault now? [y/N]",
-      "description": "Whole Read-Host message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "networkStorage pool: store the NAS password for '{who}' in the vault now?",
+      "description": "Yes/no question in test/Test-Config.ps1, asked with numbered Yes and No options after it; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "who": {
@@ -12740,7 +12907,7 @@
       "lifecycle": "active"
     },
     "runner.operator_591e6636a34d644a": {
-      "message": "notification.toEmailAddress is set in test.config.yml -- this key has moved to test/status/extension/notification/transports.yml (subscribers list). Move it manually before the next cycle.",
+      "message": "notification.toEmailAddress is set in test.config.yml -- this key has moved to config/current/transports.yml (subscribers list). Move it manually before the next cycle.",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -13064,7 +13231,7 @@
       }
     },
     "runner.operator_5b98a93cb6af39a9": {
-      "message": "[5/{steps}] status service: restarted.",
+      "message": "[5/{steps}] host service: restarted.",
       "description": "Whole Write-Information message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -13715,8 +13882,8 @@
       "lifecycle": "active"
     },
     "runner.operator_605eb1849fd039c2": {
-      "message": "PID {oldPid} is not the status service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file.",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "PID {oldPid} is not the host service (started after the PID file -- recycled onto an unrelated process); leaving it running and clearing the stale PID file.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "oldPid": {
@@ -14393,7 +14560,7 @@
       }
     },
     "runner.operator_65f8d9dea572a6b6": {
-      "message": "This host has no address history even though its status service has been started before (runtime/hostaddress.changes.ndjson was never written), so whether it keeps or changes its network address over time cannot be checked.",
+      "message": "This host has no address history even though its host service has been started before (runtime/hostaddress.changes.ndjson was never written), so whether it keeps or changes its network address over time cannot be checked.",
       "description": "Whole display-assignment-$report.message message in test/modules/Test.HostAddressBeacon.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -14921,7 +15088,7 @@
       }
     },
     "runner.operator_6a63d02d5ebb8e7d": {
-      "message": "Cannot bounce the status service (Start-StatusService.ps1 or the pwsh executable was not found); the token is stored and takes effect at the next cycle.",
+      "message": "Cannot bounce the host service (Start-HostService.ps1 or the pwsh executable was not found); the token is stored and takes effect at the next cycle.",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -15224,7 +15391,7 @@
       "lifecycle": "active"
     },
     "runner.operator_6e0d6c63257a47af": {
-      "message": "Invoke-RemoteDiagnosticsConsole: could not resolve host status-service URL; skipping console path.",
+      "message": "Invoke-RemoteDiagnosticsConsole: could not resolve host-service URL; skipping console path.",
       "description": "Whole Write-Warning message in test/modules/Test.Diagnostic.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -15247,7 +15414,7 @@
     },
     "runner.operator_6e9385fec86f1e3d": {
       "message": "Caching-proxy service: a caching-proxy-service bring-up holds the lock -- leaving the port map to it.",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_6ec6add9e9a298c1": {
@@ -16209,7 +16376,7 @@
       }
     },
     "runner.operator_7769fd67a358d3fe": {
-      "message": "'statusService' not set -- status HTTP server will be disabled.",
+      "message": "'hostService' not set -- status HTTP server will be disabled.",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -16467,8 +16634,8 @@
       }
     },
     "runner.operator_79a383bb842b92af": {
-      "message": "Could not publish the status service marker: {message}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Could not publish the host service marker: {message}",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -16656,7 +16823,7 @@
       "lifecycle": "active"
     },
     "runner.operator_7b1819b1b69bac30": {
-      "message": "Pool alerting is NOT configured on this host.\nIf this is the host that runs the caching-proxy-service + dashboards, it self-elects as the pool\nalert notifier -- but only once the transport is set up. Add a pool.alert subscriber to\ntest/status/extension/notification/transports.yml, for example:\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\nUntil then, pool DEGRADED alerts stay visible on the dashboard but are not delivered.",
+      "message": "Pool alerting is NOT configured on this host.\nIf this is the host that runs the caching-proxy-service + dashboards, it self-elects as the pool\nalert notifier -- but only once the transport is set up. Add a pool.alert subscriber to\nconfig/current/transports.yml, for example:\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\nUntil then, pool DEGRADED alerts stay visible on the dashboard but are not delivered.",
       "description": "Whole Write-Warning message in test/modules/Test.PoolNotifier.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -16686,7 +16853,7 @@
     },
     "runner.operator_7b24fa88b4b5c43b": {
       "message": "Caching-proxy service: detected, port map failed -- written to {cachingProxyServiceFile}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "cachingProxyServiceFile": {
@@ -16916,8 +17083,8 @@
       }
     },
     "runner.operator_7d154137c3c42ce0": {
-      "message": "Stopped existing status service (PID {oldPid}).",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Stopped existing host service (PID {oldPid}).",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "oldPid": {
@@ -16962,7 +17129,7 @@
       }
     },
     "runner.operator_7d74f75db443e9e2": {
-      "message": "Status-service bounce is still running after {bounceTimeoutSeconds}s; it was left alone (killing it would take the service down with it). Transcript: {logPath}. The token is stored and takes effect at the next cycle.",
+      "message": "Host-service bounce is still running after {bounceTimeoutSeconds}s; it was left alone (killing it would take the service down with it). Transcript: {logPath}. The token is stored and takes effect at the next cycle.",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -17237,7 +17404,7 @@
       }
     },
     "runner.operator_7f5c0d3fa4f8cdf8": {
-      "message": "Status-service bounce exited {exitCode} (transcript: {logPath}); the token is stored and takes effect at the next cycle.",
+      "message": "Host-service bounce exited {exitCode} (transcript: {logPath}); the token is stored and takes effect at the next cycle.",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -17283,7 +17450,7 @@
       "lifecycle": "active"
     },
     "runner.operator_7fa12fa1ab73deb3": {
-      "message": "test.config.yml: the schema changed and some previous fields no longer map to it.\n  - Previous file backed up to: {backupPath}\n  - Every field that still maps to the new schema was carried forward into the\n    new test.config.yml automatically.\n  - These previous values did NOT map and were NOT carried -- copy them across by\n    hand from the .backup if still needed, then restart:\n{list}\nThe run is stopping so you can review. Restarting will then proceed normally.",
+      "message": "The cycle stopped because test.config.yml had settings the template no longer recognizes. The previous version is {backupPath}. Recover values from that file or use Restore-YurunaConfigDocument to restore it before restarting.\n{list}",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -17346,8 +17513,8 @@
       }
     },
     "runner.operator_8028cfa409a3186a": {
-      "message": "Host-type detection failed (continuing with HTTP status service): {value}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Host-type detection failed (continuing with HTTP host service): {value}",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "value": {
@@ -17381,7 +17548,7 @@
     },
     "runner.operator_804eb754aac66717": {
       "message": "PID {oldPid} exists but port {port} is not responding. Replacing server.",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "oldPid": {
@@ -18219,7 +18386,7 @@
       }
     },
     "runner.operator_885ea33d3fbe29cb": {
-      "message": "Fetching test.config.yml from http://{referenceHost}:{statusPort}/control/test-config ...",
+      "message": "Fetching test.config.yml from http://{referenceHost}:{hostServicePort}/control/test-config ...",
       "description": "Whole Write-Information message in test/modules/Test.ConfigServiceSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -18228,10 +18395,10 @@
           "trust": "external",
           "example": "${ReferenceHost}"
         },
-        "statusPort": {
+        "hostServicePort": {
           "type": "detail",
           "trust": "external",
-          "example": "${StatusPort}"
+          "example": "${ReferencePort}"
         }
       }
     },
@@ -18550,7 +18717,7 @@
     },
     "runner.operator_8b6ee3aa9ee2accc": {
       "message": "Caching-proxy service: detected, port map OK, dashboard={dashboardUrl} -- written to {cachingProxyServiceFile}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "dashboardUrl": {
@@ -18603,16 +18770,8 @@
       }
     },
     "runner.operator_8c146a9b7bdc38e4": {
-      "message": "networkStorage stash: target folder '{networkPath}' already present on the share.",
       "description": "Whole Write-Pass message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "networkPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.NetworkPath)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_8c18f9a4318c42b8": {
       "message": "Remove stale pool manifest",
@@ -18671,7 +18830,7 @@
       }
     },
     "runner.operator_8c80c4ba4e9cd7af": {
-      "message": "Found enabled TCP Block rules that may override the status-service Allow rule:",
+      "message": "Found enabled TCP Block rules that may override the host-service Allow rule:",
       "description": "Whole Write-Warning message in test/modules/Test.HostCondition.Windows.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -18769,7 +18928,7 @@
       }
     },
     "runner.operator_8d97213c234d0423": {
-      "message": "port {port} is held by PID {holderPid} ({comm}), which is not a PowerShell host -- refusing to stop it. Stop it yourself or move statusService.port.",
+      "message": "port {port} is held by PID {holderPid} ({comm}), which is not a PowerShell host -- refusing to stop it. Stop it yourself or move hostService.port.",
       "description": "Whole Write-Warning message in test/modules/Test.RootArtifact.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -18868,6 +19027,186 @@
         }
       }
     },
+    "runner.pool_storage_mount_lock_busy": {
+      "message": "The pool storage mount at '{localPath}' was not attempted: another process on this host kept mounting or releasing it for {seconds} seconds.",
+      "description": "Write-Warning in test/modules/Test.PoolStorage.psm1 when the per-host mount lock stays taken. Preserve paths.",
+      "lifecycle": "active",
+      "placeholders": {
+        "localPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($Config.LocalPath)"
+        },
+        "seconds": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($script:PoolStorageMountLockWaitSeconds)"
+        }
+      }
+    },
+    "runner.pool_storage_release_action": {
+      "message": "Release SMB share {networkPath}",
+      "description": "ShouldProcess action text in test/modules/Test.PoolStorage.psm1 for unmounting a share when its last lease ends.",
+      "lifecycle": "active",
+      "placeholders": {
+        "networkPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($Config.NetworkPath)"
+        }
+      }
+    },
+    "runner.pool_storage_cycle_mount_failed": {
+      "message": "[outer cycle {cycle}] the pool share {networkPath} did not mount at {localPath}: {error}. The cycle runs without it.",
+      "description": "outer.log line in test/modules/Test.RunnerOuterLoop.psm1 when the cycle-start mount fails; preserve paths and the error text.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Cycle"
+        },
+        "networkPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($pool.NetworkPath)"
+        },
+        "localPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($pool.LocalPath)"
+        },
+        "error": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$(Get-PoolStorageLastMountError)"
+        }
+      }
+    },
+    "runner.pool_storage_share_released": {
+      "message": "[outer cycle {cycle}] released the share {networkPath} at {localPath}.",
+      "description": "Console and outer.log line in test/modules/Test.RunnerOuterLoop.psm1 after a cycle, or the runner's start or exit, unmounts a share; {cycle} is a cycle number or the word runner.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Label"
+        },
+        "networkPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($storage.NetworkPath)"
+        },
+        "localPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($storage.LocalPath)"
+        }
+      }
+    },
+    "runner.pool_storage_share_still_mounted": {
+      "message": "[outer cycle {cycle}] the share at {localPath} is still mounted, so this host may hold the lab's folders open on the server: {detail}",
+      "description": "Write-Warning in test/modules/Test.RunnerOuterLoop.psm1 when releasing a share failed or it was busy; {detail} is the unmount command's own text.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Label"
+        },
+        "localPath": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($storage.LocalPath)"
+        },
+        "detail": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($release.Detail)"
+        }
+      }
+    },
+    "runner.pool_storage_copy_unavailable": {
+      "message": "[outer cycle {cycle}] copy mode is configured but the poolStorage module set could not be loaded; nothing was copied, and the next cycle tries again.",
+      "description": "Whole Write-Warning message in test/modules/Test.RunnerOuterLoop.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Cycle"
+        }
+      }
+    },
+    "runner.pool_storage_copy_no_host_id": {
+      "message": "[outer cycle {cycle}] copy mode: this host has no resolvable id (runtime/host.uuid); nothing was copied.",
+      "description": "Whole Write-Warning message in test/modules/Test.RunnerOuterLoop.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Cycle"
+        }
+      }
+    },
+    "runner.pool_storage_copy_budget_reached": {
+      "message": "[outer cycle {cycle}] poolStorage copy stopped at its {seconds}-second budget with {pending} cycle(s) still to copy; the next cycle copies them.",
+      "description": "Console and outer.log line in test/modules/Test.RunnerOuterLoop.psm1 when the in-cycle copy reaches its time budget.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Cycle"
+        },
+        "seconds": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($script:OuterPoolStorageCopySeconds)"
+        },
+        "pending": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$left"
+        }
+      }
+    },
+    "runner.pool_storage_copy_reported": {
+      "message": "[outer cycle {cycle}] poolStorage copy reported: {error}",
+      "description": "Whole Write-Warning message in test/modules/Test.RunnerOuterLoop.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Cycle"
+        },
+        "error": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($summary.error)"
+        }
+      }
+    },
+    "runner.pool_storage_copy_error": {
+      "message": "[outer cycle {cycle}] poolStorage copy error (non-fatal): {message}",
+      "description": "Whole Write-Warning message in test/modules/Test.RunnerOuterLoop.psm1; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "cycle": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Cycle"
+        },
+        "message": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$($_.Exception.Message)"
+        }
+      }
+    },
     "runner.ssh_host_key_pin_mismatch": {
       "message": "The SSH host key at {address} is not the key '{vmName}' presented at first contact, so the command was not run: something else may answer at that address. If '{vmName}' was rebuilt outside the runner, run Reset-GuestHostKeyPin -VMName {vmName} (pinned key: {pin}).",
       "description": "SSH guest driver: a pinned guest name was answered by a different host key and ssh refused the connection. Preserve the VM name, address, command name and path.",
@@ -18931,7 +19270,7 @@
     },
     "runner.operator_8de82fa7556a6dc9": {
       "message": "Failed to probe/write proxy-cache state: {value}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "value": {
@@ -20509,7 +20848,7 @@
       "lifecycle": "active"
     },
     "runner.operator_9a76ef7358172f67": {
-      "message": "test.config.yml contains legacy notification settings (secrets.resend / notification.toEmailAddress) that have moved to test/status/extension/notification/transports.yml. Copy test/extension/notification/transports.yml.template to test/status/extension/notification/transports.yml and populate transports.resend + subscribers BEFORE the next cycle, otherwise notifications will silently no-op.",
+      "message": "test.config.yml contains legacy notification settings (secrets.resend / notification.toEmailAddress) that have moved to config/current/transports.yml. Copy config/template/transports.yml.template to config/current/transports.yml and populate transports.resend + subscribers BEFORE the next cycle, otherwise notifications will silently no-op.",
       "description": "Whole Write-Warning message in test/modules/Test.ConfigSync.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -22111,8 +22450,8 @@
       "lifecycle": "active"
     },
     "runner.operator_a9a23fce8657fc58": {
-      "message": "Stale SMB mapping '{label}' (server '{serverName}' no longer resolves) can block NAS mounts. Unmount it now? [y/N]",
-      "description": "Whole Read-Host message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Stale SMB mapping '{label}' (server '{serverName}' no longer resolves) can block NAS mounts. Unmount it now?",
+      "description": "Yes/no question in test/Test-Config.ps1, asked with numbered Yes and No options after it; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "label": {
@@ -22192,7 +22531,7 @@
     },
     "runner.operator_aabcbb7e32e7daf7": {
       "message": "Proxy-cache probe skipped -- module missing or host not detected.",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_aac480322b602a63": {
@@ -22313,7 +22652,7 @@
       }
     },
     "runner.operator_ac5925b7ec6e9ced": {
-      "message": "Sync-HostConfiguration exited {syncExit}; the conversion stopped before retiring anything. This host still has its standalone services and, if the sync wrote a config, its backup at test/test.config.yml.backup.",
+      "message": "Sync-HostConfiguration exited {syncExit}. The conversion stopped before retiring any standalone service. If the sync wrote a configuration, the previous version is in its configuration history.",
       "description": "Whole Write-Error message in test/pool/Convert-ToPoolWorker.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -22876,7 +23215,7 @@
       "lifecycle": "active"
     },
     "runner.operator_b188a62cdd3e5530": {
-      "message": "The {serviceLabel} guest fetches the framework from this host's status service and,\nwhen that fetch fails, silently clones the public mirror instead:\n    https://github.com/alissonsol/yuruna\nThat mirror is a release snapshot, so the daemon would be COMPILED from older code\nthan this enlistment ({stamp}) and would keep reporting that older version for the\nlife of the VM -- the stamp is baked at build time and never re-read.\n\nRight now: {summary}.",
+      "message": "The {serviceLabel} guest fetches the framework from this host's Syzygy service and,\nwhen that fetch fails, silently clones the public mirror instead:\n    https://github.com/alissonsol/yuruna\nThat mirror is a release snapshot, so the daemon would be COMPILED from older code\nthan this enlistment ({stamp}) and would keep reporting that older version for the\nlife of the VM -- the stamp is baked at build time and never re-read.\n\nRight now: {summary}.",
       "description": "Whole framework-warning-paragraph message in test/modules/Test.FrameworkSource.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -23225,7 +23564,7 @@
       }
     },
     "runner.operator_b4842fc06ed557e0": {
-      "message": "status/extension/authentication/users.yml missing -- will be bootstrapped from template on first cycle. To customize corporate mappings ahead of that, copy: {usersTemplate} -> {usersPath}",
+      "message": "config/current/users.yml missing -- will be bootstrapped from template on first cycle. To customize corporate mappings ahead of that, copy: {usersTemplate} -> {usersPath}",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -23366,7 +23705,7 @@
       }
     },
     "runner.operator_b4f8483900527385": {
-      "message": "Port {port} is held by {target} -- stopping it{why} so the status service can bind.",
+      "message": "Port {port} is held by {target} -- stopping it{why} so the host service can bind.",
       "description": "Whole Write-Information message in test/modules/Test.PortOwner.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -23560,7 +23899,7 @@
     },
     "runner.operator_b679e6af39104f7b": {
       "message": "Could not read port from config: {value}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "value": {
@@ -23815,8 +24154,8 @@
       "lifecycle": "active"
     },
     "runner.operator_b911fd964c58192d": {
-      "message": "Host clock: resynchronize it against NTP now (needs Administrator / sudo)? [y/N]",
-      "description": "Whole Read-Host message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Host clock: resynchronize it against NTP now (needs Administrator / sudo)?",
+      "description": "Yes/no question in test/Test-Config.ps1, asked with numbered Yes and No options after it; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_b9316184e6e485e7": {
@@ -24252,7 +24591,7 @@
       }
     },
     "runner.operator_bce901e7a9cde02e": {
-      "message": "     networkStorage.moveLogsToPoolStorage: true in test/test.config.yml",
+      "message": "     networkStorage.moveLogsToPoolStorage: true in config/current/test.config.yml",
       "description": "Whole Write-Information message in test/lab/New-LocalLabStorage.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -24337,20 +24676,20 @@
       }
     },
     "runner.operator_bdf3488a7845a3ea": {
-      "message": "If remote clients still get 'connection timed out' on port {statusPort}, disable these or ask your admin -- GPO may be pushing them.",
+      "message": "If remote clients still get 'connection timed out' on port {hostServicePort}, disable these or ask your admin -- GPO may be pushing them.",
       "description": "Whole Write-Warning message in test/modules/Test.HostCondition.Windows.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
-        "statusPort": {
+        "hostServicePort": {
           "type": "detail",
           "trust": "external",
-          "example": "$statusPort"
+          "example": "$hostServicePort"
         }
       }
     },
     "runner.operator_be11a610adef5489": {
       "message": "LAN reachability: {message}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -24895,7 +25234,7 @@
     },
     "runner.operator_c369c06124066bbe": {
       "message": "  Root-owned caching-proxy forwarder detected -- the port-map refresh below must stop it, which needs sudo (you may be prompted for your password)...",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
     "runner.operator_c36d98127664db55": {
@@ -25090,7 +25429,7 @@
       "lifecycle": "active"
     },
     "runner.operator_c4e3ca9f69e0f402": {
-      "message": "Fix: confirm this host's status service is serving /yuruna-archive.tar.gz at the address the",
+      "message": "Fix: confirm this host's host service is serving /yuruna-archive.tar.gz at the address the",
       "description": "Whole Write-Information message in test/modules/Test.FrameworkSource.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -25258,7 +25597,7 @@
     },
     "runner.operator_c60b9cd85c0b5307": {
       "message": "Could not derive repoUrl from git remote: {remote}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "remote": {
@@ -25788,7 +26127,7 @@
       }
     },
     "runner.operator_ca0c975d4a14592a": {
-      "message": "No caching-proxy service address is known on this host, so there is nothing to push to.\nAny one of these gives the script a target:\n  * pass it directly:  pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n  * set vmStart.cachingProxyIp in test/test.config.yml (persistent), or\n  * export YURUNA_CACHING_PROXY_SERVICE_IP=<ip> for this session, or\n  * build a proxy here with test/service/Start-CachingProxyServiceVM.ps1.",
+      "message": "No caching-proxy service address is known on this host, so there is nothing to push to.\nAny one of these gives the script a target:\n  * pass it directly:  pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n  * set vmStart.cachingProxyIp in config/current/test.config.yml (persistent), or\n  * export YURUNA_CACHING_PROXY_SERVICE_IP=<ip> for this session, or\n  * build a proxy here with test/service/Start-CachingProxyServiceVM.ps1.",
       "description": "Whole Write-Error message in test/pool/Sync-PoolDashboardOnProxy.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -26570,7 +26909,7 @@
     },
     "runner.operator_d1a8b606d415b200": {
       "message": "Caching-proxy service: configured at {configuredCacheIp} but its proxy port did not answer -- written to {cachingProxyServiceFile}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "configuredCacheIp": {
@@ -27085,7 +27424,7 @@
     },
     "runner.operator_d697f222c6bc539a": {
       "message": "Could not update repoUrl in status.json: {value}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "value": {
@@ -27352,7 +27691,7 @@
     },
     "runner.operator_d930446c8044b6fe": {
       "message": "Set repoUrl in status.json: {repoUrl}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "repoUrl": {
@@ -27368,8 +27707,8 @@
       "lifecycle": "active"
     },
     "runner.operator_d938ab5118c5d2c1": {
-      "message": "Status service process started but port {port} is not responding after {statusServiceReadyTimeoutSeconds} seconds.",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "message": "Host service process started but port {port} is not responding after {hostServiceReadyTimeoutSeconds} seconds.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "port": {
@@ -27377,10 +27716,10 @@
           "trust": "external",
           "example": "$Port"
         },
-        "statusServiceReadyTimeoutSeconds": {
+        "hostServiceReadyTimeoutSeconds": {
           "type": "detail",
           "trust": "external",
-          "example": "$script:StatusServiceReadyTimeoutSeconds"
+          "example": "$script:HostServiceReadyTimeoutSeconds"
         }
       }
     },
@@ -27426,7 +27765,7 @@
       }
     },
     "runner.operator_d9b7f7780d748cd8": {
-      "message": "fetch-and-execute fallback: '{rel}' differs from HEAD, so the GitHub fallback cannot match its digest. Harmless while the host status service is reachable (the guest fetches the working tree); if it is not, commit and push -- or bring the status service back up.",
+      "message": "fetch-and-execute fallback: '{rel}' differs from HEAD, so the GitHub fallback cannot match its digest. Harmless while the host service is reachable (the guest fetches the working tree); if it is not, commit and push -- or bring the host service back up.",
       "description": "Whole Write-Warning message in test/modules/Test.SequenceHandler.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -27495,7 +27834,7 @@
     },
     "runner.operator_da36587ee2ba9291": {
       "message": "Failed to enumerate/write IP addresses: {value}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "value": {
@@ -27932,7 +28271,7 @@
       "lifecycle": "active"
     },
     "runner.operator_debb68d8c02481c1": {
-      "message": "No address history to check yet: it is recorded by this host's status service, which has never started here. The first cycle starts it automatically when statusService.enabled keeps its default -- nothing to do now. A host deliberately run with the status service disabled stays unmeasured by that choice.",
+      "message": "No address history to check yet: it is recorded by this host's host service, which has never started here. The first cycle starts it automatically when hostService.enabled keeps its default -- nothing to do now. A host deliberately run with the host service disabled stays unmeasured by that choice.",
       "description": "Whole display-assignment-$report.message message in test/modules/Test.HostAddressBeacon.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -28063,7 +28402,7 @@
       "lifecycle": "active"
     },
     "runner.operator_dfa46994723032d8": {
-      "message": "the status service is not serving /yuruna-archive.tar.gz on :{port}",
+      "message": "the Syzygy service is not serving /yuruna-archive.tar.gz on :{port}",
       "description": "Whole display-assignment-$summary message in test/modules/Test.FrameworkSource.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -28102,7 +28441,7 @@
     },
     "runner.operator_e009e767fbf24bd9": {
       "message": "IP addresses ({reportCount}): written to {ipAddressesFile}",
-      "description": "Whole Write-Output message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "reportCount": {
@@ -28707,7 +29046,7 @@
       }
     },
     "runner.operator_e36eb642e8f00a48": {
-      "message": "Last cycle's Update-ProjectClone removed the previous clone and then 'git clone {projectUrlConfigured}' failed, leaving an empty target dir. Status service will 404 /yuruna-project-archive.tar.gz and guests will fall through to their own clone of the same URL. Delete this folder and fix repositories.projectUrl before rerunning.",
+      "message": "Last cycle's Update-ProjectClone removed the previous clone and then 'git clone {projectUrlConfigured}' failed, leaving an empty target dir. Host service will 404 /yuruna-project-archive.tar.gz and guests will fall through to their own clone of the same URL. Delete this folder and fix repositories.projectUrl before rerunning.",
       "description": "Whole display-assignment-$hint message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -29269,7 +29608,7 @@
       }
     },
     "runner.operator_ea6267baeb75b8d8": {
-      "message": "status/extension/notification/transports.yml missing and no template found at {notificationTmplPath}",
+      "message": "config/current/transports.yml missing and no template found at {notificationTmplPath}",
       "description": "Whole Write-Fail message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -30187,21 +30526,8 @@
       "lifecycle": "active"
     },
     "runner.operator_f16b33065df96aff": {
-      "message": "networkStorage stash: could not ensure the target folder '{networkPath}' -- {error}. Start-StashServiceVM will buffer locally until this is fixed.",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "networkPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.NetworkPath)"
-        },
-        "error": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($mk.error)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_f1955d86617ebb46": {
       "message": "{title}: granted to {grantSubject}.",
@@ -30289,7 +30615,7 @@
       }
     },
     "runner.operator_f1e69844d12e14d2": {
-      "message": "fetch-and-execute fallback: could not resolve a GitHub repo+commit for '{repoRoot}' (repositories.frameworkUrl / git remote / HEAD). If the host status service is unreachable, the guest has no fallback and will refuse to guess at another repository.",
+      "message": "fetch-and-execute fallback: could not resolve a GitHub repo+commit for '{repoRoot}' (repositories.frameworkUrl / git remote / HEAD). If the host service is unreachable, the guest has no fallback and will refuse to guess at another repository.",
       "description": "Whole Write-Warning message in test/modules/Test.SequenceHandler.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -30335,21 +30661,8 @@
       }
     },
     "runner.operator_f269de2ad6ee350e": {
-      "message": "networkStorage stash: localPath mounted ('{localPath}' -> '{networkPath}').",
       "description": "Whole Write-Pass message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "localPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.LocalPath)"
-        },
-        "networkPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.NetworkPath)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_f2af1f9ca992cb75": {
       "message": "poolStorage setup: networkPath, networkUser, and localPath are all required. Nothing written.",
@@ -30437,26 +30750,8 @@
       }
     },
     "runner.operator_f333ab0d208b4279": {
-      "message": "networkStorage stash: the target folder exists but mounting '{localPath}' -> '{networkPath}' still failed -- check the '{networkUser}' password and that no other mapping holds the same NAS under a conflicting credential. Start-StashServiceVM will buffer locally until this is fixed.",
       "description": "Whole Write-Warn message in test/Test-Config.ps1; preserve command names, paths, codes, and argument boundaries.",
-      "lifecycle": "active",
-      "placeholders": {
-        "localPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.LocalPath)"
-        },
-        "networkPath": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.NetworkPath)"
-        },
-        "networkUser": {
-          "type": "detail",
-          "trust": "external",
-          "example": "$($stashCfg.NetworkUser)"
-        }
-      }
+      "lifecycle": "tombstone"
     },
     "runner.operator_f33c4bb2dd309411": {
       "message": "registering the {serviceName} service needs Administrator rights, which this session does not hold",
@@ -31054,7 +31349,7 @@
     },
     "runner.operator_f8a43d6f86299328": {
       "message": "Check the server error log: {err}",
-      "description": "Whole Write-Warning message in test/service/Start-StatusService.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole Write-Warning message in test/service/Start-HostService.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "err": {
@@ -31760,7 +32055,7 @@
       }
     },
     "runner.operator_ff5d44dc6a9f0d66": {
-      "message": "host address beacon: status service is gone; exiting.",
+      "message": "host address beacon: host service is gone; exiting.",
       "description": "Whole Write-Information message in test/modules/Invoke-HostAddressBeacon.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -32123,8 +32418,8 @@
       }
     },
     "runner.runner_gate_status_ensure_failed": {
-      "message": "Start-TestRunner: the status service could not be started while the gate holds: {message}",
-      "description": "Write-Warning and outer.log line in test/Start-TestRunner.ps1 when the status-service ensure for an orphaned runner gate throws; the refused start exits unchanged.",
+      "message": "Start-TestRunner: the host service could not be started while the gate holds: {message}",
+      "description": "Write-Warning and outer.log line in test/Start-TestRunner.ps1 when the host-service ensure for an orphaned runner gate throws; the refused start exits unchanged.",
       "lifecycle": "active",
       "placeholders": {
         "message": {
@@ -32135,8 +32430,8 @@
       }
     },
     "runner.runner_gate_status_ensured": {
-      "message": "Start-TestRunner: host operation {requestId} has no live worker; the status service was started on port {port} so its dashboard can show and resume the unresolved request. The runner start stays refused until the request is resolved.",
-      "description": "Console and outer.log line in test/Start-TestRunner.ps1 when a start refused by an orphaned runner gate still ensures the observational status service; the port is the configured status-service port.",
+      "message": "Start-TestRunner: host operation {requestId} has no live worker; the host service was started on port {port} so its dashboard can show and resume the unresolved request. The runner start stays refused until the request is resolved.",
+      "description": "Console and outer.log line in test/Start-TestRunner.ps1 when a start refused by an orphaned runner gate still ensures the observational host service; the port is the configured host-service port.",
       "lifecycle": "active",
       "placeholders": {
         "requestId": {
@@ -32406,8 +32701,8 @@
       }
     },
     "runner.runner_gate_status_ensure_orphaned": {
-      "message": "[outer cycle {cycle}] host operation {requestId} holds the runner (gate {state}) and its worker is no longer running; re-ensuring the status service so its dashboard can show and resume the unresolved request.",
-      "description": "outer.log line in test/modules/Test.RunnerOuterLoop.psm1 when the failure path's status-service re-ensure proceeds despite a held runner gate because the gate is orphaned (its owner is proven gone and no handoff token is live); cycle dispatch stays held.",
+      "message": "[outer cycle {cycle}] host operation {requestId} holds the runner (gate {state}) and its worker is no longer running; re-ensuring the host service so its dashboard can show and resume the unresolved request.",
+      "description": "outer.log line in test/modules/Test.RunnerOuterLoop.psm1 when the failure path's host-service re-ensure proceeds despite a held runner gate because the gate is orphaned (its owner is proven gone and no handoff token is live); cycle dispatch stays held.",
       "lifecycle": "active",
       "placeholders": {
         "cycle": {
@@ -32428,8 +32723,8 @@
       }
     },
     "runner.runner_gate_status_ensure_skipped": {
-      "message": "[outer cycle {cycle}] status-service re-ensure skipped: a host operation holds this host.",
-      "description": "outer.log line in test/modules/Test.RunnerOuterLoop.psm1 when the failure path's status-service restart is skipped because the runner gate is not open.",
+      "message": "[outer cycle {cycle}] host-service re-ensure skipped: a host operation holds this host.",
+      "description": "outer.log line in test/modules/Test.RunnerOuterLoop.psm1 when the failure path's host-service restart is skipped because the runner gate is not open.",
       "lifecycle": "active",
       "placeholders": {
         "cycle": {
@@ -33357,7 +33652,7 @@
       }
     },
     "runner.status_beacon_start_failed": {
-      "message": "Host-address beacon could not be started: {detail} -- this host will not announce an address change to the pool directory until the next status-service start. Details: {logPath}",
+      "message": "Host-address beacon could not be started: {detail} -- this host will not announce an address change to the pool directory until the next host-service start. Details: {logPath}",
       "description": "Complete operator warning when the host address announcer cannot start; external diagnostic and log path remain literal.",
       "lifecycle": "active",
       "placeholders": {
@@ -33375,12 +33670,12 @@
     },
     "runner.status_forwarder_sudo_unavailable": {
       "message": "  Root-owned caching-proxy forwarder detected and this run is non-interactive, so it cannot be stopped: sudo has no live authorization. Run 'sudo -v' and re-run, or stop it by hand. Continuing without it.",
-      "description": "Whole noninteractive status-service forwarder repair guidance.",
+      "description": "Whole noninteractive host-service forwarder repair guidance.",
       "lifecycle": "active"
     },
     "runner.status_lan_clients_time_out": {
       "message": "http://localhost:{port}/status/ works, but LAN clients hitting http://{address}:{port}/status/ will time out.",
-      "description": "Write-Warning in test/service/Start-StatusService.ps1 after a firewall rule blocks the status port: the local URL answers but a LAN client using the host address will time out. Keep the URLs, the path /status/ and the placeholders unchanged.",
+      "description": "Write-Warning in test/service/Start-HostService.ps1 after a firewall rule blocks the status port: the local URL answers but a LAN client using the host address will time out. Keep the URLs, the path /status/ and the placeholders unchanged.",
       "lifecycle": "active",
       "placeholders": {
         "port": {
@@ -33430,8 +33725,8 @@
       }
     },
     "runner.status_listener_busy": {
-      "message": "Status service (PID {processId}) on port {port} did not answer within 3 s, but its liveness lease shows it serving {route} for {seconds} s; leaving it running.",
-      "description": "Write-Output in test/service/Start-StatusService.ps1 when the boundary probe of an existing listener times out and Get-StatusServiceLeaseVerdict reads alive or busy; the start exits 0 and any restart waits for the next start; preserve command names, paths, codes and placeholders.",
+      "message": "Host service (PID {processId}) on port {port} did not answer within 3 s, but its liveness lease shows it serving {route} for {seconds} s; leaving it running.",
+      "description": "Write-Output in test/service/Start-HostService.ps1 when the boundary probe of an existing listener times out and Get-HostServiceLeaseVerdict reads alive or busy; the start exits 0 and any restart waits for the next start; preserve command names, paths, codes and placeholders.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33457,8 +33752,8 @@
       }
     },
     "runner.status_listener_lease_verdict": {
-      "message": "Status service (PID {processId}): liveness lease {verdict} ({reason}, {seconds} s).",
-      "description": "Write-Output in test/service/Start-StatusService.ps1 beside the replacement notice when an existing listener does not answer and its lease does not show it serving; verdict and reason are Get-StatusServiceLeaseVerdict tokens; preserve command names, paths, codes and placeholders.",
+      "message": "Host service (PID {processId}): liveness lease {verdict} ({reason}, {seconds} s).",
+      "description": "Write-Output in test/service/Start-HostService.ps1 beside the replacement notice when an existing listener does not answer and its lease does not show it serving; verdict and reason are Get-HostServiceLeaseVerdict tokens; preserve command names, paths, codes and placeholders.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33484,8 +33779,8 @@
       }
     },
     "runner.status_listener_replaced": {
-      "message": "Start-StatusService: stopping the wedged status service (PID {processId}, {state} for {seconds} s on '{route}') and starting a new one.",
-      "description": "Write-Output in test/service/Start-StatusService.ps1 -NonDestructive -ReplaceWedged when an owned listener does not answer and its lease reads wedged; preserve command names, paths, codes and placeholders.",
+      "message": "Start-HostService: stopping the wedged host service (PID {processId}, {state} for {seconds} s on '{route}') and starting a new one.",
+      "description": "Write-Output in test/service/Start-HostService.ps1 -NonDestructive -ReplaceWedged when an owned listener does not answer and its lease reads wedged; preserve command names, paths, codes and placeholders.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33511,8 +33806,8 @@
       }
     },
     "runner.status_listener_replace_in_cycle": {
-      "message": "Host address beacon: the status service (PID {processId}) does not answer and its lease has read wedged ({state} for {seconds} s on '{route}'); the replacement start exited {exitCode}.",
-      "description": "Write-Information from Invoke-StatusListenerWatch in test/modules/Test.StatusControlRoute.psm1, run by the host-address beacon, after it ran Start-StatusService.ps1 -NonDestructive -ReplaceWedged; exit 0 means a listener is running again; preserve command names, paths, codes and placeholders.",
+      "message": "Host address beacon: the host service (PID {processId}) does not answer and its lease has read wedged ({state} for {seconds} s on '{route}'); the replacement start exited {exitCode}.",
+      "description": "Write-Information from Invoke-StatusListenerWatch in test/modules/Test.StatusControlRoute.psm1, run by the host-address beacon, after it ran Start-HostService.ps1 -NonDestructive -ReplaceWedged; exit 0 means a listener is running again; preserve command names, paths, codes and placeholders.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33543,8 +33838,8 @@
       }
     },
     "runner.status_non_destructive_existing_ready": {
-      "message": "Status service PID {processId} already answers on port {port}; the non-destructive start left it running.",
-      "description": "Write-Output in test/service/Start-StatusService.ps1 -NonDestructive when an owned status service already answers; nothing was stopped or restarted. Preserve the process id and port.",
+      "message": "Host service PID {processId} already answers on port {port}; the non-destructive start left it running.",
+      "description": "Write-Output in test/service/Start-HostService.ps1 -NonDestructive when an owned host service already answers; nothing was stopped or restarted. Preserve the process id and port.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33560,8 +33855,8 @@
       }
     },
     "runner.status_non_destructive_not_ready": {
-      "message": "The status service started as PID {processId} but did not answer within {seconds} seconds; it was left running.",
-      "description": "Write-Warning in test/service/Start-StatusService.ps1 -NonDestructive when a newly launched status service did not answer before the deadline; the non-destructive start never kills it. Preserve the process id.",
+      "message": "The host service started as PID {processId} but did not answer within {seconds} seconds; it was left running.",
+      "description": "Write-Warning in test/service/Start-HostService.ps1 -NonDestructive when a newly launched host service did not answer before the deadline; the non-destructive start never kills it. Preserve the process id.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33577,8 +33872,8 @@
       }
     },
     "runner.status_non_destructive_partial": {
-      "message": "Non-destructive start of the status service on port {port} changed nothing: {outcome} ({reason}).",
-      "description": "Write-Warning in test/service/Start-StatusService.ps1 -NonDestructive when the start could not complete without disturbing something (an unresponsive owned server, an unidentified owner, a held port, a concurrent start, a generation or launch failure); preserve the outcome and reason codes.",
+      "message": "Non-destructive start of the host service on port {port} changed nothing: {outcome} ({reason}).",
+      "description": "Write-Warning in test/service/Start-HostService.ps1 -NonDestructive when the start could not complete without disturbing something (an unresponsive owned server, an unidentified owner, a held port, a concurrent start, a generation or launch failure); preserve the outcome and reason codes.",
       "lifecycle": "active",
       "placeholders": {
         "port": {
@@ -33599,8 +33894,8 @@
       }
     },
     "runner.status_non_destructive_refused": {
-      "message": "Start-StatusService.ps1 -NonDestructive refused: {reason}.",
-      "description": "Write-Warning in test/service/Start-StatusService.ps1 when a non-destructive invocation is refused before anything is started (runtime directory unresolved, invalid port, a result path inside a served directory, private state unavailable). Preserve the script name, the switch and the reason code.",
+      "message": "Start-HostService.ps1 -NonDestructive refused: {reason}.",
+      "description": "Write-Warning in test/service/Start-HostService.ps1 when a non-destructive invocation is refused before anything is started (runtime directory unresolved, invalid port, a result path inside a served directory, private state unavailable). Preserve the script name, the switch and the reason code.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -33612,7 +33907,7 @@
     },
     "runner.status_non_destructive_result_unwritable": {
       "message": "The non-destructive start could not write its result record to {path}.",
-      "description": "Write-Warning in test/service/Start-StatusService.ps1 -NonDestructive when the outcome record could not be written; the exit code still carries the outcome. Preserve the path.",
+      "description": "Write-Warning in test/service/Start-HostService.ps1 -NonDestructive when the outcome record could not be written; the exit code still carries the outcome. Preserve the path.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -33623,8 +33918,8 @@
       }
     },
     "runner.status_non_destructive_started": {
-      "message": "Status service started as PID {processId} on port {port} (non-destructive start).",
-      "description": "Write-Output in test/service/Start-StatusService.ps1 -NonDestructive after a new status service was launched and answered. Preserve the process id and port.",
+      "message": "Host service started as PID {processId} on port {port} (non-destructive start).",
+      "description": "Write-Output in test/service/Start-HostService.ps1 -NonDestructive after a new host service was launched and answered. Preserve the process id and port.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33640,8 +33935,8 @@
       }
     },
     "runner.status_restart_changed_head": {
-      "message": "Restarting status service (PID {processId}): framework SHA changed ({previous} -> {current}).",
-      "description": "Whole status-service restart explanation; the decision uses immutable SHA comparison.",
+      "message": "Restarting host service (PID {processId}): framework SHA changed ({previous} -> {current}).",
+      "description": "Whole host-service restart explanation; the decision uses immutable SHA comparison.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33662,8 +33957,8 @@
       }
     },
     "runner.status_restart_missing_pin": {
-      "message": "Restarting status service (PID {processId}): no persisted SHA.",
-      "description": "Whole status-service restart explanation; the decision uses immutable SHA comparison.",
+      "message": "Restarting host service (PID {processId}): no persisted SHA.",
+      "description": "Whole host-service restart explanation; the decision uses immutable SHA comparison.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -33674,8 +33969,8 @@
       }
     },
     "runner.status_restart_unknown_head": {
-      "message": "Restarting status service (PID {processId}): current HEAD unknown.",
-      "description": "Whole status-service restart explanation; the decision uses immutable SHA comparison.",
+      "message": "Restarting host service (PID {processId}): current HEAD unknown.",
+      "description": "Whole host-service restart explanation; the decision uses immutable SHA comparison.",
       "lifecycle": "active",
       "placeholders": {
         "processId": {
@@ -34823,7 +35118,7 @@
         "path": {
           "type": "detail",
           "trust": "internal",
-          "example": "/home/user/yuruna/test/test.config.yml"
+          "example": "/home/user/yuruna/config/current/test.config.yml"
         },
         "problem": {
           "type": "detail",
@@ -36417,7 +36712,7 @@
         "configPath": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/git/yuruna/test/test.config.yml"
+          "example": "/home/user/git/yuruna/config/current/test.config.yml"
         }
       }
     },
@@ -37050,7 +37345,7 @@
         "configPath": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/git/yuruna/test/test.config.yml"
+          "example": "/home/user/git/yuruna/config/current/test.config.yml"
         },
         "old": {
           "type": "identifier",
@@ -37075,7 +37370,7 @@
         "backupPath": {
           "type": "detail",
           "trust": "external",
-          "example": "/home/user/git/yuruna/test/test.config.yml.bak"
+          "example": "/home/user/git/yuruna/config/previous/test.config.yml/20261211T000000000Z-restore.yml"
         }
       }
     },
@@ -37136,7 +37431,7 @@
       }
     },
     "runner.proxy_ca_enrollment_requested": {
-      "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}] (requested at {baseUrl}; that host keeps its previous file as test.config.yml.backup when it accepts the change)",
+      "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}] (requested at {baseUrl}; on acceptance the host keeps the previous version in its configuration history)",
       "description": "Whole Write-Information message in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust), printed for each pool host before the enrollment write is sent, so the previous key list stays on record whatever that host answers; previous and next are comma-separated key ids, and previous is empty for a host with no enrolled key; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -37163,7 +37458,7 @@
       }
     },
     "runner.proxy_ca_enrollment_enrolled": {
-      "message": "{hostId} proxy CA trust enrolled; CA sha256={caSha256}; signing key={keyId}; that host kept its previous file as test.config.yml.backup.",
+      "message": "{hostId} enrolled proxy CA trust (CA sha256={caSha256}, signing key={keyId}). The host kept the previous version in its configuration history.",
       "description": "Whole Write-Information message in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) after a pool host accepted the enrollment write and a re-read showed the key; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -37208,7 +37503,7 @@
     },
     "runner.proxy_ca_enrollment_refused": {
       "message": "{hostId} refused the proxy CA trust change at {baseUrl} ({detail}); its test.config.yml is unchanged.",
-      "description": "First sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a pool host whose status service answered the enrollment write with an HTTP error, which it sends before its configuration file is replaced; detail joins the stage token, HTTP status and control reason, such as host-config-write; HTTP 403; control=proof-invalid; a next-step sentence follows; preserve command names, paths, codes, and argument boundaries.",
+      "description": "First sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a pool host whose host service answered the enrollment write with an HTTP error, which it sends before its configuration file is replaced; detail joins the stage token, HTTP status and control reason, such as host-config-write; HTTP 403; control=proof-invalid; a next-step sentence follows; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "hostId": {
@@ -37251,7 +37546,7 @@
       }
     },
     "runner.proxy_ca_enrollment_key_mismatch": {
-      "message": "That host does not hold this builder's internal authentication key. On that host run pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceStatusService, where <code> is the current Lab token on this proxy's Yuruna hosts dashboard.",
+      "message": "That host does not hold this builder's internal authentication key. On that host run pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceHostService, where <code> is the current Lab token on this proxy's Yuruna hosts dashboard.",
       "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when the refusing host's /control/control-status tokenTag differs from this builder's, or its gate reported host-token-missing; <code> is a literal argument placeholder the operator replaces; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -37268,7 +37563,7 @@
       "lifecycle": "active"
     },
     "runner.proxy_ca_enrollment_identity_mismatch": {
-      "message": "That host's status service answers with host id {reportedHostId}, not {hostId}: the pool inventory row is out of date, or that service still holds an older identity. Restart it on that host with pwsh test/service/Start-StatusService.ps1 -Restart.",
+      "message": "That host's host service answers with host id {reportedHostId}, not {hostId}: the pool inventory row is out of date, or that service still holds an older identity. Restart it on that host with pwsh test/service/Start-HostService.ps1 -Restart.",
       "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) when the refusing host's /control/control-status hostId is a well-formed id other than the inventory row's; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -37302,7 +37597,7 @@
       }
     },
     "runner.proxy_ca_enrollment_control_refused": {
-      "message": "This builder could not tell why that host refused its control proof. Check that the host's /control/control-status reply shows hostId {hostId}, the tokenTag this builder's own reply shows, and a utcNow close to this builder's clock; correct what differs, then restart that host's status service with pwsh test/service/Start-StatusService.ps1 -Restart.",
+      "message": "This builder could not tell why that host refused its control proof. Check that the host's /control/control-status reply shows hostId {hostId}, the tokenTag this builder's own reply shows, and a utcNow close to this builder's clock; correct what differs, then restart that host's host service with pwsh test/service/Start-HostService.ps1 -Restart.",
       "description": "Cause-and-step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a control refusal the one /control/control-status read could not explain (no answer, an older listener, or nothing that differs); hostId, tokenTag and utcNow are reply field names; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -37314,7 +37609,7 @@
       }
     },
     "runner.proxy_ca_enrollment_service_check": {
-      "message": "Check that its status service answers at that address (pwsh test/service/Start-StatusService.ps1 starts it there) and read test/status/runtime/server.err on that host for the reason.",
+      "message": "Check that its host service answers at that address (pwsh test/service/Start-HostService.ps1 starts it there) and read test/status/runtime/server.err on that host for the reason.",
       "description": "Step sentence of the Write-Warning in test/modules/Test.CachingProxyService.psm1 (Repair-CachingProxyPoolCaTrust) for a host that did not answer, answered with an HTTP error that is not a control refusal, or left the change unconfirmed; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -37411,7 +37706,7 @@
     },
     "runner.port_netsh_queue_unrecognized": {
       "message": "{command} lists :{port} without a 'Request queue name:' line, so no process ID was tied to the port; run {command} to see which process registered it.",
-      "description": "Whole diagnostic-detail message in test/modules/Test.PortOwner.psm1 (ConvertFrom-HttpServiceState), shown after 'Diagnostic:' in the status-service port banner when the netsh http show servicestate listing names the port but no line starts with the request-queue label the parser reads; preserve command names, paths, codes, and argument boundaries, and keep 'Request queue name:' in English, because it is the netsh label the parser looks for.",
+      "description": "Whole diagnostic-detail message in test/modules/Test.PortOwner.psm1 (ConvertFrom-HttpServiceState), shown after 'Diagnostic:' in the host-service port banner when the netsh http show servicestate listing names the port but no line starts with the request-queue label the parser reads; preserve command names, paths, codes, and argument boundaries, and keep 'Request queue name:' in English, because it is the netsh label the parser looks for.",
       "lifecycle": "active",
       "placeholders": {
         "command": {
@@ -37428,13 +37723,132 @@
     },
     "runner.port_netsh_label_unreadable": {
       "message": "{command} prints this port's request queue under a label in the Windows display language that this check cannot read, so the holder was not identified or stopped; elevation does not change that. Run {command} to see which process registered the port.",
-      "description": "Whole recovery-guidance line in test/modules/Test.PortOwner.psm1 (Resolve-PortOrphan), shown in the status-service port banner when the netsh http show servicestate listing names the port but prints its request queue under a label this check cannot read, as on Windows with another display language; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Whole recovery-guidance line in test/modules/Test.PortOwner.psm1 (Resolve-PortOrphan), shown in the host-service port banner when the netsh http show servicestate listing names the port but prints its request queue under a label this check cannot read, as on Windows with another display language; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
         "command": {
           "type": "token",
           "trust": "internal",
           "example": "netsh http show servicestate"
+        }
+      }
+    },
+    "runner.syzygy_service_not_ready": {
+      "message": "Syzygy service process started but port {port} is not responding after {seconds} seconds. Hosts cannot join the lab and the service VMs cannot be built until it answers.",
+      "description": "Whole thrown message in test/service/Start-HostService.ps1 when the Syzygy service listener never became ready; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "port": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Port"
+        },
+        "seconds": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$readyWaitSeconds"
+        }
+      }
+    },
+    "runner.syzygy_service_started": {
+      "message": "Syzygy service started (PID {serverPid}, port {port}).",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1 for the Syzygy role; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active",
+      "placeholders": {
+        "serverPid": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$serverPid"
+        },
+        "port": {
+          "type": "detail",
+          "trust": "external",
+          "example": "$Port"
+        }
+      }
+    },
+    "runner.syzygy_service_stop_hint": {
+      "message": "Stop with: .\\service\\Stop-SyzygyService.ps1",
+      "description": "Whole Write-Output message in test/service/Start-HostService.ps1 for the Syzygy role; preserve command names, paths, codes, and argument boundaries.",
+      "lifecycle": "active"
+    },
+    "runner.cache_probe_accepted": {
+      "message": "Caching-proxy service at {address} ACCEPTED (full probe suite passed).",
+      "description": "Status report from the caching proxy endpoint probe.",
+      "lifecycle": "active",
+      "placeholders": {
+        "address": {
+          "type": "detail",
+          "trust": "external",
+          "example": "192.0.2.1"
+        }
+      }
+    },
+    "runner.cache_probe_accepted_http": {
+      "message": "Caching-proxy service at {address} ACCEPTED (HTTP proxy :{port} reachable; see WARN/FAIL above for the non-essential checks that did not pass).",
+      "description": "Status report from the caching proxy endpoint probe.",
+      "lifecycle": "active",
+      "placeholders": {
+        "address": {
+          "type": "detail",
+          "trust": "external",
+          "example": "192.0.2.1"
+        },
+        "port": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "3128"
+        }
+      }
+    },
+    "runner.cache_probe_invalid_address": {
+      "message": "Caching-proxy service '{address}' (source: {source}): rejected -- not a valid IPv4 or IPv6 address.",
+      "description": "Status report from the caching proxy endpoint probe.",
+      "lifecycle": "active",
+      "placeholders": {
+        "address": {
+          "type": "detail",
+          "trust": "external",
+          "example": "192.0.2.1"
+        },
+        "source": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "vmStart.cachingProxyIp"
+        }
+      }
+    },
+    "runner.cache_probe_unreachable": {
+      "message": "Caching-proxy service at {address} REJECTED -- HTTP proxy :{port} not reachable.",
+      "description": "Status report from the caching proxy endpoint probe.",
+      "lifecycle": "active",
+      "placeholders": {
+        "address": {
+          "type": "detail",
+          "trust": "external",
+          "example": "192.0.2.1"
+        },
+        "port": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "3128"
+        }
+      }
+    },
+    "runner.cache_zot_self_test_pending": {
+      "message": "  [WARN] zot sync self-test: no result within {minutes} minutes. cloud-init may still be\n    running; {healthUrl} shows the verdict once zot is installed, and test/Test-CachingProxyService.ps1\n    checks it from this host.",
+      "description": "Timeout report when the cache is still installing zot or has yet to finish its sync self-test.",
+      "lifecycle": "active",
+      "placeholders": {
+        "minutes": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 5
+        },
+        "healthUrl": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "http://192.0.2.1/cache-health"
         }
       }
     }

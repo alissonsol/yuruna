@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d0a94f-27b6-4c85-9e13-8a604fb2d7c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -95,7 +95,7 @@ $ProjectTranslatedDocuments = @(
 # the order the plan converts them in, so the report reads as a queue.
 $Domains = @(
     @{ Name = 'status-ui';        Repo = 'yuruna'; Paths = @('test/status') }
-    @{ Name = 'status-service';   Repo = 'yuruna'; Paths = @('test/service') }
+    @{ Name = 'host-service';   Repo = 'yuruna'; Paths = @('test/service') }
     @{ Name = 'pool-control';     Repo = 'yuruna'; Paths = @('test/extension/pool-control-service') }
     @{ Name = 'stash';            Repo = 'yuruna'; Paths = @('test/extension/stash-service') }
     @{ Name = 'download-agent';   Repo = 'yuruna'; Paths = @('test/extension/download-agent-service') }

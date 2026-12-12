@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426a341c-7627-4ced-878b-96844d5d7165
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,10 +28,10 @@ Import-Module (Join-Path $PSScriptRoot 'Yuruna.Result.psm1') -Global -Force
 # New-YurunaTimestampedBackup: the shared timestamped-backup step, so the
 # timestamp format cannot drift between the three publishers.
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Common.psm1') -Global -Force
+# --- REGION: https://yuruna.link/4220a755-0003
 # Shared retry policy with the guest-side automation/yuruna-retry.sh.
 # -Global -Force, as for its two neighbors: a private copy would be re-exported
 # by the Export-ModuleMember -Function * below and replace the importer's own.
-# --- REGION: https://yuruna.link/4220a755-0003
 Import-Module (Join-Path $PSScriptRoot 'Yuruna.Retry.psm1') -Global -Force
 # The deploy phase ledger: a retry after a later phase failed reuses this
 # phase's pass when its inputs and outputs are unchanged.
@@ -297,11 +297,11 @@ function Publish-ResourceListHelper {
                 }
 
                 Write-Debug "OpenTofu init"
+                # --- REGION: https://yuruna.link/4220a755-0003
                 # Shared Yuruna.Retry backoff; TF_PLUGIN_CACHE_DIR (set by
                 # Publish-ResourceList before this helper runs) keeps every
                 # later attempt off the network.
                 # docs/architecture.md#shared-transient-failure-retry-policy
-                # --- REGION: https://yuruna.link/4220a755-0003
                 $retryResult = Invoke-TofuInitWithRetry -ResourceName $resourceName -LogPath $tofuLogFile -RcFile $tofuRcFile -TimeoutSeconds $timeoutBound.Seconds
                 if (-not $retryResult.Success) {
                     # A download tofu named failing is the cause; the registry
@@ -503,10 +503,10 @@ function Invoke-ResourceListPublish {
     # curses progress UI (the latter trips pwsh-on-Linux Write-Progress).
     Set-Item -Path Env:TF_IN_AUTOMATION -Value "1"
 
+    # --- REGION: https://yuruna.link/42d69dfa-003c
     # On-disk provider cache shared across resources and cycles, so later
     # `tofu init` calls reuse already-fetched plugins instead of re-downloading
     # (survives the registry-5xx-burst class a per-attempt retry cannot).
-    # --- REGION: https://yuruna.link/42d69dfa-003c
     if (-not $env:TF_PLUGIN_CACHE_DIR) {
         $defaultPluginCache = Join-Path -Path $project_root -ChildPath ".yuruna/tofu-plugin-cache"
         $null = New-Item -ItemType Directory -Force -Path $defaultPluginCache -ErrorAction SilentlyContinue

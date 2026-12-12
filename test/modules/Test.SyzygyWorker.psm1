@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42be7ab9-fa9c-488d-9bb3-ba2d13fdc175
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot 'Test.HostBootstrap.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostDetection.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.PoolWorker.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
@@ -90,19 +91,19 @@ function Join-YurunaSyzygy {
     $reference = [string]$Lab.ReferenceHost
     if ($reference.Contains(':') -and -not $reference.StartsWith('[')) { $reference = "[$reference]" }
     $convert = Join-Path $testRoot 'pool/Convert-ToPoolWorker.ps1'
-    & $convert -ReferenceHost $reference -StatusPort $Lab.StatusPort `
+    & $convert -ReferenceHost $reference -ReferencePort $Lab.ReferencePort `
         -SyzygyProxyBaseUrl $Lab.ProxyBaseUrl -RetireLocalServices:$RetireLocalServices `
         -NonInteractive -SkipValidation -Confirm:$false | Write-Information -InformationAction Continue
     if (-not $? -or $LASTEXITCODE -ne 0) { throw 'The host could not complete the Syzygy worker configuration.' }
 
     # Restart after the configuration change so the listener starts with the
-    # new lab bindings and key. Respect an operator's disabled status service.
-    $configPath = Join-Path $testRoot 'test.config.yml'
-    $config = Get-Content -LiteralPath $configPath -Raw -ErrorAction Stop | ConvertFrom-Yaml -Ordered
-    if ($config.statusService.enabled -ne $false) {
-        $status = Join-Path $testRoot 'service/Start-StatusService.ps1'
-        $bounce = Invoke-StatusServiceBounce -PwshExe ([Environment]::ProcessPath) -StartScript $status
-        if (-not $bounce.ok) { throw "The host status service could not be started. See $($bounce.logPath)." }
+    # new lab bindings and key. Respect an operator's disabled host service.
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Split-Path -Parent $testRoot)
+    $config = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+    if ($config.hostService.enabled -ne $false) {
+        $status = Join-Path $testRoot 'service/Start-HostService.ps1'
+        $bounce = Invoke-HostServiceBounce -PwshExe ([Environment]::ProcessPath) -StartScript $status
+        if (-not $bounce.ok) { throw "The host service could not be started. See $($bounce.logPath)." }
         Remove-Item -LiteralPath @($bounce.logPath, "$($bounce.logPath).out", "$($bounce.logPath).err") -Force -ErrorAction SilentlyContinue
     }
 

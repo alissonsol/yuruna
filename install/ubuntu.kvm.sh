@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42c18f3d-326c-467e-a500-0668e518bf56
@@ -73,11 +73,20 @@ MS_APT_KEY_FPR="AA86F75E427A19DD33346403EE4D7792F748182B"       # Microsoft 2025
 MS_APT_KEY_FPR_NOBLE="BC528686B50D79E339D3721CEB3E94ADBE1229CF" # Microsoft (Release signing), microsoft.asc: signs the Ubuntu 24.04 prod repo
 GH_APT_KEY_FPR_NEW="7F38BBB59D064DBCB3D84D725612B36462313325"   # GitHub CLI (current)
 GH_APT_KEY_FPR_OLD="2C6106201985B60E6C7AC87323F3D4EA75716059"   # GitHub CLI (legacy, expires 2026-09-05)
+GH_APT_KEYRING=/etc/apt/keyrings/githubcli-archive-keyring.gpg
+GH_APT_LIST=/etc/apt/sources.list.d/github-cli.list
 
 _yuruna_step="<starting up>"
 log()  { _yuruna_step="$*"; printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!! \033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mXX \033[0m %s\n' "$*" >&2; exit 1; }
+# Every sudo password ask is yellow and says why root is needed: a bare
+# "Password:" reads as a question about some other account, or as a hang.
+sudo_notice() { printf '\033[1;33m==> %s\033[0m\n' "$*"; }
+yuruna_sudo_prompt() { printf '\033[33m[sudo] Administrator rights are needed to %s. Login password for %%u on this machine: \033[0m' "$1"; }
+# The prompt any sudo this run starts without -p shows, Homebrew's included.
+SUDO_PROMPT="$(yuruna_sudo_prompt 'run the step in progress')"
+export SUDO_PROMPT
 # A failure whose cause the result record names with a token of its own.
 refuse() { YURUNA_RESULT_REASON="$1"; shift; die "$@"; }
 
@@ -147,13 +156,17 @@ fi
 # Verify a downloaded apt signing key before trusting it as an apt anchor (a
 # MITM that swaps the key fetch would otherwise plant a permanent trust root).
 # Works on armored .asc and binary .gpg key files.
+apt_key_fingerprints() {
+  gpg --show-keys --with-colons "$1" 2>/dev/null \
+    | awk -F: '/^pub:/{p=1} /^fpr:/{if(p){print toupper($10); p=0}}'
+}
+
 verify_key_fingerprints() {
   local keyfile="$1"; shift
   local required="${1^^}"
   local allowed=("$@")
   local present a fpr ok found_required=0
-  present="$(gpg --show-keys --with-colons "$keyfile" 2>/dev/null \
-            | awk -F: '/^pub:/{p=1} /^fpr:/{if(p){print toupper($10); p=0}}')"
+  present="$(apt_key_fingerprints "$keyfile")" || die "Could not read the apt signing key in $keyfile"
   [[ -n "$present" ]] || die "No primary key fingerprints in $keyfile (is gpg installed?)"
   while IFS= read -r fpr; do
     fpr="${fpr//[$'\r\n\t ']/}"
@@ -504,12 +517,20 @@ preflight_system_requirements() {
   warn '  fail in ways the core development team cannot reproduce.'
   warn '========'
   warn ''
+  # Answered by number, as every question in the project is: 1 and 2 read the
+  # same on every locale and keyboard, where a letter does not.
+  warn 'Continue anyway?'
+  warn '  [1] Yes'
+  warn '  [2] No (default)'
   local ans
-  read -r -p 'Continue anyway? [y/N]: ' ans
-  case "$(printf '%s' "${ans:-}" | tr '[:upper:]' '[:lower:]')" in
-    y|yes) log 'Proceeding despite unmet requirements.' ;;
-    *)     die 'Aborted by user (system requirements not met).' ;;
-  esac
+  while :; do
+    read -r -p 'Choice: ' ans || ans=''
+    case "${ans//[[:space:]]/}" in
+      1)    log 'Proceeding despite unmet requirements.'; break ;;
+      ''|2) die 'Aborted by user (system requirements not met).' ;;
+      *)    warn '  Enter a number between 1 and 2.' ;;
+    esac
+  done
 }
 preflight_system_requirements
 
@@ -585,10 +606,10 @@ yuruna_prime_sudo() {
     return 0
   fi
   yuruna_can_elevate || return 2
-  sudo -v || return 1
+  sudo -v -p "$(yuruna_sudo_prompt 'make the changes listed above')" || return 1
   YURUNA_SUDO_HELD=1
   export YURUNA_SUDO_PRIMED=1
-  ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) &
+  ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) </dev/null >/dev/null 2>&1 &
   SUDO_KEEPALIVE_PID=$!
 }
 # A step whose need is known only after the checkout, or after this run's own
@@ -596,7 +617,7 @@ yuruna_prime_sudo() {
 # run half-done: by now the runner is stopped and the checkout updated.
 yuruna_elevate_late() {
   yuruna_holds_sudo && return 0
-  log "This step needs administrator rights (sudo): $*"
+  sudo_notice "This step needs administrator rights (sudo): $*"
   yuruna_prime_sudo
 }
 
@@ -654,13 +675,13 @@ collect_required_steps() {
 if (( YURUNA_UNATTENDED )); then
   yuruna_prime_sudo
 elif (( YURUNA_ALL_USERS )); then
-  log "All users (--all-users): every machine-level step runs, on one sudo authorization asked for now"
+  sudo_notice "All users (--all-users): every machine-level step runs, on one sudo authorization asked for now"
   yuruna_prime_sudo || { rc=$?; (( rc == 2 )) && yuruna_refuse_cannot_elevate; die "sudo did not authorize this run; --all-users needs root for apt-get, usermod and the libvirt services."; }
 else
   collect_required_steps
   if (( ${#YURUNA_REQUIRED_STEPS[@]} )); then
-    log "This run needs administrator rights (sudo), asked for once, now, for:"
-    for _yuruna_step_text in "${YURUNA_REQUIRED_STEPS[@]}"; do log "  - $_yuruna_step_text"; done
+    sudo_notice "This run needs administrator rights (sudo), asked for once, now, for:"
+    for _yuruna_step_text in "${YURUNA_REQUIRED_STEPS[@]}"; do sudo_notice "  - $_yuruna_step_text"; done
     yuruna_prime_sudo || { rc=$?; (( rc == 2 )) && yuruna_refuse_cannot_elevate; die "sudo did not authorize this run; the steps listed above need root."; }
   else
     log "No administrator rights are needed for this run's own steps; upgrades of installed packages are listed at the end (--all-users performs them)"
@@ -719,6 +740,51 @@ function Invoke-YurunaInstallerState {
     $ErrorActionPreference = 'Stop'
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $repo = [IO.Path]::GetFullPath($RepoRoot).TrimEnd('/', '\')
+    $defaultConfig = Join-Path $repo 'config/current/test.config.yml'
+    $legacyConfig = Join-Path $repo 'test/test.config.yml'
+    $canonicalPath = {
+        param([string]$Path)
+        try {
+            if (-not [IO.Path]::IsPathRooted($Path)) {
+                $Path = [IO.Path]::Combine((Get-Location -PSProvider FileSystem).ProviderPath, $Path)
+            }
+            $separator = [IO.Path]::DirectorySeparatorChar
+            $separators = [char[]]@($separator, [IO.Path]::AltDirectorySeparatorChar)
+            $root = [IO.Path]::GetPathRoot($Path)
+            $current = $root
+            $remaining = $Path.Substring($root.Length)
+            $links = 0
+            $missing = $false
+            # Consume segments in order so .. after a link applies to its target.
+            while ($remaining) {
+                $part, $remaining = $remaining.Split($separators, 2)
+                if ($part -in '', '.') { continue }
+                if ($part -eq '..') {
+                    $current = [IO.Path]::GetDirectoryName($current) ?? $root
+                    continue
+                }
+                $candidate = [IO.Path]::Combine($current, $part)
+                if (-not $missing) {
+                    $target = [IO.FileInfo]::new($candidate).LinkTarget
+                    if ($target) {
+                        if (++$links -gt 40) { return $null }
+                        if ([IO.Path]::IsPathRooted($target)) {
+                            $root = [IO.Path]::GetPathRoot($target)
+                            $current = $root
+                            $target = $target.Substring($root.Length)
+                        }
+                        $remaining = "$target$separator$remaining"
+                        continue
+                    }
+                    $missing = -not ([IO.Directory]::Exists($candidate) -or [IO.File]::Exists($candidate))
+                }
+                $current = $candidate
+            }
+            return $current
+        } catch {
+            return $null
+        }
+    }
     $runtimeExplicit = -not [string]::IsNullOrEmpty($RuntimeDir) -or -not [string]::IsNullOrEmpty($env:YURUNA_RUNTIME_DIR)
     if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'test/status/runtime' } }
     $runtime = [IO.Path]::GetFullPath($RuntimeDir).TrimEnd('/', '\')
@@ -753,7 +819,18 @@ function Invoke-YurunaInstallerState {
         if ($Launch.parameters -isnot [Collections.IDictionary] -or $Launch.environment -isnot [Collections.IDictionary]) {
             throw 'Installer launch record has no validated parameters or environment.'
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        # A runner started before the host service took that name records the
+        # option as NoStatusService. Reading it under its current name keeps an
+        # upgrade from refusing that host's own launch evidence; the runner's
+        # command line accepts only the current name.
+        if ($Launch.parameters.Contains('NoStatusService') -and -not $Launch.parameters.Contains('NoHostService')) {
+            $Launch.parameters['NoHostService'] = $Launch.parameters['NoStatusService']
+            $Launch.parameters.Remove('NoStatusService')
+            if ($Launch.Contains('explicitlyBound')) {
+                $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
+            }
+        }
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -858,9 +935,17 @@ function Invoke-YurunaInstallerState {
         } elseif ([IO.File]::Exists("$recordPath.prev") -or [IO.File]::Exists((Join-Path $runtime 'runner.pid'))) {
             throw 'Runner launch evidence is missing; choose the configuration and launch options before stopping or upgrading this runner.'
         }
-        $configPath = if ($launch) { [string]$launch.parameters.ConfigPath } else { Join-Path $repo 'test/test.config.yml' }
+        $configPath = $defaultConfig
+        if ($launch) {
+            $configPath = [string]$launch.parameters.ConfigPath
+            $recordedPath = & $canonicalPath $configPath
+            $legacyPath = & $canonicalPath $legacyConfig
+            if ($recordedPath -and $legacyPath -and [string]::Equals($recordedPath, $legacyPath, $comparison)) {
+                $configPath = $defaultConfig
+            }
+        }
         $configs = @()
-        foreach ($path in @($configPath, (Join-Path $repo 'test/test.config.yml')) | Select-Object -Unique) {
+        foreach ($path in @($configPath, $defaultConfig) | Select-Object -Unique) {
             if (-not [IO.File]::Exists($path)) {
                 if ($launch -and $path -eq $configPath) { throw "Recorded configuration is missing: $path" }
                 continue
@@ -915,7 +1000,8 @@ function Invoke-YurunaInstallerState {
     foreach ($config in @($state.configurations)) {
         $fullConfig = [IO.Path]::GetFullPath([string]$config.path)
         if (-not [string]::Equals($fullConfig, [string]$state.configPath, $comparison) -and
-            -not [string]::Equals($fullConfig, (Join-Path $repo 'test/test.config.yml'), $comparison)) {
+            -not [string]::Equals($fullConfig, $defaultConfig, $comparison) -and
+            -not [string]::Equals($fullConfig, $legacyConfig, $comparison)) {
             throw 'Installer snapshot contains an unrelated configuration path.'
         }
         $bytes = [Convert]::FromBase64String([string]$config.bytes)
@@ -958,6 +1044,36 @@ try {
 YURUNA_INSTALLER_STATE_PS
 }
 
+canonical_installer_config_path() {
+  local path="$1" parent leaf target hops=0
+  while :; do
+    leaf="${path##*/}"
+    if [[ "$path" == */* ]]; then parent="${path%/*}"; else parent=.; fi
+    parent="$(cd -P -- "${parent:-/}" 2>/dev/null && pwd -P)" || return 1
+    path="${parent%/}/$leaf"
+    if [[ ! -L "$path" ]]; then printf '%s\n' "$path"; return 0; fi
+    hops=$((hops + 1))
+    [[ "$hops" -le 40 ]] || return 1
+    target="$(readlink "$path")" || return 1
+    if [[ "$target" == /* ]]; then path="$target"; else path="${parent%/}/$target"; fi
+  done
+}
+
+installer_test_config_path() {
+  local legacy="$YURUNA_DIR/test/test.config.yml" config="$YURUNA_DIR/config/current/test.config.yml"
+  local override="${YURUNA_CONFIG_PATH:-}" candidate canonical_legacy
+  if [[ -z "$override" ]]; then printf '%s\n' "$config"; return 0; fi
+  if candidate="$(canonical_installer_config_path "$override")" &&
+     canonical_legacy="$(canonical_installer_config_path "$legacy")"; then
+    if [[ "$(uname -s)" == Darwin ]]; then
+      candidate="$(printf '%s' "$candidate" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+      canonical_legacy="$(printf '%s' "$canonical_legacy" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+    fi
+    if [[ "$candidate" == "$canonical_legacy" ]]; then printf '%s\n' "$config"; return 0; fi
+  fi
+  printf '%s\n' "$override"
+}
+
 capture_installer_state() {
   [[ -d "$YURUNA_DIR" ]] || return 0
   local state_root="$HOME/.yuruna/installer-state"
@@ -976,9 +1092,9 @@ capture_installer_state() {
        compgen -G "$HOME/.yuruna/host-refresh/runner-launch.*.record*" >/dev/null; then
       die "PowerShell is required to validate the existing runner launch record before upgrade."
     fi
-    if [[ -f "$YURUNA_DIR/test/test.config.yml" ]]; then
-      [[ ! -L "$YURUNA_DIR/test/test.config.yml" ]] || die "Cannot snapshot a linked configuration."
-      cp "$YURUNA_DIR/test/test.config.yml" "$YURUNA_INSTALLER_STATE_DIR/config.yml" || die "Cannot preserve existing configuration."
+    if [[ -f "$YURUNA_DIR/config/current/test.config.yml" ]]; then
+      [[ ! -L "$YURUNA_DIR/config/current/test.config.yml" ]] || die "Cannot snapshot a linked configuration."
+      cp "$YURUNA_DIR/config/current/test.config.yml" "$YURUNA_INSTALLER_STATE_DIR/config.yml" || die "Cannot preserve existing configuration."
       chmod 600 "$YURUNA_INSTALLER_STATE_DIR/config.yml"
       YURUNA_INSTALLER_CONFIG_ONLY=1
     fi
@@ -992,12 +1108,14 @@ capture_installer_state() {
 restore_installer_state() {
   [[ -n "$YURUNA_INSTALLER_STATE_DIR" ]] || return 0
   if [[ "$YURUNA_INSTALLER_CONFIG_ONLY" -eq 1 ]]; then
-    if [[ -e "$YURUNA_DIR/test/test.config.yml" || -L "$YURUNA_DIR/test/test.config.yml" ]]; then
-      if [[ -L "$YURUNA_DIR/test/test.config.yml" ]] || ! cmp -s "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/test/test.config.yml"; then
+    if [[ -e "$YURUNA_DIR/config/current/test.config.yml" || -L "$YURUNA_DIR/config/current/test.config.yml" ]]; then
+      if [[ -L "$YURUNA_DIR/config/current/test.config.yml" ]] || ! cmp -s "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/config/current/test.config.yml"; then
         die "Configuration changed during upgrade; preserved copy: $YURUNA_INSTALLER_STATE_DIR/config.yml"
       fi
     else
-      cp "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/test/test.config.yml" || die "Cannot restore configuration; preserved copy: $YURUNA_INSTALLER_STATE_DIR/config.yml"
+      ( umask 077; mkdir -p "$YURUNA_DIR/config/current" &&
+        cp "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/config/current/test.config.yml" ) ||
+        die "Cannot restore configuration; preserved copy: $YURUNA_INSTALLER_STATE_DIR/config.yml"
     fi
   elif [[ -f "$YURUNA_INSTALLER_STATE_DIR/state.json" ]]; then
     invoke_yuruna_installer_state Restore || die "Cannot verify restored configuration and launch options; setup stopped. Recovery snapshot: $YURUNA_INSTALLER_STATE_DIR/state.json"
@@ -1006,8 +1124,7 @@ restore_installer_state() {
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
-# Stop the runner/inner/status-service, its beacon and the config service and
-# WAIT before the checkout rename.
+# Stop Yuruna processes before renaming the checkout.
 stop_yuruna_processes() {
   local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}"
   local -a target_pids=()
@@ -1018,8 +1135,10 @@ stop_yuruna_processes() {
     "Start-TestRunner.ps1"
     "Invoke-TestRunnerInnerLoop.ps1"
     "Debug-TestSequence.ps1"
-    "Start-StatusService.ps1"
-    ".status-service.ps1"
+    "Start-HostService.ps1"
+    ".host-service.ps1"
+    "Start-SyzygyService.ps1"
+    ".syzygy-service.ps1"
     "Invoke-HostAddressBeacon.ps1"
     "Start-ConfigService.ps1"
   )
@@ -1045,13 +1164,15 @@ stop_yuruna_processes() {
     done < <(pgrep -f "$pat" 2>/dev/null || true)
   done
 
-  # (3) Status-port listener(s): configured port + the 8080 default.
-  local -a ports=("8080")
-  local cfg="$YURUNA_DIR/test/test.config.yml"
+  # (3) Service-port listener(s): configured host-service port + the 8080
+  # default, and the Syzygy service's 8081 default.
+  local -a ports=("8080" "8081")
+  local cfg
+  cfg="$(installer_test_config_path)"
   if [[ -f "$cfg" ]]; then
     local cport
     cport=$(awk '
-      /^statusService:[[:space:]]*$/ { inblk=1; next }
+      /^hostService:[[:space:]]*$/ { inblk=1; next }
       inblk && /^[^[:space:]]/        { exit }
       inblk && /^[[:space:]]+port:[[:space:]]*[0-9]+/ { gsub(/[^0-9]/,""); print; exit }
     ' "$cfg" 2>/dev/null || true)
@@ -1094,7 +1215,7 @@ stop_yuruna_processes() {
   done
 
   if [[ ${#uniq_pids[@]} -eq 0 ]]; then
-    log "  no running Yuruna runner / status service found"
+    log "  no running Yuruna runner / host service found"
     return 0
   fi
 
@@ -1139,9 +1260,9 @@ stop_yuruna_processes() {
 # had to stop, with its identity check, and holds the launch record; the
 # listener keeps serving. A live runner was refused by the preflight.
 if (( YURUNA_UNATTENDED )); then
-  log "Leaving the status service running (unattended)"
+  log "Leaving the host service running (unattended)"
 else
-  log "Stopping anything that would block a repo update (runner + status service; VMs preserved)"
+  log "Stopping anything that would block a repo update (runner + host service; VMs preserved)"
   capture_installer_state
   stop_yuruna_processes
 fi
@@ -1221,11 +1342,69 @@ retry_apt_update_without_pwsh_noble_source() {
   sudo apt-get update -q
 }
 
+# --- REGION: GitHub CLI apt source
+# See https://yuruna.link/429fb30b-0039
+gh_apt_source_line() {
+  printf 'deb [arch=%s signed-by=%s] https://cli.github.com/packages stable main\n' \
+    "$(dpkg --print-architecture)" "$GH_APT_KEYRING"
+}
+
+install_gh_apt_keyring() {
+  local work
+  work="$(mktemp -d)" || return 1
+  yuruna_track_tmp "$work"
+  if ! curl -fsSL --connect-timeout 15 --max-time 60 \
+        https://cli.github.com/packages/githubcli-archive-keyring.gpg -o "$work/gh.gpg" \
+     || ! ( verify_key_fingerprints "$work/gh.gpg" "$GH_APT_KEY_FPR_NEW" "$GH_APT_KEY_FPR_OLD" ) \
+     || ! sudo install -m 0644 "$work/gh.gpg" "$GH_APT_KEYRING"; then
+    rm -rf -- "$work"
+    return 1
+  fi
+  rm -rf -- "$work"
+}
+
+rotate_gh_apt_keyring() {
+  local present
+  # Match both the source this installer writes and a ring containing only the
+  # expired official key. A current, shared, or operator-customized ring stays.
+  [[ -f "$GH_APT_LIST" && ! -L "$GH_APT_LIST" && -f "$GH_APT_KEYRING" && ! -L "$GH_APT_KEYRING" ]] || return 0
+  [[ "$(<"$GH_APT_LIST")" == "$(gh_apt_source_line)" ]] || return 0
+  present="$(apt_key_fingerprints "$GH_APT_KEYRING")" || return 0
+  [[ "$present" == "$GH_APT_KEY_FPR_OLD" ]] || return 0
+  log "Rotating the expired GitHub CLI apt signing key in $GH_APT_KEYRING"
+  install_gh_apt_keyring || warn "  GitHub CLI apt key could not be refreshed; kept $GH_APT_KEYRING"
+}
+
+gh_apt_managed() {
+  local path
+  path="$(command -v gh)" || return 1
+  path="$(readlink -f -- "$path")" || return 1
+  dpkg-query -S -- "$path" 2>/dev/null | grep -E '^gh(:[a-z0-9-]+)?: ' >/dev/null
+}
+
+include_gh_apt_upgrade() {
+  local installed candidate
+  yuruna_holds_sudo && gh_apt_managed && ! apt_package_held gh || return 0
+  installed="$(dpkg-query -W -f='${Version}' gh 2>/dev/null)" || return 0
+  candidate="$(LC_ALL=C apt-cache policy gh | awk '$1 == "Candidate:" { print $2 }')" || return 0
+  [[ -n "$candidate" && "$candidate" != '(none)' ]] || return 0
+  dpkg --compare-versions "$installed" lt "$candidate" || return 0
+  # A dpkg-only record can be the Candidate even though no configured source
+  # offers it. Apt verifies the chosen source's signatures during installation.
+  if LC_ALL=C apt-cache madison gh | awk -F'|' -v wanted="$candidate" '
+       { gsub(/^[ \t]+|[ \t]+$/, "", $2); if ($2 == wanted && $3 ~ /[^ \t]/) found = 1 }
+       END { exit !found }' \
+     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --simulate gh >/dev/null 2>&1; then
+    APT_PACKAGES+=(gh)
+  fi
+}
+
 # --- REGION: Install platform packages
 # Without a credential every package of the set is installed (the list above
 # would otherwise have asked), so only the refresh and the upgrade are left out.
 refresh_apt_index() {
   log "Refreshing apt index"
+  rotate_gh_apt_keyring
   sudo apt-get update -q || retry_apt_update_without_pwsh_noble_source
   retire_pwsh_noble_source
 }
@@ -1247,6 +1426,8 @@ if powershell_deb_installed && ! apt_package_held powershell; then
     warn "apt cannot install the powershell its sources offer here ('apt-cache policy powershell' names it), so this run leaves it out of the package list."
   fi
 fi
+
+include_gh_apt_upgrade
 
 # A simulation changes nothing, so apt runs it for any account; only the real
 # install below needs root.
@@ -1474,20 +1655,25 @@ ensure_osinfo_db_has_ubuntu24
 # has Microsoft's package.
 # See https://yuruna.link/429fb30b-0034
 install_pwsh_apt() {
-  local codename repo_url created_list=0
-  codename="$(lsb_release -cs 2>/dev/null || echo noble)"
-  repo_url="https://packages.microsoft.com/ubuntu/$(. /etc/os-release; echo "$VERSION_ID")/prod"
+  local codename="${VERSION_CODENAME:-}" release="${VERSION_ID:-}" repo_url created_list=0
+  [[ "${ID:-}" == ubuntu && "$release" =~ ^[0-9]{2}\.[0-9]{2}$ ]] || return 1
+  if [[ -z "$codename" ]]; then codename="$(lsb_release -cs 2>/dev/null)" || return 1; fi
+  [[ "$codename" =~ ^[a-z0-9-]+$ ]] || return 1
+  repo_url="https://packages.microsoft.com/ubuntu/$release/prod"
   # Refuse unsupported releases before changing apt's persistent sources.
   curl -fsI --connect-timeout 10 --max-time 30 "$repo_url/dists/$codename/Release" >/dev/null || return 1
   if [[ ! -f /etc/apt/keyrings/microsoft.gpg ]]; then
     sudo install -d -m 0755 /etc/apt/keyrings || return 1
-    local ms_tmp; ms_tmp="$(mktemp -d)" || return 1
+    # Microsoft changed the key used for Ubuntu repositories starting at 25.10.
+    local key=microsoft-2025.asc fingerprint="$MS_APT_KEY_FPR" ms_tmp
+    if (( 10#${release/./} < 2510 )); then key=microsoft.asc; fingerprint="$MS_APT_KEY_FPR_NOBLE"; fi
+    ms_tmp="$(mktemp -d)" || return 1
     yuruna_track_tmp "$ms_tmp"
-    if ! curl -fsSL "https://packages.microsoft.com/keys/microsoft-2025.asc" -o "$ms_tmp/microsoft.asc"; then
+    if ! curl -fsSL "https://packages.microsoft.com/keys/$key" -o "$ms_tmp/microsoft.asc"; then
       rm -rf "$ms_tmp"
       return 1
     fi
-    verify_key_fingerprints "$ms_tmp/microsoft.asc" "$MS_APT_KEY_FPR"
+    verify_key_fingerprints "$ms_tmp/microsoft.asc" "$fingerprint"
     if ! sudo gpg --dearmor -o /etc/apt/keyrings/microsoft.gpg "$ms_tmp/microsoft.asc"; then
       rm -rf "$ms_tmp"
       return 1
@@ -1729,6 +1915,7 @@ command -v pwsh >/dev/null 2>&1 || die "pwsh not found after install."
 # The same pin lives in test/modules/Test.HostGit.psm1, which installs it on a
 # host set up without this script, and in the other host installers;
 # Test.HostGitInstall keeps every copy equal.
+# See https://yuruna.link/429fb30b-0016
 POWERSHELL_YAML_VERSION="0.4.12"
 POWERSHELL_YAML_SHA512="Vc5DLyw7hLsCL6yFlSvzsdUUWmgfqoM35XmRavtKOz37GHBg3p+vWxaO/9wS8MbptzWspdUBcVRGSqAdlJmtUg=="
 log "Installing required PowerShell modules"
@@ -1825,10 +2012,13 @@ fi
 # --- REGION: Preserve test/status runtime state
 # See https://yuruna.link/429fb30b-0012
 # The test/status subfolders hold this host's runtime state: cycle history, logs,
-# perf, the vault, captures and SSH keys. git ignores them, so an update in place
-# leaves them where they are; only a re-clone starts without them, and
+# perf, extension state, captures and SSH keys. config/current and vault/current
+# hold its settings and credentials, and config/previous and vault/previous
+# their earlier versions. git ignores all of these folders, so an update in
+# place leaves them where they are; only a re-clone starts without them, and
 # carry_test_status moves them in from the checkout moved aside.
 TEST_STATUS_SUBDIRS=(runtime perf log extension captures ssh)
+CONFIG_STORE_SUBDIRS=(config/current config/previous vault/current vault/previous)
 
 # --- REGION: Tolerate a v / no-v tag mismatch
 # See https://yuruna.link/429fb30b-0007
@@ -1888,32 +2078,40 @@ unique_backup_path() {
   printf '%s\n' "$candidate"
 }
 
-# Moves the test/status runtime state from the checkout at $1 into the fresh
-# clone at $YURUNA_DIR. The checkout at $1 sits beside $YURUNA_DIR, so each move
-# is a rename on the same file system: it needs no free space and takes no time,
-# however large the cycle history is, where a copy needs room for all of it a
-# second time. git ignores test/status/*/, so the clone has none of these
-# folders; one that is there anyway is left alone, because `mv` onto a directory
-# would move the folder inside it. A folder that does not move stays at $1.
+# Moves the test/status runtime state and the configuration stores from the
+# checkout at $1 into the fresh clone at $YURUNA_DIR. The checkout at $1 sits
+# beside $YURUNA_DIR, so each move is a rename on the same file system: it needs
+# no free space and takes no time, however large the cycle history is, where a
+# copy needs room for all of it a second time. git ignores test/status/*/ and
+# the current and previous folders under config/ and vault/, so the clone has
+# none of these folders; one that is there anyway is left alone, because `mv`
+# onto a directory would move the folder inside it. A folder that does not move
+# stays at $1.
 carry_test_status() {
-  local from="$1/test/status" dst="$YURUNA_DIR/test/status" sub
-  [[ -d "$from" ]] || return 0
-  log "Moving test/status runtime state from $1"
-  for sub in "${TEST_STATUS_SUBDIRS[@]}"; do
+  local from="$1" dst="$YURUNA_DIR" sub destination
+  local -a state_paths=()
+  if [[ -d "$from/test/status" ]]; then
+    log "Moving test/status runtime state from $1"
+    for sub in "${TEST_STATUS_SUBDIRS[@]}"; do state_paths+=("test/status/$sub"); done
+  fi
+  for sub in "${CONFIG_STORE_SUBDIRS[@]}"; do state_paths+=("$sub"); done
+  for sub in "${state_paths[@]}"; do
     [[ -d "$from/$sub" ]] || continue
-    if [[ -e "$dst/$sub" || -L "$dst/$sub" ]]; then
-      note_issue "Did not move test/status/$sub from $1: the fresh clone already has $dst/$sub. The state is still at $from/$sub."
-    elif ! { mkdir -p "$dst" && mv "$from/$sub" "$dst/$sub"; }; then
-      note_issue "Could not move test/status/$sub from $1 into the fresh clone; it is still at $from/$sub."
+    destination="$dst/$sub"
+    if [[ -e "$destination" || -L "$destination" ]]; then
+      note_issue "Did not move $sub from $1: the fresh clone already has $destination. The state is still at $from/$sub."
+    elif ! ( umask 077; mkdir -p "${destination%/*}" && mv "$from/$sub" "$destination" ); then
+      note_issue "Could not move $sub from $1 into the fresh clone; it is still at $from/$sub."
     fi
   done
 }
 
 # Re-clones into $YURUNA_DIR after the existing checkout was moved to $1, then
-# carries its test/status runtime state across. A clone that cannot finish (the
-# remote unreachable, a pinned tag not published yet) would otherwise end the
-# run with no checkout at all. The moved checkout goes back instead, with its
-# state inside, and the run continues on it as it does when the pull is skipped.
+# carries its test/status runtime state and configuration stores across. A clone
+# that cannot finish (the remote unreachable, a pinned tag not published yet)
+# would otherwise end the run with no checkout at all. The moved checkout goes
+# back instead, with its state inside, and the run continues on it as it does
+# when the pull is skipped.
 reclone_checkout() {
   local backup="$1" remote="$2"
   log "Cloning fresh Yuruna into $YURUNA_DIR from $remote"
@@ -2365,7 +2563,7 @@ tool_below_floor() {
 # that line cannot say, and it shows a copy elsewhere on PATH winning the name.
 confirm_tool_floor() {
   local tool="$1" floor have
-  floor="$(requirement_floor "$tool" || true)"
+  floor="${2:-$(requirement_floor "$tool" || true)}"
   have="$(tool_version "$tool" || true)"
   if version_ge "$have" "$floor"; then
     log "  $tool now answers $have"
@@ -2462,8 +2660,8 @@ build_git_from_source() {
   log "  building git $ver"
   # Tcl/Tk is not installed, and gitk/git-gui are not what the floor asks about.
   # PCRE2 keeps `git grep -P` and --perl-regexp working, as they do with the
-  # Debian git this build shadows.
-  local -a knobs=(prefix=/usr/local NO_TCLTK=1 USE_LIBPCRE2=YesPlease)
+  # Debian git this build shadows. Keep the C build when the release defaults to Rust.
+  local -a knobs=(prefix=/usr/local NO_TCLTK=1 NO_RUST=1 USE_LIBPCRE2=YesPlease)
   if ! make -C "$work/git-$ver" -j"$(nproc)" "${knobs[@]}" all > "$work/git-build.log" 2>&1 \
      || ! sudo make -C "$work/git-$ver" "${knobs[@]}" install >> "$work/git-build.log" 2>&1; then
     tail -n 40 "$work/git-build.log" >&2
@@ -2496,6 +2694,22 @@ local_git_incomplete() {
   (( rc != 0 ))
 }
 
+# --- REGION: amd_git_source_version
+amd_git_source_version() {
+  local floor verified=2.56.1
+  floor="$(requirement_floor git || true)"
+  [[ -n "$floor" ]] || return 1
+  # The distribution can backport security fixes without changing the Git banner.
+  # Virtualization hosts that need this source build use the verified upstream release.
+  if version_ge "$floor" "$verified"; then printf '%s\n' "$floor"; else printf '%s\n' "$verified"; fi
+}
+
+# --- REGION: amd_git_legacy_source
+amd_git_legacy_source() {
+  local git_bin="${1:-/usr/local/bin/git}"
+  [[ "$(command -v git || true)" == "$git_bin" && "$(tool_version git || true)" == 2.53.0 ]]
+}
+
 bring_amd_ryzen_ai_platform_to_floors() {
   is_amd_ryzen_ai_platform || return 0
   local codename="${DEBIAN_CODENAME:-trixie}"
@@ -2517,21 +2731,26 @@ bring_amd_ryzen_ai_platform_to_floors() {
   if [[ -n "$floor" && -n "$have" ]] && ! version_ge "$have" "$floor"; then
     log "  python3 $have stays below the $floor floor: virt-install, virt-manager and the platform's own tools need its interpreter"
   fi
-  # An incomplete /usr/local git is rebuilt only at exactly the floor, the one
-  # version this region builds. A newer one is someone else's build, and
-  # rebuilding it at the floor would downgrade it; an unreadable floor leaves
-  # nothing to build.
-  local build_git=0
-  floor="$(requirement_floor git || true)"
+  # Upgrade the earlier installer-built release, or rebuild our current release
+  # if it lacks PCRE2 or git-subtree. Keep a package that meets the shared floor
+  # and other local builds that meet it.
+  local build_git=0 git_release
+  git_release="$(amd_git_source_version || true)"
+  if [[ -z "$git_release" ]] || apt_package_held git; then
+    return 0
+  fi
   if tool_below_floor git; then
     build_git=1
-  elif [[ -n "$floor" ]] && local_git_incomplete; then
+  elif amd_git_legacy_source; then
+    log "  upgrading /usr/local/bin/git 2.53.0 to the verified Git $git_release release"
+    build_git=1
+  elif local_git_incomplete; then
     have="$(tool_version git || true)"
-    if [[ "$have" == "$floor" ]]; then
+    if [[ "$have" == "$git_release" ]]; then
       log "  the /usr/local git lacks PCRE2 or git-subtree, which the Debian git it shadows has -- rebuilding it"
       build_git=1
     else
-      warn "  /usr/local/bin/git $have lacks PCRE2 or git-subtree but is newer than the $floor floor this installer builds, so it is left as it is."
+      warn "  /usr/local/bin/git $have lacks PCRE2 or git-subtree and differs from the $git_release source build, so it is left as it is."
     fi
   fi
   if (( build_git )); then
@@ -2540,11 +2759,11 @@ bring_amd_ryzen_ai_platform_to_floors() {
       return 0
     fi
     yuruna_track_tmp "$work"
-    if build_git_from_source "$floor" "$work" "$suite"; then
+    if build_git_from_source "$git_release" "$work" "$suite"; then
       hash -r
-      confirm_tool_floor git
+      confirm_tool_floor git "$git_release"
     else
-      note_issue "Building git $floor from its release tarball failed -- see the output above."
+      note_issue "Building git $git_release from its release tarball failed -- see the output above."
     fi
     # sudo: the git install step runs make as root inside the work tree.
     sudo rm -rf "$work" || true
@@ -2552,13 +2771,16 @@ bring_amd_ryzen_ai_platform_to_floors() {
 }
 # Whether the AMD platform has a floor to raise: what the region above acts on.
 amd_platform_floor_shortfall() {
-  local floor
+  local git_release
   is_amd_ryzen_ai_platform || return 1
   tool_below_floor curl && return 0
   tool_below_floor qemu-img && return 0
+  if apt_package_held git; then return 1; fi
+  git_release="$(amd_git_source_version || true)"
+  [[ -n "$git_release" ]] || return 1
   tool_below_floor git && return 0
-  floor="$(requirement_floor git || true)"
-  [[ -n "$floor" ]] && local_git_incomplete && [[ "$(tool_version git || true)" == "$floor" ]]
+  amd_git_legacy_source && return 0
+  local_git_incomplete && [[ "$(tool_version git || true)" == "$git_release" ]]
 }
 if yuruna_holds_sudo; then
   bring_amd_ryzen_ai_platform_to_floors
@@ -2583,6 +2805,7 @@ apt_set_below_floor() {
 if ! yuruna_holds_sudo && apt_set_below_floor; then
   if yuruna_elevate_late "a tool of the apt package set is below its version floor"; then
     refresh_apt_index
+    include_gh_apt_upgrade
     log "Upgrading the package set"
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${APT_PACKAGES[@]}"
   else
@@ -2592,10 +2815,15 @@ fi
 
 # --- REGION: Seed test.config.yml from template
 TEST_DIR="$YURUNA_DIR/test"
-if [[ ! -f "$TEST_DIR/test.config.yml" && -f "$TEST_DIR/test.config.yml.template" ]]; then
-  log "Creating test/test.config.yml from template (review before running tests)"
-  cp "$TEST_DIR/test.config.yml.template" "$TEST_DIR/test.config.yml"
-fi
+( umask 077
+  for directory in "${CONFIG_STORE_SUBDIRS[@]}"; do mkdir -p "$YURUNA_DIR/$directory"; done
+  config="$YURUNA_DIR/config/current/test.config.yml"
+  template="$YURUNA_DIR/config/template/test.config.yml.template"
+  if [[ ! -e "$config" && ! -L "$config" && -f "$template" ]]; then
+    log "Creating config/current/test.config.yml from template (review before running tests)"
+    cp -n "$template" "$config"
+  fi
+)
 
 # --- REGION: https://yuruna.link/4220a755-0027
 # Substitute the runner account and validate the sudoers rule before installing it.
@@ -2714,21 +2942,11 @@ log "    pwsh '$HOST_SETUP'"
 install_gh_apt() {
   log "Installing GitHub CLI (gh) via cli.github.com apt repo"
   sudo install -d -m 0755 /etc/apt/keyrings
-  if [[ ! -f /etc/apt/keyrings/githubcli-archive-keyring.gpg ]]; then
-    # Fetch to a temp file and pin the fingerprints BEFORE installing the
-    # keyring as the apt anchor. The keyring ships both the current and the
-    # legacy (expiring) GitHub CLI keys during the rotation window; require the
-    # current one present and reject any key outside the pinned allow-set.
-    local gh_tmp; gh_tmp="$(mktemp -d)"
-    yuruna_track_tmp "$gh_tmp"
-    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o "$gh_tmp/gh.gpg"
-    verify_key_fingerprints "$gh_tmp/gh.gpg" "$GH_APT_KEY_FPR_NEW" "$GH_APT_KEY_FPR_OLD"
-    sudo install -m 0644 "$gh_tmp/gh.gpg" /etc/apt/keyrings/githubcli-archive-keyring.gpg
-    rm -rf "$gh_tmp"
+  if [[ ! -f "$GH_APT_KEYRING" ]]; then
+    install_gh_apt_keyring || die "Could not install the verified GitHub CLI apt signing key."
   fi
-  if [[ ! -f /etc/apt/sources.list.d/github-cli.list ]]; then
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-      | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
+  if [[ ! -f "$GH_APT_LIST" ]]; then
+    gh_apt_source_line | sudo tee "$GH_APT_LIST" >/dev/null
   fi
   sudo apt-get update -qq
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gh
@@ -2908,7 +3126,7 @@ fi
 cat <<EOF
 
   1. Review and edit the test config:
-       \$EDITOR $TEST_DIR/test.config.yml
+       \$EDITOR $YURUNA_DIR/config/current/test.config.yml
 
   2. (Optional) Enable this machine as a test host -- disables display sleep
      and tunes the libvirt image pool path. NOT run automatically; opt in
@@ -2959,16 +3177,46 @@ if command -v pwsh >/dev/null 2>&1 && [[ -f "$YURUNA_DIR/automation/Test-Require
   report_floor_check
 fi
 
+# --- REGION: report_ubuntu_tesseract_security
+# Ubuntu backports this fix without changing the Tesseract version banner.
+report_ubuntu_tesseract_security() {
+  local fixed path package installed candidate detail
+  case "${ID:-}:${VERSION_ID:-}" in
+    ubuntu:24.04) fixed='5.3.4-1ubuntu0.1~esm2' ;;
+    ubuntu:26.04) fixed='5.5.0-1ubuntu0.1~esm2' ;;
+    *) return 0 ;;
+  esac
+  path="$(command -v tesseract)" || return 0
+  path="$(readlink -f -- "$path")" || return 0
+  dpkg-query -S -- "$path" 2>/dev/null | grep -E '^tesseract-ocr(:[a-z0-9-]+)?: ' >/dev/null || return 0
+  package="$(dpkg-query -W -f='${Status} ${Version}' libtesseract5 2>/dev/null)" || return 0
+  case "$package" in
+    'install ok installed '*|'hold ok installed '*) installed="${package##* }" ;;
+    *) return 0 ;;
+  esac
+  [[ -n "$installed" ]] && dpkg --compare-versions "$installed" lt "$fixed" 2>/dev/null || return 0
+
+  if ! candidate="$(LC_ALL=C apt-cache policy libtesseract5 2>/dev/null | awk '$1 == "Candidate:" { print $2 }')"; then
+    detail="The configured apt candidate could not be read."
+  elif [[ -n "$candidate" && "$candidate" != '(none)' ]] && dpkg --compare-versions "$candidate" ge "$fixed" 2>/dev/null; then
+    detail="The configured apt candidate is $candidate."
+    if apt_package_held libtesseract5; then detail+=" The installed library is held with apt-mark hold."; fi
+  else
+    detail="The configured apt index has no candidate at or above the fix. Canonical lists the fix under Ubuntu Pro ESM Apps."
+  fi
+  warn "Ubuntu Tesseract library libtesseract5 $installed is below the fixed package version $fixed (https://ubuntu.com/security/notices/USN-9221-1). $detail" || true
+}
+report_ubuntu_tesseract_security
+
 # --- REGION: Newer versions available
 # Advisory, after the floor check: each tool this installer manages that its own
 # source offers newer than what is installed, as `tool: installed -> available
 # (source; why this run left it)`. A source that does not answer is reported as
-# unknown, never as current, and nothing here fails the run. gh and the AMD
-# platform's git are installed only when absent and at the floor, so they are
-# reported, not upgraded.
-# See https://yuruna.link/4213a0b3-01b1
+# unknown, never as current, and nothing here fails the run.
+# See https://yuruna.link/429fb30b-0035
 apt_newer_lines() {
-  local pkgs=("${APT_PACKAGES[@]}" virt-manager gh) policy pkg installed candidate why
+  local pkgs=("${APT_PACKAGES[@]}" virt-manager) policy pkg installed candidate why
+  if ! printf '%s\n' "${pkgs[@]}" | grep -x gh >/dev/null; then pkgs+=(gh); fi
   if powershell_deb_installed && ! printf '%s\n' "${pkgs[@]}" | grep -x powershell >/dev/null; then
     pkgs+=(powershell)
   fi
@@ -2990,7 +3238,7 @@ apt_newer_lines() {
     if [[ -z "$candidate" || "$candidate" == "(none)" ]]; then continue; fi
     if ! dpkg --compare-versions "$installed" lt "$candidate"; then continue; fi
     if apt_package_held "$pkg"; then why="held by apt-mark hold"
-    elif [[ "$pkg" == gh ]]; then why="this installer installs gh only when it is absent"
+    elif [[ "$pkg" == gh ]] && ! gh_apt_managed; then why="the gh executable on PATH is not managed by apt"
     elif [[ "$pkg" == powershell && "${PWSH_APT_UNINSTALLABLE:-0}" -eq 1 ]]; then
       why="apt cannot install that candidate here, so this run left it out of the package list"
     elif (( ${YURUNA_SUDO_HELD:-1} == 0 )); then why="this run held no administrator rights; --all-users upgrades it"
@@ -3103,8 +3351,8 @@ amd_git_newer_line() {
     return 0
   fi
   if [[ -n "$have" ]] && version_ge "$have" "$latest"; then return 0; fi
-  printf 'git: %s -> %s (kernel.org; this installer builds git at its %s floor)\n' \
-    "${have:-unreadable}" "$latest" "$(requirement_floor git || printf 'unreadable')"
+  printf 'git: %s -> %s (kernel.org; configured source build is %s)\n' \
+    "${have:-unreadable}" "$latest" "$(amd_git_source_version || printf 'no verified release')"
   return 0
 }
 # When the apt index was last refreshed, from the newest list it holds.

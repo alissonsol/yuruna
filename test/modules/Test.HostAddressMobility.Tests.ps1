@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f363d0-c7d5-4dcc-941a-c4422523b7e4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,8 +99,8 @@ $Body
         param([string]$StatusIp = '10.99.99.99', [string]$HostId = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', [string]$CacheIp = '10.99.99.1')
         $dir = New-YurunaTestTempDir -Prefix 'yhl'
         @(
-            "YURUNA_STATUS_SERVICE_IP=$StatusIp"
-            'YURUNA_STATUS_SERVICE_PORT=8080'
+            "YURUNA_HOST_SERVICE_IP=$StatusIp"
+            'YURUNA_HOST_SERVICE_PORT=8080'
             "YURUNA_HOST_ID=$HostId"
             "YURUNA_CACHING_PROXY_SERVICE_IP=$CacheIp"
         ) | Set-Content -LiteralPath (Join-Path $dir 'host.env')
@@ -146,7 +146,7 @@ Describe 'guest resolver (yuruna-host-locate.sh)' {
         try {
             $out = Invoke-LocateShell -Fixture $fx -DirectoryAnswer 'http://10.99.99.98:8080'
             $out | Should -Match 'rc=1'
-            (Get-Content -Raw (Join-Path $fx 'host.env')) | Should -Match 'YURUNA_STATUS_SERVICE_IP=10\.99\.99\.99'
+            (Get-Content -Raw (Join-Path $fx 'host.env')) | Should -Match 'YURUNA_HOST_SERVICE_IP=10\.99\.99\.99'
         } finally { Remove-YurunaTestTempDir $fx }
     }
 
@@ -204,8 +204,8 @@ yuruna_host_locate; echo "rc=$?"
                 YURUNA_LOCATE_RETRY_ATTEMPTS = '1'; YURUNA_LOCATE_RETRY_DELAY = '0'
             }
             $out | Should -Match 'rc=0'
-            (Get-Content -Raw (Join-Path $fx 'host.env')) | Should -Match 'YURUNA_STATUS_SERVICE_IP=192\.0\.2\.10'
-            (Get-Content -Raw (Join-Path $fx 'host.env')) | Should -Match 'YURUNA_STATUS_SERVICE_PORT=8443'
+            (Get-Content -Raw (Join-Path $fx 'host.env')) | Should -Match 'YURUNA_HOST_SERVICE_IP=192\.0\.2\.10'
+            (Get-Content -Raw (Join-Path $fx 'host.env')) | Should -Match 'YURUNA_HOST_SERVICE_PORT=8443'
             $before = [IO.File]::ReadAllText((Join-Path $fx 'host.env'))
             $out = Invoke-LocateShell -Fixture $fx -Body '__yhl_persist "192.0.2.10" "80;false"; echo "rc=$?"'
             $out | Should -Match 'rc=1'
@@ -219,11 +219,57 @@ yuruna_host_locate; echo "rc=$?"
         # some new way.
         $fx = New-LocateFixture
         try {
-            @('YURUNA_STATUS_SERVICE_IP=10.99.99.99', 'YURUNA_STATUS_SERVICE_PORT=8080') |
+            @('YURUNA_HOST_SERVICE_IP=10.99.99.99', 'YURUNA_HOST_SERVICE_PORT=8080') |
                 Set-Content -LiteralPath (Join-Path $fx 'host.env')
             $out = Invoke-LocateShell -Fixture $fx -Body '__yhl_query_directory() { echo "DIRECTORY WAS ASKED"; }; yuruna_host_locate; echo "rc=$?"'
             $out | Should -Match 'rc=1'
             $out | Should -Not -Match 'DIRECTORY WAS ASKED'
+        } finally { Remove-YurunaTestTempDir $fx }
+    }
+
+    It 'resolves a service VM''s Syzygy service through its own keys and route' {
+        # A service VM builds from the Syzygy service, which is not a pool host:
+        # the resolver asks the Syzygy route and rewrites only the Syzygy keys.
+        $fx = New-LocateFixture
+        try {
+            @(
+                'YURUNA_SYZYGY_SERVICE_IP=10.99.99.99'
+                'YURUNA_SYZYGY_SERVICE_PORT=8081'
+                'YURUNA_HOST_ID=42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+                'YURUNA_CACHING_PROXY_SERVICE_IP=10.99.99.1'
+            ) | Set-Content -LiteralPath (Join-Path $fx 'host.env')
+            $body = @'
+__yhl_query_directory() { [ "$3" = syzygy ] || return 1; printf '%s' 'http://192.0.2.10:8081'; }
+__yhl_livecheck() { [ "$1" = 'http://192.0.2.10:8081' ]; }
+yuruna_host_locate; echo "rc=$?"; echo "now=$YURUNA_SYZYGY_SERVICE_IP:$YURUNA_SYZYGY_SERVICE_PORT"
+'@
+            $out = Invoke-LocateShell -Fixture $fx -Body $body -Env @{ YURUNA_LOCATE_RETRY_ATTEMPTS = '1'; YURUNA_LOCATE_RETRY_DELAY = '0' }
+            $out | Should -Match 'rc=0'
+            $out | Should -Match 'now=192\.0\.2\.10:8081'
+            $envText = Get-Content -Raw (Join-Path $fx 'host.env')
+            $envText | Should -Match 'YURUNA_SYZYGY_SERVICE_IP=192\.0\.2\.10'
+            $envText | Should -Not -Match 'YURUNA_HOST_SERVICE_IP' -Because 'a service VM carries no host-service keys'
+        } finally { Remove-YurunaTestTempDir $fx }
+    }
+
+    It 'takes the Syzygy address only from a reachable answer for this guest''s builder' {
+        # The route reports the Syzygy's own scalar fields first, then nested
+        # extension targets whose baseUrl names a service VM, never the Syzygy.
+        $fx = New-LocateFixture
+        try {
+            $cases = @(
+                @{ Body = '{"configured":true,"reachable":true,"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{"stash":{"baseUrl":"http://192.0.2.99:8080"}}}'; Expected = 'http://192.0.2.10:8081' }
+                @{ Body = '{"configured":true,"reachable":true,"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{}}'; Expected = 'rc=1' }
+                @{ Body = '{"configured":true,"reachable":false,"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"http://192.0.2.10:8081","activeExtensions":[],"extensionTargets":{}}'; Expected = 'rc=1' }
+                @{ Body = '{"configured":true,"reachable":true,"hostId":"42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseUrl":"","activeExtensions":[],"extensionTargets":{"stash":{"baseUrl":"http://192.0.2.99:8080"}}}'; Expected = 'rc=1' }
+            )
+            foreach ($case in $cases) {
+                [IO.File]::WriteAllText((Join-Path $fx 'syzygy.json'), $case.Body)
+                # Source again: the harness stubs the directory query this case exercises.
+                $shell = ". '$($script:LocateSh)'; __yhl_http_get() { cat '$fx/syzygy.json'; }; __yhl_query_directory 10.99.99.1 42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa syzygy || echo rc=1"
+                $out = Invoke-LocateShell -Fixture $fx -Body $shell
+                $out.Trim() | Should -BeExactly $case.Expected -Because $case.Body
+            }
         } finally { Remove-YurunaTestTempDir $fx }
     }
 
@@ -379,7 +425,7 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
     It 'uses the same four host.env keys everywhere a guest reads or is given them' {
         # A rename in any one of these is silent: the seed writes a key the
         # resolver never reads, and the guest simply never resolves.
-        $keys = @('YURUNA_STATUS_SERVICE_IP', 'YURUNA_STATUS_SERVICE_PORT', 'YURUNA_HOST_ID', 'YURUNA_CACHING_PROXY_SERVICE_IP')
+        $keys = @('YURUNA_HOST_SERVICE_IP', 'YURUNA_HOST_SERVICE_PORT', 'YURUNA_HOST_ID', 'YURUNA_CACHING_PROXY_SERVICE_IP')
 
         $shell = Get-Content -Raw $script:LocateSh
         $ps    = Get-Content -Raw $script:LocatePs
@@ -420,7 +466,7 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
 
     It 'never sends a guest to the proof-minting /go/host route' {
         # /go/host mints a short-lived control proof into its redirect. A guest
-        # holding one is the capability the status service's control-route
+        # holding one is the capability the host service's control-route
         # authentication exists to deny, so the resolvers must use the
         # read-only routes and only those.
         # Both resolvers DISCUSS /go/host in their documentation -- explaining
@@ -448,7 +494,7 @@ Describe 'coordinate names are one contract across seeds and both resolvers' {
 Describe 'a guest accepts only its own host (guest-channel key)' -Skip:($IsWindows -or -not (Get-Command openssl -ErrorAction SilentlyContinue)) {
     # A directory answer, or a stale seeded address now held by someone else,
     # must not re-home a guest onto another responder. A guest seeded with its
-    # host's guest-channel key accepts a status service only when it answers a
+    # host's guest-channel key accepts a host service only when it answers a
     # fresh nonce with the key's HMAC, bound to the host id.
     BeforeAll {
         Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -Force -DisableNameChecking
@@ -456,16 +502,16 @@ Describe 'a guest accepts only its own host (guest-channel key)' -Skip:($IsWindo
         $script:GuestKey = 'a1' * 32
         $script:OtherKey = 'b2' * 32
         $script:ChannelHostId = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
-        # A status service emulated in the shell: it answers the nonce in the URL
+        # A host service emulated in the shell: it answers the nonce in the URL
         # with an HMAC under SERVER_KEY for SERVER_HOST_ID, or with no proof.
         $script:ServerStub = @'
 __yhl_http_get() {
   case "$1" in
     *"/livecheck?nonce="*)
       n="${1##*nonce=}"
-      if [ "$SERVER_MODE" = noproof ]; then printf '{"ok":true,"service":"yuruna-status-service"}'; return 0; fi
+      if [ "$SERVER_MODE" = noproof ]; then printf '{"ok":true,"service":"yuruna-host-service"}'; return 0; fi
       p="$(printf 'yuruna-livecheck/1\n%s\n%s' "$SERVER_HOST_ID" "$n" | openssl dgst -sha256 -hmac "$SERVER_KEY" | awk '{ print $NF }')"
-      printf '{"ok":true,"service":"yuruna-status-service","time":"t","hostId":"%s","proof":"%s"}' "$SERVER_HOST_ID" "$p" ;;
+      printf '{"ok":true,"service":"yuruna-host-service","time":"t","hostId":"%s","proof":"%s"}' "$SERVER_HOST_ID" "$p" ;;
     *"/livecheck") printf '{"ok":true}' ;;
     *) return 1 ;;
   esac
@@ -497,7 +543,7 @@ __yhl_http_get() {
         $out | Should -Match 'did not prove this host''s guest-channel key'
     }
 
-    It 'refuses a status service that answers without a proof' {
+    It 'refuses a host service that answers without a proof' {
         $out = Invoke-ChannelProbe -ServerKey $script:GuestKey -ServerHostId $script:ChannelHostId -Mode noproof
         $out | Should -Match 'rc=1'
         $out | Should -Match 'answered without proving'
@@ -551,7 +597,7 @@ __yhl_http_get() {
         Set-Content -LiteralPath $keyFile -Value $script:GuestKey
         $run = Invoke-YurunaTestShell -Body (@("wget() { return 0; }", $fn, "YURUNA_GUEST_CHANNEL_KEY_FILE='$keyFile' fae_host_answers http://10.99.99.99:8080; echo rc=`$?") -join "`n")
         $run.Output | Should -Match 'rc=1'
-        $fae | Should -Match 'if fae_host_answers "http://\$\{YURUNA_STATUS_SERVICE_IP\}:\$\{YURUNA_STATUS_SERVICE_PORT\}"; then'
+        $fae | Should -Match 'if fae_host_answers "http://\$\{YURUNA_HOST_SERVICE_IP\}:\$\{YURUNA_HOST_SERVICE_PORT\}"; then'
     }
 }
 
@@ -575,7 +621,7 @@ Describe 'the host side of the guest channel' {
     }
 
     It 'answers /livecheck?nonce= with the proof, and a probe without a nonce as before' {
-        $runtime = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1') -Raw
+        $runtime = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1') -Raw
         $route = $runtime.Substring($runtime.IndexOf('# --- REGION: /livecheck'))
         $route = $route.Substring(0, $route.IndexOf('# --- REGION: /ca.crt'))
         $route | Should -Match ([regex]::Escape("`$nonce = [string]`$req.QueryString['nonce']"))

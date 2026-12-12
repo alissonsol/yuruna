@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b2fd46-f55d-409b-bf93-6b7dbb5f5595
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,6 +45,7 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSCommandPath
 try { Import-Module powershell-yaml -Force -ErrorAction Stop } catch { throw 'powershell-yaml is required for these cases.' }
 Import-Module (Join-Path $here '../../automation/Yuruna.Common.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $here '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $here 'Test.Config.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.StateFile.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.RecoveryContract.psm1') -Force -Global -DisableNameChecking
@@ -301,7 +302,9 @@ Describe 'Get-OuterMaxCycleSeconds' {
         Get-OuterMaxCycleSeconds -ConfigPath $script:Config -DefaultSeconds 21600 | Should -Be 21600
     }
     It 'is a key of the tracked template, so cycle-start reconciliation keeps it' {
-        $template = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../test.config.yml.template') | ConvertFrom-Yaml
+        $root = Get-YurunaTestRepoRoot -SuiteDirectory $PSScriptRoot
+        $templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $root -Template
+        $template = Get-Content -Raw -LiteralPath $templatePath | ConvertFrom-Yaml
         $template['testCycle']['maxCycleSeconds'] | Should -Be 21600
     }
 }

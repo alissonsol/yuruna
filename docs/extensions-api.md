@@ -34,7 +34,7 @@ status, and fetch/body processing remains bounded by the request timeout.
 | `caching-proxy-parser-service` | `default`      | Tails the Squid access log into a 100-entry in-memory ring and serves it on `:9302` as JSON (`/recent-requests`) plus a self-contained HTML page. The Grafana **Recent 100 requests** panel continues to read Loki, which Alloy feeds from the Squid log. Ships a stdlib-only Go daemon (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`) built into the proxy VM; the PowerShell `default.psm1` is the host-side wrapper, exporting `Get-CachingProxyParserServiceManifest`. Nothing is persisted by the parser: the ring is its retention policy. |
 | `caching-proxy-service` | `default`     | The **management plane** for the caching-proxy-service VM -- the area that made that VM self-describing instead of a hardcoded roster row. A stdlib+SDK Go daemon on `:9310` reports Squid's runtime summary (via the manager API), the offline / no-upstream switch state, and zot's catalog, canary and prewarm records; it owns the two operator switches, which used to be SSH-only. Nothing that serves traffic moved: Squid (`:3128`/`:3129`), zot (`:5000`), Grafana, Prometheus, Loki and the exporters are untouched. Runs either on the proxy VM (`--mode local`) or on another host that can reach those APIs (`--mode remote`, read-only -- see [below](#running-the-caching-proxy-service-from-another-host)). |
 | `stash-service`        | `default`      | Receives `scp`/`sftp`-uploaded artifacts (diagnostic bundles, screenshots) into a stash-storage-backed stash. Ships a Go daemon under [`server/`](../test/extension/stash-service/server/) (legacy SCP **and** SFTP, files on the ystash-nas share + VM-local SQLite index/sidecars) brought up by `Start-StashServiceVM` + cloud-init, plus the PowerShell wrapper `default.psm1`. |
-| `pool-aggregator-service`      | `default`      | Read-only multi-host **pool view** (`Get-PoolAggregatorServiceManifest`) plus the pool half of the service lookup below (`Get-PoolExtensionHost`). Ships a stdlib-only Go daemon that runs on the caching-proxy-service machine (pool services host): it auto-discovers pool members from the Squid access log, probes each one's status service, identifies on the stable `hostId`, and pushes cycle-status transitions to Loki. See [`pool-aggregator-service/README.md`](../test/extension/pool-aggregator-service/README.md). |
+| `pool-aggregator-service`      | `default`      | Read-only multi-host **pool view** (`Get-PoolAggregatorServiceManifest`) plus the pool half of the service lookup below (`Get-PoolExtensionHost`). Ships a stdlib-only Go daemon that runs on the caching-proxy-service machine (pool services host): it auto-discovers pool members from the Squid access log, probes each one's host service, identifies on the stable `hostId`, and pushes cycle-status transitions to Loki. See [`pool-aggregator-service/README.md`](../test/extension/pool-aggregator-service/README.md). |
 | `pool-control-service` | `default`      | The operator board for **pool configuration**: which pools exist, which hosts belong to them, which framework and project repositories each one runs. Ships a stdlib-only Go daemon on its own `yuruna-pool-control-service` VM that drives the pool-configuration git store by shelling out to the pool-admin CLIs, with a web UI whose mutating actions unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-PoolControlServiceInfo` (status stub) and `Test-PoolControlServiceHost` (the `/healthz` preflight). See [pool-admin.md](pool-admin.md#pool-control-service). |
 | `download-agent-service`       | `default`      | Pool-wide **guest-image downloader**: a stdlib-only Go daemon on its own `yuruna-download-agent-service` VM that keeps a Download pool on the pool share fresh and serves the artifacts to hosts over HTTP, with a web UI whose mutating actions unlock with the dashboard's rotating Lab token. The PowerShell `default.psm1` is the host-side pair -- `Get-DownloadAgentServiceInfo` (status stub) and `Test-DownloadAgentServiceHost` (the `/healthz` preflight). See [download-agent.md](download-agent.md). |
 | `digest`               | `default`      | SHA-256 values a sequence step carries to a guest in its launch command, so a guest script can verify what it downloads before it extracts, installs or runs it: `${ext:digest.GetFileSha256(<path>)}`, `${ext:digest.GetArchiveSha256(project)}`, `${ext:digest.GetPublishedSha256(<name>)}`, plus the `digest.PublishGuestFileSha256` step for an artifact one guest builds and another downloads. The digest travels the same typed channel as the script's own, never the HTTP the bytes arrive on. See [`digest/README.md`](../test/extension/digest/README.md). |
@@ -44,20 +44,28 @@ status, and fetch/body processing remains bounded by the request timeout.
 ## Filesystem layout
 
 ```
+config/template/
++-- authentication.config.yml.template
++-- notification.config.yml.template
++-- caching-proxy-parser-service.config.yml.template
++-- caching-proxy-service.config.yml.template
++-- stash-service.config.yml.template
++-- pool-aggregator-service.config.yml.template
++-- pool-control-service.config.yml.template
++-- download-agent-service.config.yml.template
++-- digest.config.yml.template
+```
+
+```
 test/extension/
 +-- authentication/
-|   +-- authentication.config.yml       # active: ['default']
 |   +-- authentication.contract.yml     # methods + parameter shape this area exports
-|   +-- users.yml.template              # vault seed: harness copies on first cycle
 |   +-- default.psm1                    # 13 exports: the vault read/write pair, the credential
 |                                       # resolvers, and the users.yml reader + its cache reset
 +-- notification/
-|   +-- notification.config.yml         # active: ['default']
 |   +-- notification.contract.yml       # methods this area exports
-|   +-- transports.yml.template         # transport-credentials seed (e.g. Resend API key)
 |   +-- default.psm1                    # exports Send-Notification
 +-- caching-proxy-parser-service/
-|   +-- caching-proxy-parser-service.config.yml # active: ['default']
 |   +-- caching-proxy-parser-service.contract.yml
 |   +-- caching-proxy-parser-service.service    # systemd unit for the in-VM Go daemon
 |   +-- go.mod                          # Go daemon source (built into the proxy VM)
@@ -68,7 +76,6 @@ test/extension/
 |   +-- README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- caching-proxy-service/
-|   +-- caching-proxy-service.config.yml        # active: ['default'] + the service manifest
 |   +-- caching-proxy-service.contract.yml
 |   +-- caching-proxy-service.service   # systemd unit for the in-VM Go daemon
 |   +-- go.mod                          # flat module at the area root, like its two
@@ -79,7 +86,6 @@ test/extension/
 |   +-- main_test.go, squid_test.go
 |   +-- default.psm1                    # host-side info stub + /healthz preflight
 +-- stash-service/
-|   +-- stash-service.config.yml        # active: ['default'] + the service manifest
 |   +-- stash-service.contract.yml      # requiredFunction: the info stub, Resolve-Host,
 |   |                                   # the /healthz preflight, the address publisher
 |   +-- server/                         # Go daemon: main.go + internal/{...}, go.mod + go.sum
@@ -87,8 +93,6 @@ test/extension/
 |   |                                   # and its own README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-aggregator-service/
-|   +-- pool-aggregator-service.config.yml      # active: ['default'] + the service manifest
-|   |                                   # (hostedIn, no vmName -- it runs in the proxy VM)
 |   +-- pool-aggregator-service.contract.yml    # requiredFunction: Get-PoolAggregatorServiceManifest
 |   +-- pool-aggregator-service.service         # systemd unit for the proxy-host Go daemon
 |   +-- go.mod, main.go                 # stdlib-only Go daemon source: main.go plus handover.go,
@@ -98,17 +102,14 @@ test/extension/
 |   +-- README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-control-service/
-|   +-- pool-control-service.config.yml         # active: ['default'] + the service manifest
 |   +-- pool-control-service.contract.yml
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. configuration)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- download-agent-service/
-|   +-- download-agent-service.config.yml       # active: ['default'] + the service manifest
 |   +-- download-agent-service.contract.yml     # requiredFunction: Get-DownloadAgentServiceInfo
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. imagestore)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- digest/
-|   +-- digest.config.yml               # active: ['default']
 |   +-- digest.contract.yml             # requiredFunction: the three Get-*Sha256 readers + Publish-GuestFileSha256
 |   +-- README.md
 |   +-- default.psm1                    # 4 exports: Get-FileSha256, Get-ArchiveSha256,
@@ -137,14 +138,18 @@ runs every shipped area through the loader and treats the warning as the
 failure. `Resolve-ExtensionMethod`, by contrast, enforces nothing -- it resolves
 a name and throws only when neither form is exported.
 
-A service area additionally carries a `service:` block in its
-`<area>.config.yml` -- the manifest described
-[below](#1-the-manifest----what-the-area-declares) -- and, when it ships a Go
-daemon, a `server/` directory holding that daemon.
+Each area has a code directory at `test/extension/<area>/` and a tracked
+template at `config/template/<area>.config.yml.template`. The template
+defines the default `active:` list and every framework field, including the
+`service:` block described [below](#1-the-manifest----what-the-area-declares).
+A Go daemon with a separate module lives in `server/`.
 
-Per-area state (vault file, transport credentials) lives under
-[`test/status/extension/<area>/`](../test/status/) -- gitignored, never
-shipped.
+A host can override only `active:` in the optional
+`config/current/<area>.config.yml`. When that file is absent, the loader uses
+the template directly. Use `active: []` to disable the area on one host.
+User mappings and notification transports live in `config/current/`, and
+vault credentials live in `vault/current/`. Audit logs and other runtime
+state remain under `test/status/extension/<area>/`.
 
 `extension-sdk/webui` ships the browser assets every service UI shares --
 today that is the runtime in `yuruna.core.js`, while each service still
@@ -165,7 +170,7 @@ than referenced in place across the module boundary.
 Resolve-ExtensionAreaDir        -Area
 Read-ExtensionConfig            -Area
 Get-ActiveExtensionName         -Area   # ALWAYS wrap in @(...) -- single-entry config unrolls to scalar
-Get-ExtensionAreaName                   # every area on disk; directory + config.yml is the whole rule
+Get-ExtensionAreaName                   # every area on disk; requires the code directory and tracked template
 Import-Extension                -Area [-RequireSingle]
 Import-ConfiguredExtension              # all areas at once; per-area failure warns, never throws
 Assert-ExtensionContractCoverage -Area -ExtensionName -ExportedFunction
@@ -197,7 +202,8 @@ The interface is three layers, each with one source of truth.
 
 ### 1. The manifest -- what the area declares
 
-A service area's `<area>.config.yml` carries a `service:` block, validated by
+A service area's `config/template/<area>.config.yml.template` carries a
+`service:` block, validated by
 [`test/schemas/extension-config.schema.yml`](../test/schemas/extension-config.schema.yml):
 
 ```yaml
@@ -409,9 +415,10 @@ telemetry-only ([below](#post-announce-pool-aggregator-service)).
 
 ### Building a new extension service
 
-1. `test/extension/<area>/` with `<area>.config.yml` (`active:` + the `service:`
-   block), `<area>.contract.yml`, and `default.psm1` exporting at least a status
-   stub and a `Test-<Name>Host` `/healthz` preflight.
+1. Declare `active:` and the `service:` block in
+   `config/template/<area>.config.yml.template`. Add `<area>.contract.yml` and
+   `default.psm1` to `test/extension/<area>/`. Export at least a status stub
+   and a `Test-<Name>Host` `/healthz` preflight.
 2. `server/` for the Go daemon. Import `beacon`, `pool` and `labgate` from
    `yuruna.com/test/extension/extension-sdk/...`; put every configuration write
    behind `gate.Require`. The SDK is staged beside `server/` at bring-up and
@@ -760,22 +767,19 @@ its zero value, the UI footer renders `dev` or nothing at all, and
 came from. That is why each daemon's suite asserts the `version` field of
 `/api/hostinfo` rather than only its shape.
 
-That makes the fetch the whole story. The cloud-init seed pulls this host's
-enlistment from the host status service (`/yuruna-archive.tar.gz`, with the
-coordinates sed-read out of `/etc/yuruna/host.env`, never sourced) and falls
-back to cloning the public GitHub mirror when the host does not answer, so a
-bring-up still works off-LAN. The two sources are NOT equivalent: the host
-serves the enlistment the operator is working in, while the mirror is a
-published snapshot that lags it by however long since the last release push.
-Whichever wins is compiled into the daemon minutes later, so a silent fallback
-to the mirror deploys older code that then reports itself as current forever.
+The cloud-init seed first requests the pinned framework archive from the
+Syzygy service at `/yuruna-archive.tar.gz`. The seed reads the service
+coordinates from `/etc/yuruna/host.env` with `sed`. If the archive is
+unavailable or fails its SHA-256 check, the seed tries the same commit from
+the LAN Git mirror. The final fallback clones the public GitHub repository's
+default branch. The seed
+compiles the source it accepts into the daemon. The public fallback can deploy
+an older published snapshot than the one the host intended to build.
 
-The status service therefore has to be up BEFORE `New-VM` bakes and boots the
-guest, not after -- a server started later is one the guest never saw. The
-bring-up keeps the `{ShouldStart; Port}` record that decision produced rather
-than discarding it, because the framework-source gate later has to probe the
-port this decision resolved; re-deriving it would be a second reading of the
-same config, free to disagree with the reading that actually started the server.
+For a local build, start the Syzygy service before `New-VM` bakes and boots
+the guest. The bring-up keeps the `{ShouldStart; Port}` record so the
+framework-source gate probes the port the launcher resolved from the same
+configuration read.
 
 Two checks bracket the build, and only one of them is evidence:
 
@@ -787,8 +791,9 @@ Two checks bracket the build, and only one of them is evidence:
 - **After the daemon serves**, `Assert-ServiceVmFrameworkSource` reads what the
   guest ACTUALLY did (`/etc/yuruna/framework-source`, written by the seed and
   left world-readable so the unprivileged service account can read it) against
-  what the daemon actually reports (`/api/hostinfo`). That one is authoritative,
-  and it is the check that fails a bring-up.
+  what the daemon actually reports (`/api/hostinfo`). A confirmed mismatch
+  can fail a bring-up. When neither the guest marker nor the daemon supplies
+  source evidence, the launcher warns that it could not verify the running build.
 
 The split is the point: the preflight is a prediction and the post-boot check
 is an observation, so only the second may be trusted to say a deployed service
@@ -797,17 +802,17 @@ host address is baked at seed time and the guest reaches for it minutes into
 first boot, so a host that renumbered in between sends the fetch to the mirror
 with everything on this side looking correct.
 
-A mismatch fails the bring-up but does NOT retract the runtime marker. A stale
-build is still a running service, and withdrawing the row would replace an
-accurate advertisement with a false one; what is wrong is the bring-up's claim
-to have deployed this enlistment, so that is what fails. `-AllowMirrorSource` is
-the deliberate escape for an off-LAN bring-up: it downgrades both checks to a
-warning, and the service then runs published code on purpose.
+A post-boot source refusal leaves the VM running, fails the bring-up, and
+marks the service inactive in the host registration. The daemon can still
+announce itself to the pool. For an off-LAN bring-up, `-AllowMirrorSource`
+downgrades a source refusal in either check to a warning so the service can run
+published code.
 
-Both bracket checks name a *version*, which is a release number many commits
-share. Naming the *commit* needs something else, because `git archive` strips
-`.git/` and a guest brought up from the tarball has no repository to ask. The
-archive therefore carries two sidecars at its root, written by the one streamer
+The checks name a *version*, which a release can share across many commits.
+The LAN-mirror check also requires the full commit in the guest's source
+marker to match the expected commit. The `git archive` output strips `.git/`,
+so the extracted tree cannot obtain that identity from Git metadata.
+The archive therefore carries two sidecars at its root, written by the one streamer
 both archive endpoints share: `.yuruna-origin` records the repository the tree
 came from, and `.yuruna-revision` records the full object name of the commit the
 archive was cut from. The commit is resolved before the archive is taken and the
@@ -989,7 +994,9 @@ instead, so the intended exports are always found.
 ## Adding a new extension to an existing area
 
 1. Create `<extname>.psm1` in `test/extension/<area>/`.
-2. Add `<extname>` to the `active:` list in `<area>.config.yml`.
+2. To activate it on this host, add `<extname>` to `active:` in
+   `config/current/<area>.config.yml`. When creating that file, start with
+   the template's default list and include only `active:`.
 3. The loader imports it on the next cycle; sequence YAML references
    to `${ext:<area>.Method(...)}` route to the new module if it
    exports `Method`.
@@ -1003,18 +1010,14 @@ ambiguity (`-RequireSingle`).
 
 ## Adding a new area
 
-1. Create `test/extension/<newarea>/` with a `default.psm1` and a
-   `<newarea>.config.yml`.
-2. Add the area to the
-   [capability matrix](test-harness.md#capability-matrix-and-cycle-plan-gate) by existing --
-   `Get-CapabilityExtensionArea` discovers areas by directory, not
-   by a hardcoded list.
-3. Document the contract the area's `.psm1` files must export. A future
-   improvement is to publish JSON schemas alongside
-   the configs (the
-   [`test/schemas/`](../test/schemas/) folder already hosts
-   `extension-config.schema.yml` for the common envelope, which also
-   validates the `service:` manifest).
+1. Create `test/extension/<newarea>/` with `default.psm1` and
+   `<newarea>.contract.yml`. The contract declares the exported methods and
+   their parameters.
+2. Create `config/template/<newarea>.config.yml.template` with the default
+   `active:` list. The loader requires both the template and the code
+   directory. The discovered area appears in the
+   [capability matrix](test-harness.md#capability-matrix-and-cycle-plan-gate).
+3. Validate the template against `test/schemas/extension-config.schema.yml`.
 
 For an area that is a **service on the network** rather than code the cycle
 loads, follow [Building a new extension service](#building-a-new-extension-service)
@@ -1028,7 +1031,7 @@ instead: it adds the manifest, the SDK and the marker on top of these steps.
 extension-presence write surface: a service VM (e.g. the stash service's
 beacon) POSTs `{hostId, area, targetPort, active}` on boot, every beacon
 period, and with `active=false` at shutdown, so the dashboard's Extension
-hosts row survives the owning host's status service being down (the state
+hosts row survives the owning host's host service being down (the state
 a host reboot routinely leaves behind). The route is deliberately open
 (no bearer, unlike `/ingest`) because requiring the shared
 internal authentication key would kill the beacon exactly where it is needed.
@@ -1134,8 +1137,8 @@ then each other host stays *onsite* until `Set-LabToken.ps1` re-enrolls it
 ## POST /api/v1/host-announce (pool-aggregator-service)
 
 The host-level counterpart to `/announce`: a **host** POSTs
-`{"hostId":"<42-hex>","statusPort":<port>}` when its address changes, when its
-status service starts, and on a periodic beacon.
+`{"hostId":"<42-hex>","hostServicePort":<port>}` when its address changes, when its
+host service starts, and on a periodic beacon.
 
 It exists because Squid-log discovery is pull-only, and so lags exactly when it
 matters. A host enters the log only when it or its guests pull through the
@@ -1159,7 +1162,7 @@ Containment mirrors `/announce`, with one gate deliberately stronger:
    internal authentication key would kill the beacon in exactly the labs that need it. The
    route relocates an existing identity and confers no control-plane capability.
 
-`400` covers a malformed body, a bad hostId or `statusPort`, an address the pool
+`400` covers a malformed body, a bad hostId or `hostServicePort`, an address the pool
 could not route to, an address that did not serve `status.json`, and an address
 that served a *different* hostId. `503` when `-announce-ttl` is `0`. As with
 `/announce`, a 2xx means **recorded**, not merely received.
@@ -1217,6 +1220,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426b5e54-fbb6-4398-849c-4e49eda31278
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,6 @@ $PidFile    = Join-Path $RuntimeDir 'config-server.pid'
 # Module set: CA + storage-config + vault (authentication extension) + config reader.
 Import-Module (Join-Path $ModulesDir 'Test.ConfigServiceCA.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.PoolStorage.psm1')  -Global -Force
-Import-Module (Join-Path $ModulesDir 'Test.Config.psm1')       -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.Extension.psm1')    -Global -Force
 # Load the active authentication extension (exports Get-Password / Get-EffectiveUser
 # / Test-VaultEntry). RequireSingle: exactly one authentication implementation.
@@ -109,7 +108,7 @@ if ($Port -le 0) {
     $configPath = $paths.ConfigPath
     if (Test-Path -LiteralPath $configPath) {
         try {
-            $cfg = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
+            $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -ThrowOnError
             if ($cfg.configService -and $cfg.configService.port) { $Port = [int]$cfg.configService.port }
         } catch { Write-Verbose "configService.port parse failed: $($_.Exception.Message)" }
     }
@@ -125,8 +124,7 @@ function Resolve-YurunaNasPayload {
         [Parameter(Mandatory)][string]$ConfigPath
     )
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return $null }
-    $tc = $null
-    try { $tc = Read-TestConfig -Path $ConfigPath } catch { Write-Verbose "Read-TestConfig: $($_.Exception.Message)"; return $null }
+    $tc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
     if (-not $tc) { return $null }
     $nasCfg = if ($Name -eq 'stash') {
         Get-YurunaStashStorageConfig -Config $tc
@@ -325,7 +323,7 @@ if ($Serve) {
 Import-Module (Join-Path $TestRoot 'modules/Test.VMUtility.psm1') -Global -Force
 Import-Module (Join-Path $TestRoot 'modules/Test.PortOwner.psm1') -Global -Force
 
-# Health marker the runner / status service / operator can read to see the service
+# Health marker the runner / host service / operator can read to see the service
 # is alive (turns "silently down" into a visible state). Best-effort.
 function Write-YurunaConfigHealth {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -424,42 +422,19 @@ if ($holder.Status -eq 'Recovered') {
 [void](New-YurunaConfigServerCertificate -Confirm:$false)
 
 # --- REGION: Open the host firewall (best-effort)
-# Best-effort: open the host firewall for the config port (the raw TcpListener
-# needs no urlacl/sslcert, but an inbound filter still applies, and service
-# guests fetch their NAS credential here). Windows: a 'Yuruna config service'
-# rule for the port, which only an elevated launch can add or change. Linux:
-# the shared ufw helper, without a sudo prompt; where that cannot read ufw, the
-# rule that holds is the one the elevated host setup adds
-# (host/ubuntu.kvm/Enable-TestAutomation.ps1). Idempotent.
+# See https://yuruna.link/42e220c4-001b
 if ($IsLinux) {
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.StatusFirewall.psm1') -Force
     $fw = Set-YurunaStatusFirewallRule -Port $Port -NonInteractive
     if ($fw.Ensured) {
         Write-Verbose "config port firewall: $($fw.Message)"
     } else {
-        # This launcher is a no-op while the service stays up, so a launch
-        # that cannot confirm the port is open is the operator's notice before
-        # a service guest's NAS mount fails against it. Every result short of
-        # Ensured warns: ufw absent (nftables/iptables are not managed), ufw
-        # unreadable without a cached sudo credential, the allow refused, and
-        # an error inside the helper. The helper also serves the status port,
-        # so the warning names the config service itself and quotes the
-        # helper's message, which names the cause and, where ufw is in use,
-        # the elevated command that opens the port.
+        # Warn before guests try to mount their shares.
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.config_port_firewall_unconfirmed' -Arguments @{ port = "$Port"; detail = "$($fw.Message)" })
     }
 }
 if ($IsWindows) {
-    # A rule that already admits inbound TCP on the port is kept as it stands:
-    # an administrator may have narrowed it to the guests' subnet or to the
-    # profiles in use, and rebuilding it would undo that without a word. A
-    # disabled one is enabled. When none admits the port, a rule for it is
-    # added and no rule of that name is removed: every checkout's launcher
-    # uses the name, so one for another port can be how another checkout's
-    # config service reaches its own guests. A change this launch cannot make
-    # (it needs Administrator) warns, as on Linux: the launch is the
-    # operator's notice before a service guest's NAS mount fails against the
-    # port.
+    # Preserve the scope of existing rules and keep allowances for other checkouts.
     $ruleName = 'Yuruna config service'
     try {
         $rules = @(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)
@@ -487,7 +462,7 @@ if ($IsWindows) {
 }
 
 # --- REGION: Launch the server as a detached process
-# Detach a serve process that outlives this launcher (mirrors Start-StatusService).
+# Detach a serve process that outlives this launcher (mirrors Start-HostService).
 $scriptPath = $PSCommandPath
 # Set when the detached child is confirmed dead right after launch, so the
 # readiness probe below is skipped rather than burning the full timeout waiting

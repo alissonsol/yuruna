@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f891c9-8b81-4f84-a567-4c9eaa355537
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,13 +16,8 @@
 
 #requires -version 7
 
-# The download-agent service's readiness phases. Start-ExtensionService.ps1
-# runs this part in its own scope, inside the start operation's try block,
-# after the VM is adopted or built: it reads and sets that script's variables,
-# and each of its exits ends the start. The steps it shares with the
-# pool-control part (waiting for the address and recovering it, reporting the
-# source, deciding the outcome) are the pipeline's script blocks, dot-sourced
-# where they run.
+# Runs in the shared launcher scope after the service VM is adopted or built.
+# See https://yuruna.link/42e220c4-0008
 param()
 
 if ($startPart -ne $PSCommandPath) { throw "$PSCommandPath runs only inside Start-ExtensionService.ps1." }
@@ -42,7 +37,7 @@ if ($HostType -eq 'host.macos.utm') {
     }
     # Host port 8082, not 80: on a shared-services machine the caching-proxy
     # already forwards host :80 (its CA-cert endpoint) and pool-control holds
-    # 8081, so this UI takes a host port of its own.
+    # 8091, so this UI takes a host port of its own.
     if ($bundleMode -eq 'Shared') {
         if ($vmIp) {
             $mapped = Add-PortMap -Owner 'download-agent-service' -VMIp $vmIp -Port @() -PortRemap @{ 8082 = 80 } -Confirm:$false

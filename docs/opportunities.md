@@ -65,7 +65,7 @@ validation, or small changes against real recurring pain.
 - **Live-validate the pool MVP end-to-end.** [WIP] The read-only pool view
   (pull-collector, Grafana dashboard, Loki/Prometheus wiring) is built and
   statically verified but has never run against live hosts. Bring up the host
-  status service, boot the caching-proxy-service VM, run a cycle or two so hosts
+  host service, boot the caching-proxy-service VM, run a cycle or two so hosts
   pull through the Squid proxy, then confirm `:9400/healthz`, that
   `/api/v1/pool-status` lists discovered hosts, the Prometheus target is
   UP, Loki streams flow, the dashboard renders across >=2 hosts, and killing
@@ -279,6 +279,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

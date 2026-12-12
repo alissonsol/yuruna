@@ -24,7 +24,7 @@
       "message": "Não é possível migrar a chave de configuração obsoleta '{old}': era esperado um escalar YAML válido. O arquivo não foi alterado."
     },
     "exceptions.config_naming_save_failed": {
-      "sourceHash": "d892878091e7bc9fcce7c17b23851f687c285ef5a279b66aaab412365e05d3af",
+      "sourceHash": "5f9bb7ea448a1baa32ae23d9721f101ea9ea46cb27ef9030b102f04d75b5feff",
       "message": "Não foi possível salvar a migração de nomes de configuração em '{configPath}'; o arquivo original e o backup continuam disponíveis."
     },
     "exceptions.host_1568d9e12a12e190": {

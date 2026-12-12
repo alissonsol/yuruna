@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42639487-cbe5-4897-b7d0-354172955b9e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,7 +75,7 @@ function Test-SyzygyLocalHost {
 function ConvertTo-SyzygyOrigin {
     [CmdletBinding()]
     [OutputType([uri])]
-    param([AllowEmptyString()][string]$Address, [Parameter(Mandatory)][string]$Label, [switch]$AllowBareAddress)
+    param([AllowEmptyString()][string]$Address, [Parameter(Mandatory)][string]$Label, [switch]$AllowBareAddress, [switch]$AllowThisMachine)
 
     $text = $Address.Trim()
     if ($AllowBareAddress -and $text -notmatch '^\w+://') {
@@ -89,7 +89,7 @@ function ConvertTo-SyzygyOrigin {
         $origin.UserInfo -or $origin.Query -or $origin.Fragment -or $origin.AbsolutePath -ne '/') {
         throw "$Label must be an HTTP or HTTPS address with no credentials, path, query, or fragment."
     }
-    if (Test-SyzygyLocalHost -Origin $origin) { throw "$Label points to this machine. Enter the address of the remote Syzygy lab." }
+    if (-not $AllowThisMachine -and (Test-SyzygyLocalHost -Origin $origin)) { throw "$Label points to this machine. Enter the address of the remote Syzygy lab." }
     return $origin
 }
 
@@ -111,36 +111,79 @@ function Get-SyzygyJson {
 function Get-SyzygyExtensionUrl {
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)]$Registry, [Parameter(Mandatory)][string]$Area, [switch]$Optional)
+    param([Parameter(Mandatory)]$Registry, [Parameter(Mandatory)][string]$Area, [switch]$Optional, [switch]$AllowThisMachine)
 
     $entry = $Registry.areas.$Area
     if (-not $entry -or $entry.suppressed -or -not $entry.target) {
         if ($Optional) { return '' }
         throw "The Syzygy aggregator has no reachable $Area address."
     }
-    $origin = ConvertTo-SyzygyOrigin -Address ([string]$entry.target) -Label "The $Area address"
+    $origin = ConvertTo-SyzygyOrigin -Address ([string]$entry.target) -Label "The $Area address" -AllowThisMachine:$AllowThisMachine
     return $origin.GetLeftPart([UriPartial]::Authority)
+}
+
+$script:SyzygyEntryRetrySeconds = 5
+$script:SyzygyLabRetrySeconds = 10
+
+function Format-SyzygyEntryText {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][object]$Value)
+
+    # Aggregator text reaches the setup transcript: one line, bounded.
+    $text = ([string]$Value -replace '[\x00-\x1f\x7f]', ' ').Trim()
+    if ($text.Length -gt 200) { $text = $text.Substring(0, 200) + '...' }
+    return $text
+}
+
+function Get-SyzygyEntryProblem {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][object]$Entry, [Parameter(Mandatory)][string]$BuilderHostId)
+
+    $lastError = Format-SyzygyEntryText $Entry.lastError
+    $because = if ($lastError) { " ($lastError)" } else { '' }
+    $address = Format-SyzygyEntryText $Entry.baseUrl
+    if ($Entry.configured -ne $true) { return "the caching proxy VM names no Syzygy service address$because" }
+    if (-not $address) { return 'the aggregator reports no Syzygy service address' }
+    if ($Entry.reachable -ne $true) {
+        if ($lastError) { return "its last read of $address failed$because" }
+        return "it has not read $address yet"
+    }
+    $answering = Format-SyzygyEntryText $Entry.hostId
+    if ($answering -cne $BuilderHostId) { return "$address answers as host $answering, not host $BuilderHostId" }
+    return ''
 }
 
 function Get-YurunaSyzygyLab {
     <#
     .SYNOPSIS
-        Discover the services and reference status host for a Syzygy cache address.
+        Discover the services and the Syzygy reference host for a Syzygy cache address.
     .DESCRIPTION
         Read the structured endpoints used by the landing page. The aggregator
         and Grafana use the cache's host on their own service ports. The cache
-        identifies its builder by host ID. The pool registry resolves that ID to
-        the status service that can serve the builder's configuration. No request
-        uses an inherited proxy or follows a redirect.
+        identifies its builder by host ID. The aggregator's Syzygy entry names
+        the Syzygy service that serves the builder's configuration; the Syzygy
+        is not a pool host, so it is not in the pool status. No request uses an
+        inherited proxy or follows a redirect.
     .PARAMETER Address
         The cache landing page's HTTP or HTTPS origin, bare hostname, or IP address.
         Accepts the complete dashboard line copied from Syzygy startup as well.
+    .PARAMETER SyzygyWaitSeconds
+        How long to keep re-reading an aggregator that has not yet confirmed the
+        Syzygy service before failing with the reason it reports. The default
+        covers three of the aggregator's 30-second polls.
+    .PARAMETER AllowThisMachine
+        Accept addresses of this machine. A joining host refuses them, so it
+        never takes itself for the lab; the Syzygy reads its own lab with it,
+        where its Syzygy service and a forwarded dashboard are this machine.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][string]$Address)
+    param([Parameter(Mandatory)][string]$Address, [ValidateRange(0, 600)][int]$SyzygyWaitSeconds = 90, [switch]$AllowThisMachine)
 
-    $proxy = ConvertTo-SyzygyOrigin -Address (Resolve-YurunaSyzygyDashboardAddress -Address $Address) -Label 'The Syzygy address' -AllowBareAddress
+    $local = @{ AllowThisMachine = $AllowThisMachine }
+    $proxy = ConvertTo-SyzygyOrigin -Address (Resolve-YurunaSyzygyDashboardAddress -Address $Address) -Label 'The Syzygy address' -AllowBareAddress @local
     $aggregate = [UriBuilder]::new('https', $proxy.DnsSafeHost, 9400)
     try {
         # The aggregator's HTTPS leaf is issued by the cache CA, which a new
@@ -167,10 +210,26 @@ function Get-YurunaSyzygyLab {
         if ($cacheHosts.Count -eq 1) { $hostId = [string]$cacheHosts[0] }
     }
     if ($hostId -notmatch '^[0-9a-f]{32}$') { throw 'The Syzygy lab did not identify the host that built its caching proxy.' }
-    $referenceHosts = @($status.hosts | Where-Object { $_.hostId -eq $hostId -and $_.reachable -eq $true -and $_.baseUrl })
-    if ($referenceHosts.Count -ne 1) { throw 'The Syzygy aggregator has no unique, reachable status service for its caching proxy builder.' }
-    $reference = ConvertTo-SyzygyOrigin -Address ([string]$referenceHosts[0].baseUrl) -Label 'The Syzygy reference host status address'
-    if ($reference.Scheme -ne 'http') { throw 'The Syzygy reference host must advertise its HTTP status service address.' }
+    # The entry is the aggregator's last poll of the Syzygy, refreshed every 30
+    # seconds by default: a lab built moments ago, or one probe that timed out,
+    # reads as unconfirmed until a later poll. Re-read for a few polls before
+    # calling the Syzygy service unreachable.
+    $syzygyUri = [uri]::new($aggregate.Uri, '/api/v1/syzygy')
+    $attempts = 1 + [math]::Ceiling($SyzygyWaitSeconds / $script:SyzygyEntryRetrySeconds)
+    for ($attempt = 1; ; $attempt++) {
+        $syzygy = Get-SyzygyJson -Uri $syzygyUri -Label 'the Syzygy service entry' -SkipCertificateCheck:($aggregate.Scheme -eq 'https')
+        $problem = Get-SyzygyEntryProblem -Entry $syzygy -BuilderHostId $hostId
+        if (-not $problem) { break }
+        if ($attempt -ge $attempts) {
+            throw "The Syzygy aggregator does not reach the Syzygy service of the host that built its caching proxy: $problem. Run Start-Syzygy.ps1 on that host."
+        }
+        if ($attempt -eq 1) {
+            Write-Information "Waiting up to $SyzygyWaitSeconds s for the Syzygy aggregator to confirm the Syzygy service: $problem."
+        }
+        Start-Sleep -Seconds $script:SyzygyEntryRetrySeconds
+    }
+    $reference = ConvertTo-SyzygyOrigin -Address ([string]$syzygy.baseUrl) -Label 'The Syzygy service address' @local
+    if ($reference.Scheme -ne 'http') { throw 'The Syzygy reference host must advertise its HTTP Syzygy service address.' }
 
     $proxyBase = $proxy.GetLeftPart([UriPartial]::Authority)
     return @{
@@ -180,13 +239,13 @@ function Get-YurunaSyzygyLab {
         GrafanaBaseUrl          = [UriBuilder]::new('http', $proxy.DnsSafeHost, 3000).Uri.GetLeftPart([UriPartial]::Authority)
         PoolName                = $status.pool
         ReferenceHost           = $reference.DnsSafeHost
-        StatusPort              = $reference.Port
+        ReferencePort           = $reference.Port
         ReferenceBaseUrl        = $reference.GetLeftPart([UriPartial]::Authority)
         ReferenceHostId         = $hostId
         PoolConfigurationGitUrl = "$proxyBase/pool-configuration.git"
-        PoolControlBaseUrl      = Get-SyzygyExtensionUrl -Registry $registry -Area 'pool-control-service'
-        DownloadAgentBaseUrl    = Get-SyzygyExtensionUrl -Registry $registry -Area 'download-agent-service' -Optional
-        StashBaseUrl            = Get-SyzygyExtensionUrl -Registry $registry -Area 'stash-service' -Optional
+        PoolControlBaseUrl      = Get-SyzygyExtensionUrl -Registry $registry -Area 'pool-control-service' @local
+        DownloadAgentBaseUrl    = Get-SyzygyExtensionUrl -Registry $registry -Area 'download-agent-service' -Optional @local
+        StashBaseUrl            = Get-SyzygyExtensionUrl -Registry $registry -Area 'stash-service' -Optional @local
     }
 }
 
@@ -222,4 +281,62 @@ function Get-YurunaSyzygyLabToken {
     return $codes[0]
 }
 
-Export-ModuleMember -Function Get-YurunaSyzygyDashboardLabel, Resolve-YurunaSyzygyDashboardAddress, Get-YurunaSyzygyLab, Get-YurunaSyzygyLabToken
+function Wait-YurunaSyzygyLabDiscoverable {
+    <#
+    .SYNOPSIS
+        Wait, on the Syzygy, until a joining host can discover its lab.
+    .DESCRIPTION
+        Repeat what install/setup.ps1 and Join-YurunaSyzygy read on a joining
+        host: Get-YurunaSyzygyLab and the lab code on the dashboard. The lab is
+        discoverable once both succeed, the aggregator names this machine's
+        Syzygy service, and every service in RequiredService is in the service
+        registry. Each read is the aggregator's view, refreshed on its 30-second
+        poll, so a lab started moments ago is retried until Timeout.
+    .PARAMETER Address
+        The dashboard line or address the Syzygy start reports.
+    .PARAMETER RequiredService
+        The optional services that started and that a joining host must find:
+        stash-service, download-agent-service. The pool-control service is
+        always required, as discovery fails without it.
+    .PARAMETER TimeoutSeconds
+        How long to keep trying before failing with the last reason.
+    .OUTPUTS
+        The lab, as Get-YurunaSyzygyLab returns it.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][string]$Address,
+        [ValidateSet('stash-service', 'download-agent-service')][string[]]$RequiredService = @(),
+        [ValidateRange(0, 3600)][int]$TimeoutSeconds = 300
+    )
+
+    $attempts = 1 + [math]::Ceiling($TimeoutSeconds / $script:SyzygyLabRetrySeconds)
+    $problem = ''
+    for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+        if ($attempt -gt 1) { Start-Sleep -Seconds $script:SyzygyLabRetrySeconds }
+        try {
+            $lab = Get-YurunaSyzygyLab -Address $Address -SyzygyWaitSeconds 0 -AllowThisMachine
+            $reference = [uri]$lab.ReferenceBaseUrl
+            $missing = @(foreach ($service in $RequiredService) {
+                    $url = if ($service -eq 'stash-service') { $lab.StashBaseUrl } else { $lab.DownloadAgentBaseUrl }
+                    if (-not $url) { $service }
+                })
+            $problem = if (-not (Test-SyzygyLocalHost -Origin $reference)) {
+                "the aggregator names the Syzygy service at $($lab.ReferenceBaseUrl), not this machine"
+            } elseif ($missing.Count) {
+                "the service registry does not list $($missing -join ' or ') yet"
+            } else {
+                $null = Get-YurunaSyzygyLabToken -Lab $lab
+                ''
+            }
+        } catch {
+            $problem = ($_.Exception.Message -replace '[\x00-\x1f\x7f]', ' ').Trim()
+        }
+        if (-not $problem) { return $lab }
+        Write-Verbose "The lab is not discoverable yet (read $attempt of $attempts): $problem"
+    }
+    throw "Joining hosts cannot discover this lab after $TimeoutSeconds s: $problem"
+}
+
+Export-ModuleMember -Function Get-YurunaSyzygyDashboardLabel, Resolve-YurunaSyzygyDashboardAddress, Get-YurunaSyzygyLab, Get-YurunaSyzygyLabToken, Wait-YurunaSyzygyLabDiscoverable

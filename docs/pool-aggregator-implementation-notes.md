@@ -130,12 +130,12 @@ to see:
   everything: the last result and any pause flag still armed describe a runner no
   longer there to honor them.
 - Runner lost mid-cycle. A runner that died inside a cycle while its host and
-  status service stayed up -- a closed terminal window, a dropped SSH session, a
+  host service stayed up -- a closed terminal window, a dropped SSH session, a
   kill -- reads the same to `status.json` as one an operator stopped: the cycle
   it was running still says `running`, and nothing restarts the runner. `lost`
   keeps it apart from `stopped`, which is the reading an operator's own stop
   produces. It resolves where `stopped` does. A host restart never reads `lost`:
-  the runner starts the status service, so a restart takes both down and the
+  the runner starts the host service, so a restart takes both down and the
   host reads `unreachable` until its runner is started again (*Events the
   collector observes* covers how both stretches are recorded).
 
@@ -220,8 +220,8 @@ Applies to: the `extRow` export in `Render`, `internal/metrics/metrics.go`
 The Extension hosts rows list hosts actively running an extension function
 (such as a stash service VM), learned from two sources in the pool table's
 `hostId` namespace: each host's registration record (`activeExtensions`, read
-through its status service) and the service's own presence announce, so a row
-survives the owning host's status service being down. One row per
+through its host service) and the service's own presence announce, so a row
+survives the owning host's host service being down. One row per
 `(hostId, area)`; the dashboard maps the area to a friendly label.
 
 The advertised service URL (`target`) rides as a label so the dashboard can
@@ -408,7 +408,7 @@ does every answer from a build that does not report `runnerState`.
 
 Applies to: `FetchVersion` in `internal/hostpoll/hostpoll.go`
 
-The version comes from `VERSION` at the repository root, served by the status
+The version comes from `VERSION` at the repository root, served by the host
 service at `/yuruna-repo/VERSION` -- the same source the host's own status pages
 read for their header (their `getHostInfo()` fetches it in the browser, so the
 version is not embedded in the HTML). It is one CalVer line, lighter than any
@@ -725,7 +725,7 @@ Applies to: `NewInternalHTTPClient` and `NewPollHTTPClient` in
 `internal/hostpoll/hostpoll.go`
 
 Every request the aggregator makes goes to a machine on the LAN or to loopback:
-a host's status service at `http://<lan-ip>:8080`, and Loki's push and query
+a host's host service at `http://<lan-ip>:8080`, and Loki's push and query
 endpoints on 127.0.0.1. Its client therefore never uses a proxy. The process
 runs on the caching-proxy host itself, whose environment may export a
 system-wide `http_proxy`; `http.DefaultTransport` reads that through
@@ -827,7 +827,7 @@ starts the runner again, which can be days later. The collector reads every
 host on every poll, so it writes three events of its own into the host's event
 stream: `runner_lost` when a poll first reads a host as lost mid-cycle,
 `host_unreachable` when a host it reached has not answered for
-`UnreachableGrace` (5 minutes, longer than a status service takes to restart),
+`UnreachableGrace` (5 minutes, longer than a host service takes to restart),
 and `host_dropped` when the host TTL removes it. They are diagnostics: they
 change no status, health count, incident or alert.
 
@@ -1210,7 +1210,7 @@ be, because the whole point is that it changes.
 
 It is deliberately not `/go/host`, which answers the same question for a
 browser. That route mints a short-lived control proof into its redirect, and a
-guest holding a control proof for its own host is the capability the status
+guest holding a control proof for its own host is the capability the host
 service's control-route authentication exists to deny. This route mints nothing
 and redirects nowhere.
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427027e4-02aa-49bd-8f50-95db47263320
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,9 +42,17 @@ if ($VMName -notmatch '^[a-zA-Z0-9._-]+$') {
 
 $ProgressPreference = 'SilentlyContinue'
 
+# --- REGION: Import host modules
+# Loaded before the host checks: Assert-HyperVEnabled comes from this driver.
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $commonModulePath = Join-Path -Path (Split-Path -Parent $ScriptDir) -ChildPath "modules/Yuruna.Host.psm1"
 Import-Module -Name $commonModulePath -Force
+
+# Get-YurunaGitHubSource: the token that opens a private frameworkUrl/projectUrl.
+# The Linux guests get it from New-CloudInitUserData; Windows has no cloud-init,
+# so this seed resolves it directly.
+$repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
+Import-Module (Join-Path $repoRoot 'automation/Yuruna.GitHubSource.psm1') -Force -DisableNameChecking
 
 # --- REGION: Environment checks
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
@@ -53,14 +61,9 @@ if ($hostCores -lt 4) {
     exit 1
 }
 
-# Get-YurunaGitHubSource: the token that opens a private frameworkUrl/projectUrl.
-# The Linux guests get it from New-CloudInitUserData; Windows has no cloud-init,
-# so this seed resolves it directly.
-$repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
-Import-Module (Join-Path $repoRoot 'automation/Yuruna.GitHubSource.psm1') -Force -DisableNameChecking
-
+# --- REGION: Elevation check
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
-    Write-Verbose "This script requires elevation (Run as Administrator)."
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d9fd336c78bc7623')
     exit 1
@@ -69,10 +72,7 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
 # Assert-HyperVEnabled calls dism.exe directly instead of
 # Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
 # failure on first post-install runs on fresh Windows 11.
-if (-not (Assert-HyperVEnabled)) {
-    Write-Output "Instructions: https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/quick-start/enable-hyper-v"
-    exit 1
-}
+if (-not (Assert-HyperVEnabled -InformationAction Continue)) { exit 1 }
 
 $downloadDir = (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VMHost').VirtualHardDiskPath
 if (!(Test-Path -Path $downloadDir)) {
@@ -159,16 +159,8 @@ try {
     if (-not $YurunaHostIp) { $YurunaHostIp = '' }
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -Force
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $repoRoot
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
     $YurunaHostPort = $_statusSeed.Port
-    $YurunaHostId = ''
-    if ($env:YURUNA_RUNTIME_DIR) {
-        $uuidPath = Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'
-        if (Test-Path -LiteralPath $uuidPath -PathType Leaf) {
-            $YurunaHostId = ([string](Get-Content -LiteralPath $uuidPath -Raw -ErrorAction SilentlyContinue)).Trim()
-        }
-    }
-    $YurunaCacheIp = "$($env:YURUNA_CACHING_PROXY_SERVICE_IP)".Trim()
 
     # The first-logon bootstrap: coordinates, resolver, refresh schedule, then git
     # credentials. Shared with the UTM and KVM Windows guests -- the script it
@@ -177,8 +169,8 @@ try {
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.GuestSeed.psm1') -Force -DisableNameChecking
     $ghSource = Get-YurunaGitHubSource -RepoRoot $repoRoot
     $guestBootstrap = New-WindowsGuestBootstrap -RepoRoot $repoRoot `
-        -StatusServiceIp $YurunaHostIp -StatusServicePort $YurunaHostPort `
-        -HostId $YurunaHostId -CachingProxyIp $YurunaCacheIp -GhToken $ghSource.Token `
+        -HostServiceIp $YurunaHostIp -HostServicePort $YurunaHostPort `
+        -GhToken $ghSource.Token `
         -FrameworkUrl $ghSource.FrameworkUrl -ProjectUrl $ghSource.ProjectUrl
 
     foreach ($seedFile in $guestBootstrap.Files.Keys) {
@@ -241,8 +233,8 @@ try {
     # --- REGION: https://yuruna.link/42fa6f45-0015
     $vmCores = [math]::Max(4, [math]::Floor($hostCores / 2))
     Write-Verbose "Host cores: $hostCores -- assigning $vmCores virtual processors to VM."
-    # Virtualization extensions only on request (validated in the environment
-    # checks above): the flag is unsupported on ARM64 hosts and unnecessary for
+    # Virtualization extensions only on request (validated before the base image
+    # is sought): the flag is unsupported on ARM64 hosts and unnecessary for
     # guests that run no hypervisor of their own.
     $vmProcessorArgs = @{ VMName = $VMName; Count = $vmCores }
     if ($exposeVirt) { $vmProcessorArgs.ExposeVirtualizationExtensions = $true }

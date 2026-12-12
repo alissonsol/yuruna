@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4238bc78-c11a-402a-968a-b632c68efcf0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 # --- REGION: https://yuruna.link/42d69dfa-0012
 # Shared port-ownership diagnostics: the Windows HTTP.sys / netsh vs Unix lsof
-# dispatch, and the classification Start-StatusService refuses to start on.
+# dispatch, and the classification Start-HostService refuses to start on.
 # Each function's contract is in its own .SYNOPSIS block below.
 
 # Test-YurunaCanPrompt: the one predicate for "can a question reach a person",
@@ -181,7 +181,7 @@ function Test-PortListenerFree {
     <#
     .SYNOPSIS
         $true when THIS process can bind http://*:$Port/ -- the OS-agnostic
-        proof that the detached status service will be able to start.
+        proof that the detached host service will be able to start.
     .DESCRIPTION
         The single source of truth across host environments. HttpListener
         binds a real reservation, so a holder owned by ANOTHER USER (which
@@ -243,7 +243,7 @@ function Test-PortPrivilegeBlocked {
         does not mean the same thing on BSD. With SO_REUSEADDR set (which the
         managed listener sets), macOS lets a bind to a SPECIFIC address succeed
         while another process holds the WILDCARD on the same port. So a
-        status service left behind by a different user -- the `sudo` run whose
+        host service left behind by a different user -- the `sudo` run whose
         root-owned listener is also invisible to an unprivileged `lsof` -- makes
         the wildcard bind fail and the localhost bind succeed: exactly the
         signature this function was reading as "free, but unprivileged". The
@@ -259,7 +259,7 @@ function Test-PortPrivilegeBlocked {
         bind does not coexist with a wildcard holder.
 
         Deliberately NOT folded into Test-PortListenerFree: that function answers
-        "can the status service bind here", and the answer stays $false in this
+        "can the host service bind here", and the answer stays $false in this
         case -- the server binds the same wildcard prefix and fails identically.
         Only the explanation differs, so only the explanation is computed here.
     .OUTPUTS
@@ -375,7 +375,7 @@ function Test-OwnedByCurrentUser {
 function Get-PortHolderServiceInfo {
     <#
     .SYNOPSIS
-        Best-effort identity of a Yuruna status service already answering on
+        Best-effort identity of a Yuruna host service already answering on
         $Port -- the "go deeper" probe so the conflict banner can name WHICH
         host/service (and thus, usually, which user) already owns the port.
     #>
@@ -491,8 +491,8 @@ function Request-PortReclaimElevation {
     & sudo -n true 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { return $true }
     if (-not (Test-YurunaCanPrompt)) { return $false }
-    Write-Information ((Format-YurunaOperatorMessage -Key 'runner.operator_f3b7e0780dfb74b3' -Arguments @{ port = "$Port" })) -InformationAction Continue
-    & sudo -v
+    $notice = @((Format-YurunaOperatorMessage -Key 'runner.operator_f3b7e0780dfb74b3' -Arguments @{ port = "$Port" }))
+    [void](Request-YurunaSudoAuthorization -Reason "stop the process holding port $Port" -Notice $notice)
     & sudo -n true 2>$null | Out-Null
     return ($LASTEXITCODE -eq 0)
 }
@@ -561,13 +561,13 @@ function Invoke-PortTakeover {
         TWO PHASES, cheapest first.
           1. Ordinary privileges: Stop-Process every visible holder. This alone
              clears the same-user cases and asks for NO elevation, which is what
-             keeps a plain `Start-StatusService.ps1` from turning into a
+             keeps a plain `Start-HostService.ps1` from turning into a
              password prompt.
           2. Elevated: only if the port is STILL held (or nothing was visible at
              all, the signature of a root-owned listener). Re-runs the lookup as
              root -- which is the only way to see that holder -- and signals it
              with sudo. SIGTERM first, SIGKILL only if the port is still held,
-             so a status service that traps the signal closes its listener and
+             so a host service that traps the signal closes its listener and
              releases its runtime files cleanly.
 
         WHAT IS NEVER STOPPED: pid 1, this process, and every ancestor of this
@@ -686,13 +686,13 @@ function Invoke-PortTakeover {
 function Resolve-PortOrphan {
     <#
     .SYNOPSIS
-        Try to free $Port for THIS user's status service, distinguishing a
+        Try to free $Port for THIS user's host service, distinguishing a
         reclaimable orphan (our own detached pwsh holder) from an unrecoverable
         conflict (port owned by another user, a non-pwsh process, or a holder
         this user cannot even see). Returns a structured result; never exits or
         throws -- the caller decides how to refuse.
     .DESCRIPTION
-        Returns a classification rather than calling `exit`: Start-StatusService.ps1
+        Returns a classification rather than calling `exit`: Start-HostService.ps1
         runs under a call-operator invocation (`& $StartScript` from the shared
         gate), and `exit` inside a `&`-invoked script only sets $LASTEXITCODE in
         the parent -- it does NOT abort it. A conflict reported that way would let
@@ -720,14 +720,14 @@ function Resolve-PortOrphan {
                       read. The cycle must refuse to start.
         'PrivilegeRequired' : WINDOWS ONLY -- the port is EMPTY, but this process may not reserve
                       the wildcard prefix (elevation, or a standing urlacl). The
-                      cycle must still refuse -- the status service binds the same
+                      cycle must still refuse -- the host service binds the same
                       prefix and would fail identically -- but there is no holder
                       to hunt, so it is reported apart from 'Conflict' rather than
                       being described as a port that is "in use".
     .PARAMETER Elevate
         Before refusing, try once to free the port WITH ELEVATION
         (Invoke-PortTakeover): find the holder as root and stop it. The
-        status service passes this, because the holder it cannot reclaim
+        host service passes this, because the holder it cannot reclaim
         unprivileged is nearly always a root-owned server from an earlier `sudo`
         run of this same harness -- an obstacle the harness put there itself,
         and one the operator gains nothing by clearing by hand. Off by default,
@@ -775,7 +775,7 @@ function Resolve-PortOrphan {
     if (-not $holderPids.Count) {
         # Before concluding "held by a user we cannot see", rule out the other
         # reason a wildcard bind fails: not being allowed to make the reservation
-        # at all. Both refuse to start -- the status service binds the same prefix
+        # at all. Both refuse to start -- the host service binds the same prefix
         # and would fail the same way -- but they send the operator to opposite
         # places, and the port-is-empty case has no holder to go looking for.
         if (Test-PortPrivilegeBlocked -Port $Port) {
@@ -787,14 +787,11 @@ function Resolve-PortOrphan {
             return @{ Status = 'PrivilegeRequired'; Port = $Port; Pids = @(); Owner = ''; Service = $service; Message = ($lines -join [Environment]::NewLine) }
         }
 
-        # netsh lists only HTTP.sys request queues, so a program that listens
-        # with a socket of its own (a development server, a container port
-        # forward) holds the port without a PID there at any privilege. The
-        # TCP table names it; PID 4, the System process, owns the socket of
-        # every HTTP.sys listener and names no program. The program is named
-        # only in the banner: the takeover below stops every holder it is
-        # given, and a program this harness did not start is the operator's
-        # to stop.
+        # A program that listens with a socket of its own holds the port with no
+        # netsh PID. The TCP table names it unless it shows PID 4 (System).
+        # The banner names the program so the operator can stop it, because the
+        # harness takes over only listeners it started.
+        # See https://yuruna.link/42d69dfa-0012
         $socketLines = @(foreach ($socketPid in @(Get-PortSocketOwnerPid -Port $Port | Where-Object { $_ -ne 4 })) {
                 $socketProc = Get-Process -Id $socketPid -ErrorAction SilentlyContinue
                 if (-not $socketProc) { continue }   # exited since the TCP table was read
@@ -811,17 +808,10 @@ function Resolve-PortOrphan {
             return @{ Status = 'Conflict'; Port = $Port; Pids = @(); Owner = ''; Service = $service; Message = ($lines -join [Environment]::NewLine) }
         }
 
-        # The port is provably held (bind failed) but no PID is visible. On
-        # macOS and Linux lsof without elevation cannot see sockets owned by
-        # OTHER users, and on Windows HTTP.sys hides a foreign url-group -- so
-        # this is the signature of a listener owned by a DIFFERENT USER, and in
-        # practice most often by root, from an earlier sudo run of this harness.
-        # That one is ours to clear, so take it over rather than describing it.
-        # The exception is a netsh listing that names the port under a request
-        # queue label this module cannot read: no PID is visible there at any
-        # privilege, a takeover would read the same listing and stop nothing,
-        # and Windows has no elevated phase. So none is tried, and the banner
-        # names that cause instead of another user or a missing elevation.
+        # A failed bind with no PID visible often means an earlier sudo run of
+        # the harness owns the listener. -Elevate tries to take it over. A
+        # takeover would stop nothing under an unreadable netsh queue label.
+        # See https://yuruna.link/42d69dfa-0012
         $takeover = if ($labelUnreadable) { @{ Attempted = $false; Freed = $false; Stopped = @(); Detail = '' } }
                     else { Invoke-PortTakeover -Port $Port -Enabled:$Elevate -Confirm:$false }
         if ($takeover.Freed) {
@@ -829,7 +819,7 @@ function Resolve-PortOrphan {
             return @{ Status = 'Recovered'; Port = $Port; Pids = $takeover.Stopped; Owner = ''; Service = $null; Message = '' }
         }
         # Still held: a bind failure with no reclaimable owner means this user
-        # cannot host a status service here, and proceeding would run the cycle
+        # cannot host a host service here, and proceeding would run the cycle
         # blind (no dashboard, no breakpoint controls).
         $ownerLine = if ($svcClause) { "  $svcClause" }
                      elseif (-not $labelUnreadable) { (Format-YurunaOperatorMessage -Key 'remediation.operator_17b1fce158581db3') }
@@ -844,7 +834,7 @@ function Resolve-PortOrphan {
                 [Environment]::NewLine +
                 (Format-YurunaOperatorMessage -Key 'remediation.port_inspect_command' -Arguments @{ command = "sudo lsof -nP -iTCP:$Port -sTCP:LISTEN" }) +
                 [Environment]::NewLine +
-                (Format-YurunaOperatorMessage -Key 'remediation.port_stop_command' -Arguments @{ command = "sudo $([Environment]::ProcessPath) test/service/Stop-StatusService.ps1" })
+                (Format-YurunaOperatorMessage -Key 'remediation.port_stop_command' -Arguments @{ command = "sudo $([Environment]::ProcessPath) test/service/Stop-HostService.ps1" })
             })
             (Format-YurunaOperatorMessage -Key 'remediation.operator_424dd8ef292c44da').Replace("`n", [Environment]::NewLine)
             (Format-YurunaOperatorMessage -Key 'remediation.port_diagnostic' -Arguments @{ detail = $diag })

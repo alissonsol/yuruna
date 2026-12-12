@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e65ede-af28-4c1f-8f0d-b5461e23110d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -51,6 +51,7 @@
 
 # The pool-alert EventCode the operator subscribes to in transports.yml.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:PoolAlertEventCode = 'pool.alert'
 
 function Get-PoolNotifierSpoolRoot {
@@ -200,24 +201,22 @@ function Get-PoolNotifierReadiness {
         [Parameter()][string]$TransportsPath = ''
     )
     if (-not $EventCode) { $EventCode = $script:PoolAlertEventCode }
-    if (-not $TransportsPath) {
-        # test/modules/Test.PoolNotifier.psm1 -> test -> repo root; the LIVE transports.yml
-        # (host-local, secret, gitignored) sits under test/status/extension/notification/.
-        $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-        $TransportsPath = Join-Path $repoRoot 'test' -AdditionalChildPath 'status', 'extension', 'notification', 'transports.yml'
-    }
+    $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    if (-not $TransportsPath) { $TransportsPath = Get-YurunaConfigPath -Id transports -RepoRoot $repoRoot }
     if (-not (Test-Path -LiteralPath $TransportsPath)) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_26103724ba127f67') } }
     if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_876516faaf16bac3') } }
     $cfg = $null
     try {
-        $cfg = Get-Content -Raw -LiteralPath $TransportsPath -ErrorAction Stop | ConvertFrom-Yaml -Ordered
+        $cfg = Get-YurunaConfigContent -Id transports -Path $TransportsPath -RepoRoot $repoRoot -ThrowOnError
     } catch {
+        if ($_.Exception.Message -like '*does not contain a mapping.') {
+            return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_3355f84da8763f39') }
+        }
         # The file is present but could not be read/parsed this cycle (a flapping host-local
         # read). Report it as 'unreadable', distinct from 'unconfigured', so the caller keeps
         # this host elected enough to drain what it already queued.
         return @{ Ready = $false; State = 'unreadable'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_2aa55cb7ca96ca3b' -Arguments @{ message = "$($_.Exception.Message)" }) }
     }
-    if (-not ($cfg -is [System.Collections.IDictionary])) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_3355f84da8763f39') } }
     if (-not $cfg.Contains('subscribers') -or -not ($cfg['subscribers'] -is [System.Collections.IDictionary])) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_92fcfd32f2581e9f') } }
     if (-not $cfg['subscribers'].Contains($EventCode)) { return @{ Ready = $false; State = 'unconfigured'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_74b1807bab68b795' -Arguments @{ eventCode = "$EventCode" }) } }
     foreach ($s in @($cfg['subscribers'][$EventCode])) {
@@ -811,8 +810,8 @@ function Write-PoolNotifierSetupNotice {
     try {
         if (-not (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue)) { return $false }
         $cfgDoc = $null
-        if ($ConfigPath -and (Test-Path -LiteralPath $ConfigPath) -and (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
-            try { $cfgDoc = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered } catch { $null = $_ }
+        if ($ConfigPath) {
+            $cfgDoc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
         }
         # Storage-gated: null unless this host has pool storage configured,
         # so only a pool-services candidate gets the reminder.

@@ -12,13 +12,27 @@ root:
 | `Start-PoolControlServiceVM.ps1` / `Stop-PoolControlServiceVM.ps1` | the pool-control-service VM that serves the lab dashboard |
 | `Start-ConfigService.ps1` / `Stop-ConfigService.ps1` | the in-process host config service (no VM) |
 
-[`Start-StatusService.ps1`](Start-StatusService.ps1) /
-[`Stop-StatusService.ps1`](Stop-StatusService.ps1) complete the set: the host
-status HTTP server that publishes the status UI (no VM of its own).
-`Start-StatusService.ps1 -NonDestructive -Port <n>` is the non-destructive start a
-host operation uses: it never stops a process, never takes a port from another
-owner, and never clears control state, and it reports its outcome by exit code
-and by the result file named with `-ResultPath`.
+[`Start-HostService.ps1`](Start-HostService.ps1) /
+[`Stop-HostService.ps1`](Stop-HostService.ps1) complete the set: the host
+service, the HTTP server on `hostService.port` (8080 by default) that
+publishes this host's status UI and runner state to the pool (no VM of its
+own). `Start-HostService.ps1 -NonDestructive -Port <n>` is the non-destructive
+start a host operation uses: it never stops a process, never takes a port from
+another owner, and never clears control state, and it reports its outcome by
+exit code and by the result file named with `-ResultPath`.
+
+[`Start-SyzygyService.ps1`](Start-SyzygyService.ps1) /
+[`Stop-SyzygyService.ps1`](Stop-SyzygyService.ps1) run the Syzygy service on
+`syzygyService.port` (8081 by default), the same server started with
+`-Role Syzygy`. It serves only what joining hosts and service VMs read:
+`/livecheck`, `/syzygy.json`, `/ca.crt`, the framework archives and their
+digest, `/control/test-config`, `/control/host-aliases`,
+`/control/vault-credential`, `runtime/host.registration.json` and
+`/yuruna-repo/`, for GET and HEAD only. It publishes no runner state, so the
+machine it runs on is not a pool host unless it also runs the test runner. Its
+state lives in `<runtime>/syzygy-service/`. `Start-Syzygy.ps1` and every
+service VM start run it, because the service VMs build from it; the pool
+aggregator polls it for `/api/v1/syzygy`.
 
 Two caching-proxy-service operations sit alongside the pair that owns that VM:
 
@@ -80,7 +94,7 @@ without an unverified URL. See the shared
 
 ## The name/folder split
 
-`test/extension/*/*.config.yml` and the service roster in
+`config/template/*.config.yml.template` and the service roster in
 [`../modules/Test.ServiceVm.psm1`](../modules/Test.ServiceVm.psm1) declare
 only a script *name* (`stopScript: Stop-StashServiceVM.ps1`); the harness
 supplies this folder when it resolves one. That keeps the extension config
@@ -107,6 +121,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

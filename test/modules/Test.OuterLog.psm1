@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429455f3-1fcb-426b-b968-5462970a2ff5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,7 +32,7 @@ function Write-OuterLog {
         every Write-Output for the entire failure-pause window).
     .DESCRIPTION
         outer.log is written concurrently by the outer loop, the watchdog
-        thread job, the inner runner, and the status service, so a lone
+        thread job, the inner runner, and the host service, so a lone
         Add-Content can lose the race to another writer's exclusive open (a
         transient Windows sharing violation). The first write is attempted
         immediately -- the common uncontended case is unchanged; only on

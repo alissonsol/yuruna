@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426f60c6-12ae-47e8-bf91-92c9c1eadd18
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
         $bin = Join-Path $Root 'bin'
         $cdir = Join-Path $Root 'host-config'
         $null = New-Item -ItemType Directory -Force -Path $bin, $cdir
-        Set-Content -LiteralPath (Join-Path $Root 'host.env') -Value "YURUNA_STATUS_SERVICE_IP=192.0.2.7`nYURUNA_STATUS_SERVICE_PORT=8080" -NoNewline
+        Set-Content -LiteralPath (Join-Path $Root 'host.env') -Value "YURUNA_SYZYGY_SERVICE_IP=192.0.2.7`nYURUNA_SYZYGY_SERVICE_PORT=8081" -NoNewline
         Set-Content -LiteralPath (Join-Path $cdir 'config.env') -Value 'YURUNA_CONFIG_SERVICE_PORT=9443' -NoNewline
         if (-not $NoMaterial) { foreach ($f in 'ca.crt', 'client.crt', 'client.key') { Set-Content -LiteralPath (Join-Path $cdir $f) -Value 'pem' } }
         $curl = Join-Path $bin 'curl'
@@ -479,7 +479,7 @@ Describe 'service seeds carry no NAS password' {
 
 Describe 'service guests can reach the config service' {
     It 'serves the host-resolved remote NAS address over the authenticated configuration channel' {
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Config.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.PoolStorage.psm1') -Force -DisableNameChecking
         $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-ConfigService.ps1')
         $definition = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-YurunaNasPayload' }, $true)
@@ -489,7 +489,7 @@ Describe 'service guests can reach the config service' {
         function Get-EffectiveUser { @{vaultKey='fixture-key'} }
         function Test-VaultEntry { $true }
         function Get-Password { 'fixture-secret' }
-        Mock Read-TestConfig { @{} }
+        Mock Get-YurunaConfigContent { @{} }
         Mock Get-YurunaPoolStorageConfig { @{NetworkPath='//nas/work/pool';NetworkUser='fixture';LocalPath='/mnt/pool'} }
         Mock Get-PoolStorageServerName { '192.0.2.25' }
         $payload = Resolve-YurunaNasPayload -Name pool -ConfigPath $configPath
@@ -498,7 +498,7 @@ Describe 'service guests can reach the config service' {
         $payload.password | Should -BeExactly 'fixture-secret'
     }
     It 'serves a credential whose vault key was mapped after the service started' {
-        Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.Config.psm1') -Force -DisableNameChecking
+        Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:RepoRoot 'test/modules/Test.PoolStorage.psm1') -Force -DisableNameChecking
         $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot 'test/service/Start-ConfigService.ps1')
         $definition = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-YurunaNasPayload' }, $true)
@@ -512,7 +512,7 @@ Describe 'service guests can reach the config service' {
         function Get-EffectiveUser { param([string]$LogicalUser) $null = $LogicalUser; @{ vaultKey = $script:CachedVaultKey } }
         function Test-VaultEntry { param([string]$VaultKey) $VaultKey -ceq 'smb.fixture' }
         function Get-Password { param([string]$Username) if ($script:CachedVaultKey -ceq 'smb.fixture') { 'fixture-secret' } else { "generated for $Username" } }
-        Mock Read-TestConfig { @{} }
+        Mock Get-YurunaConfigContent { @{} }
         Mock Get-YurunaPoolStorageConfig { @{NetworkPath='//nas/work/pool';NetworkUser='fixture';LocalPath='/mnt/pool'} }
         Mock Get-PoolStorageServerName { '192.0.2.25' }
         $payload = Resolve-YurunaNasPayload -Name pool -ConfigPath $configPath

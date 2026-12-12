@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42dba0ee-ceaf-a7ec-5c0b-f7f0ef9d34c6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,6 +108,75 @@
         }
         ' 的缓存代理 CA；在修复或删除之前不会在种子中包含任何 CA。'
     )
+    'runner.cache_probe_accepted' = @(
+        '已接受位于 '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的缓存代理服务（已通过全部探测检查）。'
+    )
+    'runner.cache_probe_accepted_http' = @(
+        '已接受位于 '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的缓存代理服务（HTTP 代理端口 '
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 可访问。未通过的非必要检查见上方的警告和失败记录）。'
+    )
+    'runner.cache_probe_invalid_address' = @(
+        "缓存代理服务`“"
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        "`”（来源："
+        @{
+            'arg' = 'source'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '）已拒绝，因为它不是有效的 IPv4 或 IPv6 地址。'
+    )
+    'runner.cache_probe_unreachable' = @(
+        '已拒绝位于 '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的缓存代理服务，因为无法访问 HTTP 代理端口 '
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '。'
+    )
+    'runner.cache_zot_self_test_pending' = @(
+        '  [WARN] zot 同步自检：'
+        @{
+            'arg' = 'minutes'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        " 分钟内未返回结果。cloud-init 可能仍在运行。`n    zot 安装完成后，"
+        @{
+            'arg' = 'healthUrl'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        " 将显示结果。也可以运行`n    test/Test-CachingProxyService.ps1 在本主机上检查结果。"
+    )
     'runner.capability_gate_host_command_missing' = '  序列会运行此宿主机上没有的命令：'
     'runner.capability_gate_host_command_remedy' = '  请在此宿主机上安装缺失的命令，或从此周期的序列YAML文件中移除运行这些命令的步骤。'
     'runner.capability_gate_host_command_step' = @(
@@ -152,6 +221,123 @@
             'trust' = 'internal'
         }
     )
+    'runner.config_corrupt_restore' = @(
+        '无法读取 '
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。请检查 '
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 中的先前版本，并运行 Restore-YurunaConfigDocument 还原所需的版本。'
+    )
+    'runner.config_dangling_secret_warning' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 引用了缺失的保险库条目 '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '。请在主机上运行 Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '，并将 '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 设为 vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '。'
+    )
+    'runner.config_document_value_replaced' = @(
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' -> '
+        @{
+            'arg' = 'current'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '（写入方 '
+        @{
+            'arg' = 'writer'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '，上一版本：'
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '）'
+    )
+    'runner.config_document_value_replaced_no_history' = @(
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' -> '
+        @{
+            'arg' = 'current'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '（写入方 '
+        @{
+            'arg' = 'writer'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '）'
+    )
     'runner.config_gate_attempt_failed' = @(
         '运行器尝试因配置验证失败而退出，退出代码为 '
         @{
@@ -160,6 +346,32 @@
             'trust' = 'internal'
         }
         '。未启动新的测试周期。请更正配置后重试。'
+    )
+    'runner.config_invalid_secret_warning' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 包含格式错误的保险库引用。请在主机上运行 Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '，然后将 '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 设为 vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '。'
     )
     'runner.config_last_good_used' = @(
         '无法解析'
@@ -176,13 +388,31 @@
         }
         '）；在文件修复之前，运行器继续依据最后一次成功解析的配置进行决策。'
     )
-    'runner.config_naming_backup' = @(
-        '将配置备份到 '
+    'runner.config_literal_secret_warning' = @(
         @{
-            'arg' = 'backupPath'
-            'type' = 'detail'
-            'trust' = 'external'
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
         }
+        ' 直接存储了密钥。请在主机上运行 Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '，然后将 '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 设为 vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '。'
     )
     'runner.config_naming_change' = @(
         @{
@@ -222,6 +452,20 @@
         }
         '）'
     )
+    'runner.config_owner_only_warning' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的权限未限制为仅所有者可用。请运行 '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。'
+    )
     'runner.config_port_firewall_unconfirmed' = @(
         '配置服务无法确认入站TCP :'
         @{
@@ -236,8 +480,46 @@
             'trust' = 'external'
         }
     )
+    'runner.config_reconciliation_dropped' = @(
+        '模板已移除无法识别的设置（'
+        @{
+            'arg' = 'keys'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '）。先前版本位于 '
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。请使用 Restore-YurunaConfigDocument 还原先前版本。'
+    )
+    'runner.config_reconciliation_seeded' = @(
+        '已在 '
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 创建当前配置。'
+    )
+    'runner.config_secret_lookup_warning' = @(
+        '无法解析 '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' 的保险库条目。请检查身份验证提供程序和保险库访问权限。'
+    )
     'runner.config_value_replaced' = @(
-        'test.config.yml: '
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
         @{
             'arg' = 'path'
             'type' = 'identifier'
@@ -1765,21 +2047,6 @@
         }
         '）仍不可用；拒绝执行。'
     )
-    'runner.host_repair_config_ambiguous' = @(
-        'Invoke-HostRepair：'
-        @{
-            'arg' = 'runtimeDir'
-            'type' = 'detail'
-            'trust' = 'internal'
-        }
-        '中的'
-        @{
-            'arg' = 'count'
-            'type' = 'integer'
-            'trust' = 'internal'
-        }
-        '个配置快照指定了不同的源文件；请传入-ConfigPath选择一个。'
-    )
     'runner.host_repair_config_conflict' = @(
         'Invoke-HostRepair：-ConfigPath '
         @{
@@ -2236,7 +2503,7 @@
     'runner.host_repair_rung_reason_gui_launch_unqualified' = '启动UTM需要检查同一用户下是否不存在运行实例，并使用图形界面启动路径；这些尚未在真实macOS宿主机上通过验证'
     'runner.host_repair_rung_reason_lock_unqualified' = '修复锁的互斥性尚未在此平台上得到证实'
     'runner.host_repair_rung_reason_modular_daemon_recipe_missing' = '需要经过验证的模块化libvirt守护进程方案'
-    'runner.host_repair_rung_reason_no_reboot_supervision' = '尚无经过验证的机制可在宿主机重启前后持续监管运行器和状态服务'
+    'runner.host_repair_rung_reason_no_reboot_supervision' = '尚无经过验证的机制可在宿主机重启前后持续监管运行器和宿主机服务'
     'runner.host_repair_rung_reason_not_implemented' = '此检出版本中没有此修复级别的执行器'
     'runner.host_repair_rung_reason_package_recovery_unqualified' = '需要自包含且已签名的引导程序，以及经过测试的软件包恢复流程'
     'runner.host_repair_rung_reason_provider_recipe_missing' = '需要在受支持的宿主机上测试过的独立提供程序恢复方案'
@@ -3629,7 +3896,7 @@
         }
     )
     'runner.operator_00b29d459cc0c2c0' = '（未识别到文本）'
-    'runner.operator_00c73542efa24411' = "启动status service并确认runtime/hostaddress.changes.ndjson已出现；请参阅docs/network.md中的`“宿主机地址稳定性`”。"
+    'runner.operator_00c73542efa24411' = "启动host service并确认runtime/hostaddress.changes.ndjson已出现；请参阅docs/network.md中的`“宿主机地址稳定性`”。"
     'runner.operator_00d3aca89d9237fa' = @(
         '缓存代理服务：'
         @{
@@ -3759,16 +4026,16 @@
     )
     'runner.operator_023108e4be9f3912' = '由本机通过SMB提供。它会创建本地操作系统账户，'
     'runner.operator_025b1d211de4d9b7' = @(
-        '状态服务端口'
+        '宿主机服务端口'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
         '上的入站TCP阻止规则'
     )
     'runner.operator_026b26a8abe44831' = @(
-        '缺少status/extension/notification/transports.yml；在创建此文件前，此宿主机不会发送任何通知：周期失败时不会向任何人发送邮件，仅在仪表板和日志中可见。请在下一个周期前从transports.yml.template复制并填写：'
+        '缺少config/current/transports.yml；在创建此文件前，此宿主机不会发送任何通知：周期失败时不会向任何人发送邮件，仅在仪表板和日志中可见。请在下一个周期前从transports.yml.template复制并填写：'
         @{
             'arg' = 'notificationTmplPath'
             'type' = 'detail'
@@ -3946,7 +4213,7 @@
         "`”无法在本地解析，且参考宿主机无法提供地址；请手动将其添加到hosts文件（automation/Set-HostAlias.ps1）。"
     )
     'runner.operator_0585c7357ad852f5' = @(
-        "存在`“statusService`”块（enabled="
+        "存在`“hostService`”块（enabled="
         @{
             'arg' = 'enabled'
             'type' = 'detail'
@@ -4165,15 +4432,6 @@
         }
     )
     'runner.operator_0a36a817624fdfc8' = 'YAML有效且已成功解析。'
-    'runner.operator_0a49d84adf649a98' = @(
-        'SMB客户端报告其上有'
-        @{
-            'arg' = 'result'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '个打开的句柄'
-    )
     'runner.operator_0a588e19ce2a651f' = @(
         '  networkUser（仅用于存储的NAS账户）'
         @{
@@ -4262,7 +4520,7 @@
         }
         '未在:'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -4272,7 +4530,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '）。请在那里启动status service（pwsh test/service/Start-StatusService.ps1），然后重新运行。'
+        '）。请在那里启动host service（pwsh test/service/Start-HostService.ps1），然后重新运行。'
     )
     'runner.operator_0b7720e595aaa54f' = @(
         'git pull后无法重新加载配置，使用之前的配置：'
@@ -4341,7 +4599,7 @@
         '个共享未挂载'
     )
     'runner.operator_0c4975f10de7b90a' = @(
-        'Status service已在当前框架SHA上运行（PID '
+        'Host service已在当前框架SHA上运行（PID '
         @{
             'arg' = 'oldPid'
             'type' = 'detail'
@@ -4710,7 +4968,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_103bc82ee070925d' = '  2. 请在每台宿主机的test/test.config.yml中设置networkStorage.*。'
+    'runner.operator_103bc82ee070925d' = '  2. 请在每台宿主机的config/current/test.config.yml中设置networkStorage.*。'
     'runner.operator_104c124e03bd7afc' = @(
         '  失败时的OCR文本已保存：./status/log/'
         @{
@@ -4895,7 +5153,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '已暂停（status-service请求）。正在等待恢复……'
+        '已暂停（host-service请求）。正在等待恢复……'
     )
     'runner.operator_11a27b5d651f84e3' = '重新创建将删除该账户及其主目录下的所有内容。旧账户的任何内容都不会保留。'
     'runner.operator_11a9174eaa2fbdfe' = @(
@@ -5082,7 +5340,7 @@
         '）'
     )
     'runner.operator_1365c99cb0e8efff' = '打开test.config.yml并修复上述语法错误。'
-    'runner.operator_13739a97fa0dd2d6' = 'networkStorage：现在安装免密码sudo附加配置文件以使挂载正常工作吗（sudo将提示输入一次密码）？[y/N]'
+    'runner.operator_13739a97fa0dd2d6' = 'networkStorage：现在安装免密码sudo附加配置文件以使挂载正常工作吗（sudo将提示输入一次密码）？'
     'runner.operator_137d30041e9fa016' = @(
         '  检测到网络连接问题：'
         @{
@@ -5536,7 +5794,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_18c33024888b3413' = '    要更改此设置，请从参考宿主机同步（pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>），或编辑test/test.config.yml.'
+    'runner.operator_18c33024888b3413' = '    要更改此设置，请从参考宿主机同步（pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>），或编辑config/current/test.config.yml.'
     'runner.operator_18e115dd3f5303d5' = @(
         '无法释放'
         @{
@@ -5614,7 +5872,7 @@
     )
     'runner.operator_1a6b347dfa6f5220' = ' 基于图像和OCR的waitForText步骤将超时。'
     'runner.operator_1a88a78acf018f09' = ' 或手动执行：'
-    'runner.operator_1ab8b41c49078fda' = '使用以下命令停止：.\service\Stop-StatusService.ps1'
+    'runner.operator_1ab8b41c49078fda' = '使用以下命令停止：.\service\Stop-HostService.ps1'
     'runner.operator_1ad8e252ab885e3a' = '闭源                       开源（Apache 2.0）'
     'runner.operator_1afcd931f67634e9' = @(
         '位于'
@@ -5691,7 +5949,7 @@
         }
     )
     'runner.operator_1c454b2f57b2a09f' = @(
-        'projectUrl是file:// URL——只有宿主机能够解析它。进入tar归档回退流程的客户机（status service对/yuruna-project-archive.tar.gz返回404）会尝试在自身的Linux文件系统上执行''git clone '
+        'projectUrl是file:// URL——只有宿主机能够解析它。进入tar归档回退流程的客户机（host service对/yuruna-project-archive.tar.gz返回404）会尝试在自身的Linux文件系统上执行''git clone '
         @{
             'arg' = 'projectUrlConfigured'
             'type' = 'detail'
@@ -5824,7 +6082,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '］内部失败后再次确保status-service运行失败：'
+        '］内部失败后再次确保host-service运行失败：'
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -6144,7 +6402,7 @@
         }
     )
     'runner.operator_22a9eb2cecee6010' = @(
-        '状态服务已启动（PID '
+        '宿主机服务已启动（PID '
         @{
             'arg' = 'serverPid'
             'type' = 'detail'
@@ -6269,7 +6527,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_24aa5f00a8cd0037' = '尚未验证运行器/status-service能否在宿主机重启后继续受到自动监管'
+    'runner.operator_24aa5f00a8cd0037' = '尚未验证运行器/host-service能否在宿主机重启后继续受到自动监管'
     'runner.operator_24ae709675586267' = @(
         'runner.pid已失效：PID '
         @{
@@ -6813,7 +7071,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '已暂停（status-service请求）；正在等待恢复。'
+        '已暂停（host-service请求）；正在等待恢复。'
     )
     'runner.operator_2ac10b82cfb7f59d' = @(
         "无法为`“"
@@ -7077,15 +7335,6 @@
         '）；将继续执行，但无法保证仅有一台虚拟机运行。'
     )
     'runner.operator_2cfe3faa9f28b57b' = '    意外情况：类型已加载，但创建引擎返回null。'
-    'runner.operator_2d081dc4f844e0a1' = @(
-        "networkStorage存储服务：已在共享上创建缺失的目标文件夹`“"
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`”。"
-    )
     'runner.operator_2d0a11d52e180ee9' = @(
         'VNC文本发送失败：'
         @{
@@ -7448,7 +7697,6 @@
         }
         '服务尚未注册。如果安装程序随后自行完成，下次检查时即可找到该服务。'
     )
-    'runner.operator_3253a16415bb3bf0' = '发布test.config.yml快照'
     'runner.operator_3263486b5384197b' = 'UTM.app会在最后一个窗口关闭时退出（com.utmapp.UTM KeepRunningAfterLastWindowClosed未设置为1）；关闭虚拟机窗口会挂起所有正在运行的虚拟机。'
     'runner.operator_3282d26b2446f352' = 'PATH中找不到sshpass'
     'runner.operator_32de3de6b68e1ac1' = @(
@@ -7530,19 +7778,19 @@
         '''存储的凭据。'
     )
     'runner.operator_33ef5efa4b4f6f93' = @(
-        'networkStorage：参考宿主机未配置'
+        'networkStorage：参考宿主机未配置 '
         @{
             'arg' = 'tier'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '存储；正在清除本地'
+        ' 存储。正在清除本地 '
         @{
             'arg' = 'tier'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '值（原文件保留在.backup中）。'
+        ' 的值，先前版本将保留在配置历史记录中。'
     )
     'runner.operator_33f3e8bbf91dae40' = @(
         'users.yml严格模式：序列引用的所有逻辑用户名均已声明（已扫描：'
@@ -7928,7 +8176,7 @@
         }
         '——池归档已关闭（可选）。请填写全部三项，以将已完成的周期归档到共享。'
     )
-    'runner.operator_38846d9c2742bec3' = 'test.config.yml中设置了secrets.resend——此配置块已移至test/status/extension/notification/transports.yml（transports.resend）。请在下个周期前手动迁移。'
+    'runner.operator_38846d9c2742bec3' = 'test.config.yml中设置了secrets.resend——此配置块已移至config/current/transports.yml（transports.resend）。请在下个周期前手动迁移。'
     'runner.operator_3897cb6768db5aa5' = @(
         "为`“"
         @{
@@ -8047,7 +8295,7 @@
         }
     )
     'runner.operator_39df6dc9ec54e3b4' = @(
-        'status/extension/authentication/users.yml及其模板均缺失。请从仓库恢复'
+        'config/current/users.yml及其模板均缺失。请从仓库恢复'
         @{
             'arg' = 'usersTemplate'
             'type' = 'detail'
@@ -8238,8 +8486,8 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_3d611df3f14a3a66' = 'status service可通过环回地址响应，但无法通过提供给客户机的任何地址响应，因此客户机获取内容会失败'
-    'runner.operator_3d774626ea2cc3a3' = '     有关操作方法，请参阅test/extension/authentication/users.yml.template'
+    'runner.operator_3d611df3f14a3a66' = 'Syzygy 服务可通过环回地址响应，但无法通过提供给客户机的任何地址响应，因此客户机获取内容会失败'
+    'runner.operator_3d774626ea2cc3a3' = '     有关操作方法，请参阅config/template/users.yml.template'
     'runner.operator_3d948aab566ac2da' = '  -WhatIf：未进行任何更改'
     'runner.operator_3d971e217f190072' = '删除本地存储账户'
     'runner.operator_3e005e070aefee8b' = @(
@@ -8664,20 +8912,6 @@
         }
         '/dhcp.capture.txt'
     )
-    'runner.operator_42325e069d98407d' = @(
-        '［外层周期'
-        @{
-            'arg' = 'cycle'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '］启动poolStorage读取完毕进程时出错（非致命）：'
-        @{
-            'arg' = 'message'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-    )
     'runner.operator_429270c31c75cd44' = @(
         @{
             'arg' = 'storageGap'
@@ -8912,7 +9146,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '持有的密钥不同，因此无法获取凭据。请使用仪表板的实验室令牌注册此宿主机（pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService），然后重新运行此同步。'
+        '持有的密钥不同，因此无法获取凭据。请使用仪表板的实验室令牌注册此宿主机（pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService），然后重新运行此同步。'
     )
     'runner.operator_45ff11c036d9f937' = @(
         '修改调用失败：'
@@ -9032,7 +9266,7 @@
     'runner.operator_46e3cbe0614b1d51' = 'poolStorage设置：networkPath/networkUser不得包含单引号（否则会破坏客户机初始化数据）。未写入任何内容。'
     'runner.operator_46f30de3d812ddd8' = '系统设置 > 隐私与安全性 > 自动化'
     'runner.operator_47371277eaeea492' = @(
-        '无法启动状态服务的重启操作：'
+        '无法启动宿主机服务的重启操作：'
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -9465,7 +9699,7 @@
         '——保留原有值。'
     )
     'runner.operator_4c14858ef689505d' = @(
-        'status service正在'
+        'Syzygy 服务正在'
         @{
             'arg' = 'join'
             'type' = 'detail'
@@ -9473,7 +9707,7 @@
         }
         '提供此工作副本'
     )
-    'runner.operator_4c43a7e1778e8b3d' = '此宿主机未运行status service，因此客户机没有可获取此工作副本的来源'
+    'runner.operator_4c43a7e1778e8b3d' = '此宿主机未运行 Syzygy 服务，因此服务虚拟机没有可获取此工作副本的来源'
     'runner.operator_4c506c1c34e3d41a' = @(
         "虚拟机在链执行中途被重命名：`“"
         @{
@@ -9752,7 +9986,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] status service：正在重启，以使运行中的进程立即重新读取users.yml（最多'
+        '] host service：正在重启，以使运行中的进程立即重新读取users.yml（最多'
         @{
             'arg' = 'bounceTimeoutSeconds'
             'type' = 'detail'
@@ -9806,7 +10040,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`’的NAS密码存入保管库吗？[y/N]"
+        "`’的NAS密码存入保管库吗？"
     )
     'runner.operator_50198f42d649113b' = '已复制限定范围内已刷写的样本；请检查能力和采样器结果，查找缺失的证据。'
     'runner.operator_501c6379ea2aace7' = @(
@@ -10510,7 +10744,7 @@
         '。将在下一周期重试。'
     )
     'runner.operator_58f8689005f6559c' = 'test.config.yml：正在应用模板覆盖以纳入架构更改。'
-    'runner.operator_591e6636a34d644a' = 'test.config.yml中设置了notification.toEmailAddress——此键已移至test/status/extension/notification/transports.yml（订阅者列表）。请在下一周期前手动迁移。'
+    'runner.operator_591e6636a34d644a' = 'test.config.yml中设置了notification.toEmailAddress——此键已移至config/current/transports.yml（订阅者列表）。请在下一周期前手动迁移。'
     'runner.operator_59212ab250829cab' = @(
         '无法将'
         @{
@@ -10757,7 +10991,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] status service：已重启。'
+        '] host service：已重启。'
     )
     'runner.operator_5b9a482c08413c57' = ' 随最后一个窗口关闭而退出时，会保存所有仍在运行的虚拟机的状态，因此'
     'runner.operator_5ba9084b1d879b87' = '  此计算机提供的存储：无；它已从其他位置挂载存储。'
@@ -11220,7 +11454,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '不是status service（启动时间晚于PID文件，PID已被无关进程复用）；保留该进程运行并清除过期的PID文件。'
+        '不是host service（启动时间晚于PID文件，PID已被无关进程复用）；保留该进程运行并清除过期的PID文件。'
     )
     'runner.operator_6068a5ddfdf6d6e5' = '仅当存储位于本地时才适合使用此工具——单台'
     'runner.operator_6082b9fff23115bc' = @(
@@ -11702,7 +11936,7 @@
         }
         '. 实际运行时将复用身份验证保管库中的密码'
     )
-    'runner.operator_65f8d9dea572a6b6' = '此宿主机的status service此前已启动过，但仍没有地址历史记录（从未写入runtime/hostaddress.changes.ndjson），因此无法检查其网络地址是否随时间保持不变或发生变化。'
+    'runner.operator_65f8d9dea572a6b6' = '此宿主机的host service此前已启动过，但仍没有地址历史记录（从未写入runtime/hostaddress.changes.ndjson），因此无法检查其网络地址是否随时间保持不变或发生变化。'
     'runner.operator_6603f9463ffd92bc' = @(
         "获取并执行的完整性检查：在提供服务的仓库根目录下未找到`“"
         @{
@@ -12075,7 +12309,7 @@
         }
         '）；将以单宿主机模式运行周期。'
     )
-    'runner.operator_6a63d02d5ebb8e7d' = '无法重启status service（未找到Start-StatusService.ps1或pwsh可执行文件）；令牌已存储，将在下一个周期生效。'
+    'runner.operator_6a63d02d5ebb8e7d' = '无法重启host service（未找到Start-HostService.ps1或pwsh可执行文件）；令牌已存储，将在下一个周期生效。'
     'runner.operator_6a6ff8c7e20e3fa6' = @(
         '正在设置UTM.app，使其在最后一个窗口关闭后继续运行（'
         @{
@@ -12304,7 +12538,7 @@
     'runner.operator_6db2729f4ace52e7' = '而非YAML解析。账户创建不受影响。'
     'runner.operator_6db5fc69aee3d930' = '检查客户机地址是否受身份约束'
     'runner.operator_6dd5e87a83027f91' = '该服务没有可读取的命令行'
-    'runner.operator_6e0d6c63257a47af' = 'Invoke-RemoteDiagnosticsConsole：无法解析宿主机的status-service URL；将跳过控制台途径。'
+    'runner.operator_6e0d6c63257a47af' = 'Invoke-RemoteDiagnosticsConsole：无法解析宿主机的host-service URL；将跳过控制台途径。'
     'runner.operator_6e36ede919616409' = @(
         "YURUNA_AGGREGATOR_READY_TIMEOUT_SECONDS（`“"
         @{
@@ -12994,7 +13228,7 @@
         }
         '''，其挂载将失败并报错cifs_mount -111。请参阅 docs/pool-storage.md.'
     )
-    'runner.operator_7769fd67a358d3fe' = '未设置''statusService''——将禁用状态HTTP服务器。'
+    'runner.operator_7769fd67a358d3fe' = '未设置''hostService''——将禁用状态HTTP服务器。'
     'runner.operator_7782e9a6cf3f4795' = @(
         '池推送：sent='
         @{
@@ -13164,7 +13398,7 @@
         '——可能仍处于活动状态。未指定-Force，拒绝操作。'
     )
     'runner.operator_79a383bb842b92af' = @(
-        '无法发布status service标记：'
+        '无法发布host service标记：'
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -13291,7 +13525,7 @@
         }
     )
     'runner.operator_7ae10c2dbfdfdadd' = 'lab-health判定缓存'
-    'runner.operator_7b1819b1b69bac30' = "此宿主机尚未配置池告警。`n如果此宿主机运行caching-proxy-service和仪表板，它会自行担任池`n告警通知器——但前提是已设置传输方式。请向`ntest/status/extension/notification/transports.yml添加pool.alert订阅者，例如：`n`n  subscribers:`n    pool.alert:`n      - transport: email`n        address: you@example.com`n`n在此之前，池的DEGRADED告警仍会显示在仪表板上，但不会投递。"
+    'runner.operator_7b1819b1b69bac30' = "此宿主机尚未配置池告警。`n如果此宿主机运行caching-proxy-service和仪表板，它会自行担任池`n告警通知器——但前提是已设置传输方式。请向`nconfig/current/transports.yml添加pool.alert订阅者，例如：`n`n  subscribers:`n    pool.alert:`n      - transport: email`n        address: you@example.com`n`n在此之前，池的DEGRADED告警仍会显示在仪表板上，但不会投递。"
     'runner.operator_7b20400706381dc6' = @(
         '请使用以下命令手动设置：  sudo pwpolicy -u '
         @{
@@ -13473,7 +13707,7 @@
         '。请安装UTM：brew install --cask utm (或访问 https://mac.getutm.app).'
     )
     'runner.operator_7d154137c3c42ce0' = @(
-        '已停止现有status service（PID '
+        '已停止现有host service（PID '
         @{
             'arg' = 'oldPid'
             'type' = 'detail'
@@ -13507,7 +13741,7 @@
         '。已删除NAS记录；成员关系未更改。'
     )
     'runner.operator_7d74f75db443e9e2' = @(
-        '状态服务重启操作在'
+        '宿主机服务重启操作在'
         @{
             'arg' = 'bounceTimeoutSeconds'
             'type' = 'detail'
@@ -13715,7 +13949,7 @@
         "`”"
     )
     'runner.operator_7f5c0d3fa4f8cdf8' = @(
-        '状态服务重启操作已退出，退出码为'
+        '宿主机服务重启操作已退出，退出码为'
         @{
             'arg' = 'exitCode'
             'type' = 'detail'
@@ -13749,19 +13983,18 @@
     )
     'runner.operator_7f7b869a3ba22e7a' = '无CLI，仅支持WinRT API              简单CLI（tesseract img out）'
     'runner.operator_7fa12fa1ab73deb3' = @(
-        "test.config.yml：架构已更改，部分旧字段不再与其匹配。`n  - 旧文件已备份至："
+        '由于 test.config.yml 包含模板无法识别的设置，本周期已停止。先前版本位于 '
         @{
             'arg' = 'backupPath'
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n  - 所有仍与新架构匹配的字段均已自动迁移到`n    新的test.config.yml。`n  - 以下旧值不匹配，因此未迁移；如果仍需使用，请从.backup中`n    手动复制，然后重新启动：`n"
+        "。请从该文件恢复所需的值，或运行 Restore-YurunaConfigDocument 还原该版本后再重新启动。`n"
         @{
             'arg' = 'list'
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n本次运行正在停止，以便进行检查。重新启动后将正常继续。"
     )
     'runner.operator_7fa56a2704d96ae2' = '缺少/dev/kvm；未加载kvm.ko，或固件中已禁用VT-x/SVM。请在BIOS/UEFI中启用硬件虚拟化，并加载kvm内核模块。'
     'runner.operator_7fbc520be847a724' = @(
@@ -13791,7 +14024,7 @@
         }
     )
     'runner.operator_8028cfa409a3186a' = @(
-        '宿主机类型检测失败（继续使用HTTP status service）：'
+        '宿主机类型检测失败（继续使用HTTP host service）：'
         @{
             'arg' = 'value'
             'type' = 'detail'
@@ -14388,7 +14621,7 @@
         }
         ':'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -14639,15 +14872,6 @@
         }
         '）'
     )
-    'runner.operator_8c146a9b7bdc38e4' = @(
-        "networkStorage存储服务：共享中已存在目标文件夹`“"
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`”。"
-    )
     'runner.operator_8c18f9a4318c42b8' = '移除过期的池清单'
     'runner.operator_8c2c47a19b55bb3d' = @(
         '[外层周期'
@@ -14688,7 +14912,7 @@
         }
         '）；未存储任何内容。'
     )
-    'runner.operator_8c80c4ba4e9cd7af' = '发现已启用的TCP阻止规则，可能覆盖status-service允许规则：'
+    'runner.operator_8c80c4ba4e9cd7af' = '发现已启用的TCP阻止规则，可能覆盖host-service允许规则：'
     'runner.operator_8c9ce555fb00a163' = '需要powershell.exe（5.1）       直接从pwsh运行'
     'runner.operator_8d1586470c60f1fb' = '请参阅Msvm_Keyboard返回代码'
     'runner.operator_8d497fa5c51c5694' = @(
@@ -14777,7 +15001,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '）占用，该进程不是PowerShell宿主机——拒绝停止它。请自行停止该进程或更改statusService.port。'
+        '）占用，该进程不是PowerShell宿主机——拒绝停止它。请自行停止该进程或更改hostService.port。'
     )
     'runner.operator_8d9e40dd307d47d9' = @(
         "宿主机操作`“"
@@ -15906,7 +16130,7 @@
         "`”"
     )
     'runner.operator_9a69333b784c7f9d' = '     另一种解决方法是重新运行：它会提示删除'
-    'runner.operator_9a76ef7358172f67' = 'test.config.yml包含旧版通知设置（secrets.resend / notification.toEmailAddress），这些设置已移至 test/status/extension/notification/transports.yml. 请在下一个周期之前，将 test/extension/notification/transports.yml.template 复制到 test/status/extension/notification/transports.yml 并填写 transports.resend + subscribers，否则通知将不执行任何操作且不报错。'
+    'runner.operator_9a76ef7358172f67' = 'test.config.yml包含旧版通知设置（secrets.resend / notification.toEmailAddress），这些设置已移至 config/current/transports.yml. 请在下一个周期之前，将 config/template/transports.yml.template 复制到 config/current/transports.yml 并填写 transports.resend + subscribers，否则通知将不执行任何操作且不报错。'
     'runner.operator_9a7da697fb6cf571' = '  另一个Start-TestRunner正在运行'
     'runner.operator_9a858ae5d0aa2217' = 'secrets：未复制参考宿主机的secrets节点（凭据绝不会通过配置同步跨宿主机传输）。'
     'runner.operator_9a906edf3669e30d' = @(
@@ -17095,7 +17319,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`”已无法解析）可能阻碍NAS挂载。现在卸载该映射吗？[y/N]"
+        "`”已无法解析）可能阻碍NAS挂载。现在卸载该映射吗？"
     )
     'runner.operator_a9b463e8eefbc554' = @(
         '  '
@@ -17219,13 +17443,13 @@
         '] 已为看门狗强制终止事件生成last_failure.json（failureClass=wait_timeout），以便自动修复机制重试。'
     )
     'runner.operator_ac5925b7ec6e9ced' = @(
-        'Sync-HostConfiguration已退出，退出码为'
+        'Sync-HostConfiguration 已退出，退出码为 '
         @{
             'arg' = 'syncExit'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '；转换已停止，尚未停用任何内容。此宿主机仍保留其独立服务；如果同步写入了配置，其备份位于 test/test.config.yml.backup.'
+        '。转换在停用任何独立服务之前停止。如果同步写入了配置，先前版本保留在配置历史记录中。'
     )
     'runner.operator_ac92ad6675163216' = @(
         '未找到配置或模板。配置：'
@@ -17617,7 +17841,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "客户机从此宿主机的status service获取框架，`n获取失败时会静默克隆公共镜像：`n    https://github.com/alissonsol/yuruna`n该镜像是发布快照，因此守护进程将使用比此工作副本（"
+        "客户机从此宿主机的 Syzygy 服务获取框架，`n获取失败时会静默克隆公共镜像：`n    https://github.com/alissonsol/yuruna`n该镜像是发布快照，因此守护进程将使用比此工作副本（"
         @{
             'arg' = 'stamp'
             'type' = 'detail'
@@ -17832,7 +18056,7 @@
         "`”没有释放路径，正在跳过。"
     )
     'runner.operator_b4842fc06ed557e0' = @(
-        '缺少status/extension/authentication/users.yml，将在首个周期从模板初始化。若要提前自定义企业映射，请复制：'
+        '缺少config/current/users.yml，将在首个周期从模板初始化。若要提前自定义企业映射，请复制：'
         @{
             'arg' = 'usersTemplate'
             'type' = 'detail'
@@ -17922,7 +18146,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '，以便status service绑定端口。'
+        '，以便host service绑定端口。'
     )
     'runner.operator_b503328ba3bb90e8' = '开始写入嵌套日志文件'
     'runner.operator_b50547961ef89534' = '当前系统不是Windows，无法在此评估Hyper-V客户机网络状态。'
@@ -18213,7 +18437,7 @@
         "`”"
     )
     'runner.operator_b8f7937cfa63542e' = '该聚合器已禁用交换：轮换已关闭，或代理没有可分发的内部身份验证密钥。'
-    'runner.operator_b911fd964c58192d' = '宿主机时钟：立即通过NTP重新同步（需要管理员权限 / sudo）？[y/N]'
+    'runner.operator_b911fd964c58192d' = '宿主机时钟：立即通过NTP重新同步（需要管理员权限 / sudo）？'
     'runner.operator_b9316184e6e485e7' = @(
         '在'
         @{
@@ -18492,7 +18716,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_bce901e7a9cde02e' = '     test/test.config.yml中的networkStorage.moveLogsToPoolStorage: true'
+    'runner.operator_bce901e7a9cde02e' = '     config/current/test.config.yml中的networkStorage.moveLogsToPoolStorage: true'
     'runner.operator_bd2bb274eb562e76' = @(
         '找不到模板：'
         @{
@@ -18549,7 +18773,7 @@
     'runner.operator_bdf3488a7845a3ea' = @(
         '如果远程客户端在端口'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -19037,7 +19261,7 @@
     )
     'runner.operator_c4bfe6c236bd294c' = '撤销macOS SMB共享点（保留文件夹）'
     'runner.operator_c4c48bd5e5d1638b' = '显示缩放（OCR）'
-    'runner.operator_c4e3ca9f69e0f402' = '修复方法：确认此宿主机的status service正在提供/yuruna-archive.tar.gz，所用地址为'
+    'runner.operator_c4e3ca9f69e0f402' = '修复方法：确认此宿主机的host service正在提供/yuruna-archive.tar.gz，所用地址为'
     'runner.operator_c507d87ba69cca7d' = @(
         '  '
         @{
@@ -19554,7 +19778,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_ca0c975d4a14592a' = "此宿主机上没有已知的缓存代理服务地址，因此没有可推送的目标。`n以下任一方式都可为脚本指定目标：`n  * 直接传入：pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>`n  * 在test/test.config.yml中设置vmStart.cachingProxyIp（持久保存），或`n  * 为当前会话导出YURUNA_CACHING_PROXY_SERVICE_IP=<ip>，或`n  * 在此处构建代理，使用 test/service/Start-CachingProxyServiceVM.ps1."
+    'runner.operator_ca0c975d4a14592a' = "此宿主机上没有已知的缓存代理服务地址，因此没有可推送的目标。`n以下任一方式都可为脚本指定目标：`n  * 直接传入：pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>`n  * 在config/current/test.config.yml中设置vmStart.cachingProxyIp（持久保存），或`n  * 为当前会话导出YURUNA_CACHING_PROXY_SERVICE_IP=<ip>，或`n  * 在此处构建代理，使用 test/service/Start-CachingProxyServiceVM.ps1."
     'runner.operator_ca23e4cc60d56e37' = @(
         '  宿主机类型：'
         @{
@@ -20700,9 +20924,9 @@
     )
     'runner.operator_d93099009c5a7d59' = "      recoverFromSnapshot：缺少必填字段`“id`”。"
     'runner.operator_d938ab5118c5d2c1' = @(
-        'Status service进程已启动，但经过'
+        'Host service进程已启动，但经过'
         @{
-            'arg' = 'statusServiceReadyTimeoutSeconds'
+            'arg' = 'hostServiceReadyTimeoutSeconds'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -20752,7 +20976,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`”与HEAD不同，因此GitHub回退无法匹配其摘要。宿主机的status service可访问时不受影响（客户机会获取工作树）；如果无法访问，请提交并推送，或恢复status service运行。"
+        "`”与HEAD不同，因此GitHub回退无法匹配其摘要。宿主机的host service可访问时不受影响（客户机会获取工作树）；如果无法访问，请提交并推送，或恢复host service运行。"
     )
     'runner.operator_d9c25172b9533b74' = @(
         '初始化性能周期'
@@ -21115,7 +21339,7 @@
     )
     'runner.operator_dea2daf647b24f47' = '已在运行'
     'runner.operator_deb5472371b9e101' = '[2] 正在尝试使用来自pwsh的WinRT引用执行Add-Type……'
-    'runner.operator_debb68d8c02481c1' = '尚无可检查的地址历史记录：它由此宿主机的status service记录，而该服务从未在此处启动。statusService.enabled保持默认值时，首个周期会自动启动该服务——当前无需操作。如果有意禁用宿主机的status service，该宿主机将持续没有测量数据。'
+    'runner.operator_debb68d8c02481c1' = '尚无可检查的地址历史记录：它由此宿主机的host service记录，而该服务从未在此处启动。hostService.enabled保持默认值时，首个周期会自动启动该服务——当前无需操作。如果有意禁用宿主机的host service，该宿主机将持续没有测量数据。'
     'runner.operator_decd1af5026954d6' = @(
         '正在等待'
         @{
@@ -21213,7 +21437,7 @@
     )
     'runner.operator_df9915184f95ea4a' = "App Nap会将UTM窗口从捕获列表中移除，而虚拟机仍在运行，此时会显示`“找不到UTM窗口`”。如果UTM随最后一个窗口关闭而退出，它会保存所有仍在运行的虚拟机的状态，因此服务虚拟机恢复时会处于挂起状态，而非已启动状态。"
     'runner.operator_dfa46994723032d8' = @(
-        'status service未在:'
+        'Syzygy 服务未在:'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -21681,7 +21905,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''失败，导致目标目录为空。状态服务将对/yuruna-project-archive.tar.gz返回404，客户机将回退为自行从同一URL克隆。请删除此文件夹并修正repositories.projectUrl，然后重新运行。'
+        '''失败，导致目标目录为空。宿主机服务将对/yuruna-project-archive.tar.gz返回404，客户机将回退为自行从同一URL克隆。请删除此文件夹并修正repositories.projectUrl，然后重新运行。'
     )
     'runner.operator_e375cb38fde2d093' = '通过sudo pmset设置为0（永不）'
     'runner.operator_e378492dce49f390' = 'vault.yml不存在（符合预期；将在周期开始时创建）。'
@@ -22082,7 +22306,7 @@
         "`”配置保管库凭据。"
     )
     'runner.operator_ea6267baeb75b8d8' = @(
-        '缺少status/extension/notification/transports.yml，且在'
+        '缺少config/current/transports.yml，且在'
         @{
             'arg' = 'notificationTmplPath'
             'type' = 'detail'
@@ -22734,21 +22958,6 @@
         "`”中引用）"
     )
     'runner.operator_f120f95a3c42b9cd' = '状态无效——句柄未指向任何活动键盘：它可能属于上一次启动（下方的重新解析会修复此问题），也可能尚无客户机驱动程序连接到合成键盘通道（没有Hyper-V VMBus驱动程序的客户机操作系统永远无法连接）'
-    'runner.operator_f16b33065df96aff' = @(
-        "networkStorage存储服务：无法确保目标文件夹`“"
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`”存在——"
-        @{
-            'arg' = 'error'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '。在此问题修复前，Start-StashServiceVM将在本地缓冲。'
-    )
     'runner.operator_f1955d86617ebb46' = @(
         @{
             'arg' = 'title'
@@ -22819,7 +23028,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`”对应的GitHub仓库及提交（repositories.frameworkUrl / git remote / HEAD）。如果宿主机status service无法访问，客户机将无回退方案，并会拒绝猜测其他仓库。"
+        "`”对应的GitHub仓库及提交（repositories.frameworkUrl / git remote / HEAD）。如果宿主机host service无法访问，客户机将无回退方案，并会拒绝猜测其他仓库。"
     )
     'runner.operator_f2261fdec6afa6d4' = @(
         '池注册表：'
@@ -22845,21 +23054,6 @@
             'trust' = 'external'
         }
         '重新克隆'
-    )
-    'runner.operator_f269de2ad6ee350e' = @(
-        "networkStorage存储服务：localPath已挂载（`“"
-        @{
-            'arg' = 'localPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`” -> `“"
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`”）。"
     )
     'runner.operator_f2af1f9ca992cb75' = 'poolStorage设置：networkPath、networkUser和localPath均为必填项。未写入任何内容。'
     'runner.operator_f2d3d5d8ac080630' = '从pwsh运行OCR。没有纯pwsh实现方式，也没有NuGet包'
@@ -22925,27 +23119,6 @@
             'trust' = 'external'
         }
         '）；客户机可能仍保留未完成的行，下一步的文本将追加到该行。'
-    )
-    'runner.operator_f333ab0d208b4279' = @(
-        "networkStorage存储服务：目标文件夹存在，但挂载`“"
-        @{
-            'arg' = 'localPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`” -> `“"
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`”仍失败——请检查`“"
-        @{
-            'arg' = 'networkUser'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        "`”的密码，并确认没有其他映射使用冲突的凭据连接同一NAS。在此问题修复前，Start-StashServiceVM将在本地缓冲。"
     )
     'runner.operator_f33c4bb2dd309411' = @(
         '注册'
@@ -23907,7 +24080,7 @@
         }
         '）。'
     )
-    'runner.operator_ff5d44dc6a9f0d66' = '宿主机地址信标：status service已不存在；正在退出。'
+    'runner.operator_ff5d44dc6a9f0d66' = '宿主机地址信标：host service已不存在；正在退出。'
     'runner.operator_ff5eb5c0bc8d9c68' = @(
         '  周期紧急收尾失败：'
         @{
@@ -24222,6 +24395,164 @@
         " 必须是不含空白字符或控制字符的非空 URL，且不得以`“-`”开头。"
     )
     'runner.pool_status_repositories_none' = '  仓库：（无）'
+    'runner.pool_storage_copy_budget_reached' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] poolStorage 复制在 '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 秒的时限处停止，仍有 '
+        @{
+            'arg' = 'pending'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 个周期待复制；下一个周期会复制它们。'
+    )
+    'runner.pool_storage_copy_error' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] poolStorage 复制错误（非致命）：'
+        @{
+            'arg' = 'message'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_copy_no_host_id' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] 复制模式：此宿主机没有可解析的 ID（runtime/host.uuid）；未复制任何内容。'
+    )
+    'runner.pool_storage_copy_reported' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] poolStorage 复制报告：'
+        @{
+            'arg' = 'error'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_copy_unavailable' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] 已配置复制模式，但无法加载 poolStorage 模块集；未复制任何内容，下一个周期会重试。'
+    )
+    'runner.pool_storage_cycle_mount_failed' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] 池共享 '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 未能挂载到 '
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '：'
+        @{
+            'arg' = 'error'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。本周期在没有它的情况下运行。'
+    )
+    'runner.pool_storage_mount_lock_busy' = @(
+        '未尝试在 '''
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' 挂载池存储：此宿主机上的另一个进程在 '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 秒内一直在挂载或释放它。'
+    )
+    'runner.pool_storage_release_action' = @(
+        '释放SMB共享'
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_share_released' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] 已释放位于 '
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的共享 '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。'
+    )
+    'runner.pool_storage_share_still_mounted' = @(
+        '[外层周期 '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] 位于 '
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的共享仍处于挂载状态，因此此宿主机可能在服务器上保持实验室的文件夹处于打开状态：'
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'runner.pool_storage_sudo_rule_stale' = '（sudo 拒绝了挂载，因此从未联系 NAS：已安装的 /etc/sudoers.d 配置片段没有列出此次挂载的确切命令，原因是该配置写入后共享或挂载点已更改，或者它是旧版本的宽泛授权 -- 请在交互式会话中运行 test/Test-Config.ps1 或 Sync-HostConfiguration 以安装当前规则）'
     'runner.pool_storage_sudoers_word_unsupported' = @(
         "存储路径`“"
@@ -24387,7 +24718,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '，tokenTag 应与构建宿主机自身响应中的相同，utcNow 应接近构建宿主机的时钟；更正不一致之处，然后运行 pwsh test/service/Start-StatusService.ps1 -Restart 重启该宿主机的 status service。'
+        '，tokenTag 应与构建宿主机自身响应中的相同，utcNow 应接近构建宿主机的时钟；更正不一致之处，然后运行 pwsh test/service/Start-HostService.ps1 -Restart 重启该宿主机的 host service。'
     )
     'runner.proxy_ca_enrollment_enrolled' = @(
         @{
@@ -24395,22 +24726,22 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '：已注册代理 CA 信任；CA sha256='
+        ' 已注册代理 CA 信任（CA sha256='
         @{
             'arg' = 'caSha256'
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '；签名密钥='
+        '，签名密钥='
         @{
             'arg' = 'keyId'
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '；该宿主机已将先前的文件保留为 test.config.yml.backup。'
+        '）。宿主机已将先前版本保留在配置历史记录中。'
     )
     'runner.proxy_ca_enrollment_identity_mismatch' = @(
-        '该宿主机的 status service 返回的宿主机 ID 为 '
+        '该宿主机的 host service 返回的宿主机 ID 为 '
         @{
             'arg' = 'reportedHostId'
             'type' = 'identifier'
@@ -24422,7 +24753,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '：池清单中的这一行已过时，或者该服务仍持有旧的身份。请在该宿主机上运行 pwsh test/service/Start-StatusService.ps1 -Restart 重启它。'
+        '：池清单中的这一行已过时，或者该服务仍持有旧的身份。请在该宿主机上运行 pwsh test/service/Start-HostService.ps1 -Restart 重启它。'
     )
     'runner.proxy_ca_enrollment_key_mismatch' = @(
         '该宿主机没有构建此代理的宿主机所持有的内部身份验证密钥。请在该宿主机上运行 pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService '
@@ -24431,7 +24762,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' -BounceStatusService，其中 <code> 是此代理的 Yuruna 宿主机仪表板上当前的实验室令牌。'
+        ' -BounceHostService，其中 <code> 是此代理的 Yuruna 宿主机仪表板上当前的实验室令牌。'
     )
     'runner.proxy_ca_enrollment_not_requested' = @(
         @{
@@ -24518,10 +24849,10 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ' 发出请求；该宿主机接受此更改时，会将先前的文件保留为 test.config.yml.backup）'
+        ' 发出请求；宿主机接受更改后会将先前版本保留在配置历史记录中）'
     )
     'runner.proxy_ca_enrollment_retry' = '然后在构建此代理的宿主机上再次运行当初构建此代理的启动命令：对于 Syzygy，运行 pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行 pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由 install/setup.ps1 为实验室构建的，请添加 -Lab，并且不要使用 -RepairPoolCaTrust:$false）；它会重建代理，并保留已注册的密钥。'
-    'runner.proxy_ca_enrollment_service_check' = '请检查该宿主机的 status service 是否在该地址上响应（在该宿主机上运行 pwsh test/service/Start-StatusService.ps1 可启动它），并查看该宿主机上的 test/status/runtime/server.err 以了解原因。'
+    'runner.proxy_ca_enrollment_service_check' = '请检查该宿主机的 host service 是否在该地址上响应（在该宿主机上运行 pwsh test/service/Start-HostService.ps1 可启动它），并查看该宿主机上的 test/status/runtime/server.err 以了解原因。'
     'runner.proxy_ca_enrollment_unconfirmed' = @(
         @{
             'arg' = 'hostId'
@@ -24912,7 +25243,7 @@
         '）。未做任何更改；运行器正在等待其完成。'
     )
     'runner.runner_gate_status_ensure_failed' = @(
-        'Start-TestRunner：门控保持期间无法启动状态服务：'
+        'Start-TestRunner：门控保持期间无法启动宿主机服务：'
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -24938,7 +25269,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '），且其工作进程已停止运行；正在再次确保状态服务运行，以便其仪表板能够显示并恢复未解决的请求。'
+        '），且其工作进程已停止运行；正在再次确保宿主机服务运行，以便其仪表板能够显示并恢复未解决的请求。'
     )
     'runner.runner_gate_status_ensure_skipped' = @(
         '[外层周期'
@@ -24947,7 +25278,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '] 已跳过再次确保状态服务运行的操作：宿主机操作阻止了此宿主机运行。'
+        '] 已跳过再次确保宿主机服务运行的操作：宿主机操作阻止了此宿主机运行。'
     )
     'runner.runner_gate_status_ensured' = @(
         'Start-TestRunner：宿主机操作'
@@ -24956,7 +25287,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '没有存活的工作进程；状态服务已在端口'
+        '没有存活的工作进程；宿主机服务已在端口'
         @{
             'arg' = 'port'
             'type' = 'integer'
@@ -25961,7 +26292,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '；在下次启动status-service之前，此宿主机不会向池目录通告地址变更。详情：'
+        '；在下次启动host-service之前，此宿主机不会向池目录通告地址变更。详情：'
         @{
             'arg' = 'logPath'
             'type' = 'detail'
@@ -25991,7 +26322,7 @@
         '/status/ 将超时。'
     )
     'runner.status_listener_busy' = @(
-        '状态服务（PID '
+        '宿主机服务（PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26018,7 +26349,7 @@
         ' 秒；保持其运行。'
     )
     'runner.status_listener_lease_verdict' = @(
-        '状态服务（PID '
+        '宿主机服务（PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26045,7 +26376,7 @@
         ' 秒）。'
     )
     'runner.status_listener_replace_in_cycle' = @(
-        '主机地址信标：状态服务（PID '
+        '主机地址信标：宿主机服务（PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26078,7 +26409,7 @@
         '。'
     )
     'runner.status_listener_replaced' = @(
-        'Start-StatusService：正在停止卡住的状态服务（PID '
+        'Start-HostService：正在停止卡住的宿主机服务（PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26105,7 +26436,7 @@
         ' 秒）并启动新的服务。'
     )
     'runner.status_non_destructive_existing_ready' = @(
-        'Status service进程PID '
+        'Host service进程PID '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26120,7 +26451,7 @@
         '响应；非破坏性启动保留了其运行状态。'
     )
     'runner.status_non_destructive_not_ready' = @(
-        'status service已启动，PID为'
+        'host service已启动，PID为'
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26141,7 +26472,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '上的status service非破坏性启动未作任何更改：'
+        '上的host service非破坏性启动未作任何更改：'
         @{
             'arg' = 'outcome'
             'type' = 'identifier'
@@ -26156,7 +26487,7 @@
         '）。'
     )
     'runner.status_non_destructive_refused' = @(
-        'Start-StatusService.ps1 -NonDestructive已拒绝执行：'
+        'Start-HostService.ps1 -NonDestructive已拒绝执行：'
         @{
             'arg' = 'reason'
             'type' = 'identifier'
@@ -26174,7 +26505,7 @@
         '。'
     )
     'runner.status_non_destructive_started' = @(
-        'Status service已在端口'
+        'Host service已在端口'
         @{
             'arg' = 'port'
             'type' = 'integer'
@@ -26189,7 +26520,7 @@
         '（非破坏性启动）。'
     )
     'runner.status_restart_changed_head' = @(
-        '正在重启status service（PID '
+        '正在重启host service（PID '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26210,7 +26541,7 @@
         '）。'
     )
     'runner.status_restart_missing_pin' = @(
-        '正在重启status service（PID '
+        '正在重启host service（PID '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26219,7 +26550,7 @@
         '）：没有持久化的SHA。'
     )
     'runner.status_restart_unknown_head' = @(
-        '正在重启status service（PID '
+        '正在重启host service（PID '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26602,6 +26933,89 @@
         }
         '。语句步骤以文本形式接受 ''step''，并可选地接受 ''on''（screen 或 page）、''timeoutSeconds''（1 或更大的整数）、''description''，以及与之搭配的 ''descriptionLocalized''。'
     )
+    'runner.syzygy_github_token_dangling' = @(
+        "测试仓库的 GitHub 令牌引用了不存在的保险库条目`“"
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        "`”。"
+        @{
+            'arg' = 'instructions'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+    )
+    'runner.syzygy_github_token_invalid' = @(
+        '测试仓库的 GitHub 令牌包含无效的保险库引用。'
+        @{
+            'arg' = 'instructions'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+    )
+    'runner.syzygy_github_token_replaced' = @(
+        "repositories.ghToken：<set> -> <set>（原值保留在保险库条目`“"
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        "`”中）。"
+    )
+    'runner.syzygy_github_token_set_help' = @(
+        '在主机上运行 Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '，然后在 '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ' 中将 repositories.ghToken 设为 vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '。'
+    )
+    'runner.syzygy_service_not_ready' = @(
+        'Syzygy 服务进程已启动，但端口'
+        @{
+            'arg' = 'port'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '在 '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 秒后仍无响应。在它响应之前，宿主机无法加入实验室，也无法构建服务虚拟机。'
+    )
+    'runner.syzygy_service_started' = @(
+        'Syzygy 服务已启动（PID '
+        @{
+            'arg' = 'serverPid'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '，端口'
+        @{
+            'arg' = 'port'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '）。'
+    )
+    'runner.syzygy_service_stop_hint' = '使用以下命令停止：.\service\Stop-SyzygyService.ps1'
     'runner.tapon_argument_invalid' = @(
         'tapOn 无法运行：'
         @{

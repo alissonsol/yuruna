@@ -82,10 +82,10 @@ properties:
   pid:
     type: integer
 
-  statusPort:
+  hostServicePort:
     type: [integer, "null"]
     description: >
-      The host's real status-service HTTP port (the aggregator otherwise assumes
+      The host's real host-service HTTP port (the aggregator otherwise assumes
       8080). null when unresolved.
 
   writtenAtUtc:

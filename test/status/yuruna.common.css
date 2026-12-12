@@ -2,7 +2,7 @@
   LICENSEURI https://yuruna.link/license
   Copyright (c) 2019-2026 by Alisson Sol et al.
   GUID: 427b88d4-4d56-450c-83da-be82e70cf397
-  Version: 2026.12.07
+  Version: 2026.12.11
   See https://yuruna.link/42fa6f45-0018
   See https://yuruna.link/42fa6f45-001d
   See https://yuruna.link/42fa6f45-0019
@@ -668,3 +668,33 @@ svg.cycle-flame { width: 100%; height: auto; max-width: 100%; }
   padding: .125rem .375rem; border-radius: .25rem;
   font-family: var(--font-mono); font-size: .8125rem;
 }
+
+#config-document-bar, #config-confirmation {
+  width: 100%; max-width: 880px; margin: 0 auto;
+  padding: .75rem 1.5rem;
+  padding: .75rem max(1.5rem, env(safe-area-inset-right)) .75rem max(1.5rem, env(safe-area-inset-left));
+}
+#config-document-bar label { font-weight: 600; margin-inline-end: .5rem; }
+#config-document-bar select { max-width: 100%; }
+#config-document-note, #config-pool-overlays { margin: .35rem 0 0; color: var(--fg-muted); font-size: .8125rem; }
+#config-confirmation { border: 1px solid var(--warn-fg); background: var(--bg-elevated); }
+#config-confirmation h2 { margin: 0; font-size: 1rem; }
+#config-confirmation p { margin: .35rem 0 .65rem; }
+#config-confirmation-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tree-readonly { color: var(--fg-muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+.tree-add-user { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.tree-add-user .tree-input { flex: 0 1 16rem; }
+.tree-input[aria-invalid="true"] { border-color: var(--fail-fg); }
+.tree-field-error { color: var(--fail-fg); }
+.tree-secret-reference { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+
+#config-status {
+  padding: .5rem 1.5rem;
+  font-size: .75rem;
+  border-top: 1px solid var(--border);
+  min-height: 2rem;
+  background: var(--bg-elevated);
+  color: var(--fg-muted);
+}
+#config-status.error { color: var(--fail-fg); background: var(--fail-soft-bg); }
+#config-status.ok    { color: var(--pass-fg); background: var(--pass-bg); }

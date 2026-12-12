@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42630144-53bf-4e35-a4c0-971c1bcc65a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -113,6 +113,13 @@ try {
 
 $platform = Get-LocalLabStoragePlatform
 
+# --- REGION: Elevation check
+if ($platform -eq 'windows' -and -not $ReportOnly -and -not $WhatIfPreference -and
+    -not (Yuruna.Common\Test-IsAdministrator)) {
+    Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_9065276ad8ccddb6') -ErrorAction Continue
+    exit 1
+}
+
 # --- REGION: Write-ClearStep
 function Write-ClearStep {
     [CmdletBinding()]
@@ -207,8 +214,7 @@ if (-not $Force -and -not $WhatIfPreference) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_5a5cc38a18508944') -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_53f55e23f4d19657') -InformationAction Continue
     Write-Information '' -InformationAction Continue
-    $answer = (Read-Host 'Proceed? [y/N]').Trim()
-    if ($answer -notmatch '^(y|yes)$') {
+    if (-not (Read-YurunaYesNo -Question 'Proceed?' -Destructive)) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_2b91fa5b6a130260') -InformationAction Continue
         exit 0
     }

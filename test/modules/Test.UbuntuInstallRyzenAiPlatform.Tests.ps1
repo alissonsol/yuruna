@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421942f3-d52f-4211-83d4-3fe55a882f99
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,6 +88,7 @@ $script:Lifted = Get-YurunaTestShellFunction -Text $installerText -Name @(
     'tool_below_floor', 'confirm_tool_floor', 'raise_tool_from_suite',
     'bring_amd_ryzen_ai_platform_to_floors', 'remove_standalone_python',
     'floor_check_tools', 'virt_install_runs', 'osinfo_db_diag', 'local_git_incomplete',
+    'apt_package_held', 'amd_git_source_version', 'amd_git_legacy_source', 'amd_platform_floor_shortfall',
     'osinfo_has_variant', 'check_virt_install_ready', 'ensure_osinfo_db_has_ubuntu24', 'report_floor_check',
     'yuruna_track_tmp')
 
@@ -118,6 +119,7 @@ enable_debian_backports() {
   printf 'BACKPORTS %s\n' "$1" >> "$FAKE_ROOT/calls"
   [[ ! -f "$FAKE_ROOT/backports.fails" ]]
 }
+apt-mark() { if [[ -f "$FAKE_ROOT/apt.holds" ]]; then cat "$FAKE_ROOT/apt.holds"; fi; }
 build_git_from_source() {
   printf 'GIT-BUILD ver=%s suite=%s\n' "$1" "${3:-}" >> "$FAKE_ROOT/calls"
   [[ -f "$FAKE_ROOT/git.builds" ]] || return 1
@@ -288,19 +290,19 @@ Describe 'bring_amd_ryzen_ai_platform_to_floors' {
             Assert-True ((Get-SandboxCall -Root $root) -eq '') 'no source is enabled or reached on another distribution'
         } finally { Remove-YurunaTestTempDir $root }
     }
-    It 'raises curl, qemu-img and git through the sources that carry them' {
+    It 'raises curl and qemu-img through backports and builds the verified Git release' {
         $root = New-PlatformSandbox -Version $script:Below
         try {
             Set-Content -LiteralPath (Join-Path $root 'apt-raises.curl') -Value 'curl 8.21.0'
             Set-Content -LiteralPath (Join-Path $root 'apt-raises.qemu-utils') -Value 'qemu-img 11.0.2'
-            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.53.0'
+            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.56.1'
             $r = Invoke-PlatformShell -Root $root -Body 'bring_amd_ryzen_ai_platform_to_floors'
             $calls = Get-SandboxCall -Root $root
             Assert-Match 'BACKPORTS trixie-backports' $calls 'the backports suite of the Debian base is enabled'
             Assert-Match '-t trixie-backports curl' $calls 'curl comes from backports'
             Assert-Match '-t trixie-backports qemu-utils qemu-system-x86' $calls 'the emulator moves with the image tool'
-            Assert-Match 'GIT-BUILD ver=2\.53\.0 suite=trixie-backports' $calls 'git builds at its floor, against the backports libcurl'
-            foreach ($pair in @('curl now answers 8\.21\.0', 'qemu-img now answers 11\.0\.2', 'git now answers 2\.53\.0')) {
+            Assert-Match 'GIT-BUILD ver=2\.56\.1 suite=trixie-backports' $calls 'git builds the verified release against the backports libcurl'
+            foreach ($pair in @('curl now answers 8\.21\.0', 'qemu-img now answers 11\.0\.2', 'git now answers 2\.56\.1')) {
                 Assert-Match $pair $r.Output "the repair reports what the name answers afterwards ($pair)"
             }
             Assert-True ($r.Output -notmatch 'ISSUE') 'a repair that reaches every floor it can records no issue'
@@ -329,18 +331,43 @@ Describe 'bring_amd_ryzen_ai_platform_to_floors' {
             Assert-Match 'git 2\.53\.0 meets the 2\.53\.0 floor' $r.Output 'each tool at its floor is reported as such'
         } finally { Remove-YurunaTestTempDir $root }
     }
+    It 'runs the security update for an earlier local Git that already meets the package floor' {
+        $root = New-PlatformSandbox -Version $script:AtFloor
+        try {
+            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.56.1'
+            $r = Invoke-PlatformShell -Root $root -Body @'
+amd_git_legacy_source() { [[ "$(tool_version git)" == 2.53.0 ]]; }
+amd_platform_floor_shortfall && echo LOCAL_UPDATE_DUE
+bring_amd_ryzen_ai_platform_to_floors
+'@
+            Assert-Match 'LOCAL_UPDATE_DUE' $r.Output 'the security update can request late elevation'
+            Assert-Match 'GIT-BUILD ver=2\.56\.1' (Get-SandboxCall -Root $root) 'the previous local build is upgraded'
+            Assert-Match 'git now answers 2\.56\.1' $r.Output 'the verified release wins the executable name'
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+    It 'leaves a held Git on its original path and version' {
+        $versions = $script:AtFloor.Clone(); $versions['git'] = '2.47.3'
+        $root = New-PlatformSandbox -Version $versions
+        try {
+            Set-Content -LiteralPath (Join-Path $root 'apt.holds') -Value 'git'
+            $r = Invoke-PlatformShell -Root $root -Body 'amd_platform_floor_shortfall || echo NO_ELEVATION; bring_amd_ryzen_ai_platform_to_floors; tool_version git'
+            Assert-Match 'NO_ELEVATION' $r.Output 'a held package does not trigger source repair'
+            Assert-Match '(?m)^2\.47\.3$' $r.Output 'the selected package stays active'
+            Assert-True ((Get-SandboxCall -Root $root) -notmatch 'GIT-BUILD') 'a source build never shadows the held package'
+        } finally { Remove-YurunaTestTempDir $root }
+    }
     It 'still builds git when backports cannot be enabled' {
         # Without backports the git headers come from the base archive, which
         # still matches the base libcurl; curl and qemu-img have nowhere to go.
         $root = New-PlatformSandbox -Version $script:Below
         try {
             Set-Content -LiteralPath (Join-Path $root 'backports.fails') -Value 'yes'
-            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.53.0'
+            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.56.1'
             $r = Invoke-PlatformShell -Root $root -Body 'bring_amd_ryzen_ai_platform_to_floors'
             $calls = Get-SandboxCall -Root $root
             Assert-Match 'ISSUE Could not enable trixie-backports' $r.Output 'the missing source reaches the closing summary'
             Assert-True ($calls -notmatch 'SUDO DEBIAN_FRONTEND') 'no backports install is attempted'
-            Assert-Match 'GIT-BUILD ver=2\.53\.0 suite=(\r?\n|$)' $calls 'git builds without a target release'
+            Assert-Match 'GIT-BUILD ver=2\.56\.1 suite=(\r?\n|$)' $calls 'git builds without a target apt release'
         } finally { Remove-YurunaTestTempDir $root }
     }
     It 'records a failed source in the closing summary and carries on' {
@@ -352,7 +379,7 @@ Describe 'bring_amd_ryzen_ai_platform_to_floors' {
             $r = Invoke-PlatformShell -Root $root -Body 'bring_amd_ryzen_ai_platform_to_floors; echo FINISHED'
             Assert-Match 'ISSUE Installing curl from trixie-backports failed' $r.Output 'a failed apt install is recorded'
             Assert-Match 'qemu-utils' (Get-SandboxCall -Root $root) 'a later tool is still attempted after an earlier one fails'
-            Assert-Match 'ISSUE Building git 2\.53\.0 from its release tarball failed' $r.Output 'a failed build is recorded with the version it aimed for'
+            Assert-Match 'ISSUE Building git 2\.56\.1 from its release tarball failed' $r.Output 'a failed build is recorded with the version it aimed for'
             Assert-Match 'FINISHED' $r.Output 'the install continues past every failure'
         } finally { Remove-YurunaTestTempDir $root }
     }
@@ -363,7 +390,7 @@ Describe 'bring_amd_ryzen_ai_platform_to_floors' {
         try {
             Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.47.3'
             $r = Invoke-PlatformShell -Root $root -Body 'bring_amd_ryzen_ai_platform_to_floors'
-            Assert-Match 'WARN\s+git answers 2\.47\.3 after the repair, still below the 2\.53\.0 floor \(resolved: .*/bin/git\)' $r.Output `
+            Assert-Match 'WARN\s+git answers 2\.47\.3 after the repair, still below the 2\.56\.1 floor \(resolved: .*/bin/git\)' $r.Output `
                 'a repair that leaves the old version answering says which binary it is'
         } finally { Remove-YurunaTestTempDir $root }
     }
@@ -518,26 +545,27 @@ Describe 'local_git_incomplete' {
             Assert-Match 'NOT-OURS' $r.Output 'only the build that answers the name is judged'
         } finally { Remove-YurunaTestTempDir $root }
     }
-    It 'rebuilds an incomplete build even when it meets the floor' {
-        $root = New-PlatformSandbox -Version $script:AtFloor
+    It 'rebuilds an incomplete build at the verified source version' {
+        $versions = $script:AtFloor.Clone(); $versions['git'] = '2.56.1'
+        $root = New-PlatformSandbox -Version $versions
         try {
-            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.53.0'
+            Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.56.1'
             $r = Invoke-PlatformShell -Root $root -Body "local_git_incomplete() { return 0; }`nbring_amd_ryzen_ai_platform_to_floors"
             Assert-Match 'lacks PCRE2 or git-subtree' $r.Output 'the reason for the rebuild is given'
-            Assert-Match 'GIT-BUILD ver=2\.53\.0' (Get-SandboxCall -Root $root) 'the build runs at the floor version'
+            Assert-Match 'GIT-BUILD ver=2\.56\.1' (Get-SandboxCall -Root $root) 'the verified release is rebuilt'
         } finally { Remove-YurunaTestTempDir $root }
     }
 }
 
 Describe 'git rebuild decisions' {
     It 'leaves a newer incomplete /usr/local git alone instead of downgrading it' {
-        $versions = $script:AtFloor.Clone(); $versions['git'] = '2.54.1'
+        $versions = $script:AtFloor.Clone(); $versions['git'] = '2.57.0'
         $root = New-PlatformSandbox -Version $versions
         try {
             Set-Content -LiteralPath (Join-Path $root 'git.builds') -Value '2.53.0'
             $r = Invoke-PlatformShell -Root $root -Body "local_git_incomplete() { return 0; }`nbring_amd_ryzen_ai_platform_to_floors"
             Assert-True ((Get-SandboxCall -Root $root) -notmatch 'GIT-BUILD') 'a newer build is never rebuilt at the floor'
-            Assert-Match 'WARN\s+/usr/local/bin/git 2\.54\.1 lacks PCRE2 or git-subtree but is newer than the 2\.53\.0 floor' $r.Output `
+            Assert-Match 'WARN\s+/usr/local/bin/git 2\.57\.0 lacks PCRE2 or git-subtree and differs from the 2\.56\.1 source build' $r.Output `
                 'the gap left in place is named'
         } finally { Remove-YurunaTestTempDir $root }
     }
@@ -576,7 +604,7 @@ make() { printf 'MAKE %s\n' "$*" >> "$FAKE_ROOT/calls"; }
             $calls = Get-SandboxCall -Root $root
             Assert-Match 'BUILT' $r.Output 'the build reports success'
             Assert-Match 'SUDO DEBIAN_FRONTEND=noninteractive apt-get install .*-t trixie-backports .*libpcre2-dev' $calls 'the PCRE2 headers are installed'
-            Assert-Match 'MAKE -C \S+/git-2\.53\.0 -j4 prefix=/usr/local NO_TCLTK=1 USE_LIBPCRE2=YesPlease all' $calls 'core git is built with PCRE2 and the fixture CPU count'
+            Assert-Match 'MAKE -C \S+/git-2\.53\.0 -j4 prefix=/usr/local NO_TCLTK=1 NO_RUST=1 USE_LIBPCRE2=YesPlease all' $calls 'core git uses the C implementation, PCRE2 and the fixture CPU count'
             Assert-Match 'SUDO make -C \S+/git-2\.53\.0/contrib/subtree .*install' $calls 'git-subtree is installed'
             Assert-Match 'installed git-subtree beside it' $r.Output 'the subtree install is reported'
         } finally { Remove-YurunaTestTempDir $root }

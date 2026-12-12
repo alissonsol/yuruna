@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4209caff-b7ce-46f6-896a-1d6710c120e8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,17 +52,21 @@ $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
 
 $global:ProgressPreference = "SilentlyContinue"
 
+# --- REGION: Import host modules
+# Loaded before the host checks: Assert-HyperVEnabled comes from this driver.
 $commonModulePath = Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath "modules/Yuruna.Host.psm1"
 Import-Module -Name $commonModulePath -Force
 
+# --- REGION: Environment checks
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
 if ($hostCores -lt 4) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
     exit 1
 }
 
+# --- REGION: Elevation check
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
-    Write-Verbose "This script requires elevation (Run as Administrator)."
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d9fd336c78bc7623')
     exit 1
@@ -71,10 +75,7 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
 # Assert-HyperVEnabled calls dism.exe directly instead of
 # Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
 # failure on first post-install runs on fresh Windows 11.
-if (-not (Assert-HyperVEnabled)) {
-    Write-Output "Instructions: https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/quick-start/enable-hyper-v"
-    exit 1
-}
+if (-not (Assert-HyperVEnabled -InformationAction Continue)) { exit 1 }
 
 # --- REGION: Seek the base image
 # See https://yuruna.link/42e220c4-0003
@@ -92,6 +93,7 @@ if (!(Test-Path -Path $downloadDir)) {
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules/Yuruna.Image.psm1') -Force
 if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $PSScriptRoot)) { exit 1 }
 
+Write-Verbose "Creating VM '$VMName' using image: $baseImageFile"
 # --- REGION: Base image provenance
 # Emit the source URL from a healthy sidecar; warn when provenance is incomplete.
 Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Provenance.psm1') -Force
@@ -104,7 +106,6 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 Remove-HyperVGuestDefinition -VMName $VMName -Confirm:$false
 
 # --- REGION: Create copies and files for VM
-Write-Verbose "Creating VM '$VMName' using image: $baseImageFile"
 $vmDir = Join-Path $downloadDir $VMName
 if (-not (Test-Path -Path $vmDir)) {
     New-Item -ItemType Directory -Path $vmDir -Force | Out-Null
@@ -117,6 +118,7 @@ Write-Verbose "Creating VHDX for '$VMName' by copying base image..."
 Copy-Item -LiteralPath $baseImageFile -Destination $vhdxFile -Force -ErrorAction Stop
 Write-Verbose "Copied '$baseImageFile' -> '$vhdxFile'."
 
+# --- REGION: Locate cloud-init templates
 # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
 # byte-identical across the three host platforms). Anchor contract:
 # automation/Yuruna.CloudInitTemplate.psm1.
@@ -180,11 +182,11 @@ try {
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
-    # Bake the status-service address reachable through the selected guest network.
+    # Bake the host-service address reachable through the selected guest network.
     $YurunaHostIp = Get-GuestReachableHostIp -SwitchName $switchName
     if (-not $YurunaHostIp) { $YurunaHostIp = '' }
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Config.psm1') -Global -Force
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
     $YurunaHostPort = $_statusSeed.Port
 
     # --- REGION: Render user-data / meta-data
@@ -198,8 +200,8 @@ try {
             USERNAME_PLACEHOLDER           = $Username
             PLAINTEXT_PASSWORD_PLACEHOLDER = $Password
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
     Set-Content -Path "$SeedDir/user-data" -Value $UserData -NoNewline
     # --- REGION: https://yuruna.link/4220a755-000b

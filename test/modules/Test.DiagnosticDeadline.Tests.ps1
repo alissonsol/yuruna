@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 425737dc-81c1-4d1d-8e15-006de1ba8931
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -175,7 +175,7 @@ $mode = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'host-fixture.mode'))
     if ($Mode -in @('console-timeout', 'console-after-ssh', 'console-late')) {
         function script:Update-GuestNeighborCache { param($VMName) }
         function script:Resolve-StoredPassword { param($Username) return @{ password = $null; reason = 'no-entry' } }
-        function script:Resolve-StatusServiceEndpoint { param($VMName) return @{ url = 'http://192.0.2.1:8080' } }
+        function script:Resolve-HostServiceEndpoint { param($VMName) return @{ url = 'http://192.0.2.1:8080' } }
         function script:Invoke-RemoteDiagnosticsKeySsh {
             param($VMName, $GuestKey, $TimeoutSeconds, $BootstrapUrl)
             return @{ success = $false; output = "========`nPartial SSH fixture"; mechanism = 'key'; exitCode = 124; timedOut = $true }
@@ -188,7 +188,7 @@ $mode = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'host-fixture.mode'))
             Start-Sleep -Seconds 30
         }
     }
-    # The guest uploads under the name the rung hands it; the status service
+    # The guest uploads under the name the rung hands it; the host service
     # writes that file. 'console-late' is an upload that lands after the rung
     # has already given up waiting for it.
     if ($Mode -in @('console-after-ssh', 'console-late')) {

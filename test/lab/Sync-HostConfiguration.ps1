@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e9ac75-3fda-482e-9c3e-944aff26fe2a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,9 +24,10 @@
 .PARAMETER ReferenceHost
     Network name or IP address of the pool host to copy the config from. Any
     host type -- converting between them is the point.
-.PARAMETER StatusPort
-    The reference host's status-service port. The per-host script's default
-    applies when this is omitted.
+.PARAMETER ReferencePort
+    The reference host's service port: the host service of a pool host, or
+    the Syzygy service of a Syzygy reference host. The per-host script's
+    default applies when this is omitted.
 .PARAMETER InternalAuthKey
     Internal authentication key, used to fetch a missing vault credential from the
     reference host. The per-host script falls back to this host's own vault copy,
@@ -36,8 +37,8 @@
     reachable.
 .PARAMETER PersistInternalAuthKey
     Store -InternalAuthKey in THIS host's vault as the internal-auth-key (via the
-    Set-InternalAuthKey provisioning) before syncing config, and bounce the status
-    server so it takes effect immediately. This is the DEFAULT whenever
+    Set-InternalAuthKey provisioning) before syncing config, and bounce the host
+    service so it takes effect immediately. This is the DEFAULT whenever
     -InternalAuthKey is supplied and the host is joining the pool, so a joined host
     is reachable from the dashboard instead of accepting control only from
     loopback; the switch remains for explicitness.
@@ -62,6 +63,11 @@
     networkStorage nodes: no NAS mount, no replication, no pool registration).
     Caching-proxy + repository settings still come across, so cache reuse is
     unaffected. For disposable / self-verification hosts (e.g. example/nested.host).
+.PARAMETER AcceptMirrorKey
+    Enroll a changed Git mirror signing key without asking. The sync prints
+    the previous and new fingerprints and asks before enrolling one; under
+    -NonInteractive it fails instead, so an unattended join passes this switch
+    once the fingerprints are verified.
 .PARAMETER RequireReferenceCredential
     Do not accept a networkStorage vault entry the reference host did not supply.
     Without it, an entry already present here survives when nothing can be
@@ -92,7 +98,7 @@ param(
     # passed are forwarded, so an omitted one reaches the per-host script as
     # omitted and ITS default applies. Restating those defaults here would be a
     # second place for them to drift.
-    [Parameter()][int]$StatusPort,
+    [Parameter()][int]$ReferencePort,
     [Parameter()][Alias('SharedToken')][string]$InternalAuthKey,
     [Alias('PersistSharedToken')][switch]$PersistInternalAuthKey,
     [Alias('NoPersistSharedToken')][switch]$NoPersistInternalAuthKey,
@@ -144,7 +150,7 @@ if ($persistToken) {
     }
     Import-Module (Join-Path $PSScriptRoot '../extension/authentication/default.psm1') -Global -Force -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigServiceSync.psm1') -Global -Force -DisableNameChecking
-    $tokenArgs = @{ Token = $InternalAuthKey; BounceStatusService = $true }
+    $tokenArgs = @{ Token = $InternalAuthKey; BounceHostService = $true }
     if ($PSBoundParameters.ContainsKey('WhatIf')) { $tokenArgs['WhatIf'] = $PSBoundParameters['WhatIf'] }
     $provision = Set-InternalAuthKey @tokenArgs
     if (-not $WhatIfPreference -and -not $provision.ok) {

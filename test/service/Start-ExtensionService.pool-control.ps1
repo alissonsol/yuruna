@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427d5263-0226-4480-81d1-9a13f2b7a4b1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,13 +16,8 @@
 
 #requires -version 7
 
-# The pool-control service's readiness phases. Start-ExtensionService.ps1 runs
-# this part in its own scope, inside the start operation's try block, after the
-# VM is adopted or built: it reads and sets that script's variables, and each
-# of its exits ends the start. The steps it shares with the download-agent
-# part (waiting for the address and recovering it, reporting the source,
-# deciding the outcome) are the pipeline's script blocks, dot-sourced where
-# they run.
+# Runs in the shared launcher scope after the service VM is adopted or built.
+# See https://yuruna.link/42e220c4-0008
 param()
 
 if ($startPart -ne $PSCommandPath) { throw "$PSCommandPath runs only inside Start-ExtensionService.ps1." }
@@ -39,16 +34,17 @@ if ($HostType -eq 'host.macos.utm') {
     if ($bundleMode -and $uplinkMode -and $bundleMode -ne $uplinkMode) {
         Write-Warning "'$VMName' was built for '$bundleMode' networking but this host's uplink now wants '$uplinkMode' (Wi-Fi and Ethernet differ). The VM's baked addresses are for the old topology; run Stop-PoolControlServiceVM.ps1 and then this script again to rebuild it."
     }
-    # Host port 8081, not 80: on a shared-services machine the caching-proxy
+    # Host port 8091, not 80: on a shared-services machine the caching-proxy
     # already forwards host :80 (its CA-cert endpoint), and asking for the
     # same port would attach to that forwarder -- publishing the CACHE at
-    # the URL this script then prints for the pool-control UI.
+    # the URL this script then prints for the pool-control UI. 8080 and 8081
+    # belong to this host's own host and Syzygy services.
     if ($bundleMode -eq 'Shared') {
         $pcVmIp = $vmIp
         if ($pcVmIp) {
-            $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIp $pcVmIp -Port @() -PortRemap @{ 8081 = 80 } -Confirm:$false
-            if ($script:poolControlForwarded) { Write-Information "  Shared NAT: peers reach the pool-control service UI at http://$(Get-BestHostIp):8081/ (forwarded to ${pcVmIp}:80), not at the VM's address." -InformationAction Continue }
-            else { Write-Warning "Shared NAT: could not forward host port 8081 to ${pcVmIp}:80; the pool-control service UI is reachable from this host only." }
+            $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIp $pcVmIp -Port @() -PortRemap @{ 8091 = 80 } -Confirm:$false
+            if ($script:poolControlForwarded) { Write-Information "  Shared NAT: peers reach the pool-control service UI at http://$(Get-BestHostIp):8091/ (forwarded to ${pcVmIp}:80), not at the VM's address." -InformationAction Continue }
+            else { Write-Warning "Shared NAT: could not forward host port 8091 to ${pcVmIp}:80; the pool-control service UI is reachable from this host only." }
         } else {
             Write-Warning "Shared NAT: '$VMName' has no address yet, so no host port was forwarded; re-run once it has booted to publish the UI to the LAN."
         }
@@ -77,9 +73,9 @@ $repointForwarder = {
     param($newAddress)
     $script:vmIp = $newAddress
     if ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
-        $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIp $newAddress -Port @() -PortRemap @{ 8081 = 80 } -Confirm:$false
+        $script:poolControlForwarded = Add-PortMap -Owner 'pool-control-service' -VMIp $newAddress -Port @() -PortRemap @{ 8091 = 80 } -Confirm:$false
         if ($script:poolControlForwarded) {
-            Write-Verbose "  Re-pointed host :8081 -> ${newAddress}:80."
+            Write-Verbose "  Re-pointed host :8091 -> ${newAddress}:80."
         }
     }
 }
@@ -189,8 +185,8 @@ $poolControlServiceBaseUrl = if (-not $startOutcome.Advertise -or $listeningButU
                              elseif ($HostType -eq 'host.macos.utm' -and $bundleMode -eq 'Shared') {
                                  if ($script:poolControlForwarded) {
                                      $peerHostIp = Get-BestHostIp
-                                     if ($peerHostIp -match ':') { "http://[${peerHostIp}]:8081" }
-                                     elseif ($peerHostIp) { "http://${peerHostIp}:8081" } else { '' }
+                                     if ($peerHostIp -match ':') { "http://[${peerHostIp}]:8091" }
+                                     elseif ($peerHostIp) { "http://${peerHostIp}:8091" } else { '' }
                                  } else { '' }
                              }
                              elseif ($vmIp -match ':') { "http://[$vmIp]" } else { "http://$vmIp" }

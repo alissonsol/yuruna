@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422de2af-9e3f-4bca-8c35-df0040af74c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -45,7 +45,7 @@
     1-based stop (inclusive) in the CONCATENATED chain.
     VM left running after.
 .PARAMETER ConfigPath
-    Default: test/test.config.yml.
+    Default: the file YURUNA_CONFIG_PATH names, else config/current/test.config.yml.
 .PARAMETER VMName
     Override the VM name (default: derived from guest key).
 .PARAMETER GuestKey
@@ -91,10 +91,10 @@ param(
 
     [switch]$NoConfigGate,
 
-    # Skip the built-in HTTP status service, matching Start-TestRunner /
-    # Invoke-TestRunnerInnerLoop. Without it, an enabled statusService is started
+    # Skip the built-in HTTP host service, matching Start-TestRunner /
+    # Invoke-TestRunnerInnerLoop. Without it, an enabled hostService is started
     # (restarted) so the dashboard tracks this run.
-    [switch]$NoStatusService,
+    [switch]$NoHostService,
 
     # Skip refreshing <RepoRoot>/project. An orchestration caller clones the project
     # ONCE before iterating its inner sequences, then passes this so each child
@@ -114,10 +114,11 @@ param(
 # question marks; YURUNA_KEEP_CONSOLE_ENCODING=1 keeps the console's own.
 if ($IsWindows -and $env:YURUNA_KEEP_CONSOLE_ENCODING -ne '1') { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) }
 
+Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+
 # Cmdline override for three-state resolution further down (after config
 # load). PSBoundParameters is the only reliable source -- `[string]` defaults
 # to '' when omitted.
-Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:CmdLineLogLevel = if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel } else { $null }
 
 # --- REGION: Resolve paths
@@ -128,10 +129,8 @@ $RepoRoot     = $paths.RepoRoot
 $ModulesDir   = $paths.ModulesDir
 $SequencesDir = $paths.SequencesDir
 $ConfigPath   = $paths.ConfigPath
-# Publish the resolved config path so Update-TransportDefault and any
-# other cross-module reload site read the SAME file when -ConfigPath
-# <elsewhere> is in play.
-$env:YURUNA_CONFIG_PATH = $ConfigPath
+# Publish an operator-selected file for cross-module configuration reloads.
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 
 # Canonical exit codes (centralized in Test.Prelude so a future change
 # to the contract -- e.g. introduce code 2 for "needs operator action" --
@@ -187,7 +186,7 @@ if ($isNested) {
 # stale extension registered earlier in the same shell cannot shadow
 # a renamed verb today. Rationale + ordering live in Test.Prelude.
 Initialize-SequenceEngineRegistry -ModulesDir $ModulesDir -Confirm:$false
-$cfgForLevel = Read-TestConfig -Path $ConfigPath
+$cfgForLevel = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
 $configLevel = Get-TestConfigValue -Config $cfgForLevel -Path 'logLevel'
 $null = Test.LogLevel\Resolve-LogLevel -CmdLineLevel $script:CmdLineLogLevel -ConfigLevel $configLevel
 
@@ -212,7 +211,7 @@ Remove-Item -LiteralPath Env:\YURUNA_SEQUENCE_COMPLETION_SIDECAR,
 if (-not (Assert-Elevation -HostType (Get-HostType))) { exit $ExitFailure }
 
 # --- REGION: Read config
-$Config = Read-TestConfig -Path $ConfigPath
+$Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath
 if (-not $Config) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f62563beddeea65d' -Arguments @{ configPath = "$ConfigPath" }); exit $ExitFailure }
 
 # --- REGION: Pre-cycle config gate
@@ -225,7 +224,7 @@ if (-not $gate.passed) { exit $gate.exitCode }
 # --- REGION: Claim the runtime
 # A non-nested run takes the one-shot lease and checks for another runner
 # before its first side effect: the checkout refresh below replaces
-# <RepoRoot>/project and the status service is restarted, both of which a
+# <RepoRoot>/project and the host service is restarted, both of which a
 # live cycle depends on. Nested runs skip it: the owner cycle claimed the
 # runtime and already passed this check. Every exit below passes through
 # the finally block at the end of the script, which releases the lease.
@@ -265,23 +264,23 @@ try {
         }
     }
 
-    # --- REGION: Start the host status service
-    # Shared gate (Test.Prelude) so enabled / -NoStatusService / port / restart match the
+    # --- REGION: Start the host service
+    # Shared gate (Test.Prelude) so enabled / -NoHostService / port / restart match the
     # inner runner. -Restart: a re-invoked Debug-TestSequence must pick up edits.
-    # Skipped when nested: the owner already started (and owns) the status service;
+    # Skipped when nested: the owner already started (and owns) the host service;
     # a nested child restarting it would bounce the owner's live server mid-cycle.
     if (-not $isNested) {
-        $startScript = Join-Path $TestRoot "service/Start-StatusService.ps1"
-        $null = Start-YurunaStatusServiceIfEnabled -Config $Config -StartScript $startScript -NoStatusService:$NoStatusService -Restart
+        $startScript = Join-Path $TestRoot "service/Start-HostService.ps1"
+        $null = Start-YurunaHostServiceIfEnabled -Config $Config -StartScript $startScript -NoHostService:$NoHostService -Restart
     }
     # The config service is a caching-proxy-service companion (owned by Start-CachingProxyServiceVM.ps1),
     # not a test-entry-point concern, so it is intentionally not started here.
 
     # --- REGION: Detect host type
     # HostType is resolved BEFORE sequence resolution so Resolve-SequencePath can
-    # prefer a per-host sequence variant (e.g. <Name>.ubuntu.kvm.yml) over the
-    # generic <Name>.yml -- needed because KVM cloud-image guests skip the
-    # autoinstall flow that Hyper-V/UTM autoinstall guests run through.
+    # prefer a per-host sequence variant (e.g. <Name>.macos.utm.yml) over the
+    # generic <Name>.yml -- needed because a host can drive the same guest's
+    # install differently (UTM's Ubuntu install powers off instead of rebooting).
     $HostType = Get-HostType
     if (-not $HostType) { exit $ExitFailure }
     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_82bcd42076e94095' -Arguments @{ hostType = "$HostType" })

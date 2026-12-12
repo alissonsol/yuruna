@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42164e74-5d7b-4c0c-b125-3cd662a1a7ed
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -816,7 +816,7 @@ try {
             ''
             'Next steps -- go to the CLIENTS and point them at the new cache VM:'
             '  1. Machines using the yuruna harness: update vmStart.cachingProxyIp'
-            "     in test/test.config.yml (or the status page's Config menu) to"
+            "     in config/current/test.config.yml (or the status page's Config menu) to"
             "     $NewAddress -- it is probed FIRST at cycle start, and while the"
             '     old cache is still up a stale value there keeps winning. Only'
             '     hosts with an empty config value can switch via the env var:'

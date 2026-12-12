@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4282b189-cc04-4ccc-b651-075780a31acd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,7 +55,7 @@ $script:Area = 'download-agent-service'
 # cannot route into the NAT segment, so a Shared-NAT agent is reachable only
 # through the Mac's own LAN address on this port. 8082 keeps clear of the ports
 # the sibling services already publish on a shared-services Mac (stash 2222,
-# pool-control 8081, caching proxy 80).
+# pool-control 8091, caching proxy 80).
 $script:DownloadAgentServiceForwardedPort = 8082
 
 # The daemon binds :80 in the guest (CAP_NET_BIND_SERVICE), matching the stash

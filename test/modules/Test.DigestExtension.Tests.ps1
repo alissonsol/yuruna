@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42930196-b800-4c0a-baac-f213d39f8eba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
 
       - a file digest is of the bytes on disk (line endings included) and the
         path cannot name anything outside the checkout;
-      - an archive digest is of the bytes the status service answers with, and
+      - an archive digest is of the bytes the host service answers with, and
         a refusal, a non-gzip body or a dead service yields an EMPTY value
         rather than a plausible one, which a verifying guest refuses;
       - a published digest is replaced only by a successful read, and a failed
@@ -35,7 +35,7 @@
       - all of it resolves through the real ${ext:digest.<Method>(...)} syntax,
         whose CamelCase-to-Verb-Noun mapping is easy to get subtly wrong.
 
-    The status service is replaced by a loopback TCP fixture that speaks just
+    The host service is replaced by a loopback TCP fixture that speaks just
     enough HTTP, so no real listener, VM or git repository is involved. The
     guest side is replaced by a stub Invoke-GuestSsh.
 
@@ -124,7 +124,7 @@ public sealed class YurunaDigestFixtureServer : IDisposable {
 '@
     }
 
-    # A real gzip stream, so the "is it gzip" check sees what the status service
+    # A real gzip stream, so the "is it gzip" check sees what the host service
     # sends rather than a fabricated header.
     $script:GzipBytes = & {
         $memory = [IO.MemoryStream]::new()
@@ -200,7 +200,7 @@ Describe 'Get-ArchiveSha256' {
     }
     AfterAll { $script:Server.Dispose() }
 
-    It 'is the SHA-256 of the bytes the status service answers with, for <Name>' -TestCases @(
+    It 'is the SHA-256 of the bytes the host service answers with, for <Name>' -TestCases @(
         @{ Name = 'project'; Route = '/yuruna-project-archive.tar.gz' }
         @{ Name = 'framework'; Route = '/yuruna-archive.tar.gz' }
     ) {
@@ -247,7 +247,7 @@ Describe 'Get-ArchiveSha256' {
         $closed.Dispose()
         $digest = Get-ArchiveSha256 -Name 'project' -BaseUrl $url -Attempts 1 -TimeoutSeconds 5 -WarningVariable warned -WarningAction SilentlyContinue
         Assert-StringEqual '' $digest
-        Assert-Match 'status service must be running' ($warned -join ' ')
+        Assert-Match 'host service must be running' ($warned -join ' ')
     }
 
     It 'refuses an archive name it does not know' {
@@ -358,7 +358,7 @@ Describe 'the ${ext:digest.`<Method`>(...)} syntax' {
         $script:Server2.Route('/yuruna-project-archive.tar.gz', 200, $script:GzipBytes, 'application/gzip')
         # A status port the expansion has to read from the configuration.
         $script:ConfigPath = Join-Path $script:Work 'ext-test.config.yml'
-        Set-Content -LiteralPath $script:ConfigPath -Value "statusService:`n  port: $($script:Server2.Port)`n"
+        Set-Content -LiteralPath $script:ConfigPath -Value "hostService:`n  port: $($script:Server2.Port)`n"
         $env:YURUNA_CONFIG_PATH = $script:ConfigPath
         $env:YURUNA_RUNTIME_DIR = Join-Path $script:Work 'runtime-ext'
     }

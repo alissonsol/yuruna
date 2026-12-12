@@ -5,7 +5,7 @@
 Como um operador se autentica em cada nuvem suportada, como o pipeline
 de push de componentes se autentica em um registro de contêineres de
 forma não assistida e o modelo de ameaças do repositório de credenciais
-do harness de testes.
+da infraestrutura de testes.
 
 <a id="427ac634-0002"></a>
 
@@ -55,7 +55,7 @@ do harness de testes.
     - Crie uma conta de serviço com a função 'Container Registry Service Agent' (ou reutilize aquela [adicionada automaticamente](https://cloud.google.com/container-registry/docs/overview#container_registry_service_account) quando você habilitou a API do Container Registry).
     - Crie o arquivo JSON de chave de acesso:
       - Abra a página de [credenciais de API](https://console.cloud.google.com/apis/credentials?project=yuruna) e clique na conta de serviço.
-      - Em "Keys", selecione `Add Key` -> `Create new key` -> `JSON` -> `CREATE`. Salve o arquivo baixado como `global/config/gcp/gcp-access-key.json`.
+      - Em "Keys", selecione `Add Key` -> `Create new key` -> `JSON` -> `CREATE`. Salve o arquivo baixado como `vault/current/gcp-access-key.json`.
 
 - Autenticação por sessão:
   - Verifique os padrões: `gcloud config list`
@@ -153,7 +153,7 @@ registra fora do módulo é consultado antes de todos esses, o registrado mais
 recentemente primeiro, de modo que o `docker-generic` não o encobre e um
 projeto pode substituir um tipo embutido para os seus próprios hosts. A
 tolerância a sufixo de caminho (`(/|$)`) faz com que `foo.azurecr.io/myimage`
-corresponda ao mesmo provedor que o host puro.
+corresponda ao mesmo provedor que o nome do hospedeiro sem o caminho.
 
 <a id="427ac634-000a"></a>
 
@@ -180,7 +180,7 @@ qualquer registro sem credenciais fornecidas por um provedor.
 ### Adicionando um novo tipo de registro
 
 1. Escolha um nome de `Type` (`harbor`, `nexus`, `quay`, ...) e um
-   `Pattern` de regex que corresponda ao formato do host.
+   `Pattern` de regex que corresponda ao formato do nome do hospedeiro.
 2. Implemente os dois scriptblocks (`Authenticator` de autocorreção e
    `LoginCommand` em lote); retorne `[bool]` e `[string]`, respectivamente.
 3. Chame `Register-CredentialProvider` no fim de
@@ -199,19 +199,18 @@ qualquer registro sem credenciais fornecidas por um provedor.
 
 <a id="427ac634-000d"></a>
 
-## Cofre do harness de testes — modelo de ameaças
+## Cofre da infraestrutura de testes — modelo de ameaças
 
-O harness de testes mantém um repositório de credenciais separado e
-leve em `test/status/extension/authentication/vault.yml`. **Esse arquivo
-é YAML em texto puro por design.** Ele NÃO é um cofre de segredos de
-produção.
+A infraestrutura de testes mantém um repositório de credenciais separado e
+leve em `vault/current/vault.yml`. **O arquivo usa YAML em texto simples por
+decisão de projeto.** Use-o somente para segredos de teste.
 
 O que vai parar nele:
 
 - senhas por ciclo das contas descartáveis do sistema operacional
-  convidado que o harness cria (`yauser1`, `yuuser24`, `yt2sqluser`,
+  convidado que a infraestrutura de testes cria (`yauser1`, `yuuser24`, `yt2sqluser`,
   etc.) em VMs de teste apagadas e reconstruídas a cada ciclo. As contas
-  existem apenas dentro da VM de teste; o harness rotaciona a senha no
+  existem apenas dentro da VM de teste; a infraestrutura de testes troca a senha no
   primeiro contato via `Set-Password` e nunca exporta o valor para fora
   da máquina local;
 - as senhas de administrador das VMs de serviço
@@ -223,8 +222,16 @@ O que vai parar nele:
 - os opcionais `dockerhub-token` e `github-mirror-token`, e a
   `github-mirror-signing-key` do dono do proxy.
 
-Cada gravação guarda o valor que substitui como `previousPassword`, para
-que uma rotação aplicada pela metade possa se recuperar.
+Uma rotação de senha guarda o valor substituído como `previousPassword`.
+Uma gravação que altera o cofre arquiva os bytes anteriores em
+`vault/previous/vault.yml/`. A verificação antes do ciclo pode arquivar os
+bytes exatos de um cofre ou mapeamento de usuários danificado antes de
+recriá-lo. Um cofre recém-criado começa vazio.
+
+O provedor padrão inicializa `config/current/users.yml` a partir de
+`config/template/users.yml.template`. Ele pode acrescentar novas entradas
+sem credenciais quando `users:` é a última chave de nível superior.
+Os mapeamentos e comentários existentes são preservados.
 
 O que nunca vai parar nele: credenciais de provedores de nuvem
 (`aws configure` / `az login` / `gcloud auth ...` mantêm seus próprios
@@ -235,9 +242,9 @@ Limite de confiança:
 
 | Camada | Mecanismo | Por que texto puro é aceitável |
 |-------|-----------|----------------------------|
-| Sistema de arquivos | O arquivo está no gitignore (regra `test/status/*/` do `.gitignore`); nunca é commitado, nunca é sincronizado. | Um atacante com acesso de leitura ao sistema de arquivos já está na máquina do operador, com capacidade equivalente ou maior. |
-| Processo | Leitura+escrita normais serializadas por um mutex nomeado a partir do SHA-1 do caminho; gravação atômica em arquivo temporário e renomeação. As prévias somente leitura consultam o snapshot atômico atual. | Ciclos concorrentes não podem corromper o arquivo; não é um controle de confidencialidade. |
-| Auditoria | Leituras / escritas / rotações normais acrescentam uma linha JSON ao `events.log`. As prévias somente leitura não gravam eventos de auditoria. Senhas nunca aparecem no log. | Detecção de adulteração, não criptografia. |
+| Sistema de arquivos | Os arquivos ativos do cofre e suas versões anteriores são ignorados pelo Git e acessíveis somente ao proprietário. O serviço do hospedeiro bloqueia o acesso a ambos os locais. | Um atacante com acesso de leitura ao sistema de arquivos já está na máquina do operador, com capacidade equivalente ou maior. |
+| Processo | Leituras e gravações normais usam o bloqueio do cofre. A substituição do arquivo é atômica. As prévias somente leitura consultam o snapshot atômico atual. | Ciclos concorrentes não podem corromper o arquivo; não é um controle de confidencialidade. |
+| Auditoria | Leituras / escritas / rotações normais acrescentam uma linha JSON a `test/status/extension/authentication/events.log`. As prévias somente leitura não gravam eventos de auditoria. Senhas nunca aparecem no log. | Detecção de adulteração, não criptografia. |
 
 As prévias dos construtores de VMs de serviço usam a capacidade opcional
 `Get-Password -ReadOnly` do provedor selecionado. O provedor padrão lê os
@@ -255,8 +262,8 @@ Quando `users.yml` mapeia o getter para outra chave do cofre, o getter continua
 lendo essa chave mapeada; fornecer um valor lógico proposto não cria nem
 substitui a credencial mapeada.
 
-Se você estender o harness para operar um sistema de produção, NÃO
-adicione credenciais de produção a esse cofre. Conecte uma extensão de
+Ao estender a infraestrutura de testes para operar um sistema de produção,
+mantenha as credenciais de produção em um cofre separado. Conecte uma extensão de
 autenticação separada (veja [API de extensões](../extensions-api.md))
 apoiada em DPAPI / chaveiro do sistema / um gerenciador de segredos de
 verdade. A extensão `default` de hoje é intencionalmente mínima.
@@ -278,19 +285,19 @@ O framework central e todos os daemons Go do Yuruna, exceto
 nenhum deles introduz um novo segredo, sessão ou limite de confiança para
 fazer isso.
 
-- Uma **ferramenta que altera estado** passa pelo mesmo controle de token de
-  laboratório por que passa a rota HTTP dela, e recusa com os mesmos tokens de
-  motivo: `auth-unconfigured` quando o serviço não tem nenhuma via de entrada
-  configurada, `lab-token-unavailable` quando o validador não pode ser
-  alcançado. Há uma única resposta por serviço para "este chamador pode mudar
-  alguma coisa", e o MCP a consulta em vez de respondê-la.
-- Uma **ferramenta somente leitura** carrega exatamente a exposição da rota que
-  ela encapsula. Essas rotas são abertas na LAN confiável por design, e as
-  ferramentas também.
-- O **token rotativo do laboratório continua sendo o caminho humano**. Nada no MCP
-  cunha, armazena ou encaminha um; um cliente que queira uma ferramenta que
-  altera estado apresenta a mesma chave de autenticação interna que um chamador
-  de automação apresenta à rota.
+- Uma **ferramenta que altera o estado** usa a mesma verificação do token do
+  laboratório que sua rota HTTP. Ao recusar uma chamada, informa os mesmos
+  códigos de motivo: `auth-unconfigured` quando o serviço não tem uma via de
+  autenticação configurada e `lab-token-unavailable` quando o validador está
+  inacessível. Cada serviço mantém uma única regra para decidir se o chamador
+  pode alterar o estado. O MCP consulta essa regra.
+- Uma **ferramenta somente leitura** tem exatamente a mesma exposição que a
+  rota que encapsula. Por decisão de projeto, essas rotas e ferramentas são
+  abertas na LAN confiável.
+- Os operadores continuam usando o **token rotativo do laboratório**. O MCP
+  não gera, armazena nem encaminha esse token. Para usar uma ferramenta que
+  altera o estado, o cliente apresenta a mesma chave de autenticação interna
+  que a automação apresenta à rota.
 - O **servidor stdio do framework central não guarda credencial alguma**, porque
   o transporte dele é o limite: ele não tem listener, e um processo que lê o
   stdin de um operador pode fazer exatamente o que aquele operador já pode fazer
@@ -304,6 +311,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

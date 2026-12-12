@@ -1261,7 +1261,7 @@ func TestBackfillSweepRestoresHistoryOnce(t *testing.T) {
 }
 
 // testClock is a clock a fake host can move forward while it answers, the way
-// real time passes while a slow status service builds a listing.
+// real time passes while a slow host service builds a listing.
 type testClock struct {
 	mu  sync.Mutex
 	now time.Time
@@ -1366,7 +1366,7 @@ func TestBackfillListsEachHostOncePerInterval(t *testing.T) {
 }
 
 // TestBackfillLeavesASlowHostAloneAndRestoresItFromTheShare: a listing that held
-// the host's status service past the threshold defers the host. Until the
+// the host's host service past the threshold defers the host. Until the
 // deferral ends the host is sent no request at all, its archived history still
 // comes from the pool share, and the cycles only it holds wait without being
 // charged and without keeping the sweeps busy.

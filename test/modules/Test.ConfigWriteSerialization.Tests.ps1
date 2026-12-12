@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d8224a-16b3-4ad0-a97f-6ead899f0487
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Status.psm1') -Force -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-    $script:RealTemplate = Join-Path (Split-Path -Parent $here) 'test.config.yml.template'
+    $script:RealTemplate = Get-YurunaConfigPath -Id test-config -Template
 
     # A config beside a copy of the real template, as Write-DocumentedTestConfig
     # finds it (<config>.template), with the counter knob at Start.
@@ -142,7 +142,8 @@ Describe 'every config write keeps the version it replaces' {
         Assert-Equal -Expected 'two' -Actual $journal[0].Writer -Because 'newest first, named for its writer'
         Assert-Equal -Expected $second -Actual ([IO.File]::ReadAllText($journal[0].Path))
         Assert-Equal -Expected $first -Actual ([IO.File]::ReadAllText($journal[1].Path)) -Because 'the second write did not overwrite the first one''s copy'
-        Assert-True ($journal[0].Path -like '*.backup') 'entries carry the name the status service refuses to serve'
+        (Split-Path -Parent $journal[0].Path) | Should -BeExactly "$config.previous"
+        [IO.Path]::GetExtension($journal[0].Path) | Should -BeExactly '.yml'
         if (-not $IsWindows) {
             $mode = [IO.File]::GetUnixFileMode($journal[0].Path)
             Assert-Equal -Expected ([IO.UnixFileMode]'UserRead, UserWrite') -Actual $mode -Because 'an entry holds the config''s credentials'
@@ -208,17 +209,19 @@ testCycle:
     It 'writes the same file from the same input' {
         $dir = Join-Path $TestDrive 'parity'
         $null = New-Item -ItemType Directory -Path $dir
-        $template = Join-Path $dir 'template.yml'
+        $template = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $dir
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $template))
         Set-Content -LiteralPath $template -Value $script:ReconcileTemplate
         $seed = "hostSshServer: retired`nvmStart:`n  startTimeoutSeconds: 90`ntestCycle:`n  cycleDelaySeconds: 30`n"
         $overlayPath = Join-Path $dir 'overlay.yml'
         $validatorPath = Join-Path $dir 'validator.yml'
         Set-Content -LiteralPath $overlayPath -Value $seed
         Set-Content -LiteralPath $validatorPath -Value $seed
-        $null = Update-TestConfigFromTemplate -ConfigPath $overlayPath -TemplatePath $template 6>$null
-        $current = Get-Content -Raw -LiteralPath $validatorPath | ConvertFrom-Yaml -Ordered
-        $templateDoc = Get-Content -Raw -LiteralPath $template | ConvertFrom-Yaml -Ordered
-        $null = Sync-TestConfigToTemplate -Template $templateDoc -Current $current -ConfigPath $validatorPath -TemplatePath $template
+        $overlay = Update-YurunaConfigDocument -Id test-config -Path $overlayPath -RepoRoot $dir -Writer 'template-overlay' -Confirm:$false
+        $validation = Update-YurunaConfigDocument -Id test-config -Path $validatorPath -RepoRoot $dir -Writer 'validator' -Confirm:$false
+        $overlay.Wrote | Should -BeTrue
+        $validation.Wrote | Should -BeTrue
+        [IO.File]::ReadAllText($overlay.PreviousPath) | Should -BeExactly ([IO.File]::ReadAllText($validation.PreviousPath))
         Assert-Equal -Expected (Get-Content -Raw -LiteralPath $overlayPath) -Actual (Get-Content -Raw -LiteralPath $validatorPath) `
             -Because 'the two entry points apply one reconciliation'
         Assert-False ((Get-Content -Raw -LiteralPath $validatorPath) -match 'hostSshServer') 'a deprecated key is dropped without being parked'

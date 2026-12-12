@@ -34,7 +34,7 @@ by what it acts on:
 |---|---|
 | [`lab/`](lab/) | standing a lab up on this host: the four host-neutral entry points, lab creation, local storage, token enrollment |
 | [`pool/`](pool/) | the pool-admin CLI -- everything that reads or writes a lab's pool configuration -- and the sample intent files |
-| [`service/`](service/) | start/stop pairs for the service VMs and the host config/status services (`Start-StatusService.ps1` among them), plus the caching-proxy-service operations |
+| [`service/`](service/) | start/stop pairs for the service VMs and the host config/host services (`Start-HostService.ps1` among them), plus the caching-proxy-service operations |
 | [`check/`](check/) | standalone host-capability checks (OCR engines) |
 | [`modules/`](modules/) | harness modules and the two per-cycle children; not invoked directly |
 
@@ -75,16 +75,14 @@ and unregister the test VMs *and* sweep, use `pwsh test/Remove-TestVMFiles.ps1`.
 
 ## Configuration
 
-Copy the template (it is gitignored):
-
-```
-cp test/test.config.yml.template test/test.config.yml
-```
+Run `pwsh test/Test-Config.ps1` from the checkout root to create the
+owner-only current copy. Edit `config/current/test.config.yml` to configure
+this host.
 
 Most operators only set `repositories.frameworkUrl`,
-`repositories.projectUrl`, `statusService.port`, and `testCycle.stopOnFailure`.
+`repositories.projectUrl`, `hostService.port`, and `testCycle.stopOnFailure`.
 Notification credentials live in
-`test/status/extension/notification/transports.yml` -- see the
+`config/current/transports.yml` -- see the
 "Notifications (Resend)" section below.
 Full key table, defaults, and behavioral notes:
 [Test Runner](read.more.md).
@@ -102,8 +100,8 @@ the folder with `Get-Image.ps1` + `New-VM.ps1`; no harness code change.
 1. Create a free account at [resend.com](https://resend.com) and an
    [API key](https://resend.com/api-keys).
 2. Copy
-   `test/extension/notification/transports.yml.template` to
-   `test/status/extension/notification/transports.yml` (gitignored). Fill
+   `config/template/transports.yml.template` to
+   `config/current/transports.yml` (gitignored). Fill
    `transports.resend.apiKey` and `transports.resend.fromEmail`, then
    add subscribers under `subscribers["cycle.failure"]` (one entry per
    recipient). Leave `subscribers["config.smoke"]` empty unless you
@@ -122,7 +120,7 @@ Each check prints `[PASS]`, `[WARN]`, or `[FAIL]`.
 ## Remote caching-proxy-service
 
 The runner auto-discovers a local `caching-proxy-service` VM. Point at a remote
-proxy by setting `vmStart.cachingProxyIp` in `test/test.config.yml`
+proxy by setting `vmStart.cachingProxyIp` in `config/current/test.config.yml`
 (or on the status page) -- it is probed first at cycle start and wins
 when its `:3128` answers. The session-scope alternative is the env
 var, consulted only when the config key is empty or unreachable:
@@ -141,7 +139,7 @@ Setup, monitoring, SSL-bump, and offline replay:
 ```
 pwsh test/Start-TestRunner.ps1                       # default
 pwsh test/Start-TestRunner.ps1 -NoGitPull            # dev mode
-pwsh test/Start-TestRunner.ps1 -NoStatusService      # headless
+pwsh test/Start-TestRunner.ps1 -NoHostService      # headless
 pwsh test/Start-TestRunner.ps1 -CycleDelaySeconds 60
 pwsh test/Start-TestRunner.ps1 -logLevel Debug
 ```
@@ -184,6 +182,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

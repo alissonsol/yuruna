@@ -1,6 +1,6 @@
 # Configuration data model
 
-These views describe the project configuration, generated phase data, and identity mappings read by the current deployment engine and test harness.
+These views describe the project configuration, generated phase data, and host settings read by the deployment engine and test harness.
 
 The entities represent directories, YAML documents, and their records. They are
 not database tables. [Architecture](../architecture.md) defines the deployment
@@ -55,8 +55,8 @@ whitespace-only files. The publishers do not load these files into their
 variable maps.
 
 In the companion repository, `example/website/`, `example/text-to-sql/`, and
-`template/` are project roots. The template has its configuration directly under
-`template/config/`. Website supplies `localhost`, `aws`, and `azure`
+`template/` are project roots. The template selects `template/config/localhost/`.
+Website supplies `localhost`, `aws`, and `azure`
 configurations; text-to-SQL and the template supply `localhost`. No companion
 project supplies a GCP configuration, and the framework has no GCP resource
 template.
@@ -279,7 +279,7 @@ localized labels, snapshot settings, and `defaultSurface` are described below. T
 fields after `users` belong to a logical-user
 entry; the `vault-yml` fields after `users` belong to a secret-key entry.
 
-`repositories.projectUrl` in `test/test.config.yml` names the project
+`repositories.projectUrl` in `config/current/test.config.yml` names the project
 repository. Each cycle clones it beside the runner's `project/` checkout and
 swaps the clone in only after it verifies, so a failed refresh keeps the
 previous checkout. An empty value skips the clone. A pool manifest that assigns
@@ -294,12 +294,13 @@ lists top-level sequence names. The harness reads this file from its `project/`
 checkout and resolves project sequences before framework `test/sequences/`. A
 missing file or empty `sequences` list is an error. A planner-fatal failure runs
 no guests; a cycle without a plan reads the `guestSequence` list from
-`test/test.config.yml`.
-Any directory named `test` under that checkout supplies sequences, including
-`example/*/test/`, `book/test/`, and `example/nested.host/test/`; the latter two
-are not project roots. A name found in two of them stops planning. Entries drop
-`.yml`, `.yaml`, or `.json` suffixes, a host-specific `<name>.<host-short>.yml`
-wins over `<name>.yml`, and an entry can also name a framework sequence.
+`config/current/test.config.yml`.
+Directories named `test` under that checkout supply sequences, including
+`example/*/test/` and `book/test/`. The book directory sits outside the
+deployable project roots. A name found in two directories stops planning.
+Entries drop `.yml`, `.yaml`, or `.json` suffixes, and a host-specific
+`<name>.<host-short>.yml` wins over `<name>.yml`. An entry can also name a
+framework sequence.
 Guest sequences require `description`, `keystrokeMechanism`, and `resource`
 under the schema. The normalizer supplies `gui` for an omitted mechanism;
 explicit mechanisms are `gui` or `ssh`. The `resource` mapping names ordered
@@ -335,12 +336,16 @@ the runner. [Globalization](07-globalization.md) covers label selection.
 `snapshotPolicy` adds source provenance and age constraints. These test records
 are separate from the deployment YAML despite their shared phase names.
 
-Identity mappings live at `test/status/extension/authentication/users.yml`,
-bootstrapped from the committed `users.yml.template`. Secrets live beside them
-in `vault.yml`. A lab adds `lab.<lab-name>.vault.yml` in the same folder: a
-plain-text file with `schemaVersion`, `lab`, and `users` entries shaped like the
-vault's, written when the lab is created and copied to each host that joins. An
-existing `users.yml` later gains new credential-free template entries. A sequence
+Identity mappings live at `config/current/users.yml`, bootstrapped from
+`config/template/users.yml.template`. Credentials live in
+`vault/current/vault.yml`. A lab adds two schema-version 3 YAML documents.
+`config/current/lab.<lab-name>.yml` holds the lab name, creation time, storage
+paths, and the location of the pool configuration repository when set.
+`vault/current/lab.<lab-name>.vault.yml` holds the lab name and a `users`
+mapping of share credentials. [Lab settings schema](../../test/schemas/lab.schema.yml),
+[lab vault schema](../../test/schemas/lab.vault.schema.yml).
+
+An existing `users.yml` can gain new credential-free template entries. A sequence
 names its logical user in `variables.username`; along a prerequisite chain the
 top-level value wins. That logical username can resolve to `localOsUser` and to
 corporate `domain`/`sam` or `upn` login text. The planner also projects `hostname`,
@@ -363,11 +368,12 @@ password fails in either mode. The strict checker scans usernames in framework
 and project sequence YAML, not only the selected top-level sequences. Initialization creates a vault only if it is
 absent. Credentials persist across successful and failed cycles until explicitly
 changed or removed; password updates retain the previous password and update
-`updatedUtc`. Before validating either file, the pre-cycle check renames a
-`vault.yml` or `users.yml` that two reads find empty, unparseable, or not a
-mapping to `<name>.unreadable-<UTC stamp>` beside it; `users.yml` is recreated
-from its template, and the vault starts empty, so the passwords it held must be
-set again.
+`updatedUtc`. If two reads find a damaged YAML document, the pre-cycle
+check takes the vault lock, confirms the revision, and archives the exact
+bytes. The previous version is retained under `config/previous/users.yml/`
+or `vault/previous/vault.yml/`, respectively. The check recreates the users
+mapping from its template or recreates an empty vault. Restore or re-enter
+any credentials required by later steps.
 
 Service-builder previews use the authentication implementation's `ReadOnly`
 lookup. It reads the existing mapping and vault snapshot without initializing
@@ -391,13 +397,13 @@ Sources: [runner selection](../../test/modules/Test.SequencePlanner.psm1),
 [phrase reader](../../test/modules/Test.StepPhrase.psm1),
 [users schema](../../test/schemas/users.schema.yml),
 [vault schema](../../test/schemas/vault.schema.yml),
-[identity template](../../test/extension/authentication/users.yml.template),
+[identity template](../../config/template/users.yml.template),
 [authentication implementation](../../test/extension/authentication/default.psm1),
 [pre-cycle validation](../../test/Test-Config.ps1),
 [cycle initialization](../../test/modules/Test.RunnerInnerLoop.psm1),
 [project clone](../../test/modules/Test.HostGit.psm1),
 [source selection](../../test/modules/Test.SourceSelection.psm1),
-[configuration template](../../test/test.config.yml.template), and
+[configuration template](../../config/template/test.config.yml.template), and
 [caching-proxy seed](../../test/modules/Test.CachingProxyService.psm1).
 
 Registry login uses [credential-provider dispatch](../../automation/Yuruna.Component.Registry.psm1)
@@ -409,12 +415,89 @@ serves them to the caching proxy and the stash, download-agent, and pool-control
 VMs over mutual TLS; that exchange is shown in the
 [service credential channel](06-deployment.md#service-credential-channel).
 
+## Managed host configuration
+
+The test harness resolves registered document IDs to files in the framework
+checkout. This view groups operator configuration, credentials, and saved
+versions by their on-disk directories. The dotted relationships describe
+lookups and optional references. [Configuration registry](../../automation/Yuruna.Configuration.psm1),
+[host configuration](../test-config.md#42b11c32-0014).
+
+```mermaid
+erDiagram
+    yuruna-config-registry ||..o{ config-current : resolves
+    yuruna-config-registry ||..o{ vault-current : resolves
+    config-template |o..o{ config-current : seeds
+    config-current |o--o{ config-previous : archives
+    vault-current |o--o{ vault-previous : archives
+    config-current }o..o{ vault-current : "references secrets"
+    yuruna-config-registry {
+        string Id
+        string Store
+        string Seed
+        string Merge
+        string Schema
+    }
+    config-template {
+        path TemplatePath
+    }
+    config-current {
+        path Path
+        string Revision
+    }
+    config-previous {
+        string version_name
+        bytes original_bytes
+    }
+    vault-current {
+        path Path
+        string Revision
+    }
+    vault-previous {
+        string version_name
+        bytes original_bytes
+    }
+```
+
+`config/current/` holds `test.config.yml`, `users.yml`, `transports.yml`,
+extension manifests, lab profiles, and wizard answers. `vault/current/` holds
+the authentication vault, lab credentials, and the Google Cloud key document.
+Templates supply defaults according to the registry's seed and merge policies.
+The extension loader reads installed manifests from `config/template/` and
+applies an `active` override from `config/current/<area>.config.yml` when set.
+`Test-Config` validates the effective manifest for each area with an existing
+override. A missing `transports.yml` with its template present produces one
+run-level warning that the host will send no notifications.
+[Extension loader](../../test/modules/Test.Extension.psm1),
+[configuration check](../../test/Test-Config.ps1),
+[gate result](../../test/modules/Test.ConfigPreflight.psm1).
+
+`setup.answers.<type>.yml` stores the reusable choices for a standalone, lab,
+or worker setup. A worker answer file stores the selected Syzygy address
+and automation choice. New machines must separately authorize retirement of
+their local services. [Setup answer writer](../../install/setup.ps1).
+
+Designated keys such as `repositories.ghToken` can carry `vault:<key>` references.
+The module resolves those references through the main vault at the consumption
+point. The status editor exposes secret-state markers in its configuration view.
+[Configuration store](../../automation/Yuruna.Configuration.psm1),
+[status editor](../../test/service/Invoke-HostServiceRuntime.ps1).
+
+The store computes the revision from the exact file bytes. A change saves the
+preceding bytes under `config/previous/<file>/` or `vault/previous/<file>/`, with
+the timestamp and writer in the version name. A custom document path uses
+`<path>.previous/`. The browser submits an expected revision, and the store
+compares it under lock before saving. The configuration Git repository on the
+pool share separately carries membership and assignment records.
+[Document history](../../automation/Yuruna.Configuration.psm1),
+[pool configuration schema](../../test/schemas/pools.schema.yml).
+
 ---
 
 LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

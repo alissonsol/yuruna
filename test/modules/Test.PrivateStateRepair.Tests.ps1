@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d5c8e4-fc67-48d0-a8eb-71baa6f478be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -405,7 +405,7 @@ Describe 'Startup lock metadata inspection' {
     }
 
     It 'observes an owned held lock without competing for its file handle or changing content' -Skip:$IsWindows {
-        $path = Join-Path $script:LockRoot 'status-service.fixture.start.lock'
+        $path = Join-Path $script:LockRoot 'host-service.fixture.start.lock'
         [IO.File]::WriteAllText($path, 'existing generation')
         [IO.File]::SetUnixFileMode($path, [IO.UnixFileMode]'UserRead, UserWrite')
         $held = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
@@ -419,7 +419,7 @@ Describe 'Startup lock metadata inspection' {
     }
 
     It 'refuses a lock without owner write permission without changing that permission' -Skip:$IsWindows {
-        $path = Join-Path $script:LockRoot 'status-service.fixture.start.lock'
+        $path = Join-Path $script:LockRoot 'host-service.fixture.start.lock'
         [IO.File]::WriteAllText($path, 'existing generation')
         [IO.File]::SetUnixFileMode($path, [IO.UnixFileMode]::UserRead)
         $result = & (Get-Module Test.PrivateStateRepair) { param($value) Test-YurunaStartupLockAccess -RootPath $value } $script:LockRoot
@@ -428,7 +428,7 @@ Describe 'Startup lock metadata inspection' {
     }
 
     It 'refuses a directory where a lock file belongs' {
-        $null = [IO.Directory]::CreateDirectory((Join-Path $script:LockRoot 'status-service.fixture.start.lock'))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $script:LockRoot 'host-service.fixture.start.lock'))
         $result = & (Get-Module Test.PrivateStateRepair) { param($value) Test-YurunaStartupLockAccess -RootPath $value } $script:LockRoot
         $result | Should -Be $false
     }
@@ -436,7 +436,7 @@ Describe 'Startup lock metadata inspection' {
     It 'refuses a symbolic lock without following its target' -Skip:$IsWindows {
         $target = Join-Path $TestDrive 'link-target.txt'
         [IO.File]::WriteAllText($target, 'outside state')
-        $null = [IO.File]::CreateSymbolicLink((Join-Path $script:LockRoot 'status-service.fixture.start.lock'), $target)
+        $null = [IO.File]::CreateSymbolicLink((Join-Path $script:LockRoot 'host-service.fixture.start.lock'), $target)
         $result = & (Get-Module Test.PrivateStateRepair) { param($value) Test-YurunaStartupLockAccess -RootPath $value } $script:LockRoot
         $result | Should -Be $false
         [IO.File]::ReadAllText($target) | Should -Be 'outside state'
@@ -454,7 +454,7 @@ Describe 'Startup lock metadata inspection' {
     }
 
     It 'refuses a lock belonging to another user before checking its permissions' {
-        [IO.File]::WriteAllText((Join-Path $script:LockRoot 'status-service.fixture.start.lock'), 'existing generation')
+        [IO.File]::WriteAllText((Join-Path $script:LockRoot 'host-service.fixture.start.lock'), 'existing generation')
         Mock -ModuleName Test.PrivateStateRepair Get-YurunaCurrentOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '1001' } }
         Mock -ModuleName Test.PrivateStateRepair Get-YurunaPathOwnerId { [pscustomobject]@{ Resolved = $true; OwnerId = '0' } }
         $result = & (Get-Module Test.PrivateStateRepair) { param($value) Test-YurunaStartupLockAccess -RootPath $value } $script:LockRoot
@@ -491,7 +491,7 @@ Describe 'Private-state filesystem repair helper' {
 Describe 'Private-state recovery entry-point boundaries' {
     BeforeAll {
         $script:RunnerAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../Start-TestRunner.ps1'), [ref]$null, [ref]$null)
-        $script:StatusAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../service/Start-StatusService.ps1'), [ref]$null, [ref]$null)
+        $script:StatusAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '../service/Start-HostService.ps1'), [ref]$null, [ref]$null)
 
         function Get-CommandNode {
             param($Ast, [string]$Name)
@@ -521,7 +521,7 @@ Describe 'Private-state recovery entry-point boundaries' {
         (Get-NearestIfCondition -Node $repair[0]) | Should -Match '-not\s+\$HandoffResume'
     }
 
-    It 'keeps both status-service repair paths outside non-destructive starts' {
+    It 'keeps both host-service repair paths outside non-destructive starts' {
         $repairs = @(Get-CommandNode -Ast $script:StatusAst -Name 'Repair-YurunaStartupPrivateState')
         $repairs.Count | Should -Be 2
         foreach ($repair in $repairs) {

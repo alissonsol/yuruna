@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422ef6fd-7932-4b4f-914a-157316240cb6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,6 +44,7 @@ if (-not $IsMacOS) {
 }
 
 # --- REGION: Host architecture
+# The supported Apple Silicon host consumes the arm64 live-server ISO.
 $hostArch = 'arm64'
 
 # --- REGION: Configuration

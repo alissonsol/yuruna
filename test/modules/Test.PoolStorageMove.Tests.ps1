@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d76e1e-670d-4849-af41-08ce879f3532
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -498,5 +498,98 @@ while (-not (Test-Path -LiteralPath $StopPath) -and [datetime]::UtcNow -lt $unti
             }
             Clear-MoveFixture $f
         }
+    }
+}
+
+Describe 'Invoke-PoolStorageDrain -DeadlineSeconds (the copy budget at cycle end)' {
+    It 'starts no further copy once the budget has passed, and the next run copies the rest' {
+        $cycles = @('000001.2026-08-16.10-00-00.HOSTID', '000002.2026-08-16.11-00-00.HOSTID', '000003.2026-08-16.12-00-00.HOSTID')
+        $f = Get-MoveFixture -Cycles $cycles
+        try {
+            Enable-MoveStub
+            # Each copy takes longer than the whole budget, so the budget stops the
+            # run after its first copy whatever order the backlog is taken in.
+            & (Get-Module Test.PoolStorage) {
+                Set-Item -Path function:script:Copy-PoolStorageCycle -Value {
+                    param($Config, $Source, $HostId, $CycleName, [switch]$Verify)
+                    $null = $Config, $Source, $HostId, $CycleName, $Verify
+                    Start-Sleep -Milliseconds 1100
+                    return $true
+                }
+            }
+            $doc = Get-MoveConfigDoc -Fixture $f -MoveLogs $false
+            $r = Invoke-PoolStorageDrain -HostId $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+                -Config $doc -DeadlineSeconds 1 -NoLock -Confirm:$false
+            Assert-Equal -Expected 1 -Actual $r.copied -Because 'the budget allows the copy it started, and no other'
+            Assert-True $r.deadlineReached 'the summary says the budget stopped the run'
+            Assert-Equal -Expected 3 -Actual $r.pending -Because 'pending counts the backlog the run started with'
+            $again = Invoke-PoolStorageDrain -HostId $script:HOSTID -LogDir $f.LogDir -RuntimeDir $f.RuntimeDir `
+                -Config $doc -NoLock -Confirm:$false
+            Assert-Equal -Expected 2 -Actual $again.copied -Because 'the cycles the budget left are copied by the next run'
+            Assert-False $again.deadlineReached 'a run without a budget is never stopped by one'
+        } finally { Clear-MoveFixture $f }
+    }
+}
+
+Describe 'Enter-/Exit-PoolStorageMount (the share stays mounted only while a lease uses it)' {
+    BeforeAll {
+        $script:LeaseConfig = [pscustomobject]@{ NetworkPath = '//test-nas/work/yuruna.pool'; NetworkUser = 'pool-user'; LocalPath = '/mnt/lease-under-test' }
+        $script:LeaseKey = & (Get-Module Test.PoolStorage) { param($c) Get-PoolStorageLeaseKey -Config $c } $script:LeaseConfig
+    }
+    BeforeEach {
+        $script:LeaseRuntime = New-YurunaTestTempDir -Prefix 'yuruna-lease'
+        Mock -ModuleName Test.PoolStorage Test-PoolStorageMountEntry { $true }
+        Mock -ModuleName Test.PoolStorage Connect-YurunaPoolStorage { $true }
+        Mock -ModuleName Test.PoolStorage Dismount-PoolStorageShare { @{ Ok = $true; Busy = $false; Detail = '' } }
+    }
+    AfterEach { Remove-YurunaTestTempDir $script:LeaseRuntime }
+
+    It 'keeps the share mounted when the runner releases while the host service still uses it' {
+        Assert-True (Enter-PoolStorageMount -Config $script:LeaseConfig -Holder 'host-service' -RuntimeDir $script:LeaseRuntime -Confirm:$false) 'the host service lease is taken'
+        Assert-True (Enter-PoolStorageMount -Config $script:LeaseConfig -Holder 'runner' -RuntimeDir $script:LeaseRuntime -Confirm:$false) 'the runner lease is taken'
+        $r = Exit-PoolStorageMount -Config $script:LeaseConfig -Holder 'runner' -RuntimeDir $script:LeaseRuntime -Confirm:$false
+        Assert-True $r.Kept 'another live lease keeps the share'
+        Assert-False $r.Released 'nothing was unmounted'
+        Assert-True (@($r.Holders) -contains 'host-service') "the remaining user is named: $(@($r.Holders) -join ',')"
+        Should -Invoke -ModuleName Test.PoolStorage Dismount-PoolStorageShare -Times 0 -Exactly
+        $last = Exit-PoolStorageMount -Config $script:LeaseConfig -Holder 'host-service' -RuntimeDir $script:LeaseRuntime -Confirm:$false
+        Assert-True $last.Released 'the last lease to end releases the share'
+        Should -Invoke -ModuleName Test.PoolStorage Dismount-PoolStorageShare -Times 1 -Exactly
+    }
+
+    It 'releases a share that only a dead process holds, and deletes its lease' {
+        $dead = Join-Path $script:LeaseRuntime "poolstorage.lease.$($script:LeaseKey).runner.lock"
+        [IO.File]::WriteAllText($dead, '{"pid":2147483000,"startTicks":1}')
+        $r = Exit-PoolStorageMount -Config $script:LeaseConfig -Holder 'drain' -RuntimeDir $script:LeaseRuntime -Confirm:$false
+        Assert-True $r.Released 'a lease whose process has ended does not keep the share'
+        Assert-False (Test-Path -LiteralPath $dead) 'the dead lease is removed'
+        Should -Invoke -ModuleName Test.PoolStorage Dismount-PoolStorageShare -Times 1 -Exactly
+    }
+
+    It 'reports a busy share and leaves it mounted, without forcing it' {
+        Mock -ModuleName Test.PoolStorage Dismount-PoolStorageShare { @{ Ok = $false; Busy = $true; Detail = 'umount: target is busy' } }
+        $r = Exit-PoolStorageMount -Config $script:LeaseConfig -Holder 'runner' -RuntimeDir $script:LeaseRuntime -Confirm:$false
+        Assert-False $r.Released 'a busy share stays mounted'
+        Assert-True $r.Busy 'the busy share is reported as busy'
+        Assert-StringEqual 'umount: target is busy' $r.Detail 'the unmount command''s own text is kept for the report'
+    }
+
+    It 'does nothing when the share is not mounted' {
+        Mock -ModuleName Test.PoolStorage Test-PoolStorageMountEntry { $false }
+        $r = Exit-PoolStorageMount -Config $script:LeaseConfig -Holder 'runner' -RuntimeDir $script:LeaseRuntime -Confirm:$false
+        Assert-False $r.Released 'nothing to release'
+        Should -Invoke -ModuleName Test.PoolStorage Dismount-PoolStorageShare -Times 0 -Exactly
+    }
+
+    It 'keeps no lease when the mount fails, so the failed user cannot pin the share' {
+        Mock -ModuleName Test.PoolStorage Connect-YurunaPoolStorage { $false }
+        Assert-False (Enter-PoolStorageMount -Config $script:LeaseConfig -Holder 'runner' -RuntimeDir $script:LeaseRuntime -Confirm:$false) 'the failed mount is reported'
+        Assert-Equal 0 @(Get-PoolStorageLiveLease -Config $script:LeaseConfig -RuntimeDir $script:LeaseRuntime).Count 'no lease remains'
+    }
+
+    It 'records a lease without mounting when the caller mounts through its own checks' {
+        Assert-True (Enter-PoolStorageMount -Config $script:LeaseConfig -Holder 'config-check' -RuntimeDir $script:LeaseRuntime -NoMount -Confirm:$false) 'the lease is taken'
+        Should -Invoke -ModuleName Test.PoolStorage Connect-YurunaPoolStorage -Times 0 -Exactly
+        Assert-True (@(Get-PoolStorageLiveLease -Config $script:LeaseConfig -RuntimeDir $script:LeaseRuntime) -contains 'config-check') 'the lease is live'
     }
 }

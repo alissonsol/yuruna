@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42737e44-4d56-4bc8-a429-c72432343f1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -86,9 +86,9 @@ $ScopedFile = @(
     # passing while these two held the one shape it exists to catch.
     'test/service/Start-CachingProxyServiceVM.ps1'
     'test/service/Stop-CachingProxyServiceVM.ps1'
-    # Elevates to take the status-service port back from a holder this account
+    # Elevates to take the host-service port back from a holder this account
     # cannot stop. Every service bring-up in the graph above reaches it through
-    # Start-StatusService.ps1, so its sudo runs inside those same captured
+    # Start-HostService.ps1, so its sudo runs inside those same captured
     # children -- the module a scoped script calls is where the shape hides.
     'test/modules/Test.PortOwner.psm1'
     'test/modules/Test.PrivateStateRepair.psm1'
@@ -148,7 +148,7 @@ would hide both.
 '@
     }
     @{
-        File = 'install/setup.ps1'; Function = 'Initialize-SetupElevation'; Max = 1
+        File = 'install/setup.ps1'; Function = 'Initialize-SetupElevationOnce'; Max = 1
         Reason = @'
 The run's single authorization, taken while the operator still owns the terminal
 and before the no-prompt contract is published. Every -n call for the rest of the
@@ -175,7 +175,7 @@ and reports the manual command instead.
     @{
         File = 'test/modules/Test.PortOwner.psm1'; Function = 'Request-PortReclaimElevation'; Max = 1
         Reason = @'
-The `sudo -v` that pays for taking the status-service port back from a holder
+The `sudo -v` that pays for taking the host-service port back from a holder
 this account cannot stop -- reached only after `sudo -n true` has already failed
 AND Test-YurunaCanPrompt has confirmed a person can see and answer the question.
 The line printed immediately above it names the port and why root is needed, so
@@ -232,12 +232,14 @@ function Get-SudoInvocation {
         Every place in one file that runs sudo, with the enclosing function and
         whether -n is among its arguments.
     .DESCRIPTION
-        Two shapes count, and only two, because only these two put sudo in front
-        of a tty. A direct CommandAst (`& sudo ...` / `sudo ...`), and
-        Start-Process -FilePath sudo, whose argument vector is a separate
-        parameter. Calls that hand 'sudo' to one of this repo's own wrappers are
-        NOT counted here: the wrapper owns the -n decision, and a separate test
-        below pins that it still does.
+        Three shapes count, because these put sudo's password prompt in front of
+        a tty. A direct CommandAst (`& sudo ...` / `sudo ...`), Start-Process
+        -FilePath sudo, whose argument vector is a separate parameter, and
+        Request-YurunaSudoAuthorization, the shared helper whose whole job is the
+        prompt, so each of its call sites is a prompting site of its own. Calls
+        that hand 'sudo' to one of this repo's other wrappers are NOT counted
+        here: the wrapper owns the -n decision, and a separate test below pins
+        that it still does.
     #>
     [CmdletBinding()]
     [OutputType([hashtable[]], [object[]])]
@@ -250,7 +252,9 @@ function Get-SudoInvocation {
         $name = $cmd.GetCommandName()
         $isDirect = ($name -eq 'sudo')
         $argText = @()
-        if ($isDirect) {
+        if ($name -eq 'Request-YurunaSudoAuthorization') {
+            $isDirect = $true
+        } elseif ($isDirect) {
             # Skip element 0 (the command itself); the rest are sudo's own
             # options up to the command it will run.
             for ($i = 1; $i -lt $cmd.CommandElements.Count; $i++) {
@@ -523,5 +527,92 @@ Add the sudo-rs phrase to the same expression: on a host running sudo-rs this
 match never fires, so refusals are reported as whatever the caller guesses
 instead.
 '@
+    }
+}
+
+Describe 'every sudo password ask is yellow and says why' {
+    BeforeAll {
+        Import-Module (Join-Path $repoRoot 'automation/Yuruna.Common.psm1') -Force -Global -DisableNameChecking
+        $script:Esc = [char]27
+        # A stand-in sudo, so the tests record the argument vector and never ask
+        # this host for anything.
+        # A call with -n stands for "is the credential warm", answered by WarmExit.
+        function global:sudo {
+            $script:SudoCalls += , @($args)
+            $script:SudoArgs = @($args)
+            $global:LASTEXITCODE = if ($args[0] -eq '-n') { $script:WarmExit } else { $script:SudoExit }
+        }
+    }
+    AfterAll { Remove-Item -LiteralPath 'function:global:sudo' -ErrorAction SilentlyContinue }
+    BeforeEach { $script:SudoArgs = @(); $script:SudoCalls = @(); $script:SudoExit = 0; $script:WarmExit = 1 }
+
+    It 'builds a yellow prompt that names the reason and the account sudo wants' {
+        $prompt = Get-YurunaSudoPrompt -Reason 'stop the forwarder.'
+        Assert-Equal "$($script:Esc)[33m[sudo] Administrator rights are needed to stop the forwarder. Login password for %u on this machine: $($script:Esc)[0m" $prompt
+    }
+
+    It 'keeps a reason literal inside the prompt sudo expands' {
+        $prompt = Get-YurunaSudoPrompt -Reason "free 100% of`nport 80"
+        Assert-True ($prompt.Contains('needed to free 100%% of port 80.')) $prompt
+        Assert-True ($prompt.Contains('Login password for %u')) 'the account expansion stays'
+    }
+
+    It 'still says why when the caller gives no reason' {
+        Assert-True ((Get-YurunaSudoPrompt).Contains('needed to run the step in progress.')) 'a default reason'
+    }
+
+    It 'asks through Invoke-YurunaSudo with the caller''s reason, or the command it runs' {
+        $saved = Save-YurunaTestEnvironment -Name @('YURUNA_NONINTERACTIVE')
+        try {
+            [Environment]::SetEnvironmentVariable('YURUNA_NONINTERACTIVE', $null)
+            $null = Invoke-YurunaSudo -Argument @('sharing', '-l') -Reason 'list the SMB shares this Mac publishes'
+            Assert-Equal '-p' $script:SudoArgs[0]
+            Assert-True ($script:SudoArgs[1].Contains('needed to list the SMB shares this Mac publishes.')) "$($script:SudoArgs[1])"
+            Assert-Equal 'sharing' $script:SudoArgs[2]
+            $null = Invoke-YurunaSudo -Argument @('-E', '/usr/bin/tee', '/etc/hosts')
+            Assert-True ($script:SudoArgs[1].Contains('needed to run tee as root.')) "$($script:SudoArgs[1])"
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
+    It 'adds -n and no prompt when the run has published that nobody may be asked' {
+        $saved = Save-YurunaTestEnvironment -Name @('YURUNA_NONINTERACTIVE')
+        try {
+            [Environment]::SetEnvironmentVariable('YURUNA_NONINTERACTIVE', '1')
+            $null = Invoke-YurunaSudo -Argument @('true')
+            Assert-Equal '-n true' ($script:SudoArgs -join ' ')
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
+    It 'shows the notice in yellow before asking, and reports the answer' {
+        $records = @(Request-YurunaSudoAuthorization -Reason 'stop the forwarder' -Notice @('line one', 'line two') 6>&1)
+        $host6 = @($records | Where-Object { $_ -is [Management.Automation.InformationRecord] })
+        $result = @($records | Where-Object { $_ -is [bool] })
+        Assert-Equal 'line one|line two' (($host6 | ForEach-Object { "$($_.MessageData.Message)" }) -join '|')
+        foreach ($record in $host6) { Assert-Equal 'Yellow' "$($record.MessageData.ForegroundColor)" }
+        Assert-Equal '-p' $script:SudoArgs[0]
+        Assert-True ($script:SudoArgs[1].Contains('needed to stop the forwarder.')) "$($script:SudoArgs[1])"
+        Assert-Equal '-v' $script:SudoArgs[2]
+        Assert-True $result[0] 'authorized'
+        $script:SudoExit = 1
+        $declined = @(Request-YurunaSudoAuthorization -Reason 'stop the forwarder' 6>$null)
+        Assert-False $declined[0] 'a refused password reads as not authorized'
+    }
+
+    It 'renews a warm credential without a notice or a prompt' {
+        $script:WarmExit = 0
+        $records = @(Request-YurunaSudoAuthorization -Reason 'stop the forwarder' -Notice @('line one') 6>&1)
+        Assert-Equal 0 @($records | Where-Object { $_ -is [Management.Automation.InformationRecord] }).Count 'no notice for a password nobody is asked for'
+        Assert-Equal 1 $script:SudoCalls.Count
+        Assert-Equal '-n -v' ($script:SudoCalls[0] -join ' ')
+        Assert-True @($records | Where-Object { $_ -is [bool] })[0] 'authorized'
+    }
+
+    It 'gives a sudo started without -p the same prompt, and keeps an operator''s own' {
+        $module = Join-Path $repoRoot 'automation/Yuruna.Common.psm1'
+        $read = "Import-Module '$module' -DisableNameChecking; [Console]::Out.Write(`$env:SUDO_PROMPT)"
+        $fresh = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', $read) -RemoveEnvironmentVariable @('SUDO_PROMPT') -TimeoutSeconds 60
+        Assert-True ($fresh.StdOut.Contains('needed to run the step in progress.')) "$($fresh.StdOut) $($fresh.StdErr)"
+        $kept = Invoke-BoundedNativeCommand -FilePath (Get-PwshApplicationPath) -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', $read) -Environment @{ SUDO_PROMPT = 'mine: ' } -TimeoutSeconds 60
+        Assert-Equal 'mine: ' $kept.StdOut
     }
 }

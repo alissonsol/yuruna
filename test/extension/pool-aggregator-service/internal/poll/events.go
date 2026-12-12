@@ -199,7 +199,7 @@ func (s *Poller) applyFootprintLines(hostID string, lines []string, now time.Tim
 }
 
 // UnreachableGrace is how long a host the poll has reached may go without
-// answering before host_unreachable records it: longer than a status service
+// answering before host_unreachable records it: longer than a host service
 // takes to restart, and far inside the host TTL.
 const UnreachableGrace = 5 * time.Minute
 

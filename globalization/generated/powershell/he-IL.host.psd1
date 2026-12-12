@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4241a322-99ef-c7cf-96e0-a7d07ed683f0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2443,7 +2443,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן, ולכן הוא מופיע בתור ''⁦onsite (token mismatch)⁩'' בלוח הבקרה של מארחי Yuruna, קישורי המארח שלו מחזירים 403, ורישום CA של המאגר אצלו נשאר בהמתנה. כדי לרשום מחדש מארח כזה, הריצו בו: ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService⁩, עם הכתובת של השרת המתווך הזה ועם הקוד בן 6 התווים מהאריח ''אסימון מעבדה'' בלוח הבקרה של מארחי Yuruna שלו. לאחר שתרשמו אותם מחדש, הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה כדי להשלים את רישום CA של המאגר אצלם: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה).'
+        '''). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן, ולכן הוא מופיע בתור ''⁦onsite (token mismatch)⁩'' בלוח הבקרה של מארחי Yuruna, קישורי המארח שלו מחזירים 403, ורישום CA של המאגר אצלו נשאר בהמתנה. כדי לרשום מחדש מארח כזה, הריצו בו: ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService⁩, עם הכתובת של השרת המתווך הזה ועם הקוד בן 6 התווים מהאריח ''אסימון מעבדה'' בלוח הבקרה של מארחי Yuruna שלו. לאחר שתרשמו אותם מחדש, הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה כדי להשלים את רישום CA של המאגר אצלם: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה).'
     )
     'host.operator_20be2f035272a5ea' = @(
         '  מפעיל מעביר במרחב המשתמש: '
@@ -2754,7 +2754,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_29aa1547e4e4c25c' = 'להתקין אותם כעת באמצעות apt-get? [y⁦/N⁩]'
+    'host.operator_29aa1547e4e4c25c' = 'להתקין אותם כעת באמצעות apt-get?'
     'host.operator_29c6b97f1b20760c' = 'שרת מתווך). ודאו שהפעולה הושלמה באמצעות ''squidclient mgr:storedir'''
     'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY אינו מופעל. השאירו אותו כבוי אם למארח זה תמיד יש`nצג מחובר בזמן הרצת בדיקות. אם הוא יפעל ללא תצוגה מחוברת`n(מחשב ללא צג, מחשב נייד עם מכסה סגור או מתג KVM שעלול לנתק את`nהצג באמצע הריצה), הפעילו אותו כדי שבכל מחזור בדיקה תחובר תצוגה וירטואלית`nולכידת המסך⁦/OCR⁩ לא יקבלו מסך שחור לחלוטין:`n`n  # שמירה בין הפעלות (סקריפט זה פועל בהרשאות מוגברות). מריץ הבדיקות קורא את`n  # הטווח הזה ישירות, כך שהשינוי יחול במחזור הבא גם בהפעלה`n  # ממעטפת זו -- אך 'dir env:' לא יציג אותו עד לפתיחת מסוף חדש:`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # או רק במעטפת זו, להרצה חד-פעמית (ללא שמירה):`n  ⁦`$env:YURUNA_VIRTUAL_DISPLAY⁩ = 'true'`n`nעיינו ב-docs⁦/host-hyperv.md⁩ למידע על מה שמחובר (usbmmidd_v2 המקובע באמצעות סכום ביקורת) ועל החלופות הידניות."
     'host.operator_2a896884b1a21323' = @(
@@ -2960,7 +2960,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' מוגדר, אך לא אותרה כתובת IP למטמון; האורח עולה ללא CA ויסתמך על מנגנון התיקון העצמי של CA בשירות status-service של המארח.'
+        ''' מוגדר, אך לא אותרה כתובת IP למטמון; האורח עולה ללא CA ויסתמך על מנגנון התיקון העצמי של CA בשירות host-service של המארח.'
     )
     'host.operator_3127c22c5596f553' = @(
         'שם המארח '''
@@ -3998,7 +3998,7 @@
     'host.operator_4fcc5a4693566633' = '  כדי למנוע הישנות: הריצו שוב עם YURUNA_EXTERNAL_BRIDGE_SKIP=1,'
     'host.operator_4ffbf7056dde8493' = '⁦Send-Key⁩ ⁦-Mechanism⁩ ssh: אין לכך משמעות עבור SSH (השתמשו בפקודה ⁦Send-Text⁩ עם הפקודה המוקלדת).'
     'host.operator_500559b43c00e9b5' = ' מכונה וירטואלית אחת או יותר של UTM פועלות כעת:'
-    'host.operator_503158d3bf5fcbd6' = 'מחקו את כלל status-service שהוסיף Yuruna'
+    'host.operator_503158d3bf5fcbd6' = 'מחקו את כלל host-service שהוסיף Yuruna'
     'host.operator_50978cbbff00be18' = @(
         '⁦Rename-VM⁩: לא ניתן היה לעדכן באמצעות PlistBuddy את מרשם UTM עבור UUID '
         @{
@@ -4387,7 +4387,7 @@
     'host.operator_5b90e07df6e150e7' = 'host⁦/ubuntu.kvm/guest.ubuntu.server.24/New-VM.ps1⁩ פועל רק במערכת Linux.'
     'host.operator_5b964572fb8a9e22' = '(היומן נגיש רק ל-root; למשתמש stash-admin יש הרשאת sudo מסוג NOPASSWD, לכן ''sudo tail'' פועל באמצעות המפתח של מערך הבדיקות)'
     'host.operator_5bd7d6a7c4fb4e88' = @(
-        '  חומת אש של שירות המצב: '
+        '  חומת אש של שירות המארח: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -4837,7 +4837,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_67b2df91dc3bcc59' = 'כל הפריטים הרשומים יימחקו. הקלידו YES למחיקה, או כל דבר אחר לביטול'
+    'host.operator_67b2df91dc3bcc59' = 'למחוק את כל הפריטים הרשומים?'
     'host.operator_67dd1ec8d0469702' = 'רשת ברירת המחדל של libvirt, וכל האורחים המוגדרים במארח זה'
     'host.operator_67f1fe22f87fb1a8' = '⁦Restore-VMDiskSnapshot⁩: הכלי qemu-img אינו נמצא בנתיבי PATH (brew install qemu).'
     'host.operator_681c2451182fe9d4' = @(
@@ -5862,7 +5862,7 @@
     'host.operator_88043c49f7b71195' = @(
         'הריצו ufw allow '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -9220,7 +9220,7 @@
         }
         ') -- היא נשארת פעילה על גשר שאינו שמיש, ואורחים המחוברים אליה לא יקבלו הקצאת DHCP.'
     )
-    'host.operator_f2bb24df290cd0c1' = '  האורח עולה ללא רשות אישורים (CA); בעת העדכון הוא ישחזר אותה אוטומטית מתוך status service של המארח. השימוש במטמון HTTP דרך :3128 אינו מושפע.'
+    'host.operator_f2bb24df290cd0c1' = '  האורח עולה ללא רשות אישורים (CA); בעת העדכון הוא ישחזר אותה אוטומטית מתוך host service של המארח. השימוש במטמון HTTP דרך :3128 אינו מושפע.'
     'host.operator_f303b03da5066386' = @(
         'תיקון אוטומטי: '''
         @{
@@ -10486,5 +10486,28 @@
             'trust' = 'internal'
         }
         ' שניות.'
+    )
+    'host.windows_iso_agent_manual_folder' = @(
+        '     (או שמרו את קובץ ה-ISO בתיקייה של סוכן ההורדות, כדי שכל המארחים יוכלו להשתמש בו: ⁦'
+        @{
+            'arg' = 'folder'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '⁩)'
+    )
+    'host.windows_iso_agent_unavailable' = @(
+        '  סוכן ההורדות ב-⁦'
+        @{
+            'arg' = 'agentBaseUrl'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '⁩ אינו יכול להוריד את קובץ ה-ISO של Windows 11: '
+        @{
+            'arg' = 'reason'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
 }

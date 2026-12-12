@@ -125,8 +125,9 @@
       "message": "last_failure.json解析结果不是对象（{gotType}）；预期为JSON对象。"
     },
     "remediation.operator_e12111b50564c2b8": {
-      "sourceHash": "b510982f653511f9dd8de3ac209df18e234952ea845b981a58999e03280aae4b",
-      "message": "状态服务端口{port}已被占用，但当前用户无法看到占用进程的PID。"
+      "sourceHash": "78ae47d03419a3633bbb3adaa3ea45d09adeedde9b9d54f22de5cf2c00f3d304",
+      "origin": "machine",
+      "message": "宿主机服务端口{port}已被占用，但当前用户无法看到占用进程的PID。"
     },
     "remediation.operator_e15a652575a58f85": {
       "sourceHash": "248091829b1ec3e3bcbdc874c88613f4729ccbd74d2d3b12b13efd8ea4c38fdb",
@@ -161,8 +162,9 @@
       "message": "{vmName}发生snapshot_restore_failed：快照子系统本身已损坏。没有可用的还原原语，自动恢复就无法继续。"
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "sourceHash": "a45d5d145f05652caf76b37c19fe42f64fbe2af257b8d3f9a8a70df83259181c",
-      "message": "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。\n  请停止该进程（它可能属于其他用户），或在test/test.config.yml中\n  为statusService.port设置其他端口，然后重新运行。"
+      "sourceHash": "c0e4bdc2c7e035a6a27b1ecddaa13364dda1e2d9e614a3ccf8e7bc7e67338f88",
+      "origin": "machine",
+      "message": "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。\n  请停止该进程（它可能属于其他用户），或在config/current/test.config.yml中\n  为hostService.port设置其他端口，然后重新运行。"
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
       "sourceHash": "4607a0042dd4ba4f40c2e63a785d7d0fb1c79d5099689d7d38280fe788573f50",
@@ -213,12 +215,14 @@
       "message": "  诊断：{detail}"
     },
     "remediation.port_holder": {
-      "sourceHash": "c1a656010f9d58726b65f2e358ba42d3620428097757115ce58d0aed7b5df66b",
-      "message": "状态服务端口{port}被PID为{pid}的进程（{process}）占用。"
+      "sourceHash": "c711cb3de5c85f5f51e27807308a5dfcadbd4c2b33d5d9cdab3ad6ec000cca58",
+      "origin": "machine",
+      "message": "宿主机服务端口{port}被PID为{pid}的进程（{process}）占用。"
     },
     "remediation.port_holder_owned": {
-      "sourceHash": "ac81a203176142ae024772dc6b3ded76aac747947006a967b474da1b43ac620d",
-      "message": "状态服务端口{port}被PID为{pid}的进程（{process}）占用，该进程属于“{owner}”。"
+      "sourceHash": "a25a3ccab24dc6b4af172c125000753bf38aac81d306fc91e9d203940f4a62b4",
+      "origin": "machine",
+      "message": "宿主机服务端口{port}被PID为{pid}的进程（{process}）占用，该进程属于“{owner}”。"
     },
     "remediation.port_inspect_command": {
       "sourceHash": "675f710fd10d2675b1ae7844e64c2092a1f338f582409bc1dea8a4491084944a",
@@ -229,12 +233,14 @@
       "message": "{command}未返回任何输出"
     },
     "remediation.port_root_listener": {
-      "sourceHash": "62daf76eb6f7b10205a1544b754083ac78ec1ec3b1a12fd933d8d347e62493ad",
-      "message": "  这通常是此前通过sudo运行安装或运行器脚本后，\n  遗留的以ROOT身份运行的status service。使用以下命令确认并清除："
+      "sourceHash": "3695592f1aefb96818769f0d22ed87061d1e727b678e7655c36d720dbcbb3ac9",
+      "origin": "machine",
+      "message": "  这通常是此前通过sudo运行安装或运行器脚本后，\n  遗留的以ROOT身份运行的host service。使用以下命令确认并清除："
     },
     "remediation.port_still_held_help": {
-      "sourceHash": "5280b2f3c1f40692e9c9615b9d9d53d9474ac45dcbc23d45c4bd91f8a2130d1e",
-      "message": "  拒绝启动。使用'lsof -iTCP:{port} -sTCP:LISTEN'（或'netsh http show servicestate'）检查，\n  释放端口，或在test/test.config.yml中为statusService.port设置其他端口，然后重新运行。"
+      "sourceHash": "4aca3df70196f6f5a50a249e0d4fb0d9f43f0874a302a2a0e1de049022481767",
+      "origin": "machine",
+      "message": "  拒绝启动。使用'lsof -iTCP:{port} -sTCP:LISTEN'（或'netsh http show servicestate'）检查，\n  释放端口，或在config/current/test.config.yml中为hostService.port设置其他端口，然后重新运行。"
     },
     "remediation.port_stop_command": {
       "sourceHash": "c090c76e3af1f133e640e3045dd40d2873575320079ece6a660bd60acc7be1f5",
@@ -389,8 +395,8 @@
       "message": "授予此宿主机的GH_TOKEN对所分配projectUrl的读取权限"
     },
     "remediation.operator_38a152014944599f": {
-      "sourceHash": "f2ab689086d964546705e366b4a226a5d1eb72592856b8c7e884d2fbb7c33496",
-      "message": "检查test/status/extension/authentication/vault.yml中受影响客户机的配置"
+      "sourceHash": "11bd66211ba148fa2b6767ad80702da396a904b9a41dfdc253ef3df7d2781300",
+      "message": "检查vault/current/vault.yml中受影响客户机的配置"
     },
     "remediation.operator_3b44f5cc88984d87": {
       "sourceHash": "c87c0cbf5e852ec9bf66bd3609dc832c694afa5bddfd824d24fdfa6eb965176f",
@@ -417,8 +423,9 @@
       "message": "读取last_failure.json中的causeDetail.consoleStaticSeconds和consoleFlood；如果屏幕长时间静止，且占主导的行重复出现，则客户机处于停滞状态，并非仍在持续刷屏"
     },
     "remediation.operator_424dd8ef292c44da": {
-      "sourceHash": "1e8355d5a7d4a6f981285d2a666f9c8909dbb0a80de2980664814b15cfc4344d",
-      "message": "  请选择以下一种方式解决：\n    - 停止另一所有者的status service（它可能属于另一用户账户）；或\n    - 在test/test.config.yml（statusService.port）中为此检出副本分配独立端口，然后重新运行。"
+      "sourceHash": "e7ceef7855ab10f79974ff00b995128eea1278f25a5c764ccf5d536a88a20364",
+      "origin": "machine",
+      "message": "  请选择以下一种方式解决：\n    - 停止另一所有者的host service（它可能属于另一用户账户）；或\n    - 在config/current/test.config.yml（hostService.port）中为此检出副本分配独立端口，然后重新运行。"
     },
     "remediation.operator_4398282a54e50a13": {
       "sourceHash": "3d7caffa9dd2b1fd97f63685bb92e04470614e5057208b522d0b6340d3e501fc",
@@ -445,8 +452,9 @@
       "message": "重新启动test/Start-TestRunner.ps1；其启动时的权限提升检查会在第一个周期前确认宿主机"
     },
     "remediation.operator_5c64242438df86ec": {
-      "sourceHash": "fe9b586f10d21f34834da87907cc0584438d8335072f5e9729a9fad0e89c5fdd",
-      "message": "已有Yuruna status service在端口{port}{suffix}上响应，由另一检出副本或用户启动。"
+      "sourceHash": "0a47bc3123838b75c01a4b5ca1fb85dffc042682fca4e3cf419526c72419253c",
+      "origin": "machine",
+      "message": "已有Yuruna host service在端口{port}{suffix}上响应，由另一检出副本或用户启动。"
     },
     "remediation.operator_5d3d876075d1100d": {
       "sourceHash": "029d6d8cc4d7c51718b0cca66593fc536ff9d7d217ca8303bf01850040cadb35",
@@ -549,8 +557,9 @@
       "message": "修复扩展并重新运行周期"
     },
     "remediation.operator_7fb881306771c597": {
-      "sourceHash": "c47c2dea15f8ddca5fbf329692b8efb23bada210a0bfcccc9e49c70f456f764f",
-      "message": "  拒绝启动：第二个status service无法绑定同一端口，且在没有该服务的情况下运行\n  周期会使实时仪表板／断点控件不可见（这种状态难以调试）。"
+      "sourceHash": "390da7c0fa8803898038ed05ffef1a7d11ad33390d4610ff630f46da4b63bc1c",
+      "origin": "machine",
+      "message": "  拒绝启动：第二个host service无法绑定同一端口，且在没有该服务的情况下运行\n  周期会使实时仪表板／断点控件不可见（这种状态难以调试）。"
     },
     "remediation.operator_807e58f44f8a5743": {
       "sourceHash": "dca2ab68cd322252cc85d1935b5ec018d812885b1e0bc7ec7456f61c43eee720",
@@ -653,8 +662,9 @@
       "message": "某个步骤超出了时间预算；下次尝试将从全新周期开始"
     },
     "remediation.operator_ba08eed1519e3ec9": {
-      "sourceHash": "e2f4336cb40a0e2dd29e5b50775071637b9153ec01d8d23dded6abc83800396d",
-      "message": "停止占用端口的孤立pwsh进程（{join}）后，状态服务端口{port}仍被占用。"
+      "sourceHash": "71fec5566b115c69274e6cacecbcd159aa30dde3915e930f5016d43cb91f7b8e",
+      "origin": "machine",
+      "message": "停止占用端口的孤立pwsh进程（{join}）后，宿主机服务端口{port}仍被占用。"
     },
     "remediation.operator_bac6cb55b45e16b5": {
       "sourceHash": "f9442fbad292e939f5ab4379877c27e7517a5287df682849f6a022201cd16dd2",
@@ -713,8 +723,9 @@
       "message": "如果大量请求源于安装阶段的网络频繁变动，请确认客户机是否获得了DHCP租约"
     },
     "remediation.operator_fc7632bc7d328be6": {
-      "sourceHash": "5490fa8bd4d840c7b8e88213061a576b507ab5ae4f88106504ac11a4756a1a58",
-      "message": "状态服务端口{port}空闲，但此进程可能无权预留 http://*:{port}/.\n  这是HTTP.sys URL预留，创建预留需要提升权限。没有进程占用\n  该端口，这是权限问题，并非端口冲突。\n  拒绝启动：status service绑定相同的通配符前缀（以便客户机\n  通过宿主机的局域网IP访问，而不只是通过localhost），因此同样会失败。\n  请任选一种方式解决：\n    - 以管理员身份运行此命令行环境；或\n    - 预留该URL一次，然后在不提升权限的情况下重新运行："
+      "sourceHash": "453d418b5a88d4e8ae04be45d792e134f466a1a2381a9ea3195d50527e28afe2",
+      "origin": "machine",
+      "message": "宿主机服务端口{port}空闲，但此进程可能无权预留 http://*:{port}/.\n  这是HTTP.sys URL预留，创建预留需要提升权限。没有进程占用\n  该端口，这是权限问题，并非端口冲突。\n  拒绝启动：host service绑定相同的通配符前缀（以便客户机\n  通过宿主机的局域网IP访问，而不只是通过localhost），因此同样会失败。\n  请任选一种方式解决：\n    - 以管理员身份运行此命令行环境；或\n    - 预留该URL一次，然后在不提升权限的情况下重新运行："
     },
     "remediation.hypervisor_unresponsive_rationale": {
       "sourceHash": "9e0431b76fd2099c783436dff806627a9de951ebfcbd73e4b36b4daf9c02dbde",

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4277d76d-71f9-4057-a9d2-4d6341c5dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,7 +28,7 @@
     step -- which is how a following 'clear; sudo reboot now' can be
     swallowed as arguments to a command still sitting unsubmitted.
 
-    Keystroke injection and the status service are stubbed, so these run
+    Keystroke injection and the host service are stubbed, so these run
     with no host, no VM and no network: Send-Text / Send-Key record into a
     file-scope log, and the module-private endpoint resolver is replaced in
     module scope. The rung's failure paths are then driven for real
@@ -113,7 +113,7 @@ function global:Send-Text {
 # scriptblock lands in a CHILD scope and is discarded the moment the block
 # returns, leaving the real resolver in place.
 & (Get-Module Test.Diagnostic) {
-    function script:Resolve-StatusServiceEndpoint {
+    function script:Resolve-HostServiceEndpoint {
         param([string]$VMName)
         if (-not $VMName) { throw 'endpoint stub: called without -VMName' }
         return @{ ip = '127.0.0.1'; port = 8080; url = 'http://127.0.0.1:8080' }

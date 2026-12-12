@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a4c7d2-1f58-4b93-8c07-5e6d2a91f374
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -225,7 +225,7 @@ function Invoke-EnabledProductMatrix {
         @{ Kind = 'JsTest'; Path = 'test/extension' }
         @{ Kind = 'Go'; Path = 'test/extension' }
         @{ Kind = 'Pester'; Path = 'test/modules/Test.CultureMatrix.Tests.ps1' }
-        @{ Kind = 'Pester'; Path = 'test/modules/Test.StatusServiceLocale.Tests.ps1' }
+        @{ Kind = 'Pester'; Path = 'test/modules/Test.HostServiceLocale.Tests.ps1' }
         @{ Kind = 'Pester'; Path = 'test/modules/Test.ProjectLocaleMap.Tests.ps1' }
     )
     foreach ($file in $matrixBefore.Keys) {
@@ -842,7 +842,7 @@ Describe 'the publisher validates the artifacts it is about to publish' {
                 "Name = 'accessibility'", "Name = 'terminology'",
                 "Name = 'suite-baseline'", "Name = 'config-locale-seed'",
                 'Invoke-AffectedSliceMap.ps1',
-                'Test.DocReachability.Tests.ps1', 'Test.StatusServiceLocale.Tests.ps1',
+                'Test.DocReachability.Tests.ps1', 'Test.HostServiceLocale.Tests.ps1',
                 'Test.StatusPauseSlice.Tests.ps1', 'Test.PoolGlobalizationSlice.Tests.ps1',
                 'Test.ReferenceSliceMatrix.Tests.ps1', 'Test.CodeRegistry.Tests.ps1',
                 'Get-EngineeringOpenRow')) {
@@ -855,7 +855,11 @@ Describe 'the publisher validates the artifacts it is about to publish' {
         # become several, and a gate meant to answer in seconds would take
         # minutes. So the guard covers everything the file executes and skips
         # the text it only prints.
-        $executable = $gate.Replace((Get-CrossRepoFunction -Name 'Get-GateRemediation'), '')
+        $remediation = Get-CrossRepoFunction -Name 'Get-GateRemediation'
+        $getSeedRemediation = [scriptblock]::Create($remediation + "`nGet-GateRemediation -Gate 'config-locale-seed' -State 'fail'")
+        Assert-Match 'config/template/test\.config\.yml\.template' (& $getSeedRemediation).Action `
+            'the locale seed failure identifies the bundled template'
+        $executable = $gate.Replace($remediation, '')
         Assert-True ($executable.Length -lt $gate.Length) `
             'the remediation table was not found, so this guard is checking nothing'
         Assert-False ($executable -match 'Invoke-TestSuite') `

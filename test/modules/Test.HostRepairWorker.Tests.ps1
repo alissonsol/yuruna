@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42be3895-85a7-48d1-b55d-aeffcd674ec0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,7 +71,7 @@ function global:Restore-YurunaServiceVM { [CmdletBinding(SupportsShouldProcess)]
 function global:Get-YurunaServiceIntent { param([string]$Key) }
 function global:Enter-YurunaServiceOperationLockSet { [CmdletBinding(SupportsShouldProcess)] param([string[]]$Key, $Deadline, [int]$WaitMilliseconds, [string]$Purpose) }
 function global:Exit-YurunaServiceOperationLockSet { param($Context) }
-function global:Read-TestConfig { param([string]$Path) }
+function global:Get-YurunaConfigContent { param([string]$Path) }
 function global:Resolve-StaleBreakActive { [CmdletBinding(SupportsShouldProcess)] param([string]$RuntimeDir) }
 function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$TokenId, [string]$PrivateRoot) $null = $RuntimeDir, $TokenId, $PrivateRoot; [pscustomobject]@{ State = 'open'; RequestId = $null; Generation = ''; Reason = 'test' } }
 '@
@@ -194,7 +194,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
             $runner = $script:Scenario.Runner
             $launch = [pscustomobject]@{
                 Found = $script:Scenario.LaunchValid; Valid = $script:Scenario.LaunchValid; Reason = 'test'; Path = $null
-                Record = if ($script:Scenario.LaunchValid) { @{ parameters = @{ ConfigPath = '/x.yml'; NoStatusService = $false }; cleanExit = $script:Scenario.CleanExit } } else { $null }
+                Record = if ($script:Scenario.LaunchValid) { @{ parameters = @{ ConfigPath = '/x.yml'; NoHostService = $false }; cleanExit = $script:Scenario.CleanExit } } else { $null }
             }
             [pscustomobject]@{
                 Outer = (New-TestSnapshotRecord -State $runner.Outer -ProcessId 4101 -File (Join-Path $RuntimeDir 'runner.pid'))
@@ -301,9 +301,9 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         }
         Mock -ModuleName Test.HostRepair Enter-YurunaServiceOperationLockSet { $script:Log.Add('service-locks'); [pscustomobject]@{ Held = $script:Scenario.ServiceLocksHeld; Keys = [string[]]$Key; Token = 'k' } }
         Mock -ModuleName Test.HostRepair Exit-YurunaServiceOperationLockSet { $script:Log.Add('service-unlock') }
-        Mock -ModuleName Test.HostRepair Read-TestConfig { @{ testCycle = @{}; statusService = @{ enabled = $script:Scenario.ListenerEnabled; port = 8080 } } }
+        Mock -ModuleName Test.HostRepair Get-YurunaConfigContent { @{ testCycle = @{}; hostService = @{ enabled = $script:Scenario.ListenerEnabled; port = 8080 } } }
         Mock -ModuleName Test.HostRepair Resolve-StaleBreakActive { $script:Log.Add('break') }
-        Mock -ModuleName Test.HostRepair Start-HostOperationStatusService { $script:Log.Add('listener'); [pscustomobject]@{ Outcome = $script:Scenario.ListenerOutcome; Reason = $script:Scenario.ListenerOutcome } }
+        Mock -ModuleName Test.HostRepair Start-HostOperationHostService { $script:Log.Add('listener'); [pscustomobject]@{ Outcome = $script:Scenario.ListenerOutcome; Reason = $script:Scenario.ListenerOutcome } }
     }
 
     function New-TestContext {
@@ -316,7 +316,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
         $runtime = Join-Path $dir 'runtime'
         $null = New-Item -ItemType Directory -Path $runtime -Force
         $config = Join-Path $dir 'test.config.yml'
-        [IO.File]::WriteAllText($config, "testCycle: {}`nstatusService:`n  enabled: false`n")
+        [IO.File]::WriteAllText($config, "testCycle: {}`nhostService:`n  enabled: false`n")
         [pscustomobject]@{
             Resolved = $true; Reason = 'ok'; HostType = $HostType; RepoRoot = $script:RepoRoot; TestRoot = (Join-Path $script:RepoRoot 'test')
             ModulesDir = (Join-Path $script:RepoRoot 'test/modules'); RuntimeDir = $runtime; RuntimeSource = 'environment'
@@ -325,7 +325,7 @@ function global:Get-YurunaRunnerGateState { param([string]$RuntimeDir, [string]$
             AdmissionLockPath = (Get-YurunaHostOperationAdmissionLockPath)
             PublicStatePath = $(if ($PublicStatePath) { $PublicStatePath } else { Join-Path $runtime 'host-repair.state.json' })
             OwnerMatches = $true; HomeVerified = $HomeVerified; LockQualified = $LockQualified; LockQualification = 'qualified'
-            Observation = [string[]]@(); ConfigCandidateCount = 0; RegisteredRuntimeDir = $null; RecordedConfigPath = $null
+            Observation = [string[]]@(); RegisteredRuntimeDir = $null; RecordedConfigPath = $null
         }
     }
 
@@ -370,7 +370,7 @@ AfterAll {
     foreach ($name in @('Test-VirtualizationResponsive', 'Start-VirtualizationServiceIfStopped', 'Restart-UtmApplication', 'Resume-YurunaServiceVM', 'Resolve-UtmctlExecutable',
             'Set-MacUtmctlLink', 'Get-MacSessionKind', 'Get-MacOperatorGrant', 'Get-MacOperatorGrantInstruction', 'Get-PortMapTarget', 'Get-YurunaServiceVmRoster',
             'Get-YurunaServiceVmIdentitySet', 'Test-YurunaServiceVmRunning', 'Restore-YurunaServiceVM', 'Get-YurunaServiceIntent', 'Enter-YurunaServiceOperationLockSet',
-            'Exit-YurunaServiceOperationLockSet', 'Read-TestConfig', 'Resolve-StaleBreakActive', 'Get-YurunaRunnerGateState')) {
+            'Exit-YurunaServiceOperationLockSet', 'Get-YurunaConfigContent', 'Resolve-StaleBreakActive', 'Get-YurunaRunnerGateState')) {
         try { Remove-Item -LiteralPath "Function:\$name" -ErrorAction SilentlyContinue } catch { $null = $_ }
     }
 }

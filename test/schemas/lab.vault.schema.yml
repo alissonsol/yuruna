@@ -5,21 +5,9 @@ $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://yuruna.com/schemas/lab.vault.schema.yml
 title: Yuruna lab vault
 description: >
-  Credentials for one lab -- a physically local set of hosts -- written once when
-  the lab is created and copied to each host that joins it.
-
-  Deliberately PLAIN TEXT, protected by filesystem permissions only. The obvious
-  alternatives do not survive the one thing this file exists for, which is being
-  copied to another machine: Export-Clixml and ConvertFrom-SecureString bind to the
-  current user and machine through DPAPI on Windows, so a copied file will not
-  decrypt on the target host, and on non-Windows PowerShell they use a fixed key,
-  which is obfuscation rather than protection. A lab is physically local and that
-  locality is the whole protection story; stating it plainly beats implying a
-  guarantee that is not there.
-
-  Kept separate from vault.yml rather than nested inside it: that schema is
-  additionalProperties:false with required [users], so a lab node cannot be added
-  to it without breaking every existing validation.
+  Credentials for one lab, copied to the hosts that join it. The identity names
+  that lab even when this file travels without its settings. The credentials
+  are stored as plaintext and the vault directory restricts access to its owner.
 
 type: object
 required: [schemaVersion, lab, users]
@@ -28,33 +16,17 @@ additionalProperties: false
 properties:
   schemaVersion:
     description: Bumped only on a breaking shape change.
-    const: 2
+    const: 3
 
   lab:
     type: object
     additionalProperties: false
-    required: [name, createdUtc]
+    required: [name]
     properties:
       name:
-        description: >
-          Lab identifier. Same charset as a pool id so the two can never disagree
-          about what is a legal name.
+        description: Lab identifier, using the same character set as a pool ID.
         type: string
         pattern: '^[a-z0-9][a-z0-9-]{0,62}$'
-      createdUtc:
-        type: string
-        format: date-time
-      poolPath:
-        description: Filesystem path of the lab's yuruna.pool folder on the creating host.
-        type: string
-      stashPath:
-        description: Filesystem path of the lab's yuruna.stash folder on the creating host.
-        type: string
-      configurationGitPath:
-        description: >
-          Path of the bare pool-configuration repository inside yuruna.pool. pool-control service
-          serves this over git:// and that URL becomes the lab's configurationGitUrl.
-        type: string
 
   users:
     description: >

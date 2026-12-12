@@ -475,7 +475,7 @@ switch that matters here; it reaches the per-host script with the forwarded
 arguments and also silences this redirector's own banner.
 
 Sync-HostConfiguration.ps1 adds two phases. Internal authentication key
-stores the key in this host's vault and restarts the status service before
+stores the key in this host's vault and restarts the host service before
 the delegation -- the only change a redirector makes before its per-host
 script runs. Elevation check runs ahead of it, so an unelevated Windows
 session is refused before that work rather than after it;
@@ -593,42 +593,42 @@ for no real gain. Operators who need it run:
 
 <a id="42f52e37-0015"></a>
 
-## test/service/Start-StatusService.ps1: Module setup
+## test/service/Start-HostService.ps1: Module setup
 
 Related topic: https://yuruna.link/42e5cdfd-003d
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 $env:YURUNA_RUNTIME_DIR (runtime state) + $env:YURUNA_LOG_DIR (transcripts/
 debug artifacts). Default to status/ subdirs mapped at /runtime/* and /log/*.
 Runtime files pass an allow-list. The status root serves top-level
 page files, perf/ and captures/; extension/, ssh/ and other folders are refused.
-StatusService kind imports Test.YurunaDir, Test.VMUtility, Test.CachingProxyService,
+HostService kind imports Test.YurunaDir, Test.VMUtility, Test.CachingProxyService,
 Test.PortOwner, and Test.HostContract -- one call replaces five inline imports
 spread across the bootstrap section of this script.
 
 <a id="42f52e37-0016"></a>
 
-## test/service/Start-StatusService.ps1: Check for an existing server
+## test/service/Start-HostService.ps1: Check for an existing server
 
 Related topic: https://yuruna.link/42e5cdfd-003f
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 SHA differs (or either side is unknown). Tear down + fall
 through to the launch path so the new framework code is
 picked up. Conservative on unknown: an unwritten / unreadable
-server.sha (e.g. upgrade from an older Start-StatusService
+server.sha (e.g. upgrade from an older Start-HostService
 that didn't persist it) forces a restart rather than risking
 a stale-code server.
 
 <a id="42f52e37-0017"></a>
 
-## test/service/Start-StatusService.ps1: Ensure repoUrl is set in status.json
+## test/service/Start-HostService.ps1: Ensure repoUrl is set in status.json
 
 Related topic: https://yuruna.link/42e5cdfd-0040
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 BOM-less UTF-8: status.json is served over HTTP to the browser
 dashboard and the Go aggregator, whose JSON parsers reject a
@@ -639,26 +639,26 @@ status.json writes and the canonical sidecar encoding.
 
 <a id="42f52e37-0018"></a>
 
-## test/service/Start-StatusService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
+## test/service/Start-HostService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt
 
 Related topic: https://yuruna.link/42e5cdfd-0044
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 UI banner appends this string to the status text so viewers see at a
 glance whether the harness is behind a local squid. File holds
 ready-to-embed HTML (including <a href> to the cache's landing page) so the UI
 injects it without knowing the URL format. Written once at
-Start-StatusService -- restart to refresh after bringing squid up/down.
+Start-HostService -- restart to refresh after bringing squid up/down.
 Needs $detectedHost, so runs AFTER the SSH block's host detection.
 
 <a id="42f52e37-0019"></a>
 
-## test/service/Start-StatusService.ps1: Detached server launch
+## test/service/Start-HostService.ps1: Detached server launch
 
 Related topic: https://yuruna.link/42e5cdfd-0045
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 The worker-backed routes (host repair, start-cycle, host diagnostic) and
 the modules they call. Best-effort like the imports above: each of those
@@ -671,7 +671,7 @@ NOTE: deliberately NO self-exit on a stale server.heartbeat --
 legitimate runner states outlast ANY threshold: a
 prompt-for-confirmation pausing the runner for hours, or a single
 waitForText with timeoutSeconds:3600. UI must stay up, so the ONLY
-stop path is service/Stop-StatusService.ps1 (kills server.pid). A truly
+stop path is service/Stop-HostService.ps1 (kills server.pid). A truly
 orphaned server must be killed manually -- deliberate trade-off.
 Log per-iteration exceptions so we can see why the server died. Process
 stderr goes to server.stderr, separately from this rotating log;
@@ -838,7 +838,7 @@ replaces the file (write .tmp + [IO.File]::Move). Bypasses the
 opted into editing this file from the UI; the response is
 no-store. All errors come back as {"ok":false,"error":...}.
 The deny-list still applies to the read-only repo route, so
-curl GET /yuruna-repo/test/test.config.yml continues to 403.
+curl GET /yuruna-repo/config/current/test.config.yml continues to 403.
 
 Validate vmStart.cachingProxyIp at save time: must be
 a valid IPv4/IPv6 address AND TCP-reachable on the
@@ -858,12 +858,10 @@ falls back to what is on disk. Clearing a stored secret
 therefore requires editing the file directly -- the
 trade accepted for making the redacted round-trip safe.
 
-Written in the JSON body's key/element order (NOT canonical
-alphabetical). That is intentional: Sync-TestConfigToTemplate /
-Update-TestConfigFromTemplate reconcile this file to canonical
-sorted order (and prune orphans) on the next Test-Config run /
-cycle start, and every reader parses via ConvertFrom-Yaml, which
-is order-insensitive -- so the UI save does not need to sort here.
+The legacy status save preserves the JSON body's key and element order.
+Reconciliation through Update-YurunaConfigDocument applies the template's
+key order at the next Test-Config run or cycle start. YAML readers do not
+depend on mapping order.
 
 Read-only GET/HEAD endpoint. Emits YURUNA_CACHING_PROXY_SERVICE_IP and
 serverUserAccount, so the test-config editor can show
@@ -876,7 +874,7 @@ launched from a different shell. Caveat documented in the
 UI tooltip on the read-only field.
 
 [Environment]::UserName returns the effective user the
-status-service process is running as. Cross-platform: on
+host-service process is running as. Cross-platform: on
 Windows it's the (possibly space-containing) display name
 like "Yuruna Test"; on macOS / Linux it's the short
 username like "alissonsol". Surfaced so the test.config
@@ -982,7 +980,7 @@ written from the runspace itself, so its AGE is the real
 progress signal -- and this detached server is the only Yuruna
 process still live mid-cycle, so it is the only place that can
 compute it. Everything below is best-effort: a liveness probe
-must never be able to take the status service down.
+must never be able to take the host service down.
 
 The runner's own declared lifecycle state. runner.stepHeartbeat
 is the INNER runner's per-step signal, so its age measures
@@ -1235,9 +1233,10 @@ spelling is refused outright rather than resolved.
 Unified deny-list across non-yuruna-repo dispatches. The
 /runtime/ route maps to the runtime directory, which also holds
 yuruna-caching-proxy-service.yml (plaintext caching-proxy-service-admin
-password); the catch-all maps to status/, which also holds extension/
-(vault.yml, vault.lock, transports.yml, events.log) and ssh/ (private SSH
-key). Allow-lists and the deny-list block those secrets on every route.
+password). The catch-all maps to status/, which also holds the
+authentication audit log and private SSH key. Allow-lists and the deny-list
+block those paths. Repository file requests also refuse `config/current/`,
+`config/previous/`, `vault/current/`, and `vault/previous/`.
 
 When the resolved path is a directory, serve an HTML index
 of its contents with relative links. Used by the failure-
@@ -1290,7 +1289,7 @@ clients. Last-Modified is sent, but revalidation uses an ETag for the final
 localized HTML and returns 304 for a matching If-None-Match;
 If-Modified-Since matching is not implemented. Files that mutate per cycle
 (.json) and repo content served for guests (.sh, .ps1, .psm1, .yml, .yaml,
-.md) keep no-store so a host edit + Start-StatusService restart is visible
+.md) keep no-store so a host edit + Start-HostService restart is visible
 immediately. Other .txt / .css / .js files are rare on this server and use
 the dynamic no-store bucket to be safe. Content-addressed locale catalogs
 instead carry an ETag and a one-year immutable cache policy.
@@ -1340,7 +1339,7 @@ matters. A verbose-only line makes that state indistinguishable from
 a healthy one in the cycle log.
 
 Persist the framework HEAD SHA the new server was launched against so a
-subsequent Start-StatusService invocation (the per-cycle call from
+subsequent Start-HostService invocation (the per-cycle call from
 Invoke-TestRunnerInnerLoop.ps1) can short-circuit the kill+relaunch when the
 code the running server already loaded is still current. Written AFTER
 the readiness probe so a server that never came up does not advertise
@@ -1380,7 +1379,7 @@ Related topic: https://yuruna.link/42e220c4-0008
 The three guest-service starts (download-agent, pool-control and stash) run
 one pipeline, `Start-ExtensionService.ps1`, in one pinned order: Confirm the
 service operation, Initialize service runtime, Storage preflight, Resolve the
-VM builder, Start the host status service, Verify the framework source, Adopt
+VM builder, Start the Syzygy service, Verify the framework source, Adopt
 a running VM, Create the VM. Each service's part,
 `Start-ExtensionService.<key>.ps1`, continues it: Resolve the VM address,
 Configure Shared NAT forwarding, Probe service readiness, Recover the VM
@@ -1430,6 +1429,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

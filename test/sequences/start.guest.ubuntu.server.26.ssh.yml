@@ -6,7 +6,7 @@
 sequenceGuid: 420098a1-5755-4ff7-b551-73d01615ce5c
 sequenceRevision: 4
 
-description: "Ubuntu Server 26.04 (SSH): blind-keystroke-dismiss GRUB (OCR-free), then drive everything else over SSH once cloud-init has finished bringing up sshd."
+description: "Ubuntu Server 26.04 (SSH): blind-keystroke GRUB dismissal and autoinstall confirmation (OCR-free), then over SSH change the expired password and run the update script. Power-cycle into the workload CPU count."
 keystrokeMechanism: ssh
 
 # --- REGION: resource
@@ -39,13 +39,8 @@ component:
     name: Enter
     description: "Blind-dismiss the GRUB boot menu (retry)"
 
-  # The seed delivers autoinstall on the CIDATA disk rather than the kernel
-  # command line, so subiquity asks "Continue with autoinstall? (yes|no)" a
-  # few seconds into the live installer, asks once, and moves only on a
-  # literal yes. With no console to read, type it blind about 150 s after
-  # the VM started, then again about 150 s later for a slow boot. A yes that
-  # arrives after the confirmation lands on the installer's log screen and
-  # does nothing.
+  # Subiquity waits for a literal yes before SSH is available.
+  # See https://yuruna.link/42e220c4-0007
   - action: waitForSeconds
     seconds: 137
     description: "Let the live installer reach the autoinstall question"

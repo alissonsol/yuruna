@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42306286-6637-4762-aa48-42757ab30e79
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,15 +18,13 @@
 
 <#
 .SYNOPSIS
-    The Read-TestConfig cache uses an Ordinal (case-sensitive) key comparer and is
-    FIFO-bounded; the config snapshot has one slot per source (the whole resolved path
-    is hashed, namespaced per-user in the shared temp); and Test-AgainstSchema parses
-    through Read-TestConfig, self-loading it and keeping its fail-soft contract.
+    The generic YAML cache keeps case-distinct paths separate and limits
+    retained entries. Registered configuration readers use the current
+    configuration and template even when a retired snapshot remains.
 .DESCRIPTION
-    Behavioral tests exercise the exported cache/snapshot surface (Ordinal collision,
-    FIFO eviction past the cap, per-source + per-user snapshot slots, fail-soft
-    validation); AST guards pin the bound comparison node and the validator routing.
-    The throw-free Should assertions run under Pester 6.x.
+    Behavioral tests cover cache lookup, FIFO eviction, direct document
+    reads and fail-soft schema validation. AST guards pin the cache bound
+    and the validator's use of the shared YAML reader.
 #>
 
 BeforeAll {
@@ -148,49 +146,62 @@ Describe 'A reader that keeps the last configuration that parsed' {
     }
 }
 
-Describe 'Get-TestConfigSnapshotPath is one slot per source, per-user in shared temp' {
-    It 'gives distinct configs distinct snapshot slots' {
-        $a = Get-TestConfigSnapshotPath -SourcePath 'C:\x\test.config.yml'
-        $b = Get-TestConfigSnapshotPath -SourcePath 'C:\x\vault.yml'
-        $a | Should -Not -Be $b
+Describe 'Current configuration reads ignore retired snapshot envelopes' {
+    BeforeAll {
+        Import-Module (Join-Path $here '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
     }
-    It 'is deterministic for the same source path' {
-        (Get-TestConfigSnapshotPath -SourcePath 'C:\x\test.config.yml') |
-            Should -Be (Get-TestConfigSnapshotPath -SourcePath 'C:\x\test.config.yml')
+    BeforeEach {
+        $script:SavedConfigEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH', 'YURUNA_RUNTIME_DIR'
+        $env:YURUNA_CONFIG_PATH = $null
+        $script:DocumentRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:CurrentPath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:DocumentRoot
+        $script:TemplatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:DocumentRoot -Template
+        $env:YURUNA_RUNTIME_DIR = Join-Path $script:DocumentRoot 'test/status/runtime'
+        $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
+        $script:OldSnapshot = Join-Path $env:YURUNA_RUNTIME_DIR '.test.config.snapshot.remnant.json'
+        $script:OldSnapshotText = @{
+            sourcePath = $script:CurrentPath
+            publisherPid = 1
+            config = @{ repositories = @{ projectUrl = 'file:///retired/project' }; testCycle = @{}; hostService = @{} }
+        } | ConvertTo-Json -Depth 5 -Compress
+        [IO.File]::WriteAllText($script:OldSnapshot, $script:OldSnapshotText)
     }
-    It 'hashes the whole resolved path, not just the leaf (same filename, different dir -> different slot)' {
-        (Get-TestConfigSnapshotPath -SourcePath 'C:\x\vault.yml') |
-            Should -Not -Be (Get-TestConfigSnapshotPath -SourcePath 'C:\y\vault.yml')
+    AfterEach {
+        Restore-YurunaTestEnvironment -Saved $script:SavedConfigEnvironment
     }
-    It 'uses the runtime dir when YURUNA_RUNTIME_DIR is set' {
-        # The runtime dir reaches Join-Path as a real path, so it has to be one this
-        # platform can resolve: a 'C:\...' literal makes Join-Path look for a drive
-        # named C, which exists only on Windows. The SourcePath above is merely
-        # hashed, never resolved, so its shape does not matter the same way.
-        # Get-TestConfigSnapshotPath does not create the runtime dir, so nothing here
-        # touches the filesystem and there is nothing to clean up.
-        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-        $rtDir = Join-Path ([System.IO.Path]::GetTempPath()) 'yuruna-rt-xyz'
-        try {
-            $env:YURUNA_RUNTIME_DIR = $rtDir
-            (Split-Path -Parent (Get-TestConfigSnapshotPath -SourcePath 'C:\x\test.config.yml')) | Should -Be $rtDir
-        } finally { Restore-YurunaTestEnvironment -Saved $saved }
-    }
-    It 'namespaces under the exact per-user temp subdirectory when no runtime dir is set' {
-        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-        $user    = if ($env:USERNAME) { $env:USERNAME } elseif ($env:USER) { $env:USER } else { 'nouser' }
-        $userTag = [System.Text.RegularExpressions.Regex]::Replace($user, '[^A-Za-z0-9._-]', '_')
-        $expectedDir = Join-Path ([System.IO.Path]::GetTempPath()) "yuruna-$userTag"
-        $preExisted  = Test-Path -LiteralPath $expectedDir
-        try {
-            $env:YURUNA_RUNTIME_DIR = ''
-            (Split-Path -Parent (Get-TestConfigSnapshotPath -SourcePath 'C:\x\test.config.yml')) | Should -Be $expectedDir
-        } finally {
-            Restore-YurunaTestEnvironment -Saved $saved
-            if (-not $preExisted -and (Test-Path -LiteralPath $expectedDir)) {
-                Remove-Item -LiteralPath $expectedDir -Recurse -Force -ErrorAction SilentlyContinue
-            }
+
+    It 'reads the current document through <Reader> without using or rewriting the envelope' -ForEach @(
+        @{ Reader = 'Get-YurunaConfigDocument' }
+        @{ Reader = 'Get-YurunaConfigContent' }
+        @{ Reader = 'Get-YurunaConfigValue' }
+    ) {
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:CurrentPath))
+        [IO.File]::WriteAllText($script:CurrentPath, 'repositories: { projectUrl: file:///operator/project }')
+        $arguments = @{ Id = 'test-config'; RepoRoot = $script:DocumentRoot }
+        $url = switch ($Reader) {
+            'Get-YurunaConfigDocument' { (Get-YurunaConfigDocument @arguments).Content.repositories.projectUrl }
+            'Get-YurunaConfigContent' { (Get-YurunaConfigContent @arguments -ThrowOnError).repositories.projectUrl }
+            'Get-YurunaConfigValue' { (Get-YurunaConfigValue @arguments -Key 'repositories.projectUrl').Value }
         }
+        $url | Should -BeExactly 'file:///operator/project'
+        [IO.File]::ReadAllText($script:OldSnapshot) | Should -BeExactly $script:OldSnapshotText
+        @([IO.Directory]::GetFiles($env:YURUNA_RUNTIME_DIR)).Count | Should -Be 1
+    }
+
+    It 'returns no current configuration when only a retired envelope exists' {
+        Get-YurunaConfigContent -Id test-config -RepoRoot $script:DocumentRoot | Should -BeNullOrEmpty
+        [IO.File]::Exists($script:CurrentPath) | Should -BeFalse
+        [IO.File]::ReadAllText($script:OldSnapshot) | Should -BeExactly $script:OldSnapshotText
+    }
+
+    It 'returns the template for an absent document when a retired envelope remains' {
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:TemplatePath))
+        [IO.File]::WriteAllText($script:TemplatePath, 'repositories: { projectUrl: file:///template/project }')
+        $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $script:DocumentRoot
+        $document.Exists | Should -BeFalse
+        $document.Revision | Should -BeExactly 'absent'
+        $document.Content.repositories.projectUrl | Should -BeExactly 'file:///template/project'
+        [IO.File]::Exists($script:CurrentPath) | Should -BeFalse
     }
 }
 
@@ -236,6 +247,106 @@ Describe 'Test-AgainstSchema keeps its fail-soft contract through the reader swa
             $bad    = Join-Path $root 'scalar.yml';  Set-Content -LiteralPath $bad    -Value 'just-a-scalar-string' -Encoding utf8
             $schema = Join-Path $root 'schema.yml';  Set-Content -LiteralPath $schema -Value "type: object"          -Encoding utf8
             { Test-AgainstSchema -Label 'x' -YamlPath $bad -SchemaPath $schema } | Should -Not -Throw
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+}
+
+
+Describe 'Test-Config reports secret states without credential values' {
+    BeforeAll {
+        $script:SecretCheckRoot = Get-YurunaTestRepoRoot -SuiteDirectory $PSScriptRoot
+        Import-Module (Join-Path $script:SecretCheckRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+        Import-Module (Join-Path $script:SecretCheckRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
+        $definition = Get-YurunaTestFunctionAst -Path (Join-Path $script:SecretCheckRoot 'test/Test-Config.ps1') `
+            -Name 'Get-ConfigSecretForValidation'
+        . ([scriptblock]::Create($definition.Extent.Text))
+
+        function Write-Warn {
+            param([string]$Message)
+            $script:SecretWarnings.Add($Message)
+        }
+    }
+
+    It 'warns for a retired GitHub literal on the first validation and masks the rename receipt' {
+        $RepoRoot = New-YurunaTestTempDir -Prefix 'config-retired-secret-validation'
+        $ConfigPath = Join-Path $RepoRoot 'config/current/test.config.yml'
+        $TemplatePath = Join-Path $RepoRoot 'config/template/test.config.yml.template'
+        try {
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $ConfigPath), (Split-Path -Parent $TemplatePath) -Force
+            [IO.File]::WriteAllText($TemplatePath, "repositories:`n  ghToken: ''`n")
+            $stored = [guid]::NewGuid().ToString('N')
+            $original = "repositories:`n  GH_TOKEN: $stored`n"
+            [IO.File]::WriteAllText($ConfigPath, $original)
+            $script:SecretWarnings = [Collections.Generic.List[string]]::new()
+            function Write-Section { }
+            function Write-Pass { }
+            function Write-Info { }
+            function Write-Fail { throw 'Reconciliation failed.' }
+
+            $ast = Get-FileAst (Join-Path $script:SecretCheckRoot 'test/Test-Config.ps1')
+            $steps = @($ast.EndBlock.Statements | Where-Object {
+                $_.Extent.Text -match 'Get-ConfigSecretForValidation -Id test-config|Update-YurunaConfigDocument -Id test-config'
+            })
+            $steps.Count | Should -Be 2
+            $reports = @( & ([scriptblock]::Create($steps.Extent.Text -join "`n")) 3>&1 )
+            $script:SecretWarnings.Count | Should -Be 1
+            $script:SecretWarnings[0] | Should -BeLike '*repositories.ghToken*github-token*'
+            ($script:SecretWarnings[0].Contains($stored)) | Should -BeFalse
+            $reports.Count | Should -Be 1
+            $reports[0].Message | Should -BeLike '*repositories.GH_TOKEN: <set> -> repositories.ghToken: <set>*'
+            ($reports[0].Message.Contains($stored)) | Should -BeFalse
+
+            $saved = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
+            ($saved.Content.repositories.ghToken -ceq $stored) | Should -BeTrue
+        } finally { Remove-YurunaTestTempDir $RepoRoot }
+    }
+
+    It 'warns for a literal, invalid or missing reference and resolves an existing Resend key' {
+        $root = New-YurunaTestTempDir -Prefix 'config-secret-validation'
+        $path = Join-Path $root 'config/current/transports.yml'
+        $vault = Join-Path $root 'vault/current/vault.yml'
+        try {
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $path), (Split-Path -Parent $vault), `
+                (Join-Path $root 'test/extension/authentication'), (Join-Path $root 'config/template') -Force
+            [IO.File]::WriteAllText((Join-Path $root 'config/template/authentication.config.yml.template'), 'active: default')
+            [IO.File]::WriteAllText($vault, "users:`n  stored-entry:`n    password: re_validation-fixture`n")
+            $script:SecretWarnings = [Collections.Generic.List[string]]::new()
+
+            foreach ($case in @(
+                @{ Stored = "''"; State = 'unset'; WarningEntry = ''; Value = $null }
+                @{ Stored = 're_inline-fixture'; State = 'literal'; WarningEntry = 'resend-api-key'; Value = 're_inline-fixture' }
+                @{ Stored = 'vault:missing-entry'; State = 'dangling'; WarningEntry = 'missing-entry'; Value = $null }
+                @{ Stored = "'vault:invalid entry'"; State = 'invalid'; WarningEntry = 'resend-api-key'; Value = $null }
+                @{ Stored = '[wrong, shape]'; State = 'invalid'; WarningEntry = 'resend-api-key'; Value = $null }
+                @{ Stored = 'vault:stored-entry'; State = 'set'; WarningEntry = ''; Value = 're_validation-fixture' }
+            )) {
+                $script:SecretWarnings.Clear()
+                [IO.File]::WriteAllText($path, "transports:`n  resend:`n    apiKey: $($case.Stored)`n")
+                $secret = Get-ConfigSecretForValidation -Id transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path
+                $secret.State | Should -BeExactly $case.State
+                Assert-Equal $case.Value $secret.Value
+                if ($case.WarningEntry) {
+                    $script:SecretWarnings.Count | Should -Be 1
+                    $script:SecretWarnings[0] | Should -BeLike "*transports.resend.apiKey*Set-Password*"
+                    $script:SecretWarnings[0] | Should -BeLike "*$($case.WarningEntry)*"
+                    $script:SecretWarnings[0] | Should -Not -Match 're_inline-fixture|re_validation-fixture|invalid entry'
+                } else {
+                    $script:SecretWarnings.Count | Should -Be 0
+                }
+            }
+
+            [IO.File]::WriteAllText($vault, 'users: [re_corrupt-fixture')
+            $script:SecretWarnings.Clear()
+            Get-ConfigSecretForValidation -Id transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path |
+                Should -BeNullOrEmpty
+            $script:SecretWarnings.Count | Should -Be 1
+            $script:SecretWarnings[0] | Should -BeLike '*transports.resend.apiKey*'
+            $script:SecretWarnings[0] | Should -Not -Match 're_corrupt-fixture'
+
+            $manifest = Join-Path $root 'config/current/authentication.config.yml'
+            [IO.File]::WriteAllText($manifest, 'active: alternative')
+            { Get-YurunaConfigValue -Id transports -Key 'transports.resend.apiKey' -RepoRoot $root -Path $path -ResolveSecret } |
+                Should -Throw '*config-secret-resolver-unavailable*'
         } finally { Remove-YurunaTestTempDir $root }
     }
 }

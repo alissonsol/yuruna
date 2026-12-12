@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42805144-34fe-4c3d-8d6b-916357d3b102
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -9,6 +9,7 @@
 #>
 
 #requires -version 7
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 # --- REGION: Get-DiagnosticVmPreservation
 function Get-DiagnosticVmPreservation {
@@ -98,9 +99,9 @@ function Wait-DiagnosticVmPreservation {
         [switch]$HoldOnFailure
     )
     if (-not (Get-DiagnosticVmPreservation -RuntimeDir $RuntimeDir)) {
-        if ($HoldOnFailure -and $ConfigPath -and (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
+        if ($HoldOnFailure -and $ConfigPath -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
             try {
-                $failedConfig = Read-TestConfig -Path $ConfigPath -ErrorAction Stop
+                $failedConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ErrorAction Stop
                 if ($failedConfig.testCycle.stopOnFailure -is [bool] -and $failedConfig.testCycle.stopOnFailure) {
                     if (-not (Set-DiagnosticVmPreservation -VMName '(unknown)' -RuntimeDir $RuntimeDir -Confirm:$false)) {
                         $ShutdownState['Requested'] = $true
@@ -136,8 +137,8 @@ function Wait-DiagnosticVmPreservation {
         if ([DateTime]::UtcNow -ge $nextConfigRead) {
             $nextConfigRead = [DateTime]::UtcNow.AddSeconds(2)
             try {
-                if ($ConfigPath -and (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-                    $config = Read-TestConfig -Path $ConfigPath -ErrorAction Stop
+                if ($ConfigPath -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+                    $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ErrorAction Stop
                     $cycleConfig = $config.testCycle
                     if ($cycleConfig -is [Collections.IDictionary] -and $cycleConfig.Contains('stopOnFailure') -and
                         $cycleConfig['stopOnFailure'] -is [bool] -and -not $cycleConfig['stopOnFailure']) {

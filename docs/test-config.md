@@ -2,18 +2,20 @@
 
 # test.config.yml -- runner configuration reference
 
-`test/test.config.yml` is the per-host runner configuration. On first run it is
-bootstrapped from `test/test.config.yml.template` (then gitignored, so your edits
-and secrets stay local). Edit it directly, or through the status-page editor
-(`config.html`), a schema-driven form that loads/saves via
-`GET`/`POST /control/test-config`. The template carries short comments on many
-non-obvious knobs and reconciliation renders those into the live file (a save
-from the editor round-trips through `ConvertTo-Yaml` and strips them until the
-next reconciliation); this document is the fuller reference.
+The per-host runner reads `config/current/test.config.yml`. Run
+`pwsh test/Test-Config.ps1` to create a missing copy from
+`config/template/test.config.yml.template`, then edit the current file.
+The [configuration and vault layout](../config/README.md) describes the
+template, current, and previous directories.
+
+You can edit the file directly or through the status-page editor
+(`config.html`), which uses `GET` and `POST /control/config/test-config`.
+The template carries short comments on many settings. Reconciliation
+renders those comments into the current copy.
 
 Top-level sections: `configService`, `downloadAgentService`, `guestSequence`,
 `language`, `logLevel`, `networkStorage`, `notification`, `pool`, `repositories`,
-`statusService`, `testCycle`, `vmCommunication`, `vmImage`, `vmStart`. Most are
+`hostService`, `syzygyService`, `testCycle`, `vmCommunication`, `vmImage`, `vmStart`. Most are
 self-describing; the ones carrying non-obvious behavior are documented below.
 
 One is easy to misread: `guestSequence` does not choose the cycle's guests. The
@@ -95,15 +97,12 @@ move -- run:
 pwsh tools/Update-TestConfigNaming.ps1
 ```
 
-It keeps the previous file alongside as `test.config.yml.pre-renaming` (which
-holds the same secrets the live file does, and is gitignored for that reason),
-holds the config's write lock across the rewrite and journals the bytes it
-replaces in `test.config.yml.journal/` under the writer name `config-naming`
-(like every other writer),
-is a no-op on an already-converted file, and stops without changing the file
-when populated old and new values disagree. Equal values are consolidated;
-blank replacements can be filled from the old value. A subsequent migration
-uses a unique backup suffix instead of replacing the first backup. The retired-key table it reads is
+The tool holds the document lock, reports each change before writing, and
+archives the bytes it replaces under `config/previous/test.config.yml/`
+with the writer name `config-naming`. It skips an already-converted file and
+refuses to write when populated old and new values disagree. Equal values are
+consolidated, and blank replacements can be filled from the old value. The
+retired-key table is
 `test/modules/Test.ConfigNaming.psm1`; the rules behind the names are in
 [naming conventions](design/naming.md).
 
@@ -111,68 +110,51 @@ uses a unique backup suffix instead of replacing the first backup. The retired-k
 
 ## Template reconciliation
 
-`test.config.yml.template` is the schema source of truth. `Test-Config`
-fully reconciles the live `test.config.yml` to it
-(`Sync-TestConfigToTemplate` in `Test.ConfigSync.psm1`): registered naming
-migrations run first and preserve the original file in a `.pre-renaming` backup;
-missing template
-fields are added with empty/default values; keys the template no longer
-defines are removed (a populated removed key first backs the previous file
-up to `test.config.yml.backup`); and the file is rewritten with all map
-keys and scalar-array elements in alphabetical order so it is byte-stable
-and diff-friendly. Operator values that still map are kept and the
-out-of-band `secrets` node is untouched. A template leaf written as `null`
-(`downloadAgentService.enabled`, `vmCommunication.batchedTextSend`) means
-"unstated": the code picks a default that depends on the mode or the host, and
-the reconciled file keeps `null` until the operator states a value.
+`config/template/test.config.yml.template` defines the recognized settings.
+`Update-YurunaConfigDocument -Id test-config` applies registered naming
+changes, fills in missing keys from the template, and keeps the values the
+operator set. The rendered file follows the template's key order and
+preserves the optional `secrets` node.
 
-Outcomes: already canonical -> PASS with no rewrite; fields added/re-sorted
--> PASS listing new fields to fill in; populated keys dropped from the
-schema -> WARN or FAIL per `-OnConfigSchemaDrift` (recover from the
-`.backup`). At cycle start the runner runs the same reconciliation via
-`Update-TestConfigFromTemplate`, which additionally STOPS the run when a
-populated value no longer maps; `-ApplyConfigMigration` runs that
-stop-on-unmappable variant immediately. A file that exists but holds no
-mapping (empty, comments only, a bare scalar or list) is refused as
-`config-corrupt` before anything is written, so neither the file nor its
-`.backup` changes: restore the file and run again.
+A template leaf with a `null` value, such as
+`downloadAgentService.enabled` or `vmCommunication.batchedTextSend`,
+leaves the choice to the host. The file keeps `null` until the operator
+sets a value.
 
-Both entry points compute the result with one function,
-`Get-TestConfigReconciliation`, so they write the same file from the same
-input: a deprecated top-level key (`hostSshServer`) is dropped without being
-parked, and a value the merge would change is reported as
-`path: previous -> current` before anything is written.
+`Test-Config.ps1` warns about populated removed keys by default. Use
+`-OnConfigSchemaDrift Fail` to treat a warning as a failed check. When
+`-ApplyConfigMigration` writes a reconciled document and drops a populated
+setting, the check stops for review. The cycle runner also stops in that
+case. The warning gives the previous version's path, which contains the
+removed setting.
+An existing file that is empty or has a scalar or list at its root is
+refused with `config-corrupt`. Restore a valid version before retrying.
 
 <a id="42b11c32-0014"></a>
 
-### Writers, the lock and the journal
+### Writes and previous versions
 
-The writers of `test.config.yml` -- the two reconcilers, the documented
-writer behind the pool-storage and lab helpers, the caching-proxy enrollment
-and the reference-host sync -- read and write it while holding
-`test.config.yml.lock` (`Use-TestConfigLock`), so a change another writer made
-in between is read rather than overwritten. A writer that finds the lock held
-by another process for 30 s refuses with `config-lock-busy` and writes nothing.
-The reference-host sync asks for confirmation before it writes, so it holds
-the lock only for the write and refuses with `config-changed` when the file
-changed since it was read.
+A write holds the document's lock. If another process holds it for 30
+seconds, the writer returns `config-lock-busy`. The reference-host sync
+confirms operator choices before taking the write lock. It refuses to save
+with `config-revision-conflict` if the current document changed since it
+was read.
 
-Each write first keeps the bytes it replaces in
-`test.config.yml.journal/<UTC time>-<writer>.backup` (owner-only, gitignored,
-never served; the newest 20 are kept), so no write overwrites another's copy
-the way the single `.backup` slot does. `Restore-TestConfigFromJournal` puts back the
-newest entry that parses -- the last known good -- or the entry named by
-`-EntryPath`; it journals the file it replaces first and reports each value it
-changes:
+A write that changes the file keeps the preceding bytes in
+`config/previous/test.config.yml/`. Versions have UTC timestamps in their
+names and the newest 20 are retained. For a test configuration at a
+custom path, the history directory is `<path>.previous/`.
+
+To inspect history and restore a named version:
 
 ```powershell
-Import-Module ./test/modules/Test.ConfigSync.psm1
-Get-TestConfigJournal -ConfigPath test/test.config.yml
-Restore-TestConfigFromJournal -ConfigPath test/test.config.yml
+Import-Module ./automation/Yuruna.Configuration.psm1
+Get-YurunaConfigHistory -Id test-config
+Restore-YurunaConfigDocument -Id test-config -Version '<version file name>' -Writer 'operator-restore'
 ```
 
-A restore is an operator action: a cycle that meets a file that does not parse
-refuses to run on it rather than rolling back on its own.
+A restore archives the file it replaces and reports the changes before
+writing. A cycle that encounters a corrupt file stops for operator review.
 
 <a id="42b11c32-0004"></a>
 
@@ -187,8 +169,7 @@ blank lines and key order come through verbatim, with the operator's value
 substituted wherever the file has one.
 
 Keys the template no longer defines are written back as commented-out
-entries under a `# --- REGION: Obsolete keys` block instead of only living in the
-`.backup`:
+entries under a `# --- REGION: Obsolete keys` block. The preceding file is also kept in history:
 
 ```yaml
 # --- REGION: Obsolete keys
@@ -292,7 +273,7 @@ whether archiving happens:
 
 | Mode | `moveLogsToPoolStorage` | Behavior |
 |---|---|---|
-| **copy** (default) | `false` | Copy each finished cycle to the share and **keep** the local folder. Runs detached at cycle end; a slow or absent NAS never delays the loop. |
+| **copy** (default) | `false` | Copy each finished cycle to the share and **keep** the local folder. Starts copies for up to 10 minutes at cycle end. A copy already started can finish under its own timeout. Remaining copies are retried at the end of the next cycle. |
 | **move** | `true` | Copy, **verify**, and then **delete** the local folder, so the share holds the only copy. Runs synchronously at cycle end, because the cycle's verdict depends on it. |
 
 The Squid cache is **not** archived (rebuildable; left to Squid pools). The stash
@@ -405,7 +386,7 @@ Each SMB password must match the NAS exactly, so it is **never** auto-generated 
 you set it once, per host. Because the pool and stash use **separate
 accounts**, you set **two** passwords: one for `poolStorageNetworkUser` and one for
 `stashStorageNetworkUser`. The vault
-(`test/status/extension/authentication/vault.yml`) is gitignored, plaintext, and
+(`vault/current/vault.yml`) is gitignored, plaintext, and
 persists across cycles.
 
 **Already done for local storage.** If the shares live on this machine and were
@@ -425,7 +406,7 @@ failure. The `stashStorageNetworkUser` password is still set by hand, below.
 **Recommended (fail-safe):** map a `vaultKey` so the harness never silently
 auto-generates a wrong password, then store the value. Do this for **both** users.
 
-1. In `test/status/extension/authentication/users.yml`, add/edit each user with a
+1. In `config/current/users.yml`, add/edit each user with a
    **non-empty** `vaultKey`:
    ```yaml
    yuruna-pool:
@@ -782,7 +763,7 @@ the name; Apache's other routes on the caching proxy do not.
 
 ## users.yml — authentication users mapping
 
-`users.yml` (runtime copy: `test/status/extension/authentication/users.yml`)
+`users.yml` (runtime copy: `config/current/users.yml`)
 maps logical (sequence-level) usernames onto corporate identities (AD/Entra/...)
 plus the vault keys holding the corresponding passwords. Bootstrap-from-template
 runs on first cycle, so a fresh checkout gets a runtime file pre-seeded with the
@@ -802,6 +783,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

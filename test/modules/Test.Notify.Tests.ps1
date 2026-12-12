@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f41a3a-96b8-4ab6-ac90-5f5f7b020de7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -664,14 +664,24 @@ Describe 'Send-EmailViaResend -- the message every subscriber actually reads' {
         # A single html part leaves the provider to synthesize a plain-text
         # alternative for clients that ask for one -- a machine's guess at a
         # message we are holding in its original form.
-        Mock -ModuleName 'default' -CommandName 'Invoke-RestMethod' -MockWith { $script:SentBody = $Body }
+        Mock -ModuleName 'default' -CommandName 'Get-YurunaConfigValue' -MockWith {
+            [pscustomobject]@{ Value = 're_fixture'; State = 'set'; Entry = 'resend-api-key' }
+        }
+        Mock -ModuleName 'default' -CommandName 'Invoke-RestMethod' -MockWith {
+            $script:SentBody = $Body
+            $script:SentAuthorization = $Headers.Authorization
+        }
 
         InModuleScope 'default' {
             Send-EmailViaResend `
-                -ResendCfg @{ apiKey = 'k'; fromEmail = 'a@example.com' } `
+                -ResendCfg @{ apiKey = 'vault:resend-api-key'; fromEmail = 'a@example.com' } `
                 -ToAddress 'b@example.com' -Subject 's' -BodyText "line one`nline two <b>"
         }
 
+        Should -Invoke -ModuleName 'default' -CommandName 'Get-YurunaConfigValue' -Times 1 -Exactly -ParameterFilter {
+            $Id -eq 'transports' -and $Key -eq 'transports.resend.apiKey' -and $ResolveSecret
+        }
+        Assert-Equal -Expected 'Bearer re_fixture' -Actual $script:SentAuthorization -Because 'the header uses the resolved key'
         $payload = $script:SentBody | ConvertFrom-Json
         Assert-True ($null -ne $payload.text) 'the request carries a text part'
         Assert-True ($null -ne $payload.html) 'the request carries an html part'
@@ -698,7 +708,11 @@ Describe 'dispatcher transport lookup' {
                 variable is the only handle.
             #>
             [CmdletBinding()] [OutputType([void])] param([Parameter(Mandatory)][string]$Path)
-            & (Get-Module Test.Extension) { param($p) $script:ExtensionDir = $p } $Path
+            & (Get-Module Test.Extension) {
+                param($p)
+                $script:ExtensionDir = $p
+                $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $p)
+            } $Path
         }
         function Get-LookupExtensionRoot {
             <#
@@ -729,8 +743,8 @@ Describe 'dispatcher transport lookup' {
         function Initialize-LookupArea {
             <#
             .SYNOPSIS
-                Write <Root>/notification/notification.config.yml naming the
-                active transports, and return the area directory.
+                Write the notification manifest template naming the active
+                transports and return the area directory.
             #>
             [CmdletBinding()]
             [OutputType([string])]
@@ -738,7 +752,9 @@ Describe 'dispatcher transport lookup' {
             $dir = Join-Path $Root 'notification'
             $null = New-Item -ItemType Directory -Path $dir -Force
             $lines = @('active:') + ($ActiveName | ForEach-Object { "  - $_" })
-            Set-Content -LiteralPath (Join-Path $dir 'notification.config.yml') -Value ($lines -join "`n")
+            $templateDir = Join-Path (Split-Path -Parent (Split-Path -Parent $Root)) 'config/template'
+            $null = [IO.Directory]::CreateDirectory($templateDir)
+            Set-Content -LiteralPath (Join-Path $templateDir 'notification.config.yml.template') -Value ($lines -join "`n")
             return $dir
         }
         function Add-LookupTransport {
@@ -807,7 +823,7 @@ Describe 'dispatcher transport lookup' {
     }
 
     It 'calls the transport that is already loaded, without importing it again' {
-        $root    = Join-Path $script:LookupRoot 'found'
+        $root    = Join-Path $script:LookupRoot 'found/test/extension'
         $areaDir = Initialize-LookupArea -Root $root -ActiveName @('yznfound')
         $null    = Add-LookupTransport -Directory $areaDir -Name 'yznfound' -Tag 'found'
         Use-LookupExtensionRoot -Path $root
@@ -829,7 +845,7 @@ Describe 'dispatcher transport lookup' {
         Assert-Equal -Expected 'ok' -Actual $records[1].status
     }
     It 'imports the transport itself when the loader ran earlier and the module is not loaded' {
-        $root    = Join-Path $script:LookupRoot 'reload'
+        $root    = Join-Path $script:LookupRoot 'reload/test/extension'
         $areaDir = Initialize-LookupArea -Root $root -ActiveName @('yznreload')
         $file    = Add-LookupTransport -Directory $areaDir -Name 'yznreload' -Tag 'reload'
         Use-LookupExtensionRoot -Path $root
@@ -854,7 +870,7 @@ Describe 'dispatcher transport lookup' {
         # bare Send-Notification call, reaches whichever of them the module table
         # happens to list first -- so one namesake is loaded before the transport
         # and one after, from directories that sort on either side of it.
-        $root    = Join-Path $script:LookupRoot 'twin'
+        $root    = Join-Path $script:LookupRoot 'twin/test/extension'
         $areaDir = Initialize-LookupArea -Root $root -ActiveName @('yzntwin')
         $null    = Add-LookupTransport -Directory $areaDir -Name 'yzntwin' -Tag 'notification-area'
         $earlier = Add-LookupTransport -Directory (Join-Path $root 'aaa-other') -Name 'yzntwin' -Tag 'loaded-earlier'
@@ -876,7 +892,7 @@ Describe 'dispatcher transport lookup' {
         # spelled name is never looked up on disk here -- the loader latch is set,
         # so only the dispatcher's own lookup runs -- which keeps the test valid
         # on a case-sensitive file system.
-        $root    = Join-Path $script:LookupRoot 'case'
+        $root    = Join-Path $script:LookupRoot 'case/test/extension'
         $areaDir = Initialize-LookupArea -Root $root -ActiveName @('YZNCASE')
         $file    = Add-LookupTransport -Directory $areaDir -Name 'yzncase' -Tag 'case'
         Use-LookupExtensionRoot -Path $root
@@ -897,7 +913,7 @@ Describe 'dispatcher transport lookup' {
         # No real module loads with an empty path, so the module table is
         # replaced with stand-in rows -- in both modules on the dispatch path
         # that read it.
-        $root    = Join-Path $script:LookupRoot 'blank'
+        $root    = Join-Path $script:LookupRoot 'blank/test/extension'
         $areaDir = Initialize-LookupArea -Root $root -ActiveName @('yznblank')
         $file    = Add-LookupTransport -Directory $areaDir -Name 'yznblank' -Tag 'blank'
         Use-LookupExtensionRoot -Path $root
@@ -921,7 +937,7 @@ Describe 'dispatcher transport lookup' {
         Assert-Equal -Expected 0 -Actual @($failure).Count -Because "a module with no file path is skipped, never handed to the path API: $($failure -join ' | ')"
     }
     It 'warns and moves on to the next transport when one cannot be imported' {
-        $root    = Join-Path $script:LookupRoot 'ghost'
+        $root    = Join-Path $script:LookupRoot 'ghost/test/extension'
         $areaDir = Initialize-LookupArea -Root $root -ActiveName @('yznghost', 'yznlive')
         $null    = Add-LookupTransport -Directory $areaDir -Name 'yznlive' -Tag 'live'
         Use-LookupExtensionRoot -Path $root

@@ -167,7 +167,7 @@ func TestHostsIncludesDiscovered(t *testing.T) {
 	if found["192.168.7.9"]["type"] != "ubuntu.kvm" {
 		t.Fatalf("a discovered host's type must reach the page: %v", found["192.168.7.9"])
 	}
-	// The status-service base is the row's only working way in: the aggregator's
+	// The host-service base is the row's only working way in: the aggregator's
 	// /go/host redirect resolves what a host registered, and this one registered
 	// nothing, so the page links the address instead of the id.
 	if found["192.168.7.9"]["baseUrl"] != "http://192.168.7.9:8080" {

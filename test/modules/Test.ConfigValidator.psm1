@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4233bb36-0ed5-4529-acff-23258b23fec0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 
 # See https://yuruna.link/4213a0b3-0047
@@ -26,10 +27,8 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Output.psm1') -Global -Force
 # Test-RepoFreshness reports on (Invoke-GitPull acts on the same result). Import
 # -Global so a -Force reimport here cannot evict it from the global session.
 Import-Module (Join-Path $PSScriptRoot 'Test.HostGit.psm1') -Global -Force
-# Test-AgainstSchema parses the config through Read-TestConfig (Test.Config) so schema
-# validation reuses the hardened reader (root-shape check, the macOS Resolve-Path
-# fallback, the shared mtime-keyed cache). Import it here so every consumer of this
-# module has the reader -- the validator is also called by the standalone Test-Config.ps1.
+# Test-AgainstSchema uses the generic YAML reader for inputs outside the
+# configuration document registry.
 Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force
 # Get-YurunaJsonSchemaError names the violation Test-Json reports without a record.
 Import-Module (Join-Path $PSScriptRoot 'Test.LocalizationExchange.psm1') -DisableNameChecking
@@ -64,6 +63,8 @@ function Test-AgainstSchema {
         Display label for the section (e.g. 'vault.yml', 'users.yml').
     .PARAMETER YamlPath
         Path to the YAML document under test.
+    .PARAMETER ConfigId
+        Registered configuration document ID, when validating a checkout document.
     .PARAMETER SchemaPath
         Path to the JSON-Schema-compatible YAML schema.
     #>
@@ -73,15 +74,18 @@ function Test-AgainstSchema {
     param(
         [Parameter(Mandatory)][string]$Label,
         [Parameter(Mandatory)][string]$YamlPath,
-        [Parameter(Mandatory)][string]$SchemaPath
+        [Parameter(Mandatory)][string]$SchemaPath,
+        [string]$ConfigId
     )
     $YamlFull = try { [System.IO.Path]::GetFullPath($YamlPath) } catch { $YamlPath }
     if (-not (Test-Path $YamlPath))   { Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_8e99318e4c9efaea' -Arguments @{ label = "${Label}"; yamlFull = "$YamlFull" }) -FullPath $YamlFull; return }
     if (-not (Test-Path $SchemaPath)) { Write-Warn (Format-YurunaOperatorMessage -Key 'runner.operator_a355b1e1a1867c72' -Arguments @{ label = "${Label}"; schemaPath = "$SchemaPath" }); return }
     try {
-        # Route through the hardened reader (root-shape check + the macOS Resolve-Path
-        # fallback + the shared cache) instead of a second, divergent parse path.
-        $doc = Read-TestConfig -Path $YamlPath -ThrowOnError
+        $doc = if ($ConfigId) {
+            Get-YurunaConfigContent -Id $ConfigId -Path $YamlPath -RepoRoot (Join-Path $PSScriptRoot '../..') -ThrowOnError
+        } else {
+            Read-TestConfig -Path $YamlPath -ThrowOnError
+        }
     } catch {
         Write-Fail (Format-YurunaOperatorMessage -Key 'runner.operator_2fae4316e7c5107a' -Arguments @{ label = "${Label}"; yamlFull = "${YamlFull}"; message = "$($_.Exception.Message)" }) -FullPath $YamlFull
         return
@@ -89,7 +93,7 @@ function Test-AgainstSchema {
     $hasTestJson = Get-Command Test-Json -ErrorAction SilentlyContinue
     if ($hasTestJson) {
         try {
-            # Depth 32 (matching Publish-TestConfigSnapshot) so deep nodes are not silently
+            # Depth 32 so deep nodes are not silently
             # serialized as '@{...}' strings, which would hand Test-Json a truncated document.
             $schemaJson = Get-Content -Raw $SchemaPath | ConvertFrom-Yaml -Ordered | ConvertTo-Json -Depth 32
             $docJson    = $doc | ConvertTo-Json -Depth 32

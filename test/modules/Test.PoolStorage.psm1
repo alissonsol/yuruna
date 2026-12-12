@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42273fc7-eee1-4ff4-9191-32ad482e41dd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,6 +26,7 @@
 # legitimately large (but progressing) cycle folder must not be killed mid-flight;
 # rsync additionally carries its own --timeout for precise I/O-stall detection.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
 $script:PoolStorageMountTimeoutSeconds     = 90
 $script:PoolStorageCopyTimeoutSeconds      = 600
@@ -259,7 +260,7 @@ function Get-PoolStorageComparableMountPoint {
 
 <#
 .SYNOPSIS
-Pure, testable core of the non-Windows mount check: returns $true only when a `mount` output line shows OUR share at OUR mount point, anchoring both the mount point (exact equality after Get-PoolStorageComparableMountPoint folds the macOS /private prefix) and the server/share (case-insensitive compare after normalizing scheme, leading slashes, optional 'user@', and trailing slash) so a different share at the same point is never mistaken for a live mount.
+Return $true when exactly one mount row occupies the normalized point and its remote matches the configured share. Multiple rows can hide the approved share behind a different filesystem, regardless of their order in the mount table.
 #>
 function Test-PoolStorageMountMatch {
     [CmdletBinding()]
@@ -272,15 +273,17 @@ function Test-PoolStorageMountMatch {
     if (-not $MountLines) { return $false }
     $wantShare = Get-PoolStorageBareShare -Path $NetworkPath -TrimTrailing   # 'server/share'
     $wantPoint = Get-PoolStorageComparableMountPoint -Path $LocalPath
+    $mountAtPoint = $null
     foreach ($line in $MountLines) {
         # Parse each line with the one general mount-line parser so a format quirk
         # fixed there cannot silently diverge from the live-mount detection here.
         $parsed = ConvertFrom-PoolStorageMountLine -MountLine ([string]$line)
         if (-not $parsed) { continue }
         if ((Get-PoolStorageComparableMountPoint -Path $parsed.MountPoint) -ne $wantPoint) { continue }
-        if ($parsed.RemoteBare -ieq $wantShare) { return $true }
+        if ($mountAtPoint) { return $false }
+        $mountAtPoint = $parsed
     }
-    return $false
+    return ($null -ne $mountAtPoint -and $mountAtPoint.RemoteBare -ieq $wantShare)
 }
 
 <#
@@ -519,11 +522,14 @@ namespace Yuruna
         # live SMB mapping list can miss. Keep open files protected.
         [Yuruna.PoolStorageNetworkDrive]::WNetCancelConnection2W($drive, 1, $false)
     }
-    if ($r.TimedOut -or $r.Error) { throw "Could not release network drive '$drive'. $($r.Error)" }
+    # The exception types let a caller tell a stalled client and open files
+    # from other failures without reading the text.
+    if ($r.TimedOut) { throw [TimeoutException]::new("Could not release network drive '$drive'. $($r.Error)") }
+    if ($r.Error) { throw "Could not release network drive '$drive'. $($r.Error)" }
     # ERROR_NOT_CONNECTED means the drive is already clear.
     if ($r.Result -notin 0, 2250) {
         $detail = [ComponentModel.Win32Exception]::new([int]$r.Result)
-        throw "Could not release network drive '$drive' (Windows error $($r.Result)). $($detail.Message)"
+        throw [ComponentModel.Win32Exception]::new([int]$r.Result, "Could not release network drive '$drive' (Windows error $($r.Result)). $($detail.Message)")
     }
 }
 
@@ -576,8 +582,9 @@ function Clear-PoolStorageConflictingMount {
         if (-not $PSCmdlet.ShouldProcess($target, (Format-YurunaOperatorMessage -Key 'runner.operator_4502c8b8b75d19d8'))) { $result.Skipped++; continue }
         if (-not $Force) {
             $hostNote = if ($c.HostMatches) { 'our host' } else { 'a DIFFERENT or stale host alias' }
-            $q = "Unmount '$($c.MountPoint)' ($($c.Remote))? It holds the same share '$($Config.NetworkPath)' via $hostNote and blocks the cycle mount with macOS 'File exists'."
-            if (-not $PSCmdlet.ShouldContinue($q, (Format-YurunaOperatorMessage -Key 'runner.operator_6f46fd6a0c39a170'))) { $result.Skipped++; continue }
+            $q = "$(Format-YurunaOperatorMessage -Key 'runner.operator_6f46fd6a0c39a170'): it holds the same share '$($Config.NetworkPath)' via $hostNote and blocks the cycle mount with macOS 'File exists'. Unmount '$($c.MountPoint)' ($($c.Remote))?"
+            Assert-YurunaPromptable -Question $q -ParameterName '-Force'
+            if (-not (Read-YurunaYesNo -Question $q)) { $result.Skipped++; continue }
         }
         $ok = Dismount-PoolStoragePoint -MountPoint $c.MountPoint
         if ($ok) {
@@ -922,6 +929,15 @@ Here the server is alive and holding the operator's data, and forcing discards
 whatever writes are still in flight to it -- so a busy mount is reported by name,
 with nothing thrown away to make a step succeed.
 
+On Windows the drive is released as 'net use <drive> /delete' releases it:
+without force, so Windows refuses while a file is open through that drive,
+and with the drive's remembered mapping, which would otherwise return at the
+next logon. The SMB client's open count is no substitute. It is kept per
+server and share, not per drive, so it also counts files open through
+another drive mapped to the same share, such as the share root Remove-Syzygy
+maps on a spare drive to check the LabFolder, and it would refuse a drive
+that nothing holds.
+
 Nothing on the server is touched either way. Unmounting ends this machine's use
 of a share; the share and everything in it stay exactly as they are.
 #>
@@ -931,32 +947,16 @@ function Dismount-PoolStorageShare {
     param([Parameter(Mandatory)][string]$MountPoint)
     try {
         if ($IsWindows) {
-            # The redirector's own open-handle count, asked BEFORE the removal:
-            # Remove-SmbMapping -Force does not mean "force past open files", it
-            # means "do not ask" -- and asking is what a child with its stdin
-            # closed can never survive. So the open files are checked here, where
-            # refusing costs nothing, rather than discovered by a prompt.
-            $open = Invoke-PoolStorageBoundedScript -TimeoutSeconds $script:PoolStorageSmbCmdletTimeoutSeconds -ArgumentList @($MountPoint) -ScriptBlock {
-                param($point)
-                $mapping = Get-SmbMapping -LocalPath $point -ErrorAction SilentlyContinue
-                if (-not $mapping -or -not $mapping.RemotePath) { return 0 }
-                $parts = @(($mapping.RemotePath -replace '^\\\\', '') -split '\\' | Where-Object { $_ })
-                if ($parts.Count -lt 2) { return 0 }
-                $count = 0
-                foreach ($c in @(Get-SmbConnection -ErrorAction SilentlyContinue)) {
-                    if (($c.ServerName -ieq $parts[0]) -and ($c.ShareName -ieq $parts[1])) { $count += [int]$c.NumOpens }
-                }
-                return $count
+            try {
+                Disconnect-PoolStorageWindowsDrive -MountPoint $MountPoint
+                return @{ Ok = $true; Busy = $false; Detail = '' }
+            } catch {
+                if ($_.Exception -is [TimeoutException]) { return @{ Ok = $false; Busy = $false; Detail = (Format-YurunaOperatorMessage -Key 'runner.operator_66aa988d9b33c94c') } }
+                # ERROR_OPEN_FILES and ERROR_DEVICE_IN_USE: something on this
+                # machine still uses the drive.
+                $code = if ($_.Exception -is [ComponentModel.Win32Exception]) { $_.Exception.NativeErrorCode } else { 0 }
+                return @{ Ok = $false; Busy = ($code -in 2401, 2404); Detail = "$($_.Exception.Message)" }
             }
-            if (-not $open.TimedOut -and ([int]$open.Result) -gt 0) {
-                return @{ Ok = $false; Busy = $true; Detail = (Format-YurunaOperatorMessage -Key 'runner.operator_0a49d84adf649a98' -Arguments @{ result = "$([int]$open.Result)" }) }
-            }
-            $r = Invoke-PoolStorageBoundedScript -TimeoutSeconds $script:PoolStorageSmbCmdletTimeoutSeconds -ArgumentList @($MountPoint) -ScriptBlock {
-                param($point) Remove-SmbMapping -LocalPath $point -Force -ErrorAction Stop
-            }
-            if ($r.TimedOut) { return @{ Ok = $false; Busy = $false; Detail = (Format-YurunaOperatorMessage -Key 'runner.operator_66aa988d9b33c94c') } }
-            if ($r.Error) { return @{ Ok = $false; Busy = [bool]("$($r.Error)" -match '(?i)\b(busy|in use)\b'); Detail = "$($r.Error)" } }
-            return @{ Ok = $true; Busy = $false; Detail = '' }
         }
         # macOS answers a busy SMB mount through diskutil with a clearer message
         # than umount's, and umount is the spelling that works when diskutil does
@@ -993,13 +993,13 @@ function Resolve-YurunaConfigDoc {
     [CmdletBinding()]
     [OutputType([object])]
     param([Parameter(Mandatory)][string]$CallerName)
-    $cfgPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else { $null }
+    $cfgPath = Get-YurunaConfigPath -Id test-config
     if (-not [string]::IsNullOrWhiteSpace($cfgPath) -and (Test-Path -LiteralPath $cfgPath) -and
-        (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-        try { return (Read-TestConfig -Path $cfgPath) } catch { Write-Verbose "Read-TestConfig failed: $($_.Exception.Message)" }
+        (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+        try { return (Get-YurunaConfigContent -Id test-config -Path $cfgPath) } catch { Write-Verbose "Configuration read failed: $($_.Exception.Message)" }
         return $null
     }
-    Write-Verbose "${CallerName}: no -Config and no resolvable YURUNA_CONFIG_PATH; feature off."
+    Write-Verbose "${CallerName}: no -Config and no readable configuration; feature off."
     return $null
 }
 
@@ -1027,7 +1027,9 @@ function ConvertTo-PoolStorageBool {
 
 <#
 .SYNOPSIS
-Returns a normalized pool config object, or $null when the feature is OFF (any of networkPath/networkUser/localPath empty); the object's MoveLogs field carries networkStorage.moveLogsToPoolStorage. Accepts an already-parsed config (IDictionary), else reads test.config.yml via Read-TestConfig using a RESOLVED path ($env:YURUNA_CONFIG_PATH) -- never with the path omitted, because Read-TestConfig's Mandatory $Path would stall forever on the interactive parameter prompt under the headless runner.
+Returns a normalized pool configuration, or $null if networkPath, networkUser,
+  or localPath is empty. MoveLogs carries networkStorage.moveLogsToPoolStorage.
+  Accepts a parsed mapping or reads the current test-config document.
 .DESCRIPTION
 The three populated paths ARE the opt-in to archiving: a host that names a share, an
 account and a mount point has asked for its cycles to reach that share. MoveLogs then
@@ -1497,6 +1499,179 @@ function Connect-YurunaPoolStorage {
     return $true
 }
 
+# --- REGION: Mount leases
+# Each user of a share records a lease, a PID-file lock named for the mount
+# point and the user. The share is released only when no live lease remains.
+# See https://yuruna.link/428405a0-0015
+#
+# The mount lock serializes every mount and release made through a lease, so a
+# release never takes a share away from a user that has just started using it.
+
+# How long a lease user waits for another user's mount or release. A mount and
+# an unmount are each bounded by PoolStorageMountTimeoutSeconds.
+$script:PoolStorageMountLockWaitSeconds = 200
+
+<#
+.SYNOPSIS
+The runtime folder that holds the mount leases and the Linux credentials file: $env:YURUNA_RUNTIME_DIR when set, else test/status/runtime, the default Initialize-YurunaRuntimeDir uses.
+#>
+function Get-PoolStorageRuntimeDirectory {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    if ($env:YURUNA_RUNTIME_DIR) { return $env:YURUNA_RUNTIME_DIR }
+    return (Join-Path (Split-Path -Parent $PSScriptRoot) 'status/runtime')
+}
+
+# The file names of one mount point's leases and lock, keyed like the
+# credentials file so every process on the host names the same files.
+function Get-PoolStorageLeaseKey {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)]$Config)
+    $sha = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes([string]$Config.LocalPath))
+    return [Convert]::ToHexString($sha, 0, 8).ToLowerInvariant()
+}
+
+<#
+.SYNOPSIS
+The users whose leases on this mount point are live, by holder name. Leases whose process has ended are deleted.
+#>
+function Get-PoolStorageLiveLease {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)]$Config,
+        [Parameter(Mandatory)][string]$RuntimeDir
+    )
+    $key = Get-PoolStorageLeaseKey -Config $Config
+    $live = [System.Collections.Generic.List[string]]::new()
+    $prefix = "poolstorage.lease.$key."
+    foreach ($file in @(Get-ChildItem -LiteralPath $RuntimeDir -File -Filter "$prefix*.lock" -ErrorAction SilentlyContinue)) {
+        $holder = $file.Name.Substring($prefix.Length, $file.Name.Length - $prefix.Length - '.lock'.Length)
+        if (Test-YurunaPidFileLockLive -Path $file.FullName) { $live.Add($holder); continue }
+        Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue
+    }
+    return [string[]]@($live)
+}
+
+# Takes the mount lock, waiting while another lease user mounts or releases.
+function Enter-PoolStorageMountLock {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][int]$WaitSeconds
+    )
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        if (Enter-YurunaPidFileLock -Path $Path) { return $true }
+        if ($clock.Elapsed.TotalSeconds -ge $WaitSeconds) { return $false }
+        Start-Sleep -Milliseconds 250
+    }
+}
+
+<#
+.SYNOPSIS
+Records a lease for Holder on the share's mount point and mounts the share unless it is already mounted. $true when the share is mounted for the caller; on $false no lease is kept.
+.PARAMETER Holder
+The user of the share, such as runner or host-service: a word of letters, digits and hyphens. A process holds at most one lease per holder name.
+.PARAMETER NoMount
+Record the lease without mounting, for a caller that mounts through checks of its own, such as Initialize-PoolStorageHostFolder, so their diagnostics stay theirs.
+.PARAMETER SkipWriteProbe
+Passed to Connect-YurunaPoolStorage, for a caller that only reads the share.
+#>
+function Enter-PoolStorageMount {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Config,
+        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9-]+$')][string]$Holder,
+        [string]$RuntimeDir = '',
+        [switch]$NoMount,
+        [switch]$SkipWriteProbe
+    )
+    if (-not $RuntimeDir) { $RuntimeDir = Get-PoolStorageRuntimeDirectory }
+    if (-not $PSCmdlet.ShouldProcess($Config.LocalPath, (Format-YurunaOperatorMessage -Key 'runner.operator_704a925b206154f7' -Arguments @{ networkPath = "$($Config.NetworkPath)" }))) { return $false }
+    if (-not (Test-Path -LiteralPath $RuntimeDir)) { New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null }
+    $key = Get-PoolStorageLeaseKey -Config $Config
+    $lockPath = Join-Path $RuntimeDir "poolstorage.mount.$key.lock"
+    $leasePath = Join-Path $RuntimeDir "poolstorage.lease.$key.$Holder.lock"
+    if (-not (Enter-PoolStorageMountLock -Path $lockPath -WaitSeconds $script:PoolStorageMountLockWaitSeconds)) {
+        $script:PoolStorageLastMountError = "another process held the mount lock $lockPath for $($script:PoolStorageMountLockWaitSeconds) seconds"
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_storage_mount_lock_busy' -Arguments @{ localPath = "$($Config.LocalPath)"; seconds = "$($script:PoolStorageMountLockWaitSeconds)" })
+        return $false
+    }
+    try {
+        # A lease this process already holds stays as it is; one a live process
+        # of the same holder name holds keeps the share mounted for that process.
+        $null = Enter-YurunaPidFileLock -Path $leasePath
+        if ($NoMount) { return $true }
+        if (Connect-YurunaPoolStorage -Config $Config -SkipWriteProbe:$SkipWriteProbe -Confirm:$false) { return $true }
+        $null = Exit-YurunaPidFileLock -Path $leasePath
+        return $false
+    } finally {
+        $null = Exit-YurunaPidFileLock -Path $lockPath
+    }
+}
+
+<#
+.SYNOPSIS
+Ends Holder's lease on the share's mount point and unmounts the share, without forcing, when no other live lease remains. @{ Released; Kept; Busy; Holders; Detail }. Never throws.
+.DESCRIPTION
+Works the same when the caller holds no lease, which is how a mount nothing
+holds, left by a process that died or by a step that mounts once, is released.
+Released is $true only when this call unmounted the share. Kept names the case
+where another live lease still uses it, and Holders lists those users. A busy
+mount stays mounted and is reported, because forcing it would discard writes
+still in flight to the server.
+#>
+function Exit-PoolStorageMount {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Config,
+        [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9-]+$')][string]$Holder,
+        [string]$RuntimeDir = ''
+    )
+    $result = @{ Released = $false; Kept = $false; Busy = $false; Holders = @(); Detail = '' }
+    try {
+        if (-not $RuntimeDir) { $RuntimeDir = Get-PoolStorageRuntimeDirectory }
+        if (-not $PSCmdlet.ShouldProcess($Config.LocalPath, (Format-YurunaOperatorMessage -Key 'runner.pool_storage_release_action' -Arguments @{ networkPath = "$($Config.NetworkPath)" }))) { return $result }
+        if (-not (Test-Path -LiteralPath $RuntimeDir)) { New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null }
+        $key = Get-PoolStorageLeaseKey -Config $Config
+        $lockPath = Join-Path $RuntimeDir "poolstorage.mount.$key.lock"
+        $leasePath = Join-Path $RuntimeDir "poolstorage.lease.$key.$Holder.lock"
+        if (-not (Enter-PoolStorageMountLock -Path $lockPath -WaitSeconds $script:PoolStorageMountLockWaitSeconds)) {
+            # The lease ends either way, so a later release can unmount the share.
+            $null = Exit-YurunaPidFileLock -Path $leasePath
+            $result.Kept = $true
+            $result.Detail = "another process held the mount lock $lockPath for $($script:PoolStorageMountLockWaitSeconds) seconds"
+            return $result
+        }
+        try {
+            $null = Exit-YurunaPidFileLock -Path $leasePath
+            $holders = @(Get-PoolStorageLiveLease -Config $Config -RuntimeDir $RuntimeDir)
+            if ($holders.Count -gt 0) {
+                $result.Kept = $true
+                $result.Holders = $holders
+                return $result
+            }
+            if (-not (Test-PoolStorageMountEntry -Config $Config)) { return $result }
+            $unmount = Dismount-PoolStorageShare -MountPoint $Config.LocalPath
+            $result.Released = [bool]$unmount.Ok
+            $result.Busy = [bool]$unmount.Busy
+            $result.Detail = [string]$unmount.Detail
+            return $result
+        } finally {
+            $null = Exit-YurunaPidFileLock -Path $lockPath
+        }
+    } catch {
+        $result.Detail = "$($_.Exception.Message)"
+        return $result
+    }
+}
+
 <#
 .SYNOPSIS
 The exact mount command line for one storage tier on Linux: the arguments after `mount`, and the per-mount-point credentials file they name.
@@ -1520,9 +1695,7 @@ function Get-PoolStorageMountCommand {
         $Gid = (& id -g ((& id -un 2>$null | Out-String).Trim()) 2>$null | Out-String).Trim()
         if (-not $Gid) { $Gid = (& id -g | Out-String).Trim() }
     }
-    if (-not $RuntimeDirectory) {
-        $RuntimeDirectory = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path (Split-Path -Parent $PSScriptRoot) 'status/runtime' }
-    }
+    if (-not $RuntimeDirectory) { $RuntimeDirectory = Get-PoolStorageRuntimeDirectory }
     $remote = Get-PoolStorageUncPath -Path $Config.NetworkPath -Style unix
     $sha = [System.Security.Cryptography.SHA256]::HashData([System.Text.Encoding]::UTF8.GetBytes([string]$Config.LocalPath))
     $credFile = Join-Path $RuntimeDirectory ('poolstorage.' + [Convert]::ToHexString($sha, 0, 8).ToLowerInvariant() + '.cifs.cred')
@@ -1775,7 +1948,8 @@ function Set-PoolStorageSudoers {
     # the chmod/visudo that follow. Piping the rule to `sudo tee` is the same
     # idiom the operator hint documents; PowerShell appends the trailing newline a
     # sudoers file wants.
-    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_db6414f7fa84b289' -Arguments @{ file = "$($spec.File)" })
+    $announce = Format-YurunaOperatorMessage -Key 'runner.operator_db6414f7fa84b289' -Arguments @{ file = "$($spec.File)" }
+    if ($NonInteractive) { Write-Host $announce } else { Write-YurunaSudoNotice -Line @($announce) }
     $temporary = ''
     try {
         if ($NonInteractive) {
@@ -1794,7 +1968,7 @@ function Set-PoolStorageSudoers {
             $visudoRc = $validation.ExitCode
             $visudoOut = "$($validation.StdOut)`n$($validation.StdErr)".Trim()
         } else {
-            $spec.Rule | & sudo tee $spec.File | Out-Null
+            $spec.Rule | & sudo -p (Get-YurunaSudoPrompt -Reason "install $($spec.File) so the pool share mounts run without a password") tee $spec.File | Out-Null
             $teeRc = $LASTEXITCODE
             if ($teeRc -ne 0) {
                 return @{ Action = 'failed'; DropInPath = $spec.File; Rule = $spec.Rule; Message = (Format-YurunaOperatorMessage -Key 'runner.operator_cf16b3b8b709addd' -Arguments @{ file = "$($spec.File)"; teeRc = "$teeRc"; join = "$((Get-PoolStorageLinuxSudoHint -User $User -MkdirPath $mkdir -MountPath $mount -UmountPath $umount -TruePath $paths.True @tierArgument) -join ' ')" }) }
@@ -1867,12 +2041,76 @@ function Confirm-YurunaLabStorageCopy {
     }
     if (-not $probe.Result) { return $false }
 
-    while ($true) {
-        $answer = ([string](Read-Host -Prompt "Copy previous lab data from '$PreviousPath' to '$Destination'? [y/N]")).Trim()
-        if ($answer -in 'y', 'yes') { return $true }
-        if ($answer -in '', 'n', 'no') { return $false }
-        Write-Warning 'Enter Yes to copy the previous data or No to continue without it.'
+    return (Read-YurunaYesNo -Question "Copy previous lab data from '$PreviousPath' to '$Destination'?")
+}
+
+# --- REGION: Get-YurunaSyzygyStorageRootType
+function Get-YurunaSyzygyStorageRootType {
+    <# .SYNOPSIS
+    Return the directory creation and tagging primitives for Syzygy storage.
+    #>
+    [CmdletBinding()]
+    [OutputType([type])]
+    param()
+
+    if ('Yuruna.SyzygyStorageRoot' -as [type]) { return ('Yuruna.SyzygyStorageRoot' -as [type]) }
+    # Directory.CreateDirectory succeeds even when another caller made the
+    # directory. Only the caller whose exclusive mkdir won may write the tag.
+    return (Add-Type -PassThru -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Yuruna {
+    public static class SyzygyStorageRoot {
+        private const int UnixAlreadyExists = 17;
+        private const int WindowsAlreadyExists = 183;
+
+        [DllImport("libc", EntryPoint = "mkdir", SetLastError = true)]
+        private static extern int UnixMkdir([MarshalAs(UnmanagedType.LPUTF8Str)] string path, uint mode);
+
+        [DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool WindowsMkdir(string path, IntPtr attributes);
+
+        public static bool TryCreate(string path) {
+            bool windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+            bool created = windows ? WindowsMkdir(path, IntPtr.Zero) : UnixMkdir(path, 511) == 0; // 0777 before umask
+            int error = Marshal.GetLastPInvokeError();
+            if (created) return true;
+            if (error == (windows ? WindowsAlreadyExists : UnixAlreadyExists) && Directory.Exists(path)) return false;
+            throw new IOException($"Could not create '{path}': {new Win32Exception(error).Message}");
+        }
+
+        public static void WriteTag(string path, string hostTag) {
+            string marker = Path.Combine(path, "syzygy.tag");
+            string pending = Path.Combine(path, ".syzygy-tag-" + Guid.NewGuid().ToString("N"));
+            bool ownsPending = false;
+            try {
+                byte[] text = Encoding.UTF8.GetBytes(hostTag);
+                using (var file = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
+                    ownsPending = true;
+                    file.Write(text, 0, text.Length);
+                }
+                File.Move(pending, marker, false);
+            } catch (Exception failure) {
+                // The caller won mkdir. Undo an empty failed creation so a
+                // retry can create and tag it. Preserve any directory data.
+                try {
+                    if (ownsPending) File.Delete(pending);
+                    Directory.Delete(path, false);
+                }
+                catch (Exception cleanup) {
+                    throw new IOException($"{failure.Message} Could not remove empty directory '{path}': {cleanup.Message}", failure);
+                }
+                throw;
+            }
+        }
     }
+}
+'@)
 }
 
 function Copy-YurunaLabStorageDirectory {
@@ -1911,6 +2149,8 @@ function Copy-YurunaLabStorageDirectory {
         }
         [void][IO.Directory]::CreateDirectory($directory.Target)
         foreach ($item in $directory.Source.EnumerateFileSystemInfos()) {
+            # Ownership belongs to the directory, not to the copied data.
+            if ($item.Name -ieq 'syzygy.tag' -and [string]::Equals($directory.Target, $targetPath, $comparison)) { continue }
             $destinationPath = Join-Path $directory.Target $item.Name
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
                 throw "Lab storage copy cannot traverse the link '$($item.FullName)'."
@@ -1996,9 +2236,9 @@ function Sync-YurunaPoolStorageFolder {
     return $true
 }
 
-# --- REGION: Replicator: async, fail-fast, atomic, backlog-draining
-# The host->pool copy is driven by Invoke-PoolStorageDrain (fired DETACHED at
-# cycle end by the outer loop, single-instance via a lock file). It copies EVERY
+# --- REGION: Replicator: fail-fast, atomic, backlog-draining
+# The host->pool copy is driven by Invoke-PoolStorageDrain (run at cycle end by
+# the outer loop, single-instance via a lock file). It copies EVERY
 # not-yet-replicated cycle (oldest first), each atomically (a cycle is committed
 # only after its copy AND a .yuruna-complete sentinel succeed, then recorded in a
 # LOCAL ledger that is the source of truth). The pool share has no live reader, so
@@ -2532,11 +2772,10 @@ function Format-PoolStorageSize {
 
 # --- REGION: Single-instance lock
 # See https://yuruna.link/42d38664-001e
-# The lock lives HERE, in the orchestrator, rather than in the detached wrapper
-# script: move mode calls the function directly and in-process, so a lock held
-# only by the script would leave the synchronous mover free to race a detached
-# drain still working through a backlog from an earlier cycle -- one deleting
-# local folders the other is mid-copy from. The lock file itself is Yuruna.Common's
+# The lock lives HERE, in the orchestrator, rather than in the wrapper script:
+# the runner calls the function directly and in-process, so a lock held only by
+# the script would leave a move at cycle end free to race a drain run by hand
+# through the script -- one deleting local folders the other is mid-copy from. The lock file itself is Yuruna.Common's
 # PID-file lock, which the push forwarder takes too.
 
 function Enter-PoolStorageDrainLock {
@@ -2597,8 +2836,10 @@ function Add-PoolStorageArchivedSize {
 .SYNOPSIS
 Orchestrator: single-instance lock -> loud-fail vault pre-check -> TCP fast-fail gate -> mount -> (move mode) recover interrupted deletes -> compute the backlog -> copy up to MaxPerRun cycles, each committed atomically -> persist the ledger. Best-effort: returns a summary hashtable and never throws.
 .DESCRIPTION
-COPY MODE (-MoveLogs absent) is the historical behavior: copy, sentinel, ledger, keep
-the local folder. It is fired detached at cycle end and nothing downstream waits on it.
+COPY MODE (-MoveLogs absent) copies, writes the sentinel and the ledger, and keeps the
+local folder. The runner runs it at cycle end, while the cycle still holds the share
+mounted, under a time budget (-DeadlineSeconds); cycles it did not reach are copied by
+the next run.
 
 MOVE MODE (-MoveLogs) additionally verifies each copy and then DELETES the local
 folder, so it runs synchronously in the per-cycle process and its verdict can fail the
@@ -2624,6 +2865,10 @@ Verify each copy and delete the local folder once the archive is committed.
 Refuse to copy a cycle that does not fit (measured size + headroom + reserve), and
 report it via the summary's spaceShort field. Move mode only -- in copy mode the local
 folder survives regardless, so a failed copy is merely retried.
+.PARAMETER DeadlineSeconds
+Start no further cycle copy once this many seconds have passed, and report that in the
+summary's deadlineReached field; 0 means no budget. A copy already started finishes
+under its own cap, so a run can end that much later than the budget.
 #>
 function Invoke-PoolStorageDrain {
     [CmdletBinding(SupportsShouldProcess)]
@@ -2636,6 +2881,7 @@ function Invoke-PoolStorageDrain {
         [Parameter()][int]$MaxPerRun = 100,
         [switch]$MoveLogs,
         [switch]$SpaceCheck,
+        [Parameter()][int]$DeadlineSeconds = 0,
         # Skip the single-instance lock. For unit tests and for a caller that has
         # already taken it; never for a real drain.
         [switch]$NoLock
@@ -2643,8 +2889,9 @@ function Invoke-PoolStorageDrain {
     $summary = @{
         connectOk = $false; copied = 0; pending = 0; error = ''
         moved = 0; deleted = 0; spaceShort = $false
-        freeBytes = -1L; requiredBytes = 0L; lockBusy = $false
+        freeBytes = -1L; requiredBytes = 0L; lockBusy = $false; deadlineReached = $false
     }
+    $budgetClock = [System.Diagnostics.Stopwatch]::StartNew()
     $cfg = Get-YurunaPoolStorageConfig -Config $Config
     if (-not $cfg) { return $summary }   # feature off -> no-op
 
@@ -2751,6 +2998,10 @@ function Invoke-PoolStorageDrain {
         foreach ($name in @(Get-PoolStorageDrainOrder -PendingOldestFirst $pending -Max $MaxPerRun)) {
             $src = [string]$cycleMap[$name]
             if (-not $src -or -not (Test-Path -LiteralPath $src)) { continue }
+            if ($DeadlineSeconds -gt 0 -and $budgetClock.Elapsed.TotalSeconds -ge $DeadlineSeconds) {
+                $summary.deadlineReached = $true
+                break   # the cycles left stay pending for the next run
+            }
 
             # Committed short-circuit: the archive is already finished (a previous run
             # was killed after the sentinel, before the ledger). Adopt it. Re-copying
@@ -3033,6 +3284,10 @@ function Get-PoolStorageLabMountPoint {
     }
     $occupied = @([Environment]::GetLogicalDrives()) + @($Exclude)
     $occupied += @(Get-PoolStorageMountLine | ForEach-Object { if ($_ -match ' on ([A-Z]:)$') { $Matches[1] } })
+    # Windows reserves disconnected drives from the user profile even when
+    # the live mount table cannot see them.
+    $occupied += @(Get-ChildItem -LiteralPath 'Registry::HKEY_CURRENT_USER\Network' -ErrorAction SilentlyContinue |
+        ForEach-Object { if ($_.PSChildName -match '^[A-Z]$') { "$($_.PSChildName):" } })
     $occupied = @($occupied | Where-Object { $_ } | ForEach-Object { $_.TrimEnd([char[]]'\/') })
     foreach ($number in 90..68) {
         $drive = "$([char]$number):"
@@ -3165,22 +3420,43 @@ function Initialize-PoolStorageLabTargetFolder {
             throw "The previous share '$($PreviousConfig.NetworkPath)' and selected lab directory '$($Config.NetworkPath)' must not contain each other. Choose a different NAS parent or LabFolder to copy the files safely."
         }
 
-        $made = Invoke-PoolStorageBoundedScript -TimeoutSeconds $script:PoolStorageSmbCmdletTimeoutSeconds -ArgumentList @($point, $RelativePath) -ScriptBlock {
-            param($mountPoint, $relativePath)
+        $storageRootType = if ($RelativePath -match '/yuruna\.(pool|stash)$') { Get-YurunaSyzygyStorageRootType }
+        $labModule = Join-Path $PSScriptRoot 'Test.Lab.psm1'
+        $made = Invoke-PoolStorageBoundedScript -TimeoutSeconds $script:PoolStorageSmbCmdletTimeoutSeconds `
+            -ArgumentList @($point, $RelativePath, $storageRootType, $labModule) -ScriptBlock {
+            param($mountPoint, $relativePath, $storageRootType, $labModule)
             $directory = $mountPoint.TrimEnd([char[]]'\/') + [IO.Path]::DirectorySeparatorChar
-            foreach ($component in ($relativePath -split '/')) {
-                $directory = [IO.Path]::Combine($directory, $component)
+            $parts = $relativePath -split '/'
+            $created = $false
+            for ($index = 0; $index -lt $parts.Count; $index++) {
+                $directory = [IO.Path]::Combine($directory, $parts[$index])
                 $entry = [IO.DirectoryInfo]::new($directory)
                 if ($entry.LinkTarget) { throw "The lab storage directory '$directory' is a filesystem link." }
-                $existed = $entry.Exists
-                if (-not $existed) { [void][IO.Directory]::CreateDirectory($directory) }
+                $created = -not $entry.Exists
+                if (-not $created) { continue }
+                if (-not $storageRootType -or $index -lt $parts.Count - 1) {
+                    [void][IO.Directory]::CreateDirectory($directory)
+                    continue
+                }
+
+                Import-Module $labModule -DisableNameChecking -ErrorAction Stop
+                $hostTag = Get-YurunaSyzygyHostTag
+                $created = $storageRootType::TryCreate($directory)
+                if ($created) {
+                    try { $storageRootType::WriteTag($directory, $hostTag) }
+                    catch { return @{ Created = $true; TagError = $_.Exception.Message } }
+                }
             }
-            return -not $existed
+            return @{ Created = $created; TagError = '' }
         }
         if ($made.TimedOut -or $made.Error -or $null -eq $made.Result) {
             throw "Could not create '$RelativePath' on '$($parent.NetworkPath)'. $($made.Error)"
         }
-        $result.created = [bool]$made.Result
+        $result.created = $made.Result.Created
+        if ($made.Result.TagError) {
+            $result.stage = 'tag'
+            throw "Could not tag the new lab storage directory '$($Config.NetworkPath)': $($made.Result.TagError)"
+        }
 
         if ($copy) {
             $result.stage = 'copy'
@@ -3246,9 +3522,9 @@ Create the configured target subfolder on its SMB share.
 Mount the share root, create the target directories, and release the mount.
 A bare share already exists at the NAS. LabFolder setup also copies previous
 data when requested and verifies the final mount before configuration changes.
-Its result's stage names a failure the caller reports differently: 'copy'
-when copying the previous data failed, and 'unmount' when a temporary mount
-could not be released and nothing else failed. In LabFolder setup, its
+Its result's stage names failures the caller reports differently: 'tag' when
+marking a new tier failed, 'copy' when copying previous data failed, and
+'unmount' when a temporary mount could not be released and nothing else failed. In LabFolder setup, its
 unreleased list holds every temporary mount that could not be released,
 whatever else failed, so the caller can release it once nothing holds it.
 .PARAMETER SecurePassword
@@ -3369,7 +3645,7 @@ function Get-PoolStorageDrainOrder {
 
 <#
 .SYNOPSIS
-Returns a human-readable warning string when the PRIOR drain's ledger indicates archiving is failing/stalled, else $null. Archiving is best-effort (and detached in copy mode), so a host that has STOPPED archiving (bad credential, read-only share, a Windows drive-letter/credential collision) otherwise records the failure ONLY in the ledger, where no operator looks; the outer loop calls this each cycle so the failure surfaces loudly (console + outer.log). Pure: ledger hashtable in, message out. Distinguishes a genuine stall from healthy states: caught-up (pending 0) and mid-backlog (copied > 0) both return $null.
+Returns a human-readable warning string when the PRIOR drain's ledger indicates archiving is failing/stalled, else $null. Archiving is best-effort, so a host that has STOPPED archiving (bad credential, read-only share, a Windows drive-letter/credential collision) otherwise records the failure ONLY in the ledger, where no operator looks; the outer loop calls this each cycle so the failure surfaces loudly (console + outer.log). Pure: ledger hashtable in, message out. Distinguishes a genuine stall from healthy states: caught-up (pending 0) and mid-backlog (copied > 0) both return $null.
 .DESCRIPTION
 The caller decides WHETHER to ask -- it holds the config and knows whether the three
 paths are populated. There is no flag parameter here: a ledger with no recorded
@@ -3422,7 +3698,7 @@ function Test-PoolStorageRoutableAddress {
 .SYNOPSIS
 Picks the NAS address to bake into a guest seed: the host-resolved one when a guest could dial it, else the guest-reachable host address, else '' (the guest falls back to name resolution). Pure: takes both addresses, returns one.
 .DESCRIPTION
-The storage server name is resolved on the HOST, where it may be an alias New-LocalLabStorage pointed at the loopback address -- correct for the host's own mount, meaningless inside a VM, where it dials the guest's own loopback and the cifs mount fails with -111. The host that is serving the share IS the storage server in that configuration, so the address the guest already uses to reach this host is the right substitute; it is the same topology-aware value (bridged -> host LAN IP, shared NAT -> the hypervisor gateway) the caller baked as the status-service address, so the seed cannot disagree with the network the guest was built for.
+The storage server name is resolved on the HOST, where it may be an alias New-LocalLabStorage pointed at the loopback address -- correct for the host's own mount, meaningless inside a VM, where it dials the guest's own loopback and the cifs mount fails with -111. The host that is serving the share IS the storage server in that configuration, so the address the guest already uses to reach this host is the right substitute; it is the same topology-aware value (bridged -> host LAN IP, shared NAT -> the hypervisor gateway) the caller baked as the host-service address, so the seed cannot disagree with the network the guest was built for.
 #>
 function Select-PoolStorageSeedAddress {
     [CmdletBinding()]
@@ -3571,7 +3847,24 @@ function Remove-PoolStorageTreeFast {
         }
     }
     try { [IO.Directory]::Delete($Path, $true) }
-    catch { Write-Verbose "poolStorage: '$Path' is left for the retry: $($_.Exception.Message)" }
+    catch {
+        Write-Verbose "poolStorage: '$Path' is left for the retry: $($_.Exception.Message)"
+        if (-not $IsWindows) { return }
+        # .NET 10's recursive delete unmounts a junction with DeleteVolumeMountPoint,
+        # which current Windows refuses without elevation, so the whole tree fails on
+        # its first junction. RemoveDirectory removes the junction itself; unlink
+        # every link first, never descending into one, then delete the tree again.
+        try {
+            $pending = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
+            $pending.Push($root)
+            while ($pending.Count -gt 0) {
+                foreach ($child in $pending.Pop().EnumerateDirectories()) {
+                    if ($child.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { $child.Delete() } else { $pending.Push($child) }
+                }
+            }
+            [IO.Directory]::Delete($Path, $true)
+        } catch { Write-Verbose "poolStorage: '$Path' is left for the retry: $($_.Exception.Message)" }
+    }
 }
 
 <#
@@ -3646,6 +3939,7 @@ Export-ModuleMember -Function `
     Dismount-PoolStorageShare, Dismount-PoolStorageLabMount, `
     Get-YurunaPoolStorageConfig, Get-YurunaStashStorageConfig, Test-PoolStorageLabFolderLocation, Test-YurunaPoolStorageMounted, `
     Test-PoolStorageMountEntry, Test-PoolStorageWriteProbe, Connect-YurunaPoolStorage, `
+    Get-PoolStorageRuntimeDirectory, Get-PoolStorageLiveLease, Enter-PoolStorageMount, Exit-PoolStorageMount, `
     Get-PoolStorageLinuxSudoHint, Get-PoolStorageSudoSpec, Get-PoolStorageMountCommand, Get-PoolStorageMountTier, Set-PoolStorageSudoers, `
     Get-PoolStorageSudoCommandPath, Test-PoolStorageSudoReady, Test-PoolStorageCifsHelper, `
     Sync-YurunaPoolStorageFolder, Test-PoolStorageVaultDecision, Get-PoolStorageCycleIdentity, `
@@ -3654,6 +3948,7 @@ Export-ModuleMember -Function `
     Test-PoolStorageStoredCredential, `
     Test-PoolStorageHostResolvable, Get-PoolStorageStaleAliasMount, `
     Remove-PoolStorageStaleAliasMount, Initialize-PoolStorageTargetFolder, Get-PoolStorageLabMountPoint, Confirm-YurunaLabStorageCopy, Copy-YurunaLabStorageDirectory, `
+    Get-YurunaSyzygyStorageRootType, `
     Get-PoolStorageHostFolderPath, Get-PoolStorageCycleRootPath, Initialize-PoolStorageHostFolder, `
     Get-PoolStorageDrainOrder, Get-PoolStorageHealthWarning, `
     Invoke-PoolStorageDrain, Get-YurunaStashSeedValue, Get-YurunaPoolSeedValue, `

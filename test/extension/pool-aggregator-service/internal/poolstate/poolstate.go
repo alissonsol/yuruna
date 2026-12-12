@@ -46,6 +46,9 @@ type View struct {
 	PoolGate     map[string]*incident.Gate         // pool -> advisory degraded/alert latch
 	Announce     map[string]*AnnounceView          // hostId|area -> self-announced extension presence
 	ExtHealth    map[string]*ExtHealthView         // hostId|area -> this aggregator's own reachability verdict on the advertised address
+	// Syzygy is the lab's service-VM builder, never a member of Hosts; see
+	// SyzygyView.
+	Syzygy SyzygyView
 	// lab is the lab connection token (dashboard enrollment code) state, read
 	// and changed through RotateLabCode, RedeemLabCode and their readers.
 	lab labCodes

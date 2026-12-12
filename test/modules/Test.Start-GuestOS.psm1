@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424a4bb4-0925-4cb5-8746-7b99ea564ac0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -42,7 +42,7 @@ if (Test-Path $script:EngineModule) {
     On a sequence failure we read test/status/log/last_failure.json (the
     sidecar Invoke-Sequence drops on failure) and surface the step
     location in the error message so the runner's notification mail and
-    the status-service UI both have actionable context.
+    the host-service UI both have actionable context.
 
     Returns @{ success; skipped; errorMessage }.
 #>

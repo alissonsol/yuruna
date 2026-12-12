@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4204dc0d-3f1d-4015-b639-9480d7186c23
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -523,8 +523,8 @@ Describe 'guest-source-resolution: a guest with no address does not blame the ho
 
 ip()   { :; }
 wget() { return 1; }
-YURUNA_STATUS_SERVICE_IP=10.0.0.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=10.0.0.1
+YURUNA_HOST_SERVICE_PORT=8080
 resolve_fetch_source 2>&1
 echo "SOURCE=$FETCH_SOURCE"
 '@
@@ -542,8 +542,8 @@ echo "SOURCE=$FETCH_SOURCE"
 
 ip()   { echo "2: yurunatest0    inet 10.0.0.5/24 scope global yurunatest0"; }
 wget() { return 1; }
-YURUNA_STATUS_SERVICE_IP=10.0.0.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=10.0.0.1
+YURUNA_HOST_SERVICE_PORT=8080
 resolve_fetch_source 2>&1
 echo "SOURCE=$FETCH_SOURCE"
 '@
@@ -710,7 +710,7 @@ rm -rf "$root" "$stubdir"
 
 Describe 'fetch-and-execute: an address is held before a source is chosen' {
 
-    # THE structural invariant. Source resolution probes the host status
+    # THE structural invariant. Source resolution probes the host
     # service, and a guest with no IPv4 fails that probe for a reason that
     # says nothing about the host -- the probe could not have succeeded
     # either way. Resolving there does not pick a fallback, it discards the
@@ -747,8 +747,8 @@ attempts=0
 naps=0
 wget()  { attempts=$((attempts + 1)); return 1; }
 sleep() { naps=$((naps + 1)); }
-YURUNA_STATUS_SERVICE_IP=10.0.0.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=10.0.0.1
+YURUNA_HOST_SERVICE_PORT=8080
 resolve_fetch_source >/dev/null 2>&1
 echo "ATTEMPTS=$attempts NAPS=$naps SOURCE=$FETCH_SOURCE"
 '@
@@ -861,7 +861,7 @@ Describe 'guest-network-lib: the sysfs seam is walk-only' {
 
 Describe 'guest update: the host is asked through a spaced probe, never one ask' {
 
-    # The host status service answers one request at a time, so an ask that
+    # The host service answers one request at a time, so an ask that
     # lands behind a slow request waits for it. A guest that reads one silent
     # 2s ask as a dead host falls back to GitHub, which cannot serve a private
     # repository, and the cycle fails on a host that was merely busy. The
@@ -874,8 +874,8 @@ asks=0
 naps=0
 wget()  { asks=$((asks + 1)); [ "$asks" -ge 3 ]; }
 sleep() { naps=$((naps + 1)); }
-YURUNA_STATUS_SERVICE_IP=10.0.0.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=10.0.0.1
+YURUNA_HOST_SERVICE_PORT=8080
 yuruna_host_livecheck
 echo "RC=$? ASKS=$asks NAPS=$naps"
 '@
@@ -892,8 +892,8 @@ asks=0
 naps=0
 wget()  { asks=$((asks + 1)); return 1; }
 sleep() { naps=$((naps + 1)); }
-YURUNA_STATUS_SERVICE_IP=10.0.0.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=10.0.0.1
+YURUNA_HOST_SERVICE_PORT=8080
 yuruna_host_livecheck
 echo "RC=$? ASKS=$asks NAPS=$naps"
 '@
@@ -922,7 +922,7 @@ tar()   { cat >/dev/null; mkdir -p "$3" && : > "$3/fetched"; printf 'fixture-ver
 git()   { clones=$((clones + 1)); return 1; }
 sleep() { naps=$((naps + 1)); }
 sudo()  { :; }
-yuruna_host_env()      { YURUNA_STATUS_SERVICE_IP=10.0.0.1; YURUNA_STATUS_SERVICE_PORT=8080; }
+yuruna_host_env()      { YURUNA_HOST_SERVICE_IP=10.0.0.1; YURUNA_HOST_SERVICE_PORT=8080; }
 yuruna_host_relocate() { return 1; }
 root=$(mktemp -d)
 yuruna_materialize_repositories "$root" "$(id -un)" 'https://example.invalid/framework.git' 'https://example.invalid/project.git' >/dev/null 2>&1
@@ -956,8 +956,8 @@ naps=0
 args=''
 curl()  { asks=$((asks + 1)); args="$*"; [ "$asks" -ge 2 ]; }
 sleep() { naps=$((naps + 1)); }
-YURUNA_STATUS_SERVICE_IP=192.168.64.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=192.168.64.1
+YURUNA_HOST_SERVICE_PORT=8080
 yuruna_host_livecheck >/dev/null
 echo "RC=$? ASKS=$asks NAPS=$naps ARGS=$args"
 '@

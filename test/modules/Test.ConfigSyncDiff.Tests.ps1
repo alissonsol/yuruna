@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fca3ae-ff54-4779-a27e-25c44c02ade3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,16 +18,8 @@
 
 <#
 .SYNOPSIS
-    Structural Pester guard on test/modules/Test.ConfigSync.psm1: the
-    'differs-from-disk-outside-secrets' write-gate predicate is shared, not
-    duplicated across the two reconciliation entry points.
-.DESCRIPTION
-    Update-TestConfigFromTemplate and Sync-TestConfigToTemplate each open-coded
-    the same secrets-stripped-YAML string comparison to decide whether to rewrite
-    test.config.yml. These AST guards assert it is now in one
-    Test-ConfigDiffersOutsideSecretNode helper, both entry points delegate to it,
-    the helper strips + serializes, and it stays private. AST/source-only.
-    Runs under Pester 6.x (Test.Assert.psm1 throw helpers).
+    Verifies that the runner, validator and setup share document reconciliation
+    and the provider's write gate.
 #>
 
 BeforeAll {
@@ -61,35 +53,145 @@ function Test-AstCallsCommand {
 }
 
 $rootAst = Get-ModuleAst -Path $modulePath
-$script:helper  = 'Test-ConfigDiffersOutsideSecretNode'
-
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 }
 
-Describe 'configsync-diff -- the outside-secrets write-gate predicate is shared' {
-    It 'defines a Test-ConfigDiffersOutsideSecretNode helper' {
-        $found = $rootAst.FindAll({
-            param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $script:helper
-        }, $true)
-        Assert-True (@($found).Count -eq 1) 'the duplicated secrets-stripped-YAML diff must collapse into one helper'
+Describe 'configuration writers share the reconciliation and write gate' {
+    It 'the runner, validator and setup call the document-level operation' {
+        foreach ($relativePath in @('test/modules/Invoke-TestRunnerInnerLoop.ps1', 'test/Test-Config.ps1', 'install/setup.ps1')) {
+            $ast = Get-ModuleAst -Path (Join-Path $repoRoot $relativePath)
+            Assert-True (Test-AstCallsCommand -Ast $ast -CommandName 'Update-YurunaConfigDocument') "$relativePath uses the document reconciliation"
+        }
     }
-    It 'both reconciliation entry points delegate to the shared predicate' {
-        $upd  = Get-FunctionAst -RootAst $rootAst -FunctionName 'Update-TestConfigFromTemplate'
-        $sync = Get-FunctionAst -RootAst $rootAst -FunctionName 'Sync-TestConfigToTemplate'
-        Assert-True (Test-AstCallsCommand -Ast $upd -CommandName $script:helper) 'Update-TestConfigFromTemplate must use the shared write-gate predicate'
-        Assert-True (Test-AstCallsCommand -Ast $sync -CommandName $script:helper) 'Sync-TestConfigToTemplate must use the shared write-gate predicate'
+    It 'the document operation uses registered policy and compares its rendered text before calling the provider' {
+        $configModule = Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1'
+        $update = Get-FunctionAst -RootAst (Get-ModuleAst -Path $configModule) -FunctionName 'Update-YurunaConfigDocument'
+        Assert-True (Test-AstCallsCommand -Ast $update -CommandName 'Get-YurunaConfigPolicy') 'registered policy prepares the write'
+        Assert-Match -Pattern '\$rendered\s+-cne\s+\$snapshot\.Text' -Actual $update.Extent.Text
+        Assert-True (Test-AstCallsCommand -Ast $update -CommandName 'Invoke-YurunaConfigChange') 'the provider owns the write and versions'
     }
-    It 'the helper strips secrets and serializes to YAML' {
-        $h = Get-FunctionAst -RootAst $rootAst -FunctionName $script:helper
-        Assert-True (Test-AstCallsCommand -Ast $h -CommandName 'Copy-HashtableWithoutSecretNode') 'the helper must strip the secrets node'
-        Assert-True (Test-AstCallsCommand -Ast $h -CommandName 'ConvertTo-Yaml') 'the helper must serialize to YAML for the comparison'
+    It 'the template policy preserves the out-of-band secrets node' {
+        $reconcile = Get-FunctionAst -RootAst $rootAst -FunctionName 'Get-TestConfigReconciliation'
+        Assert-True (Test-AstCallsCommand -Ast $reconcile -CommandName 'Copy-HashtableWithoutSecretNode') 'change detection omits secrets'
+        Assert-Match -Pattern '\$merged\[''secrets''\]\s*=' -Actual $reconcile.Extent.Text
     }
-    It 'the helper stays private (not in the Export-ModuleMember allowlist)' {
-        $exportCalls = $rootAst.FindAll({
-            param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Export-ModuleMember'
-        }, $true)
-        Assert-True (@($exportCalls).Count -ge 1) 'Export-ModuleMember must be present'
-        $exportText = ($exportCalls | ForEach-Object { $_.Extent.Text }) -join "`n"
-        Assert-True ($exportText -notmatch [regex]::Escape($script:helper)) 'the write-gate predicate must not be exported (private helper)'
+}
+
+Describe 'the runner applies reconciliation outcomes at cycle start' {
+    BeforeAll {
+        $runnerSource = [IO.File]::ReadAllText((Join-Path $repoRoot 'test/modules/Invoke-TestRunnerInnerLoop.ps1'))
+        $start = $runnerSource.IndexOf('# --- REGION: Read config')
+        $end = $runnerSource.IndexOf('$script:Config = $Config', $start)
+        $runnerConfigSection = $runnerSource.Substring($start, $end - $start)
+        $child = Join-Path $TestDrive 'runner-config-probe.ps1'
+        $driver = @'
+param($RepoRoot, $FrameworkRoot, $Mode)
+$ErrorActionPreference = 'Stop'
+Import-Module powershell-yaml -ErrorAction Stop
+Import-Module (Join-Path $FrameworkRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+# Echo message arguments so assertions can inspect values independently of locale.
+function Format-YurunaOperatorMessage {
+    param($Key, $Arguments)
+    "$Key $($Arguments | ConvertTo-Json -Compress)"
+}
+$TemplatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $RepoRoot
+$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+$HandoffMode = @{ Mode = $Mode }
+$ExitFailure = 1
+
+'@
+        [IO.File]::WriteAllText($child, $driver + $runnerConfigSection + "'runner-continued'`n")
+    }
+
+    BeforeEach {
+        $script:ProbeRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:ProbeTemplate = Join-Path $script:ProbeRoot 'config/template/test.config.yml.template'
+        $script:ProbeConfigPath = Join-Path $script:ProbeRoot 'config/current/test.config.yml'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ProbeTemplate))
+        [IO.File]::WriteAllText($script:ProbeTemplate, "repositories:`n  projectUrl: https://framework.invalid/default`n")
+    }
+
+    It 'logs the seeded path once and continues when no copy existed' {
+        $output = & pwsh -NoProfile -NonInteractive -File $child $script:ProbeRoot $repoRoot normal 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        $seedLines = @($output | Where-Object { "$_" -match 'runner\.config_reconciliation_seeded' })
+        $seedLines.Count | Should -Be 1
+        $seedArguments = ([string]$seedLines[0]).Split(' ', 2)[1] | ConvertFrom-Json
+        $seedArguments.path | Should -BeExactly $script:ProbeConfigPath
+        $output | Should -Contain 'runner-continued'
+        [IO.File]::ReadAllText($script:ProbeConfigPath) | Should -BeExactly ([IO.File]::ReadAllText($script:ProbeTemplate))
+    }
+
+    It 'leaves a missing document absent during handoff preflight' {
+        $output = & pwsh -NoProfile -NonInteractive -File $child $script:ProbeRoot $repoRoot preflight 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        $output | Should -Contain 'runner-continued'
+        Test-Path -LiteralPath $script:ProbeConfigPath | Should -BeFalse
+    }
+
+    It 'stops after identifying dropped keys and preserves the operator value and prior bytes' {
+        $original = "repositories:`n  projectUrl: file:///operator/project`nretiredKey: retained`n"
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ProbeConfigPath))
+        [IO.File]::WriteAllText($script:ProbeConfigPath, $original)
+        $output = & pwsh -NoProfile -NonInteractive -File $child $script:ProbeRoot $repoRoot normal 2>&1
+        $LASTEXITCODE | Should -Be 1
+        $output | Should -Not -Contain 'runner-continued'
+        ($output -join "`n") | Should -Match 'runner\.config_reconciliation_dropped.*retiredKey'
+        [IO.File]::ReadAllText($script:ProbeConfigPath) | Should -Match 'file:///operator/project'
+        $history = @(Get-ChildItem -LiteralPath (Join-Path $script:ProbeRoot 'config/previous/test.config.yml') -File)
+        $history.Count | Should -Be 1
+        [IO.File]::ReadAllText($history[0].FullName) | Should -BeExactly $original
+    }
+}
+
+Describe 'setup reports drops and continues the configuration step' {
+    It 'records an unmet condition and proceeds to the project update' {
+        $fixtureRoot = Join-Path $TestDrive 'setup-config'
+        $template = Join-Path $fixtureRoot 'config/template/test.config.yml.template'
+        $configPath = Join-Path $fixtureRoot 'config/current/test.config.yml'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $template))
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $configPath))
+        [IO.File]::WriteAllText($template, "repositories:`n  projectUrl: https://framework.invalid/default`n")
+        $original = "repositories:`n  projectUrl: file:///operator/project`nretiredKey: retained`n"
+        [IO.File]::WriteAllText($configPath, $original)
+
+        $setupSource = [IO.File]::ReadAllText((Join-Path $repoRoot 'install/setup.ps1'))
+        $start = $setupSource.IndexOf('# --- REGION: 2. Config')
+        $end = $setupSource.IndexOf('# --- REGION: 3. Folders', $start)
+        $child = Join-Path $TestDrive 'setup-config-probe.ps1'
+        $driver = @'
+param($RepoRoot, $FrameworkRoot, $ConfigPath)
+$ErrorActionPreference = 'Stop'
+Import-Module powershell-yaml -ErrorAction Stop
+Import-Module (Join-Path $FrameworkRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+function Format-YurunaOperatorMessage { param($Key, $Arguments) "$Key $($Arguments.keys)" }
+function Import-SetupModule { param($Path) }
+function Add-UnmetCondition { param($Reason) Write-Host "unmet $Reason" }
+function Set-SetupProjectUrl {
+    param($ConfigPath, $ProjectUrl, [switch]$FromAnswerFile)
+    Write-Host 'project update reached'
+}
+function Invoke-SetupStep {
+    param($Name, [switch]$Critical, $AlreadyDone, $Action)
+    if (-not (& $AlreadyDone)) { & $Action }
+}
+$TestRoot = Join-Path $FrameworkRoot 'test'
+$projectUrl = 'file:///operator/project'
+$storageKind = 'local'
+$isWorker = $false
+$projectUrlFromAnswer = $false
+
+'@
+        [IO.File]::WriteAllText($child, $driver + $setupSource.Substring($start, $end - $start))
+        $output = & pwsh -NoProfile -NonInteractive -File $child $fixtureRoot $repoRoot $configPath 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        $lines = $output -join "`n"
+        $lines | Should -Match 'unmet runner\.config_reconciliation_dropped retiredKey'
+        $lines | Should -Match 'project update reached'
+        [IO.File]::ReadAllText($configPath) | Should -Match 'file:///operator/project'
+        $history = @(Get-ChildItem -LiteralPath (Join-Path $fixtureRoot 'config/previous/test.config.yml') -File)
+        $history.Count | Should -Be 1
+        [IO.File]::ReadAllText($history[0].FullName) | Should -BeExactly $original
     }
 }
 

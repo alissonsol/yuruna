@@ -48,7 +48,7 @@
     },
     "status.api_admission_unavailable": {
       "message": "the host could not record the request ({reason})",
-      "description": "Host status HTTP error (error field, 503) from test/service/Start-StatusService.ps1 when the host-operation journal or the start-cycle reservation could not be read or written; the reason is a machine code shown as inert text.",
+      "description": "Host status HTTP error (error field, 503) from test/service/Start-HostService.ps1 when the host-operation journal or the start-cycle reservation could not be read or written; the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -183,12 +183,12 @@
     },
     "status.api_guest_channel_key_absent": {
       "message": "this host holds no guest-channel key yet; it is created when the host first renders a guest seed",
-      "description": "Status service read route: an archive digest was requested but the host has no guest-channel key to prove it with.",
+      "description": "Host service read route: an archive digest was requested but the host has no guest-channel key to prove it with.",
       "lifecycle": "active"
     },
     "status.api_host_repair_authorization_refused": {
       "message": "repair authorization refused ({reason})",
-      "description": "Host status HTTP error (error field, 403) from test/service/Start-StatusService.ps1 when a non-loopback host-repair request lacks a valid repair proof; the reason is a repair proof code (repair_proof_*, repair_remote_*, repair_verifier_*, repair_tier_not_remote or repair_unavailable) shown as inert text.",
+      "description": "Host status HTTP error (error field, 403) from test/service/Start-HostService.ps1 when a non-loopback host-repair request lacks a valid repair proof; the reason is a repair proof code (repair_proof_*, repair_remote_*, repair_verifier_*, repair_tier_not_remote or repair_unavailable) shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -200,12 +200,12 @@
     },
     "status.api_host_repair_busy": {
       "message": "another host operation is in progress",
-      "description": "Host status HTTP error (error field, 409 busy) from test/service/Start-StatusService.ps1 when a host repair or a start-cycle already holds the host; the reply's activeKind says which.",
+      "description": "Host status HTTP error (error field, 409 busy) from test/service/Start-HostService.ps1 when a host repair or a start-cycle already holds the host; the reply's activeKind says which.",
       "lifecycle": "active"
     },
     "status.api_host_repair_request_closed": {
       "message": "this request id is already closed ({state})",
-      "description": "Host status HTTP error (error field, 409 request_closed) from test/service/Start-StatusService.ps1 for a host-repair request id that was refused, expired or abandoned; it is never run again. The state is a machine code shown as inert text.",
+      "description": "Host status HTTP error (error field, 409 request_closed) from test/service/Start-HostService.ps1 for a host-repair request id that was refused, expired or abandoned; it is never run again. The state is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "state": {
@@ -217,12 +217,12 @@
     },
     "status.api_host_repair_request_conflict": {
       "message": "this request id was already used with different settings",
-      "description": "Host status HTTP error (error field, 409 request_conflict) from test/service/Start-StatusService.ps1 when a known host-repair request id arrives with a different tier or ceiling.",
+      "description": "Host status HTTP error (error field, 409 request_conflict) from test/service/Start-HostService.ps1 when a known host-repair request id arrives with a different tier or ceiling.",
       "lifecycle": "active"
     },
     "status.api_host_repair_unavailable": {
       "message": "host repair is not available on this host ({reason})",
-      "description": "Host status HTTP error (error field, 503 repair_unavailable) from test/service/Start-StatusService.ps1 when this host advertises no repair capability; the reason is a machine code shown as inert text.",
+      "description": "Host status HTTP error (error field, 503 repair_unavailable) from test/service/Start-HostService.ps1 when this host advertises no repair capability; the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -234,22 +234,22 @@
     },
     "status.api_host_update_busy": {
       "message": "a host update is in progress on this host",
-      "description": "Host status HTTP error (error field, 409 busy) from test/service/Start-StatusService.ps1 when a host update holds the host; the reply's activeKind is host_update.",
+      "description": "Host status HTTP error (error field, 409 busy) from test/service/Start-HostService.ps1 when a host update holds the host; the reply's activeKind is host_update.",
       "lifecycle": "active"
     },
     "status.api_host_update_controller_absent": {
       "message": "no host controller is running on this host; nothing was queued",
-      "description": "Host status HTTP error (error field, 503 controller_absent) from test/service/Start-StatusService.ps1 when no host controller holds its lock, so a host update would never run.",
+      "description": "Host status HTTP error (error field, 503 controller_absent) from test/service/Start-HostService.ps1 when no host controller holds its lock, so a host update would never run.",
       "lifecycle": "active"
     },
     "status.api_host_update_proof_missing": {
       "message": "a host update from another machine needs an update proof from pool-control; nothing was queued",
-      "description": "Host status HTTP error (error field, 403 update_proof_missing) from test/service/Start-StatusService.ps1 when a host-update request does not come from this host's loopback address under a loopback Host name and carries no update proof.",
+      "description": "Host status HTTP error (error field, 403 update_proof_missing) from test/service/Start-HostService.ps1 when a host-update request does not come from this host's loopback address under a loopback Host name and carries no update proof.",
       "lifecycle": "active"
     },
     "status.api_host_update_authorization_refused": {
       "message": "host update authorization refused ({reason})",
-      "description": "Host status HTTP error (error field, 403) from test/service/Start-StatusService.ps1 when a host-update request from another machine carries no valid update proof; the reason is an update proof code (update_proof_*, update_remote_* or update_verifier_failed) shown as inert text.",
+      "description": "Host status HTTP error (error field, 403) from test/service/Start-HostService.ps1 when a host-update request from another machine carries no valid update proof; the reason is an update proof code (update_proof_*, update_remote_* or update_verifier_failed) shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -261,7 +261,7 @@
     },
     "status.api_host_update_scope_unavailable": {
       "message": "the host controller does not run the {scope} scope; nothing was queued",
-      "description": "Host status HTTP error (error field, 409 scope_unavailable) from test/service/Start-StatusService.ps1 when a host update asks for a scope the controller does not run; the scope is a machine code shown as inert text.",
+      "description": "Host status HTTP error (error field, 409 scope_unavailable) from test/service/Start-HostService.ps1 when a host update asks for a scope the controller does not run; the scope is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "scope": {
@@ -278,7 +278,7 @@
     },
     "status.api_internal_error": {
       "message": "the request failed on the host; see server.err",
-      "description": "Host status HTTP error (error field, 500 internal_error) from test/service/Start-StatusService.ps1 when a host-repair, host-update, start-cycle or host-diagnostic handler failed; preserve the file name server.err.",
+      "description": "Host status HTTP error (error field, 500 internal_error) from test/service/Start-HostService.ps1 when a host-repair, host-update, start-cycle or host-diagnostic handler failed; preserve the file name server.err.",
       "lifecycle": "active"
     },
     "status.api_invalid_json_detail_c907dfc3": {
@@ -300,12 +300,12 @@
     },
     "status.api_listener_busy": {
       "message": "too many request bodies are being read; retry shortly",
-      "description": "Host status HTTP error (error field, 503 listener_busy, with Retry-After) from test/service/Start-StatusService.ps1 when four request bodies (host repair, host update, uploads and configuration writes) are already being read.",
+      "description": "Host status HTTP error (error field, 503 listener_busy, with Retry-After) from test/service/Start-HostService.ps1 when four request bodies (host repair, host update, uploads and configuration writes) are already being read.",
       "lifecycle": "active"
     },
     "status.api_listener_dependency_missing": {
       "message": "a module this route needs could not be loaded; see server.err",
-      "description": "Host status HTTP error (error field, 503 listener_dependency_missing) from test/service/Start-StatusService.ps1 when a command a worker-backed route calls does not resolve; preserve the file name server.err.",
+      "description": "Host status HTTP error (error field, 503 listener_dependency_missing) from test/service/Start-HostService.ps1 when a command a worker-backed route calls does not resolve; preserve the file name server.err.",
       "lifecycle": "active"
     },
     "status.api_method_not_allowed_be4fb6a2": {
@@ -394,7 +394,7 @@
     },
     "status.api_payload_too_large_4_kb": {
       "message": "payload too large (4 KB max)",
-      "description": "Host status HTTP error (error field, 413 payload_too_large) from test/service/Start-StatusService.ps1 for a host-repair or host-update body over 4096 bytes.",
+      "description": "Host status HTTP error (error field, 413 payload_too_large) from test/service/Start-HostService.ps1 for a host-repair or host-update body over 4096 bytes.",
       "lifecycle": "active"
     },
     "status.api_payload_too_large_4_mb_3455f869": {
@@ -414,7 +414,7 @@
     },
     "status.api_private_state_unavailable": {
       "message": "the host's private state directory is unavailable ({reason})",
-      "description": "Host status HTTP error (error field, 503 private_state_unavailable) from test/service/Start-StatusService.ps1 when the private state root or a worker directory under it cannot be secured; the reason is a machine code shown as inert text.",
+      "description": "Host status HTTP error (error field, 503 private_state_unavailable) from test/service/Start-HostService.ps1 when the private state root or a worker directory under it cannot be secured; the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -441,7 +441,7 @@
     },
     "status.api_query_invalid": {
       "message": "invalid query: {field} {reason}",
-      "description": "Status service read route: a query parameter is missing or malformed. Preserve the parameter name.",
+      "description": "Host service read route: a query parameter is missing or malformed. Preserve the parameter name.",
       "lifecycle": "active",
       "placeholders": {
         "field": {
@@ -458,7 +458,7 @@
     },
     "status.api_request_body_invalid": {
       "message": "invalid request body: {reason} ({field})",
-      "description": "Host status HTTP error (error field, 400) from test/service/Start-StatusService.ps1 for a host-repair or host-update body that is not valid JSON, names an unsupported or forbidden field, or carries an invalid value; reason and field are shown as inert text.",
+      "description": "Host status HTTP error (error field, 400) from test/service/Start-HostService.ps1 for a host-repair or host-update body that is not valid JSON, names an unsupported or forbidden field, or carries an invalid value; reason and field are shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -475,7 +475,7 @@
     },
     "status.api_request_body_timeout": {
       "message": "the request body did not arrive within 2 seconds",
-      "description": "Host status HTTP error (error field, 408 body_timeout) from test/service/Start-StatusService.ps1 when a request body is not complete two seconds after the request arrived.",
+      "description": "Host status HTTP error (error field, 408 body_timeout) from test/service/Start-HostService.ps1 when a request body is not complete two seconds after the request arrived.",
       "lifecycle": "active"
     },
     "status.api_runner_script_missing": {
@@ -512,7 +512,7 @@
     },
     "status.api_unsupported_media_type": {
       "message": "Content-Type must be application/json",
-      "description": "Host status HTTP error (error field, 415) from test/service/Start-StatusService.ps1 for a host-repair or host-update request whose Content-Type is not JSON; preserve the header name and media type.",
+      "description": "Host status HTTP error (error field, 415) from test/service/Start-HostService.ps1 for a host-repair or host-update request whose Content-Type is not JSON; preserve the header name and media type.",
       "lifecycle": "active"
     },
     "status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9": {
@@ -527,7 +527,7 @@
     },
     "status.api_worker_launcher_failed": {
       "message": "the worker could not be started ({reason}); the request can be retried",
-      "description": "Host status HTTP error (error field, 503 launcher_failed) from test/service/Start-StatusService.ps1 when a detached host-repair, start-cycle or host-diagnostic worker could not be launched; the reason is a machine code shown as inert text.",
+      "description": "Host status HTTP error (error field, 503 launcher_failed) from test/service/Start-HostService.ps1 when a detached host-repair, start-cycle or host-diagnostic worker could not be launched; the reason is a machine code shown as inert text.",
       "lifecycle": "active",
       "placeholders": {
         "reason": {
@@ -950,10 +950,10 @@
       "lifecycle": "active",
       "message": "stashStorageNetworkUser"
     },
-    "status.config_field_statusservice": {
+    "status.config_field_hostservice": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "statusService"
+      "message": "hostService"
     },
     "status.config_field_steptimeoutseconds": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
@@ -1164,7 +1164,7 @@
     "status.control_verifier_unavailable": {
       "description": "Status application presentation. Translate complete wording; named arguments are data and must retain their spelling. Unknown protocol values remain visible unchanged.",
       "lifecycle": "active",
-      "message": "This host’s status service could not load its token verifier (check test/status/runtime/server.err on the host)."
+      "message": "This host’s host service could not load its token verifier (check test/status/runtime/server.err on the host)."
     },
     "status.could_not_check_the_cycle_folder_first": {
       "message": "Could not check the cycle folder first. ",
@@ -1334,7 +1334,7 @@
     },
     "status.directory_contents_caption": {
       "message": "Contents of {path}",
-      "description": "Accessible caption on a generated status-service directory listing.",
+      "description": "Accessible caption on a generated host-service directory listing.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -1346,7 +1346,7 @@
     },
     "status.directory_index_title": {
       "message": "Index of {path}",
-      "description": "Title and heading on a generated status-service directory listing.",
+      "description": "Title and heading on a generated host-service directory listing.",
       "lifecycle": "active",
       "placeholders": {
         "path": {
@@ -1481,12 +1481,12 @@
     },
     "status.error_file_too_large": {
       "message": "File too large",
-      "description": "Plain-text status-service response when a requested file exceeds the serving bound.",
+      "description": "Plain-text host-service response when a requested file exceeds the serving bound.",
       "lifecycle": "active"
     },
     "status.error_not_found": {
       "message": "Not found",
-      "description": "Plain-text status-service response when a requested path does not exist.",
+      "description": "Plain-text host-service response when a requested path does not exist.",
       "lifecycle": "active"
     },
     "status.every_guest_folder_under_this_host_is_already_in_the_list": {
@@ -2220,7 +2220,7 @@
           "host_type": "Host updates are not yet available on this host type.",
           "journal_unreadable": "The host cannot read its operation journal; check the host.",
           "session_unusable": "The host controller's session cannot start a working runner: it is not the desktop session, or a privacy grant is missing there. On the host, end the session yuruna-controller with {tmux} (under screen, quit the yuruna-controller session that {screen} lists), stop a running runner after its cycle, and start the runner again from a terminal of the desktop session that holds the grants.",
-          "listener_dependency_missing": "The status service could not load what host updates need; restart it on the host.",
+          "listener_dependency_missing": "The host service could not load what host updates need; restart it on the host.",
           "remote": "From another machine this page can only watch a host update; until {file} is installed on the host, press Update host there.",
           "scope_unavailable": "This host cannot run the chosen scope now.",
           "other": "Host updates are not available on this host ({reason})."
@@ -2349,8 +2349,8 @@
       }
     },
     "status.host_update_countdown": {
-      "message": "The status service is restarting; expected back in {seconds} seconds.",
-      "description": "Diagnostics page host update (test/status/yuruna.common.js): the status service restarts during the update and does not answer meanwhile.",
+      "message": "The host service is restarting; expected back in {seconds} seconds.",
+      "description": "Diagnostics page host update (test/status/yuruna.common.js): the host service restarts during the update and does not answer meanwhile.",
       "lifecycle": "active",
       "placeholders": {
         "seconds": {
@@ -2691,8 +2691,8 @@
       "plural": {
         "selector": "count",
         "variants": {
-          "one": "{count} cycle lacks per-step timing — drawn as a single gray bar. This usually means the detached status-service process predates the per-step timing in {endpoint}. Restart it with: {command}, then reload this page.",
-          "other": "{count} cycles lack per-step timing — drawn as a single gray bar. This usually means the detached status-service process predates the per-step timing in {endpoint}. Restart it with: {command}, then reload this page."
+          "one": "{count} cycle lacks per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in {endpoint}. Restart it with: {command}, then reload this page.",
+          "other": "{count} cycles lack per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in {endpoint}. Restart it with: {command}, then reload this page."
         }
       },
       "placeholders": {
@@ -2933,8 +2933,8 @@
       "lifecycle": "active",
       "message": "Workload"
     },
-    "status.process_environment_value_the_status_service_inherited_at_startup": {
-      "message": "Process-environment value the status service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.",
+    "status.process_environment_value_the_host_service_inherited_at_startup": {
+      "message": "Process-environment value the host service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -3439,7 +3439,7 @@
       "lifecycle": "active"
     },
     "status.the_host_could_not_load_its_control_proof_verifier_check_the_stat": {
-      "message": "The host could not load its control-proof verifier; check the status service log.",
+      "message": "The host could not load its control-proof verifier; check the host service log.",
       "description": "Operator-facing browser message in test/status/yuruna.common.js. Values from services or configuration are untrusted display data; keep placeholders and protocol identifiers.",
       "lifecycle": "active"
     },
@@ -3808,6 +3808,339 @@
     "status.banner_recovery_disabled": {
       "message": "Automatic recovery is off: the recovery ledger cannot be read or written.",
       "description": "Note the status banner adds while control/runner-status reports recoveryDisabled: the recovery ledger cannot be read or written, so no automatic repair runs. The reported state decides behavior; this message is presentation only.",
+      "lifecycle": "active"
+    },
+    "status.api_config_leaf_readonly": {
+      "message": "Change this configuration setting on the host.",
+      "description": "Host configuration API refusal (400). The submitted change targets a setting managed on the host.",
+      "lifecycle": "active"
+    },
+    "status.api_config_revision_conflict": {
+      "message": "This configuration changed after it was read. Reload the document.",
+      "description": "Host configuration API refusal (409). The current file revision differs from the revision the caller read.",
+      "lifecycle": "active"
+    },
+    "status.api_config_revision_required": {
+      "message": "A configuration revision is required. Reload the document before saving.",
+      "description": "Host configuration API refusal (428). The caller must read a revision before saving.",
+      "lifecycle": "active"
+    },
+    "status.config_add_user": {
+      "message": "Add user",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_conflict_title": {
+      "message": "This document changed on the host",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_document_picker": {
+      "message": "Configuration document",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_documents_title": {
+      "message": "Configuration — Yuruna",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_edits_at_risk": {
+      "message": "Continuing would discard {count} edited values.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active",
+      "placeholders": {
+        "count": {
+          "type": "integer",
+          "trust": "internal",
+          "example": 4
+        }
+      }
+    },
+    "status.config_field_active": {
+      "message": "Active extension",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_address": {
+      "message": "Subscriber address",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_apikey": {
+      "message": "API key",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_configurationgitpath": {
+      "message": "Configuration Git repository path",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_corporate": {
+      "message": "Corporate identity",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_createdutc": {
+      "message": "Created at (UTC)",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_domain": {
+      "message": "Domain",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_fromemail": {
+      "message": "Sender email",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_lab": {
+      "message": "Lab",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_localospasswordref": {
+      "message": "Local OS password reference",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_localosuser": {
+      "message": "Local OS user",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_name": {
+      "message": "Name",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_poolpath": {
+      "message": "Pool path",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_resend": {
+      "message": "Resend",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_sam": {
+      "message": "SAM account name",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_schemaversion": {
+      "message": "Schema version",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_secrets": {
+      "message": "Secrets",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_service": {
+      "message": "Service",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_stashpath": {
+      "message": "Stash path",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_strict": {
+      "message": "Require declared users",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_subscribers": {
+      "message": "Subscribers",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_transport": {
+      "message": "Transport",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_transports": {
+      "message": "Transports",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_upn": {
+      "message": "User principal name",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_users": {
+      "message": "Users",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_field_vaultkey": {
+      "message": "Vault key",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_host_only": {
+      "message": "Edit on the host",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_invalid_response": {
+      "message": "The host returned an invalid configuration response.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_keep_edits": {
+      "message": "2 Keep my edits",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_not_created": {
+      "message": "This document has not been created yet.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_override": {
+      "message": "{source} overrides this value with {value}.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active",
+      "placeholders": {
+        "source": {
+          "type": "detail",
+          "trust": "internal",
+          "example": "The pool manifest"
+        },
+        "value": {
+          "type": "detail",
+          "trust": "external",
+          "example": "Warning"
+        }
+      }
+    },
+    "status.config_override_launch_record": {
+      "message": "The runner launch record",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_override_pool_manifest": {
+      "message": "The pool manifest",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_pool_overlays_hidden": {
+      "message": "Pool overrides for testCycle settings are not shown.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_read_only": {
+      "message": "Read-only",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_reload_edits": {
+      "message": "1 Reload and lose my edits",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_reload_required": {
+      "message": "Reload this document before saving again.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_revision_missing": {
+      "message": "The host did not provide a revision. Reload before saving.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_secret_dangling": {
+      "message": "Vault entry is missing",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_secret_host_steps": {
+      "message": "1. On the host, run {command} and enter the secret. 2. Set {key} to {reference}.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active",
+      "placeholders": {
+        "command": {
+          "type": "detail",
+          "trust": "external",
+          "example": "Set-Password -Username github-token"
+        },
+        "key": {
+          "type": "detail",
+          "trust": "external",
+          "example": "repositories.ghToken"
+        },
+        "reference": {
+          "type": "detail",
+          "trust": "external",
+          "example": "vault:github-token"
+        }
+      }
+    },
+    "status.config_secret_on_host": {
+      "message": "Edit this secret on the host.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_secret_reference": {
+      "message": "Vault reference for {key}",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active",
+      "placeholders": {
+        "key": {
+          "type": "detail",
+          "trust": "external",
+          "example": "repositories.ghToken"
+        }
+      }
+    },
+    "status.config_secret_reference_invalid": {
+      "message": "Enter a vault: reference using letters, digits, dots, underscores, or hyphens.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_secret_set": {
+      "message": "Set",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_secret_unset": {
+      "message": "Not set",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_switch_edits": {
+      "message": "1 Switch and lose my edits",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_switch_title": {
+      "message": "Switch configuration documents",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_user_name": {
+      "message": "Logical user name",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_user_name_in_use": {
+      "message": "This user name is already in use.",
+      "description": "Configuration document editor operator text.",
+      "lifecycle": "active"
+    },
+    "status.config_user_name_invalid": {
+      "message": "Use letters, digits, dots, underscores, or hyphens.",
+      "description": "Configuration document editor operator text.",
       "lifecycle": "active"
     }
   }

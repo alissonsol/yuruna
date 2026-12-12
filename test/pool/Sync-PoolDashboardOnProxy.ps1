@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422ccca9-b2ae-4944-9d17-c8d6f481d268
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -125,10 +125,10 @@ $buffer.Dispose()
 # --- REGION: Resolve the proxy address
 if ([string]::IsNullOrWhiteSpace($ProxyAddress)) {
     $configIp = ''
-    $tcPath = Join-Path $repoRoot 'test/test.config.yml'
+    $tcPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot
     if (Test-Path -LiteralPath $tcPath) {
         try {
-            $tc = Read-TestConfig -Path $tcPath
+            $tc = Get-YurunaConfigContent -Id test-config -Path $tcPath
             if ($tc -and $tc.vmStart -is [System.Collections.IDictionary] -and $tc.vmStart.Contains('cachingProxyIp')) {
                 $configIp = "$($tc.vmStart.cachingProxyIp)".Trim()
             }

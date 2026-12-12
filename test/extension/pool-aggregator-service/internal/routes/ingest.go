@@ -201,8 +201,8 @@ func (s *Server) HandleHostAnnounce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a struct {
-		HostId     string `json:"hostId"`
-		StatusPort int    `json:"statusPort"`
+		HostId          string `json:"hostId"`
+		HostServicePort int    `json:"hostServicePort"`
 	}
 	if err := json.Unmarshal(body, &a); err != nil {
 		localizedHTTPError(w, r, "aggregator.malformed_announce", http.StatusBadRequest)
@@ -212,11 +212,11 @@ func (s *Server) HandleHostAnnounce(w http.ResponseWriter, r *http.Request) {
 		localizedHTTPError(w, r, "aggregator.invalid_hostid", http.StatusBadRequest)
 		return
 	}
-	if a.StatusPort <= 0 || a.StatusPort > 65535 {
-		localizedHTTPError(w, r, "aggregator.invalid_statusport", http.StatusBadRequest)
+	if a.HostServicePort <= 0 || a.HostServicePort > 65535 {
+		localizedHTTPError(w, r, "aggregator.invalid_hostserviceport", http.StatusBadRequest)
 		return
 	}
-	baseURL := fmt.Sprintf("http://%s:%d", srcIP, a.StatusPort)
+	baseURL := fmt.Sprintf("http://%s:%d", srcIP, a.HostServicePort)
 	if problem := extensionTargetProblem(baseURL); problem != "" {
 		http.Error(w, problem, http.StatusBadRequest)
 		return
@@ -303,7 +303,7 @@ func (s *Server) HandleHostAddress(w http.ResponseWriter, r *http.Request) {
 
 // HandleAnnounce is the extension-presence write surface: service VMs POST
 // {hostId, area, targetPort, active} beacons so the dashboard's Extension
-// hosts row survives the owning host's status service being down. Open by
+// hosts row survives the owning host's host service being down. Open by
 // design but contained (self-identity binding; goodbyes also match an
 // address-less rehydrated entry). See docs/extensions-api.md (POST /announce).
 func (s *Server) HandleAnnounce(w http.ResponseWriter, r *http.Request) {

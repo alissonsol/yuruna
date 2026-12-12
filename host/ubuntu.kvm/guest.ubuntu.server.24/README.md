@@ -34,7 +34,7 @@ not parameters cannot be documented as anything but "edit the script".
 
 The first-boot password is managed by the authentication extension
 (code at [`test/extension/authentication/`](../../../test/extension/authentication/),
-per-cycle vault.yml at `test/status/extension/authentication/vault.yml`;
+the persistent vault at `vault/current/vault.yml`;
 see [Test Runner -- Nerd-Level Details](../../../test/read.more.md) for the
 model). The autoinstall late-commands expire it, so the first
 interactive login asks for current/new/retype before yielding a shell.
@@ -60,6 +60,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../../README.md)

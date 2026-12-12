@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4221843a-c40e-4a85-9988-8cf2fe9942f1
@@ -8,7 +8,7 @@
 # standalone by the periodic refresh unit. cloud-init deploys this file at
 # /usr/local/lib/yuruna/yuruna-host-locate.sh at install time.
 #
-# --- REGION: https://yuruna.link/4220a755-002d
+# See https://yuruna.link/4220a755-002d
 # Nothing here throws: the caller degrades on a return code, so a guest that
 # cannot resolve ends up exactly where it would have been without this file.
 
@@ -79,7 +79,7 @@ __yhl_channel_proof() {
 
 # Does this guest's own host answer at this base URL? The one question that
 # decides everything else in this file. With the guest-channel key, only a
-# status service that answers a fresh nonce with the key's HMAC counts, so a
+# host service that answers a fresh nonce with the key's HMAC counts, so a
 # directory answer or a stale address cannot hand this guest to another
 # responder; the reason a responder was refused goes to stderr.
 __yhl_livecheck() {
@@ -149,7 +149,24 @@ __yhl_plausible() {
 # --- REGION: https://yuruna.link/4220a755-0031
 # Use read-only host-address routes; control redirects mint proofs guests must not receive.
 __yhl_query_directory() {
-    local cache="$1" host_id="$2" body base
+    local cache="$1" host_id="$2" mode="${3:-host}" body base scalars
+
+    # A service VM's builder is the Syzygy, which is not a pool host: the
+    # aggregator reports it apart, on its own route.
+    if [ "$mode" = syzygy ]; then
+        body=$(__yhl_http_get \
+            "http://${cache}:${YURUNA_LOCATE_DIRECTORY_PORT}/api/v1/syzygy" \
+            "$YURUNA_LOCATE_QUERY_TIMEOUT") || return 1
+        # Only the scalar fields before the nested extension lists count; a
+        # nested baseUrl names a service VM, not the Syzygy.
+        scalars="${body%%\"activeExtensions\"*}"
+        case "$scalars" in *"\"reachable\":true"*) ;; *) return 1 ;; esac
+        case "$scalars" in *"\"hostId\":\"${host_id}\""*) ;; *) return 1 ;; esac
+        base=$(printf '%s' "$scalars" | sed -n 's/.*"baseUrl":"\([^"]*\)".*/\1/p' | head -n 1)
+        [ -n "$base" ] || return 1
+        printf '%s' "$base"
+        return 0
+    fi
 
     body=$(__yhl_http_get \
         "http://${cache}:${YURUNA_LOCATE_DIRECTORY_PORT}/api/v1/host-address?hostId=${host_id}" \
@@ -189,7 +206,7 @@ __yhl_install_file() {
 }
 
 __yhl_persist() {
-    local ip="$1" port="$2" tmp
+    local ip="$1" port="$2" ipvar="${3:-YURUNA_HOST_SERVICE_IP}" portvar="${4:-YURUNA_HOST_SERVICE_PORT}" tmp
     __yhl_valid_endpoint "$ip" "$port" || return 1
 
     # See https://yuruna.link/4220a755-0032
@@ -197,8 +214,8 @@ __yhl_persist() {
     if [ -r "$YURUNA_HOST_ENV_FILE" ]; then
         tmp=$(mktemp 2>/dev/null) || tmp=''
         if [ -n "$tmp" ]; then
-            if sed -e "s|^YURUNA_STATUS_SERVICE_IP=.*|YURUNA_STATUS_SERVICE_IP=${ip}|" \
-                   -e "s|^YURUNA_STATUS_SERVICE_PORT=.*|YURUNA_STATUS_SERVICE_PORT=${port}|" \
+            if sed -e "s|^${ipvar}=.*|${ipvar}=${ip}|" \
+                   -e "s|^${portvar}=.*|${portvar}=${port}|" \
                    "$YURUNA_HOST_ENV_FILE" > "$tmp" 2>/dev/null; then
                 __yhl_install_file "$tmp" "$YURUNA_HOST_ENV_FILE" || true
             fi
@@ -257,14 +274,22 @@ yuruna_read_env_file() {
 yuruna_host_locate() {
     # Locals, not globals: fetch-and-execute sources this file, so anything
     # left unscoped here lands in the caller's shell.
-    local base new_base ip port attempt
+    local base new_base ip port attempt mode ipvar portvar
 
     yuruna_read_env_file "$YURUNA_HOST_ENV_FILE" || true
 
-    if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]; then
-        base="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}"
+    # A service VM's seed names the Syzygy service it builds from; a test
+    # guest's seed names its host service. Each keeps its own pair of keys.
+    if [ -n "${YURUNA_SYZYGY_SERVICE_IP:-}" ]; then
+        mode=syzygy; ipvar=YURUNA_SYZYGY_SERVICE_IP; portvar=YURUNA_SYZYGY_SERVICE_PORT
+    else
+        mode=host; ipvar=YURUNA_HOST_SERVICE_IP; portvar=YURUNA_HOST_SERVICE_PORT
+    fi
+
+    if [ -n "${!ipvar:-}" ] && [ -n "${!portvar:-}" ]; then
+        base="http://${!ipvar}:${!portvar}"
         if __yhl_livecheck "$base"; then
-            export YURUNA_STATUS_SERVICE_IP YURUNA_STATUS_SERVICE_PORT
+            export "${ipvar?}" "${portvar?}"
             return 0
         fi
     fi
@@ -282,7 +307,7 @@ yuruna_host_locate() {
     while [ "$attempt" -le "$YURUNA_LOCATE_RETRY_ATTEMPTS" ]; do
         if [ "$attempt" -gt 1 ]; then sleep "$YURUNA_LOCATE_RETRY_DELAY"; fi
         attempt=$((attempt + 1))
-        new_base=$(__yhl_query_directory "$YURUNA_CACHING_PROXY_SERVICE_IP" "$YURUNA_HOST_ID") || continue
+        new_base=$(__yhl_query_directory "$YURUNA_CACHING_PROXY_SERVICE_IP" "$YURUNA_HOST_ID" "$mode") || continue
         [ -n "$new_base" ] || continue
         if ! __yhl_plausible "$new_base"; then new_base=''; continue; fi
         # See https://yuruna.link/4220a755-0033
@@ -300,12 +325,12 @@ yuruna_host_locate() {
     ip="${ip%%:*}"
     __yhl_valid_endpoint "$ip" "$port" || return 1
 
-    __yhl_note "yuruna-host-locate: host moved to ${ip}:${port} (was ${YURUNA_STATUS_SERVICE_IP:-unset}:${YURUNA_STATUS_SERVICE_PORT:-unset}), resolved via ${YURUNA_CACHING_PROXY_SERVICE_IP}"
-    __yhl_persist "$ip" "$port"
+    __yhl_note "yuruna-host-locate: host moved to ${ip}:${port} (was ${!ipvar:-unset}:${!portvar:-unset}), resolved via ${YURUNA_CACHING_PROXY_SERVICE_IP}"
+    __yhl_persist "$ip" "$port" "$ipvar" "$portvar"
 
-    YURUNA_STATUS_SERVICE_IP="$ip"
-    YURUNA_STATUS_SERVICE_PORT="$port"
-    export YURUNA_STATUS_SERVICE_IP YURUNA_STATUS_SERVICE_PORT
+    printf -v "$ipvar" '%s' "$ip"
+    printf -v "$portvar" '%s' "$port"
+    export "${ipvar?}" "${portvar?}"
     return 0
 }
 

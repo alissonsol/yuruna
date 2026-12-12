@@ -17,7 +17,7 @@ resource:
 component:
   - action: waitForSeconds
     seconds: 3
-    description: "Pause before UEFI + vmconnect init"
+    description: "Let UEFI show the CD/DVD boot prompt"
 
   - action: pressKey
     name: Enter
@@ -25,7 +25,7 @@ component:
 
   - action: waitForSeconds
     seconds: 5
-    description: "Pause before retrying"
+    description: "Pause before retry"
 
   - action: pressKey
     name: Enter

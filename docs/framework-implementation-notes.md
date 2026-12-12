@@ -274,22 +274,20 @@ values that resolve to the same string), mirroring the resources.yml dedup.
 
 <a id="4213a0b3-0012"></a>
 
-## test/modules/Invoke-PoolStorageDrain.ps1: One-shot poolStorage drain, fired DETACHED by the outer loop at each cycle end
+## test/modules/Invoke-PoolStorageDrain.ps1: One-shot poolStorage drain, run by hand
 
-One-shot poolStorage drain, fired DETACHED by the outer loop at each cycle end
-(Test.RunnerOuterLoop.psm1) on a host in COPY mode. It drains the backlog of
+One-shot poolStorage drain for an operator to run by hand. It drains the backlog of
 not-yet-archived cycle folders to the optional SMB share (ypool-nas): fail-fast on
 an unreachable NAS, atomic per cycle, single-instance via a lock file the
-orchestrator takes. Runs in its own fresh process so a slow/absent NAS never delays
-the cycle loop and module imports start from a clean global scope. Env
-(YURUNA_CONFIG_PATH / YURUNA_RUNTIME_DIR / YURUNA_LOG_DIR) is inherited from the
-spawning runner; HostId is passed in (with a fallback).
+orchestrator takes. Env (YURUNA_CONFIG_PATH / YURUNA_RUNTIME_DIR / YURUNA_LOG_DIR)
+comes from the caller; HostId is passed in (with a fallback).
 
-A MOVE-mode host does not use this script on the cycle path: the mover has to run
-synchronously so its verdict can fail the cycle, so the outer loop calls
-Invoke-PoolStorageDrain in-process instead. Run by hand it still works, and honors
-whichever mode the config names -- -MoveLogs is resolved from the config here so a
-manual run cannot archive under different rules than the runner would.
+The runner does not use this script: it calls Invoke-PoolStorageDrain in-process at
+cycle end, in both modes, while the cycle holds the share mounted. The script
+honors whichever mode the config names -- -MoveLogs is resolved from the config
+here so a manual run cannot archive under different rules than the runner would --
+and holds a lease on the share for the run, so a share it mounts is released when
+it ends unless a cycle or the host service still uses it.
 
 <a id="4213a0b3-0013"></a>
 
@@ -302,7 +300,7 @@ without redirecting stdout or stderr, and uses `WaitForExit` to track process ex
 
 With the earlier call-operator launch, capturing `$result = Invoke-RunnerOuterCycle
 ...` gave the inner an anonymous stdout pipe. The call operator waited for EOF,
-and the status service could hold that pipe open after the inner exited:
+and the host service could hold that pipe open after the inner exited:
 `Start-Process -RedirectStandard*` enabled handle inheritance, duplicating the
 write end into the service. The Windows symptom was one completed cycle, an
 inner log saying "about to exit with code 0", and no subsequent "outer runner back
@@ -491,7 +489,7 @@ consumer that only tests for existence.
 
 ## test/modules/Invoke-TestRunnerInnerLoop.ps1: Stale cycle-restart flag sweep
 
-control.cycle-restart is written by the worker behind the status service's
+control.cycle-restart is written by the worker behind the host service's
 /control/start-cycle endpoint. The inter-cycle delay loop consumes it on its next tick;
 the per-step gate in Test.SequenceEngine.psm1 honors it too. But if a prior
 session was killed mid-cycle before consuming the flag (operator Ctrl+C,
@@ -516,7 +514,7 @@ module load; per the eviction pattern,
 that nested -Force pulls Test.CachingProxyService out of the global session,
 so Invoke-CachingProxyServiceProbe stops resolving from this script even
 though the Inner-kind bootstrap import above ran first. -Global -Force
-here puts it back; same fix used by Start-StatusService.ps1 immediately
+here puts it back; same fix used by Start-HostService.ps1 immediately
 after its own Initialize-YurunaHost.
 
 <a id="4213a0b3-0020"></a>
@@ -837,19 +835,6 @@ write the same bytes.
 A value the caller isolated already opens with an isolate and ends with
 its close; a second pair would only nest.
 
-<a id="4213a0b3-0033"></a>
-
-## test/modules/Test.Config.psm1: Publish-TestConfigSnapshot
-
-The snapshot is a verbatim copy of everything parsed, and it lands in the
-runtime directory the status service publishes over HTTP. The credential
-files under the authentication extension carry passwords and the lab auth
-token in the clear, and the server's deny-list keys on FILE NAMES -- so it
-protects vault.yml while a copy of vault.yml under a different name is
-served happily. Never producing the copy is the only form of that
-protection which cannot be outflanked by a new name. Consumers lose
-nothing: every snapshot miss already falls through to a full YAML parse.
-
 <a id="4213a0b3-0034"></a>
 
 ## test/modules/Test.ConfigNaming.psm1: Structural migration (parsed config, not raw text)
@@ -930,7 +915,7 @@ sign-off): EC P-256, SHA-256, CA 10y, leaves 2y. The server leaf's SAN is a
 STABLE dns name (ConfigServerSan); guests reach the host's current IP via
 `curl --connect-to <san>:<port>:<hostIp>:<port>` so a host DHCP change never
 invalidates the leaf (it only invalidates the baked host IP, the same
-staleness the status-service fetch already has).
+staleness the host-service fetch already has).
 
 <a id="4213a0b3-0039"></a>
 
@@ -969,7 +954,7 @@ crosses the wire) and the response password is AES-256-GCM encrypted with
 an HKDF key derived from token + a fresh per-response salt, with the user
 and the client's nonce bound into the derivation -- a captured response
 cannot be decrypted without the token nor replayed for a different user.
-The status service is plain HTTP on a trusted LAN; this keeps the secret
+The host service is plain HTTP on a trusted LAN; this keeps the secret
 confidential in transit without a TLS dependency.
 
 <a id="4213a0b3-003c"></a>
@@ -1081,60 +1066,51 @@ Windows via SMB mappings need no sudo), and gated on a configured mount.
 
 ## test/modules/Test.ConfigServiceSync.psm1: Reference freshness gate
 
-Run Start-StatusService.ps1 -Restart in a child pwsh, streaming its output back
-as it lands, WITHOUT handing that child -- or the status service it detaches --
+Run Start-HostService.ps1 -Restart in a child pwsh, streaming its output back
+as it lands, WITHOUT handing that child -- or the host service it detaches --
 a handle to any pipe this process is reading.
 
 On Windows the spawn shape below is load-bearing: adding -Redirect* or
--NoNewWindow here turns on handle inheritance, the detached status service
+-NoNewWindow here turns on handle inheritance, the detached host service
 inherits and pins the caller's stdout pipe, and the bounce hangs silently and
 unboundedly. Full trap description and why file redirection does not fix it:
 docs/workarounds.md#a-detached-grandchild-pins-the-callers-pipe-on-windows
 
 <a id="4213a0b3-0044"></a>
 
-## test/modules/Test.ConfigSync.psm1: Update-TestConfigFromTemplate
+<a id="testmodulestestconfigsyncpsm1-update-testconfigfromtemplate"></a>
 
-Notification config (including secrets) lives at
-test/status/extension/notification/transports.yml. The template
-ships in-tree at test/extension/notification/transports.yml.template.
-The legacy keys secrets.resend and notification.toEmailAddress in
-test.config.yml are no longer schema-valid. The merge
-(ConvertTo-MergedHashtable) drops template-orphan keys, so any
-populated legacy values would vanish silently -- warn the operator
-to move them by hand. Soft migration: do NOT auto-move credentials
-across files.
+## test/modules/Test.ConfigSync.psm1: Test configuration reconciliation
+
+Notification configuration, including credentials, lives in
+`config/current/transports.yml`. The tracked template is
+`config/template/transports.yml.template`. The registered test-config
+policy projects only the template's fields and reports populated settings
+it cannot carry forward. This includes the retired `secrets.resend` and
+`notification.toEmailAddress` keys. Credential changes between documents
+are handled by the operator.
 
 <a id="4213a0b3-0045"></a>
 
-## test/modules/Test.ConfigSync.psm1: Schema migration (shape departed)
+## test/Invoke-TestRunnerInnerLoop.ps1: Reconciliation with populated removed settings
 
-The on-disk file no longer matches the template's nested shape (the schema
-changed). Back the previous file up, then write the value-preserving merge
-(NOT a bare template reset): every field that still maps to the same path in
-the new schema has its value carried forward from the previous file, and
-template-only nodes are filled with their defaults. Fields that genuinely no
-longer map (top-level orphans, or values under a node whose shape changed)
-cannot be carried -- if any carried a real value, stop the run so the
-operator can hand-migrate them from the .backup; otherwise (a purely
-additive schema change -- a new node the file lacked) continue, since
-nothing was lost and the unattended loop must not halt on a benign bump.
+The runner fills missing defaults and preserves every value that still
+maps to the current template. A write archives the preceding bytes. If a
+populated setting no longer maps, the runner reports the keys and the
+previous version's path, then ends the cycle for review. Additive schema
+changes can proceed unattended.
 
 <a id="4213a0b3-0046"></a>
 
-## test/modules/Test.ConfigSync.psm1: Schema migration (shape departed)
+<a id="testmodulestestconfigsyncpsm1-schema-migration-shape-departed"></a>
 
-Rendering the live config from the TEMPLATE TEXT, not from ConvertTo-Yaml.
-YAML was chosen for this file so each knob could carry its explanation, but a
-ConvertFrom-Yaml/ConvertTo-Yaml round-trip drops every comment -- an operator's
-test.config.yml ended up with none of the template's 29 comment lines. The
-template is already the schema source of truth AND canonically ordered, so it
-doubles as the rendering skeleton: walk its lines, keep comments/blank
-lines/order verbatim, and substitute the operator's value wherever the file has
-one. Keys the template no longer defines are written back as commented-out
-`#   path: value` entries instead of vanishing, so a rename leaves its old value
-in view for hand-migration (Test.ConfigNaming's scanner skips comment lines, so a
-key parked there stops failing the retired-key check).
+## test/modules/Test.ConfigSync.psm1: Rendering from the template
+
+The template supplies the comments, blank lines, and mapping order for the
+reconciled YAML. The renderer substitutes operator values at their template
+paths and retains removed settings as commented-out entries. The retired-key
+scanner skips those comments. Version history preserves the exact previous
+file.
 
 <a id="4213a0b3-0047"></a>
 
@@ -1329,7 +1305,7 @@ is not duplicated by an unbounded one from out here.
 
 ## test/modules/Test.Diagnostic.psm1: Invoke-GuestDiagnosticCapture
 
-Resolve the host status-service URL once and feed it to BOTH SSH
+Resolve the host-service URL once and feed it to BOTH SSH
 rungs as their curl-bootstrap fallback -- a console-rung-only
 bootstrap leaves a gap when SSH is healthy but the guest has not
 yet extracted the yuruna tarball (e.g. cycle watchdog fired
@@ -1432,7 +1408,7 @@ and in every diagnostics payload is frozen at that moment for the life of
 the VM.
 
 That makes the FETCH the whole story. The cloud-init seed pulls this host's
-enlistment from the status service (/yuruna-archive.tar.gz) and falls back to
+enlistment from the host service (/yuruna-archive.tar.gz) and falls back to
 cloning the public GitHub mirror when the host does not answer. The mirror is
 a release snapshot -- it lags the working enlistment by however long since
 the last publish -- so the fallback silently swaps the code being deployed
@@ -1548,14 +1524,14 @@ dropping this host's address and handing the same one back.
 ## test/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
 
 No address history. Which of two situations that is depends on
-whether the status service was ever started here: starting it
-materializes .status-service.ps1 into the runtime directory, and
+whether the host service was ever started here: starting it
+materializes .host-service.ps1 into the runtime directory, and
 the detached host-address beacon writes its first row the first time
 it observes an address. No marker is the expected state of a host
 that was just configured -- say so in plain terms and ask for
 nothing, because there is nothing to do -- and also the steady
-state of a host deliberately run with the status service disabled
-(statusService.enabled false, or -NoStatusService), so the
+state of a host deliberately run with the host service disabled
+(hostService.enabled false, or -NoHostService), so the
 message must not claim no cycle has run, only that recording has
 not started. A marker with no history means a started service
 never recorded, and that is worth a warning rather than an
@@ -1895,7 +1871,7 @@ the elevation gate rather than before it.
 Windows sibling of Test.HostCondition.psm1: applies AND asserts the
 per-host preconditions for unattended VM testing on host.windows.hyper-v
 (Hyper-V service, display timeout, inactivity lock, host clock, firewall
-rules for ICMPv4 + the status-service TCP port, and -- when
+rules for ICMPv4 + the host-service TCP port, and -- when
 YURUNA_VIRTUAL_DISPLAY is set -- display/text scale = 100% so HiDPI
 doesn't defeat OCR on VM screenshots), plus the report-only guest-network
 probe the facade dispatches through its NetworkHealth slot. Loaded by the
@@ -2088,7 +2064,7 @@ SilentlyContinue, which is why an explicit switch is needed.
 Fetch without modifying working tree. Linear-backoff retry on
 failure: on macOS the Application Firewall stalls outbound TCP
 connects right after a process opens a new listening socket
-(status service, caching-proxy-service forwarders). Shows up as "Couldn't
+(host service, caching-proxy-service forwarders). Shows up as "Couldn't
 connect / No route to host" on the first fetches of a fresh
 runner and has recovered past a 5s wait in observed runs. 5
 retries with 10/20/30/40/50s waits cover ~2.5 min of blip without
@@ -2238,7 +2214,7 @@ Host repair: the repair-ladder declaration, the local repair worker and
 everything a caller needs around it (budget, verdict and exit code, public
 progress projection, context and identity resolution, command closure).
 
-The module holds no driver import. The generated status-service child loads
+The module holds no driver import. The generated host-service child loads
 it through Import-RouteModule to advertise the capability without ever
 calling Initialize-YurunaHost; loading a driver there would force-import
 Test.CachingProxyService and run that driver's contract-coverage check
@@ -2269,7 +2245,7 @@ which immutable policy, what each attempt did, what it disrupted and still
 owes, and which request ids are closed for good.
 
   * Everything lives under the private state root ($HOME/.yuruna/host-repair),
-    which is outside every tree the status service serves; the public
+    which is outside every tree the host service serves; the public
     progress file in the runtime directory is a projection and never
     authoritative.
   * One checksummed, generation-numbered record (Test.CriticalRecord) holds
@@ -2376,22 +2352,16 @@ Ctrl+U is VKILL (discard the current input line) and Ctrl+C is VINTR
 
 <a id="4213a0b3-0090"></a>
 
-## test/modules/Test.Lab.psm1: Lab-level knowledge shared by the lab entry points: what a lab vault records,
+<a id="testmodulestestlabpsm1-lab-level-knowledge-shared-by-the-lab-entry-points-what-a-lab-vault-records"></a>
 
-Lab-level knowledge shared by the lab entry points: what a lab vault records,
-where a machine's labs put their storage, and which credentials the machine
-already holds. One module owns the lab-vault format so a reader and a writer
-cannot drift on it.
+## test/modules/Test.Lab.psm1: Lab settings and credentials
 
-The two vaults this module touches are NOT interchangeable:
-  * the LAB vault (lab.<name>.vault.yml) is per-lab and deliberately COPYABLE
-    to the lab's other machines;
-  * the HOST vault (vault.yml) is per-machine and is what the harness reads.
-Where they carry the same credential they must agree, which is the reason
-Get-YurunaMachineCredential exists -- see its description.
-
-Everything here is READ-ONLY. Nothing in this module creates, rotates, or
-stores a credential.
+This module reads the version-3 settings at `config/current/lab.<name>.yml`
+and share credentials at `vault/current/lab.<name>.vault.yml`. The lab vault
+is copyable to other machines in the lab. The test harness reads the
+machine's own `vault/current/vault.yml`. Where these vaults contain the
+same credential, `Get-YurunaMachineCredential` checks that they agree.
+The lab module leaves credential creation and rotation to its callers.
 
 <a id="4213a0b3-0091"></a>
 
@@ -2870,7 +2840,7 @@ everyone.
 
 ## test/modules/Test.Notify.psm1: Get-FailureEventData
 
-Cycle folder URL: the cycle log's basename appended to the status
+Cycle folder URL: the cycle log's basename appended to the host
 service's mount. Consumers can deep-link from the notification
 straight to the HTML transcript + artifacts.
 
@@ -2880,7 +2850,7 @@ Base URL precedence:
      exposed via a reverse proxy, a tunneled hostname, or a LAN
      IP). An off-host LLM remediator can follow the link.
   2. http://<HOST_FQDN>:8080 -- best guess from the
-     cycle's recorded hostname + the default status-service port,
+     cycle's recorded hostname + the default host-service port,
      when the hostname is known. Works on most LANs where the dashboard
      hostname resolves.
   3. http://localhost:8080/ -- last-resort fallback. Only useful
@@ -3444,7 +3414,7 @@ Internal: a live sudo authorization for the takeover, or $false.
 
 sudo reads its password from /dev/tty, NOT from stdin -- so a prompt raised
 from a run whose output is captured (every service bring-up called through
-Start-YurunaStatusServiceIfEnabled, every runner cycle) prints into a log
+Start-YurunaHostServiceIfEnabled, every runner cycle) prints into a log
 nobody is watching and then waits for a keystroke nobody knows to press. The
 probe is therefore always `-n`, and the one place that may actually ask is
 gated on Test-YurunaCanPrompt: a person who can both SEE the question and
@@ -3508,14 +3478,14 @@ remains best-effort either way.
 
 ## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
-Modules the parent (non-detached-server) status-service
+Modules the parent (non-detached-server) host-service
 code needs: Test.YurunaDir for Initialize-YurunaRuntimeDir /
 Initialize-YurunaLogDir, Test.VMUtility for IP / port helpers,
 Test.CachingProxyService for state-file + probe helpers, Test.HostContract
 for Get-HostType + Initialize-YurunaHost. Test.PortOwner is
 consumed later in the file (Resolve-PortOrphan) so it is
 included here too -- one bootstrap pass loads every module
-the parent needs. The detached status-service child process
+the parent needs. The detached host-service child process
 imports its own modules from a here-string and is not
 affected by this set.
 
@@ -4099,7 +4069,7 @@ folder -- so only LogFile is captured here.
 ## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
 
 Re-assert the host driver into the GLOBAL session before the guest loop.
-The &-invoked child scripts run just above (status-service restart, the
+The &-invoked child scripts run just above (host-service restart, the
 Remove-TestVMFiles VM sweep) execute nested in this module's session
 state, where a -Force import without -Global pulls the host driver out of
 the global table (the legacy-eviction regression class). Host-contract
@@ -4359,7 +4329,7 @@ success stream. The inner is launched through `Process.Start` with inherited
 console streams, and `WaitForExit` tracks its exit independently of stdout EOF.
 
 The earlier call-operator launch could hang when its caller captured the success
-stream: PowerShell supplied an anonymous stdout pipe, and the inner's status
+stream: PowerShell supplied an anonymous stdout pipe, and the inner's host
 service inherited the write end through `Start-Process -RedirectStandard*`.
 On Windows the service could keep that pipe open after the inner logged "about
 to exit with code 0", preventing "outer runner back in control" and the next
@@ -4435,9 +4405,9 @@ when a cooperative breakpoint parks the cycle, removed on
 resume. If the operator restarts only Start-TestRunner.ps1
 while a break is parked, the file survives and the first
 new-cycle step's Gate #1 thinks a break is still active --
-hanging the cycle on a non-existent marker. Status-service
+hanging the cycle on a non-existent marker. Host-service
 startup also sweeps this file but the runner can start
-without the status service; clean here so both startup paths
+without the host service; clean here so both startup paths
 agree. Not in a preflight cycle: a repair archives a reclaimed
 inner's marker itself and leaves a surviving inner's alone.
 
@@ -4458,19 +4428,18 @@ later INTERACTIVE run in this shell silently refuse to prompt.
 
 <a id="4213a0b3-010f"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Pool-storage archiving, COPY mode (best-effort, DETACHED)
+## test/modules/Test.RunnerOuterLoop.psm1: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)
 
-Fire the backlog-draining archiver in its OWN detached process so a
-slow/absent NAS can NEVER delay the next cycle. The drain self-dedupes
-(single-instance lock file), fail-fasts on an unreachable share, copies
-every not-yet-archived cycle atomically, and is a no-op unless the three
-pool paths are configured. Spawn failure is non-fatal. Detach idiom mirrors
-Start-StatusService.ps1 (empty stdin sink on Windows so the child can't pin
-conhost; nohup + own process group on macOS/Linux).
+Copy the backlog inside the cycle, while the cycle still holds the pool share
+mounted, so the release at the cycle's end finds nothing of this host still
+writing there and a paused host holds no folder open on the server. The copy
+stops starting new cycle copies after 10 minutes; the cycles it did not reach
+stay pending in the ledger and are copied at the end of the next cycle. The
+drain fail-fasts on an unreachable share, copies every not-yet-archived cycle
+atomically, keeps every local folder, and never fails the cycle.
 
-MOVE mode is deliberately excluded here: it deletes local folders, so it has
-to run synchronously (below) where its verdict can still fail the cycle, and
-a detached copy running beside it would race it for the same folders.
+MOVE mode takes the branch above instead: it deletes local folders, so its
+verdict can fail the cycle, and it has no time budget.
 
 <a id="4213a0b3-0110"></a>
 
@@ -4560,7 +4529,7 @@ CreateProcess and the child pwsh sees -File C:\Users\Yuruna and exits 64
 with: The argument 'C:\Users\Yuruna' is not recognized as the name of a
 script file. The outer reads that as a failed cycle, so a host whose path
 contains a space never completes one. Same pre-quoting as the detached
-drain / push spawns above and Start-StatusService.ps1.
+drain / push spawns above and Start-HostService.ps1.
 
 <a id="4213a0b3-0115"></a>
 
@@ -4575,7 +4544,7 @@ the process dies outright, mid-cycle. A cycle child has no business
 prompting for anything, so the input loop is refused rather than survived.
 Every supported operator option forwards into the per-cycle child, not
 just -Cycle: an option left out here -- a custom config path,
--NoStatusService, -NoConfigGate, a non-default cycle delay or log level --
+-NoHostService, -NoConfigGate, a non-default cycle delay or log level --
 silently reverts to Invoke-TestCycleRunner.ps1's own default on every
 cycle. ContainsKey guards each one so a caller (a unit test, or an older
 State shape) that omits a key keeps that script's own default instead of
@@ -4632,7 +4601,7 @@ on a config edit or a new commit: the two things that plausibly change it.
 
 ## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop
 
-Trigger 4: status-service /control/start-cycle from
+Trigger 4: host-service /control/start-cycle from
 the UI. The endpoint sees this outer's runner.pid as
 alive and skips spawning a replacement; without this
 poll, that path would leave the UI's "Start cycle"
@@ -5153,7 +5122,7 @@ still name it outright.
 
 ## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
-Cycle-restart back-channel: the status service's /control/start-cycle
+Cycle-restart back-channel: the host service's /control/start-cycle
 endpoint sets this flag while it kills in-progress VMs. The inter-
 cycle delay loop in Invoke-TestRunnerInnerLoop already breaks on it, but
 if the request lands while a cycle is actively executing steps the
@@ -6300,7 +6269,7 @@ copy under a timestamped name so an operator (or remediator)
 can diff it against the fresh doc instead of finding only
 a silent counter reset. Stamp is millisecond-precision to
 tolerate same-second rotations (write-write race against
-the status service). Emit an NDJSON event into the current
+the host service). Emit an NDJSON event into the current
 cycle's ndjson so dashboards / autonomous remediators see
 the gap explicitly instead of inferring it from a missing
 history entry.
@@ -6341,7 +6310,7 @@ ISO timestamps.
 
 ## test/modules/Test.Status.psm1: Write-StatusJson
 
-Per-writer unique temp name: the runner and the status-service
+Per-writer unique temp name: the runner and the host-service
 process both flush status.json, so a shared fixed "$File.tmp"
 lets one process's Move-Item rename the other's half-written temp.
 A PID+GUID suffix keeps each writer's temp private; the rename to
@@ -6374,11 +6343,11 @@ re-reads the whole doc before touching its node. Neither can lose the other's
 section. The single "am I nested?" signal is the inherited
 $env:YURUNA_CYCLE_CONTEXT handle; its absence == standalone owner.
 
-The same lock covers every other whole-document writer: the status service's
+The same lock covers every other whole-document writer: the host service's
 pause routes and the start-cycle worker (Update-StatusDocumentField), the
 outer runner's fault stamp (Update-RunnerFaultStatus), the configuration
 gate's fault clear (Write-ConfigGateArtifact) and the service start's
-`repoUrl` rewrite (Start-StatusService.ps1, through
+`repoUrl` rewrite (Start-HostService.ps1, through
 Update-StatusDocumentField), so a stamp and a route cannot lose each other's
 fields.
 
@@ -6514,7 +6483,7 @@ a caller hasn't bootstrapped the full runner path. -Global so a caller
 that already imported Test.YurunaDir into its own session keeps seeing
 Initialize-YurunaRuntimeDir afterwards -- a -Force re-import without
 -Global evicts the caller's binding into Test.VMUtility's private scope,
-which is exactly what broke Start-StatusService.ps1 at "Initialize-
+which is exactly what broke Start-HostService.ps1 at "Initialize-
 YurunaRuntimeDir is not recognized".
 
 <a id="4213a0b3-018a"></a>

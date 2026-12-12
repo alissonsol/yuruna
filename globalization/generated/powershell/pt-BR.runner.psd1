@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b0681f-50bb-3b49-3fcf-f99d409ef81e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,6 +108,75 @@
         }
         ' não pode ser lida; nenhuma CA é incluída na semente até que seja reparada ou removida.'
     )
+    'runner.cache_probe_accepted' = @(
+        'Serviço de proxy de cache em '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ACEITO (passou em todas as verificações).'
+    )
+    'runner.cache_probe_accepted_http' = @(
+        'Serviço de proxy de cache em '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ACEITO (proxy HTTP acessível na porta '
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '. Consulte os avisos e falhas acima para ver quais verificações não essenciais falharam).'
+    )
+    'runner.cache_probe_invalid_address' = @(
+        'Serviço de proxy de cache '''
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' (origem: '
+        @{
+            'arg' = 'source'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '): rejeitado por não ser um endereço IPv4 ou IPv6 válido.'
+    )
+    'runner.cache_probe_unreachable' = @(
+        'Serviço de proxy de cache em '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' REJEITADO porque o proxy HTTP na porta '
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' está inacessível.'
+    )
+    'runner.cache_zot_self_test_pending' = @(
+        '  [WARN] Autoteste de sincronização do zot: nenhum resultado em '
+        @{
+            'arg' = 'minutes'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        " minutos. O cloud-init ainda pode`n    estar em execução. "
+        @{
+            'arg' = 'healthUrl'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        " mostra o resultado quando o zot estiver instalado, e`n    test/Test-CachingProxyService.ps1 o verifica neste hospedeiro."
+    )
     'runner.capability_gate_host_command_missing' = '  As sequências executam comandos que não existem neste hospedeiro:'
     'runner.capability_gate_host_command_remedy' = '  Instale neste hospedeiro os comandos ausentes ou retire dos YAMLs de sequência do ciclo as etapas que os executam.'
     'runner.capability_gate_host_command_step' = @(
@@ -152,6 +221,123 @@
             'trust' = 'internal'
         }
     )
+    'runner.config_corrupt_restore' = @(
+        'Não foi possível ler '
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. Verifique as versões em '
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' e execute Restore-YurunaConfigDocument com a versão que deseja recuperar.'
+    )
+    'runner.config_dangling_secret_warning' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' faz referência à entrada ausente '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' no cofre. No host, execute Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' e defina '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' como vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '.'
+    )
+    'runner.config_document_value_replaced' = @(
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' -> '
+        @{
+            'arg' = 'current'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' (gravado por '
+        @{
+            'arg' = 'writer'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ', versão anterior: '
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ')'
+    )
+    'runner.config_document_value_replaced_no_history' = @(
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' -> '
+        @{
+            'arg' = 'current'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' (gravado por '
+        @{
+            'arg' = 'writer'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ')'
+    )
     'runner.config_gate_attempt_failed' = @(
         'A tentativa do executor terminou com código '
         @{
@@ -160,6 +346,32 @@
             'trust' = 'internal'
         }
         ' porque a validação da configuração falhou. Nenhum novo ciclo de testes foi iniciado. Corrija a configuração antes de tentar novamente.'
+    )
+    'runner.config_invalid_secret_warning' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' contém uma referência inválida ao cofre. No host, execute Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' e depois defina '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' como vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '.'
     )
     'runner.config_last_good_used' = @(
         @{
@@ -175,13 +387,31 @@
         }
         '); o executor continua decidindo pela última configuração que pôde ser lida até que o arquivo seja corrigido.'
     )
-    'runner.config_naming_backup' = @(
-        'Fazer backup da configuração em '
+    'runner.config_literal_secret_warning' = @(
         @{
-            'arg' = 'backupPath'
-            'type' = 'detail'
-            'trust' = 'external'
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
         }
+        ' armazena um segredo diretamente. No host, execute Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' e depois defina '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' como vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '.'
     )
     'runner.config_naming_change' = @(
         @{
@@ -221,6 +451,20 @@
         }
         ')'
     )
+    'runner.config_owner_only_warning' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' está com permissões que não são exclusivas do proprietário. Execute '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
     'runner.config_port_firewall_unconfirmed' = @(
         'O serviço de configuração não conseguiu confirmar que a porta TCP :'
         @{
@@ -235,8 +479,46 @@
             'trust' = 'external'
         }
     )
+    'runner.config_reconciliation_dropped' = @(
+        'O modelo removeu configurações desconhecidas ('
+        @{
+            'arg' = 'keys'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '). A versão anterior está em '
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. Use Restore-YurunaConfigDocument para restaurá-la.'
+    )
+    'runner.config_reconciliation_seeded' = @(
+        'A configuração atual foi criada em '
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'runner.config_secret_lookup_warning' = @(
+        'Não foi possível resolver a entrada do cofre para '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '. Verifique o provedor de autenticação e o acesso ao cofre.'
+    )
     'runner.config_value_replaced' = @(
-        'test.config.yml: '
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
         @{
             'arg' = 'path'
             'type' = 'identifier'
@@ -1760,21 +2042,6 @@
         }
         ') não está disponível após carregar o conjunto de módulos de reparo; recusando.'
     )
-    'runner.host_repair_config_ambiguous' = @(
-        'Invoke-HostRepair: '
-        @{
-            'arg' = 'count'
-            'type' = 'integer'
-            'trust' = 'internal'
-        }
-        ' snapshots de configuração em '
-        @{
-            'arg' = 'runtimeDir'
-            'type' = 'detail'
-            'trust' = 'internal'
-        }
-        ' indicam arquivos de origem diferentes; use -ConfigPath para escolher um.'
-    )
     'runner.host_repair_config_conflict' = @(
         'Invoke-HostRepair: -ConfigPath '
         @{
@@ -2231,7 +2498,7 @@
     'runner.host_repair_rung_reason_gui_launch_unqualified' = 'iniciar o UTM requer uma verificação de ausência do mesmo usuário e um caminho de inicialização da GUI que não foram qualificados em um hospedeiro macOS real'
     'runner.host_repair_rung_reason_lock_unqualified' = 'a exclusão do bloqueio de reparo não foi demonstrada nesta plataforma'
     'runner.host_repair_rung_reason_modular_daemon_recipe_missing' = 'requer uma receita validada para os daemons modulares do libvirt'
-    'runner.host_repair_rung_reason_no_reboot_supervision' = 'não existe supervisão verificada do executor e do status-service durante uma reinicialização do hospedeiro'
+    'runner.host_repair_rung_reason_no_reboot_supervision' = 'não existe supervisão verificada do executor e do host-service durante uma reinicialização do hospedeiro'
     'runner.host_repair_rung_reason_not_implemented' = 'não há executor para este degrau neste checkout'
     'runner.host_repair_rung_reason_package_recovery_unqualified' = 'requer um bootstrap assinado autossuficiente e um procedimento testado de recuperação de pacotes'
     'runner.host_repair_rung_reason_provider_recipe_missing' = 'requer uma receita separada de recuperação do provedor testada em um hospedeiro suportado'
@@ -3622,7 +3889,7 @@
         }
     )
     'runner.operator_00b29d459cc0c2c0' = '(sem texto reconhecido)'
-    'runner.operator_00c73542efa24411' = 'iniciar o serviço de status e confirmar runtime/hostaddress.changes.ndjson aparece; veja docs/network.md, ''Host address stability''.'
+    'runner.operator_00c73542efa24411' = 'iniciar o serviço do hospedeiro e confirmar runtime/hostaddress.changes.ndjson aparece; veja docs/network.md, ''Host address stability''.'
     'runner.operator_00d3aca89d9237fa' = @(
         'Serviço de cache-proxy: '
         @{
@@ -3752,15 +4019,15 @@
     )
     'runner.operator_023108e4be9f3912' = 'é servido por esta máquina sobre SMB. Cria contas OS locais,'
     'runner.operator_025b1d211de4d9b7' = @(
-        'inbound TCP Block regra na porta de status-serviço '
+        'inbound TCP Block regra na porta do serviço do hospedeiro '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
     )
     'runner.operator_026b26a8abe44831' = @(
-        'status/extension/notification/transports.yml faltando -- até que exista este host envia NO notificações: um ciclo falhou e-mails ninguém e é visível apenas no painel e logs. povoar antes do ciclo seguinte: '
+        'config/current/transports.yml faltando -- até que exista este host envia NO notificações: um ciclo falhou e-mails ninguém e é visível apenas no painel e logs. povoar antes do ciclo seguinte: '
         @{
             'arg' = 'notificationTmplPath'
             'type' = 'detail'
@@ -3937,7 +4204,7 @@
         ''' não resolve localmente e o host de referência não pôde fornecer um endereço; adicione-o ao arquivo hosts manualmente (automation/Set-HostAlias.ps1).'
     )
     'runner.operator_0585c7357ad852f5' = @(
-        'O bloco ''statusService'' está presente (activado='
+        'O bloco ''hostService'' está presente (activado='
         @{
             'arg' = 'enabled'
             'type' = 'detail'
@@ -4155,15 +4422,6 @@
         }
     )
     'runner.operator_0a36a817624fdfc8' = 'YAML é válido e analisado com sucesso.'
-    'runner.operator_0a49d84adf649a98' = @(
-        'o cliente SMB reporta '
-        @{
-            'arg' = 'result'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ' open handle(s) nele'
-    )
     'runner.operator_0a588e19ce2a651f' = @(
         'networkUser (conta NAS somente para armazenamento)'
         @{
@@ -4252,7 +4510,7 @@
         }
         ' não está atendendo a sua configuração em :'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -4262,7 +4520,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). Inicie o serviço de estado aqui (pwsh test/service/Start-StatusService.ps1) e execute novamente.'
+        '). Inicie o serviço do hospedeiro aqui (pwsh test/service/Start-HostService.ps1) e execute novamente.'
     )
     'runner.operator_0b7720e595aaa54f' = @(
         'Não foi possível recarregar a configuração após o git pull, usando a configuração anterior: '
@@ -4331,7 +4589,7 @@
         ' não montou'
     )
     'runner.operator_0c4975f10de7b90a' = @(
-        'O serviço de status já está em execução na estrutura atual SHA (PID '
+        'O serviço do hospedeiro já está em execução na estrutura atual SHA (PID '
         @{
             'arg' = 'oldPid'
             'type' = 'detail'
@@ -4697,7 +4955,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_103bc82ee070925d' = '2. Defina networkStorage.* em test/test.config.yml em cada host.'
+    'runner.operator_103bc82ee070925d' = '2. Defina networkStorage.* em config/current/test.config.yml em cada host.'
     'runner.operator_104c124e03bd7afc' = @(
         'Falha no texto OCR salvo: ./status/log/'
         @{
@@ -4879,7 +5137,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' Pausado (pedido de serviço de estado). Aguardando para retomar...'
+        ' Pausado (pedido do serviço do hospedeiro). Aguardando para retomar...'
     )
     'runner.operator_11a27b5d651f84e3' = 'Recreando-o DELETE a conta e tudo sob seu diretório home. Nada da conta velha sobrevive.'
     'runner.operator_11a9174eaa2fbdfe' = @(
@@ -5066,7 +5324,7 @@
         ')'
     )
     'runner.operator_1365c99cb0e8efff' = 'Abra test.config.yml e corrija o erro de sintaxe acima.'
-    'runner.operator_13739a97fa0dd2d6' = 'networkStorage: instale o drop-in sem senha para que o mount funcione (sudo irá solicitar uma vez para sua senha)? [y/N]'
+    'runner.operator_13739a97fa0dd2d6' = 'networkStorage: instale o drop-in sem senha para que o mount funcione (sudo irá solicitar uma vez para sua senha)?'
     'runner.operator_137d30041e9fa016' = @(
         'Problema de conectividade de rede detectado: '
         @{
@@ -5521,7 +5779,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_18c33024888b3413' = 'Para alterá-lo, sincronize a partir de uma máquina de referência (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) ou edite test/test.config.yml.'
+    'runner.operator_18c33024888b3413' = 'Para alterá-lo, sincronize a partir de uma máquina de referência (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) ou edite config/current/test.config.yml.'
     'runner.operator_18e115dd3f5303d5' = @(
         'A montagem no '
         @{
@@ -5599,7 +5857,7 @@
     )
     'runner.operator_1a6b347dfa6f5220' = 'imagens e espera baseada em OCRForText as etapas vão acabar.'
     'runner.operator_1a88a78acf018f09' = 'Ou à mão:'
-    'runner.operator_1ab8b41c49078fda' = 'Parar com: .\service\Stop-StatusService.ps1'
+    'runner.operator_1ab8b41c49078fda' = 'Parar com: .\service\Stop-HostService.ps1'
     'runner.operator_1ad8e252ab885e3a' = 'Código aberto (Apache 2.0)'
     'runner.operator_1afcd931f67634e9' = @(
         'O proxy no '
@@ -5676,7 +5934,7 @@
         }
     )
     'runner.operator_1c454b2f57b2a09f' = @(
-        'projectUrl é um arquivo:// URL -- só o host pode resolvê-lo. Os convidados que acertarem o caminho tarball-fallback (status service 404 no /yuruna-project-archive.tar.gz) irão tentar ''git clone '
+        'projectUrl é um arquivo:// URL -- só o host pode resolvê-lo. Os convidados que acertarem o caminho tarball-fallback (host service 404 no /yuruna-project-archive.tar.gz) irão tentar ''git clone '
         @{
             'arg' = 'projectUrlConfigured'
             'type' = 'detail'
@@ -5807,7 +6065,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] nova garantia de serviço de estado após falha interna falhou: '
+        '] nova garantia do serviço do hospedeiro após falha interna falhou: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -6124,7 +6382,7 @@
         }
     )
     'runner.operator_22a9eb2cecee6010' = @(
-        'O serviço de status foi iniciado (PID '
+        'O serviço do hospedeiro foi iniciado (PID '
         @{
             'arg' = 'serverPid'
             'type' = 'detail'
@@ -6248,7 +6506,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_24aa5f00a8cd0037' = 'nenhuma supervisão automática verificada do corredor/status-service através de uma reinicialização do host'
+    'runner.operator_24aa5f00a8cd0037' = 'nenhuma supervisão automática verificada do corredor/host-service através de uma reinicialização do host'
     'runner.operator_24ae709675586267' = @(
         'Corredor stale.pid: PID '
         @{
@@ -6788,7 +7046,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' pausado (requisito de status-serviço); esperando por currículo.'
+        ' pausado (pedido do serviço do hospedeiro); esperando por currículo.'
     )
     'runner.operator_2ac10b82cfb7f59d' = @(
         'Não foi possível registar o '''
@@ -7051,15 +7309,6 @@
         '); prosseguir sem a garantia de uma única VM.'
     )
     'runner.operator_2cfe3faa9f28b57b' = 'UNEXPECTED: Digite carregado mas a criação do motor retornou null.'
-    'runner.operator_2d081dc4f844e0a1' = @(
-        'networkStorage stash: criou a pasta de destino em falta '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' no compartilhamento.'
-    )
     'runner.operator_2d0a11d52e180ee9' = @(
         'O envio de texto do VNC falhou: '
         @{
@@ -7421,7 +7670,6 @@
         }
         ' ainda não está registrado. Se o instalador terminou por conta própria depois, o próximo passo encontra-o.'
     )
-    'runner.operator_3253a16415bb3bf0' = 'Publicar snapshot test.config.yml'
     'runner.operator_3263486b5384197b' = 'O UTM.app sai com sua última janela (com.utmapp.UTM KeepRunningAfterLastWindowClosed não está definido como 1); fechar uma janela VM suspenderia cada VM em execução.'
     'runner.operator_3282d26b2446f352' = 'sshpass não no PATH'
     'runner.operator_32de3de6b68e1ac1' = @(
@@ -7509,13 +7757,13 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' configurado; os valores locais '
+        ' configurado. Os valores locais de '
         @{
             'arg' = 'tier'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' estão sendo limpos (arquivo anterior mantido no .backup).'
+        ' estão sendo limpos. O histórico da configuração guarda a versão anterior.'
     )
     'runner.operator_33f3e8bbf91dae40' = @(
         'users.yml strict mode: cada usuário lógico referenciado por sequência é declarado (scanneado: '
@@ -7902,7 +8150,7 @@
         }
         ' -- Arquivamento de grupo está desligado (opcional). Popule todos os três para arquivar ciclos terminados para a partilha.'
     )
-    'runner.operator_38846d9c2742bec3' = 'secrets.resend está definido em test.config.yml -- este bloco foi movido para test/status/extension/notification/transports.yml (transports.resend). Mova-o manualmente antes do próximo ciclo.'
+    'runner.operator_38846d9c2742bec3' = 'secrets.resend está definido em test.config.yml -- este bloco foi movido para config/current/transports.yml (transports.resend). Mova-o manualmente antes do próximo ciclo.'
     'runner.operator_3897cb6768db5aa5' = @(
         'A senha que está sendo definida em '''
         @{
@@ -8211,7 +8459,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_3d611df3f14a3a66' = 'o serviço de status responde no loopback, mas em nenhum dos endereços um convidado é entregue, então a busca do convidado falharia'
+    'runner.operator_3d611df3f14a3a66' = 'o serviço Syzygy responde no loopback, mas em nenhum dos endereços um convidado é entregue, então a busca do convidado falharia'
     'runner.operator_3d774626ea2cc3a3' = 'Ver teste/extensão/autenticação/users.yml.template para saber como'
     'runner.operator_3d948aab566ac2da' = '-WhatIf: nada mudou'
     'runner.operator_3d971e217f190072' = 'Apagar a conta de armazenamento local'
@@ -8637,20 +8885,6 @@
         }
         '/dhcp.capture.txt'
     )
-    'runner.operator_42325e069d98407d' = @(
-        '[ciclo externo '
-        @{
-            'arg' = 'cycle'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '] poolStorage dreno desova erro (não fatal): '
-        @{
-            'arg' = 'message'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-    )
     'runner.operator_429270c31c75cd44' = @(
         @{
             'arg' = 'storageGap'
@@ -8884,7 +9118,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' possui; por isso, não é possível buscar credenciais. Cadastre este host com o token do laboratório exibido no painel (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService) e execute novamente a sincronização.'
+        ' possui; por isso, não é possível buscar credenciais. Cadastre este host com o token do laboratório exibido no painel (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService) e execute novamente a sincronização.'
     )
     'runner.operator_45ff11c036d9f937' = @(
         'a chamada de modificação falhou: '
@@ -9004,7 +9238,7 @@
     'runner.operator_46e3cbe0614b1d51' = 'poolStorage setup: networkPath/networkO usuário não deve conter uma única citação (quebraria a semente convidada). Nada escrito.'
     'runner.operator_46f30de3d812ddd8' = 'Configurações do sistema > Privacidade e segurança > Automação'
     'runner.operator_47371277eaeea492' = @(
-        'Não foi possível iniciar o salto do serviço de status: '
+        'Não foi possível iniciar o salto do serviço do hospedeiro: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -9436,14 +9670,14 @@
         ' -- mantendo valores anteriores.'
     )
     'runner.operator_4c14858ef689505d' = @(
-        'o serviço de status está servindo este alistamento em '
+        'o serviço Syzygy está servindo este alistamento em '
         @{
             'arg' = 'join'
             'type' = 'detail'
             'trust' = 'external'
         }
     )
-    'runner.operator_4c43a7e1778e8b3d' = 'esta máquina não executa nenhum serviço de status, então o convidado não tem nada para obter este alistamento de'
+    'runner.operator_4c43a7e1778e8b3d' = 'esta máquina não executa nenhum serviço Syzygy, então a VM de serviço não tem nada para obter este alistamento de'
     'runner.operator_4c506c1c34e3d41a' = @(
         'VM renomeado como mid-chain: '''
         @{
@@ -9722,7 +9956,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] serviço de status: reiniciando para que o processo em execução re-ler users.yml agora (até '
+        '] serviço do hospedeiro: reiniciando para que o processo em execução re-ler users.yml agora (até '
         @{
             'arg' = 'bounceTimeoutSeconds'
             'type' = 'detail'
@@ -9775,7 +10009,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' no cofre agora? [y/N]'
+        ''' no cofre agora?'
     )
     'runner.operator_50198f42d649113b' = 'Amostras ruborizadas confinadas copiadas; inspecionar a capacidade e resultados amostradores para a falta de evidência.'
     'runner.operator_501c6379ea2aace7' = @(
@@ -10475,7 +10709,7 @@
         '. Tentando novamente o próximo ciclo.'
     )
     'runner.operator_58f8689005f6559c' = 'test.config.yml: aplicar sobreposição de modelo para pegar mudanças de esquema.'
-    'runner.operator_591e6636a34d644a' = 'notification.toEmailAddress está definido em test.config.yml -- esta chave mudou-se para test/status/extension/notification/transports.yml (lista de assinantes). Mova-a manualmente antes do próximo ciclo.'
+    'runner.operator_591e6636a34d644a' = 'notification.toEmailAddress está definido em test.config.yml -- esta chave mudou-se para config/current/transports.yml (lista de assinantes). Mova-a manualmente antes do próximo ciclo.'
     'runner.operator_59212ab250829cab' = @(
         'Não foi possível montar '
         @{
@@ -10722,7 +10956,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] serviço de status: reiniciado.'
+        '] serviço do hospedeiro: reiniciado.'
     )
     'runner.operator_5b9a482c08413c57' = 'com sua última janela salva o estado de cada VM ainda para cima, de modo que o'
     'runner.operator_5ba9084b1d879b87' = 'Armazenamento esta máquina serve: nenhum; já monta seu armazenamento de outro lugar.'
@@ -11185,7 +11419,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' não é o serviço de status (iniciado após o arquivo PID -- reciclado em um processo não relacionado); deixando-o em execução e limpando o arquivo PID obsoleto.'
+        ' não é o serviço do hospedeiro (iniciado após o arquivo PID -- reciclado em um processo não relacionado); deixando-o em execução e limpando o arquivo PID obsoleto.'
     )
     'runner.operator_6068a5ddfdf6d6e5' = 'É a ferramenta certa APENAS quando o armazenamento é local -- um único'
     'runner.operator_6082b9fff23115bc' = @(
@@ -11663,7 +11897,7 @@
         }
         '. Uma execução real reutilizaria a senha do cofre de autenticação'
     )
-    'runner.operator_65f8d9dea572a6b6' = 'Este host não tem histórico de endereços, mesmo que seu serviço de status tenha sido iniciado antes (runtime/hostaddress.changes.ndjson nunca foi escrito), então se ele mantém ou altera seu endereço de rede ao longo do tempo não pode ser Verificado.'
+    'runner.operator_65f8d9dea572a6b6' = 'Este host não tem histórico de endereços, mesmo que seu serviço do hospedeiro tenha sido iniciado antes (runtime/hostaddress.changes.ndjson nunca foi escrito), então se ele mantém ou altera seu endereço de rede ao longo do tempo não pode ser Verificado.'
     'runner.operator_6603f9463ffd92bc' = @(
         'integridade do fetch-and-execute: '''
         @{
@@ -12036,7 +12270,7 @@
         }
         '); os ciclos serão executados com um único hospedeiro.'
     )
-    'runner.operator_6a63d02d5ebb8e7d' = 'Não é possível saltar o serviço de status (Start-StatusService.ps1 ou o executável pwsh não foi encontrado); o token é armazenado e faz efeito no ciclo seguinte.'
+    'runner.operator_6a63d02d5ebb8e7d' = 'Não é possível saltar o serviço do hospedeiro (Start-HostService.ps1 ou o executável pwsh não foi encontrado); o token é armazenado e faz efeito no ciclo seguinte.'
     'runner.operator_6a6ff8c7e20e3fa6' = @(
         'Manter o UTM.app vivo após a última janela fechar ('
         @{
@@ -12264,7 +12498,7 @@
     'runner.operator_6db2729f4ace52e7' = 'em vez de uma análise YAML. A criação de contas não é afectada.'
     'runner.operator_6db5fc69aee3d930' = 'Verificar o endereço do convidado é limitado pela identidade'
     'runner.operator_6dd5e87a83027f91' = 'o serviço não tem linha de comando para ler'
-    'runner.operator_6e0d6c63257a47af' = 'Invoke-RemoteDiagnosticsConsole: não foi possível resolver o URL do serviço de estado da máquina; ignorando o caminho da consola.'
+    'runner.operator_6e0d6c63257a47af' = 'Invoke-RemoteDiagnosticsConsole: não foi possível resolver o URL do serviço do hospedeiro; ignorando o caminho da consola.'
     'runner.operator_6e36ede919616409' = @(
         'YURUNA AGGREGATOR READY TIMEOUT SECONDS ('''
         @{
@@ -12948,7 +13182,7 @@
         }
         ''' por conta própria, e a montagem falhará com cifs_mount -111. Veja docs/pool-storage.md.'
     )
-    'runner.operator_7769fd67a358d3fe' = '''statusService'' não definido -- status O servidor HTTP será desativado.'
+    'runner.operator_7769fd67a358d3fe' = '''hostService'' não definido -- status O servidor HTTP será desativado.'
     'runner.operator_7782e9a6cf3f4795' = @(
         'push do grupo: enviado='
         @{
@@ -13118,7 +13352,7 @@
         ' -- ele ainda pode estar ativo. Recusando sem -Force.'
     )
     'runner.operator_79a383bb842b92af' = @(
-        'Não foi possível publicar o marcador de serviço de status: '
+        'Não foi possível publicar o marcador de serviço do hospedeiro: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -13244,7 +13478,7 @@
         }
     )
     'runner.operator_7ae10c2dbfdfdadd' = 'cache de veredicto de saúde do laboratório'
-    'runner.operator_7b1819b1b69bac30' = "Os alertas do grupo NÃO estão configurados neste host.`nSe este é o host que executa o caching-proxy-service e os painéis, ele se torna`no notificador de alertas do grupo, mas somente depois que o transporte é configurado. Adicione um assinante pool.alert a`ntest/status/extension/notification/transports.yml, por exemplo:`n`n  subscribers:`n    pool.alert:`n      - transport: email`n        address: you@example.com`n`nAté lá, os alertas de grupo DEGRADED ficam visíveis no painel, mas não são enviados."
+    'runner.operator_7b1819b1b69bac30' = "Os alertas do grupo NÃO estão configurados neste host.`nSe este é o host que executa o caching-proxy-service e os painéis, ele se torna`no notificador de alertas do grupo, mas somente depois que o transporte é configurado. Adicione um assinante pool.alert a`nconfig/current/transports.yml, por exemplo:`n`n  subscribers:`n    pool.alert:`n      - transport: email`n        address: you@example.com`n`nAté lá, os alertas de grupo DEGRADED ficam visíveis no painel, mas não são enviados."
     'runner.operator_7b20400706381dc6' = @(
         'Configure manualmente com: sudo pwpolicy -u '
         @{
@@ -13427,7 +13661,7 @@
         ' não foi encontrado. Instale UTM: brew install --cask utm (ou https://mac.getutm.app).'
     )
     'runner.operator_7d154137c3c42ce0' = @(
-        'Parou o serviço de status existente (PID '
+        'Parou o serviço do hospedeiro existente (PID '
         @{
             'arg' = 'oldPid'
             'type' = 'detail'
@@ -13461,7 +13695,7 @@
         '. Os registros do NAS foram removidos; as associações NÃO foram alteradas.'
     )
     'runner.operator_7d74f75db443e9e2' = @(
-        'O salto do serviço de status ainda está em execução após '
+        'O salto do serviço do hospedeiro ainda está em execução após '
         @{
             'arg' = 'bounceTimeoutSeconds'
             'type' = 'detail'
@@ -13669,7 +13903,7 @@
         ''''
     )
     'runner.operator_7f5c0d3fa4f8cdf8' = @(
-        'O salto do serviço de status terminou '
+        'O salto do serviço do hospedeiro terminou '
         @{
             'arg' = 'exitCode'
             'type' = 'detail'
@@ -13703,19 +13937,18 @@
     )
     'runner.operator_7f7b869a3ba22e7a' = 'Sem CLI, API WinRT apenas CLI Simples (tesseract img out)'
     'runner.operator_7fa12fa1ab73deb3' = @(
-        "test.config.yml: o esquema mudou e alguns campos anteriores já não o mapeiam.`n- Arquivo anterior feito backup até: "
+        'O ciclo parou porque test.config.yml tinha configurações que o modelo já não reconhece. A versão anterior está em '
         @{
             'arg' = 'backupPath'
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n- Todos os campos que ainda mapeiam o novo esquema foram levados`nnovo test.config.yml automaticamente.`n- Estes valores anteriores NÃO mapeiam e NÃO foram levados -- copie-os através de`nhand from the .backup se ainda necessário, então reinicie:`n"
+        ". Recupere os valores desse arquivo ou use Restore-YurunaConfigDocument para restaurá-lo antes de reiniciar.`n"
         @{
             'arg' = 'list'
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`nA execução está parando para que você possa revisar. Reiniciar irá então prosseguir normalmente."
     )
     'runner.operator_7fa56a2704d96ae2' = 'Falta /dev/kvm -- kvm.ko não carregado ou VT-x/SVM desabilitado no firmware. Habilite a virtualização de hardware no BIOS/UEFI e carregue o módulo do kernel do kvm.'
     'runner.operator_7fbc520be847a724' = @(
@@ -13745,7 +13978,7 @@
         }
     )
     'runner.operator_8028cfa409a3186a' = @(
-        'Falha na detecção do tipo de máquina (continuando com o serviço de estado HTTP): '
+        'Falha na detecção do tipo de máquina (continuando com o serviço do hospedeiro HTTP): '
         @{
             'arg' = 'value'
             'type' = 'detail'
@@ -14341,7 +14574,7 @@
         }
         ':'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -14591,15 +14824,6 @@
         }
         ')'
     )
-    'runner.operator_8c146a9b7bdc38e4' = @(
-        'networkStorage stash: pasta de destino '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' já presente na partilha.'
-    )
     'runner.operator_8c18f9a4318c42b8' = 'Remover o manifesto de agrupamento velho'
     'runner.operator_8c2c47a19b55bb3d' = @(
         '[ciclo externo '
@@ -14730,7 +14954,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '), que não é um host PowerShell -- recusando-se a pará-lo. Pare você mesmo ou mova statusService.port.'
+        '), que não é um host PowerShell -- recusando-se a pará-lo. Pare você mesmo ou mova hostService.port.'
     )
     'runner.operator_8d9e40dd307d47d9' = @(
         'a ação da máquina '''
@@ -15853,7 +16077,7 @@
         ''''
     )
     'runner.operator_9a69333b784c7f9d' = 'Repetir é a outra saída: oferece-se para excluir o'
-    'runner.operator_9a76ef7358172f67' = 'test.config.yml contém configurações de notificação legado (secrets.resend / notification.toEmailAddress) que se mudaram para test/status/extension/notification/transports.yml. test/extension/notification/transports.yml.template to test/status/extension/notification/transports.yml and populate transports.resend + assinants ANTES do próximo ciclo, caso contrário, as notificações serão silenciosamente no-op.'
+    'runner.operator_9a76ef7358172f67' = 'test.config.yml contém configurações de notificação legado (secrets.resend / notification.toEmailAddress) que se mudaram para config/current/transports.yml. config/template/transports.yml.template to config/current/transports.yml and populate transports.resend + assinants ANTES do próximo ciclo, caso contrário, as notificações serão silenciosamente no-op.'
     'runner.operator_9a7da697fb6cf571' = 'Outro Start-TestRunner está em execução'
     'runner.operator_9a858ae5d0aa2217' = 'segredos: o nó secreto do hospedeiro de referência NÃO foi copiado (credenciais nunca cruzam hosts através da sincronização de configuração).'
     'runner.operator_9a906edf3669e30d' = @(
@@ -17040,7 +17264,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' já não resolve) pode bloquear as montagens NAS. Desmontá-las agora? [y/N]'
+        ''' já não resolve) pode bloquear as montagens NAS. Desmontá-las agora?'
     )
     'runner.operator_a9b463e8eefbc554' = @(
         @{
@@ -17161,13 +17385,13 @@
         '] last_failure.json sintetizado (failureClass=wait_timeout) após o encerramento pelo watchdog, para permitir nova tentativa pela correção automática.'
     )
     'runner.operator_ac5925b7ec6e9ced' = @(
-        'O Sync-HostConfiguration terminou o '
+        'Sync-HostConfiguration terminou com o código '
         @{
             'arg' = 'syncExit'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '; a conversão parou antes de se aposentar de qualquer coisa. Esta máquina ainda tem seus serviços autônomos e, se a sincronização escreveu uma configuração, sua cópia de segurança no test/test.config.yml.backup.'
+        '. A conversão parou antes de desativar os serviços autônomos. Se a sincronização gravou uma configuração, a versão anterior está no histórico da configuração.'
     )
     'runner.operator_ac92ad6675163216' = @(
         'Nem configuração nem modelo encontrado. Configuração: '
@@ -17562,7 +17786,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        " obtém o framework do serviço de status desta máquina e,`nQuando essa busca falha, silenciosamente clona o espelho público:`nhttps://github.com/alissonsol/yuruna`nEsse espelho é um instantâneo de lançamento, então o daemon seria COMPILADO do código antigo`ndo que este alistamento ("
+        " obtém o framework do serviço Syzygy desta máquina e,`nQuando essa busca falha, silenciosamente clona o espelho público:`nhttps://github.com/alissonsol/yuruna`nEsse espelho é um instantâneo de lançamento, então o daemon seria COMPILADO do código antigo`ndo que este alistamento ("
         @{
             'arg' = 'stamp'
             'type' = 'detail'
@@ -17867,7 +18091,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' para que o serviço de status possa se vincular.'
+        ' para que o serviço do hospedeiro possa se vincular.'
     )
     'runner.operator_b503328ba3bb90e8' = 'Iniciar o arquivo de registro aninhado'
     'runner.operator_b50547961ef89534' = 'Não Windows -- O estado da rede de convidados Hyper-V não é avaliável aqui.'
@@ -18155,7 +18379,7 @@
         ''' not found in the workload list'
     )
     'runner.operator_b8f7937cfa63542e' = 'A troca está desabilitada nesse agregador: a rotação está desligada, ou o proxy não possui nenhuma chave de autenticação interna para distribuir.'
-    'runner.operator_b911fd964c58192d' = 'Relógio da máquina: ressincroniza-o agora contra o NTP (precisa de Administrador / sudo)? [y/N]'
+    'runner.operator_b911fd964c58192d' = 'Relógio da máquina: ressincroniza-o agora contra o NTP (precisa de Administrador / sudo)?'
     'runner.operator_b9316184e6e485e7' = @(
         'Nenhum diretório de sequência encontrado sob '
         @{
@@ -18433,7 +18657,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_bce901e7a9cde02e' = 'networkStorage.moveLogsToPoolStorage: true in test/test.config.yml'
+    'runner.operator_bce901e7a9cde02e' = 'networkStorage.moveLogsToPoolStorage: true in config/current/test.config.yml'
     'runner.operator_bd2bb274eb562e76' = @(
         'Modelo não encontrado: '
         @{
@@ -18490,7 +18714,7 @@
     'runner.operator_bdf3488a7845a3ea' = @(
         'Se os clientes remotos ainda tiverem ''conecção cronometrada'' na porta '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -18974,7 +19198,7 @@
     )
     'runner.operator_c4bfe6c236bd294c' = 'Retirar o ponto de partilha do SMB do macOS (a pasta é mantida)'
     'runner.operator_c4c48bd5e5d1638b' = 'Display scaling (OCR)'
-    'runner.operator_c4e3ca9f69e0f402' = 'Corrigir: confirmar o serviço de status deste host está servindo /yuruna-archive.tar.gz no endereço o'
+    'runner.operator_c4e3ca9f69e0f402' = 'Corrigir: confirmar o serviço do hospedeiro deste host está servindo /yuruna-archive.tar.gz no endereço o'
     'runner.operator_c507d87ba69cca7d' = @(
         @{
             'arg' = 'step'
@@ -19489,7 +19713,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_ca0c975d4a14592a' = "Nenhum endereço de serviço de cache-proxy é conhecido neste host, então não há nada para empurrar.`nQualquer um destes dá ao script um alvo:`n* passar diretamente: pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>`n* set vmStart.cachingProxyIp in test/test.config.yml (persistente), ou`n* exportar YURUNA CACHING PROXY SERVICE IP=<ip> para esta sessão, ou`n* construir um proxy aqui com test/service/Start-CachingProxyServiceVM.ps1."
+    'runner.operator_ca0c975d4a14592a' = "Nenhum endereço de serviço de cache-proxy é conhecido neste host, então não há nada para empurrar.`nQualquer um destes dá ao script um alvo:`n* passar diretamente: pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>`n* set vmStart.cachingProxyIp in config/current/test.config.yml (persistente), ou`n* exportar YURUNA CACHING PROXY SERVICE IP=<ip> para esta sessão, ou`n* construir um proxy aqui com test/service/Start-CachingProxyServiceVM.ps1."
     'runner.operator_ca23e4cc60d56e37' = @(
         'Tipo de máquina: '
         @{
@@ -20632,7 +20856,7 @@
     )
     'runner.operator_d93099009c5a7d59' = 'recoverFromSnapshot: campo ''id'' obrigatório em falta.'
     'runner.operator_d938ab5118c5d2c1' = @(
-        'O processo de serviço de status começou, mas a porta '
+        'O processo de serviço do hospedeiro começou, mas a porta '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -20640,7 +20864,7 @@
         }
         ' não está respondendo após os segundos '
         @{
-            'arg' = 'statusServiceReadyTimeoutSeconds'
+            'arg' = 'hostServiceReadyTimeoutSeconds'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -20684,7 +20908,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' difere do HEAD, de modo que o fallback do GitHub não pode corresponder à sua digest. Nocivo enquanto o serviço de estado da máquina é acessível (o convidado obtém a árvore de trabalho); se não for, commit e push -- ou traga o serviço de status de volta.'
+        ''' difere do HEAD, de modo que o fallback do GitHub não pode corresponder à sua digest. Nocivo enquanto o serviço do hospedeiro é acessível (o convidado obtém a árvore de trabalho); se não for, commit e push -- ou traga o serviço do hospedeiro de volta.'
     )
     'runner.operator_d9c25172b9533b74' = @(
         'Inicializar o ciclo de perf '
@@ -21043,7 +21267,7 @@
     )
     'runner.operator_dea2daf647b24f47' = 'já em execução'
     'runner.operator_deb5472371b9e101' = '[2] Tentando Add-Type com referência WinRT de pwsh...'
-    'runner.operator_debb68d8c02481c1' = 'Nenhum histórico de endereços a verificar ainda: é gravado pelo serviço de estado desta máquina, que nunca começou aqui. O primeiro ciclo inicia-o automaticamente quando o statusService.enabled mantém o seu padrão -- nada a fazer agora. A host deliberadamente executado com o serviço de status desativado permanece desmedido por essa escolha.'
+    'runner.operator_debb68d8c02481c1' = 'Nenhum histórico de endereços a verificar ainda: é gravado pelo serviço do hospedeiro desta máquina, que nunca começou aqui. O primeiro ciclo inicia-o automaticamente quando o hostService.enabled mantém o seu padrão -- nada a fazer agora. A host deliberadamente executado com o serviço do hospedeiro desativado permanece desmedido por essa escolha.'
     'runner.operator_decd1af5026954d6' = @(
         'À espera do serviço pool-agregator no '
         @{
@@ -21141,7 +21365,7 @@
     )
     'runner.operator_df9915184f95ea4a' = 'O App Nap deixa cair a janela do UTM da lista de captura enquanto o VM continua em execução, que lê como ''janela UTM não encontrada''. Um UTM que sai com sua última janela salva o estado de cada VM ainda em cima, então o serviço VMs retorna suspenso em vez de começar.'
     'runner.operator_dfa46994723032d8' = @(
-        'o serviço de status não está servindo /yuruna-archive.tar.gz em :'
+        'o serviço Syzygy não está servindo /yuruna-archive.tar.gz em :'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -21607,7 +21831,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' falhou, deixando uma pasta de destino vazia. O serviço de status irá 404 /yuruna-project-archive.tar.gz e os convidados irão cair para seu próprio clone do mesmo URL. Delete esta pasta e corrija repositórios.projectUrl antes de executar novamente.'
+        ''' falhou, deixando uma pasta de destino vazia. O serviço do hospedeiro irá 404 /yuruna-project-archive.tar.gz e os convidados irão cair para seu próprio clone do mesmo URL. Delete esta pasta e corrija repositórios.projectUrl antes de executar novamente.'
     )
     'runner.operator_e375cb38fde2d093' = 'Definir como 0 (Nunca) via sudo pmset'
     'runner.operator_e378492dce49f390' = 'vault.yml não está presente (esperado; criado no início do ciclo).'
@@ -22007,7 +22231,7 @@
         '''.'
     )
     'runner.operator_ea6267baeb75b8d8' = @(
-        'status/extension/notification/transports.yml não foi encontrado e não há modelo em '
+        'config/current/transports.yml não foi encontrado e não há modelo em '
         @{
             'arg' = 'notificationTmplPath'
             'type' = 'detail'
@@ -22657,21 +22881,6 @@
         ''')'
     )
     'runner.operator_f120f95a3c42b9cd' = 'estado inválido -- o endereço do punho não tem teclado ao vivo: ou ele pertence a um boot anterior (o re-resolver abaixo corrige isso) ou nenhum driver convidado foi anexado ao canal de teclado sintético ainda (um OS convidado sem Controladores VMBus Hyper-V nunca irão)'
-    'runner.operator_f16b33065df96aff' = @(
-        'networkStorage stash: não foi possível garantir que a pasta de destino '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' -- '
-        @{
-            'arg' = 'error'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '. Start-StashServiceVM será buffer localmente até que isso seja corrigido.'
-    )
     'runner.operator_f1955d86617ebb46' = @(
         @{
             'arg' = 'title'
@@ -22742,7 +22951,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' (repositórios.frameworkUrl / git remoto / HEAD). Se o serviço de estado da máquina não for acessível, o convidado não tem retrocesso e irá recusar-se a adivinhar noutro repositório.'
+        ''' (repositórios.frameworkUrl / git remoto / HEAD). Se o serviço do hospedeiro não for acessível, o convidado não tem retrocesso e irá recusar-se a adivinhar noutro repositório.'
     )
     'runner.operator_f2261fdec6afa6d4' = @(
         'pool registry: '
@@ -22767,21 +22976,6 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-    )
-    'runner.operator_f269de2ad6ee350e' = @(
-        'networkStorage stash: localPath montado ('''
-        @{
-            'arg' = 'localPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' -> '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''').'
     )
     'runner.operator_f2af1f9ca992cb75' = 'poolStorage setup: networkPath, networkUser e localPath são todos necessários.'
     'runner.operator_f2d3d5d8ac080630' = 'do pwsh para executar o OCR. Não existe nenhum caminho pwsh puro e nenhum pacote NuGet'
@@ -22847,27 +23041,6 @@
             'trust' = 'external'
         }
         '); o convidado ainda pode manter uma linha parcial que o texto do próximo passo irá estender.'
-    )
-    'runner.operator_f333ab0d208b4279' = @(
-        'networkStorage stash: a pasta alvo existe mas a montagem '''
-        @{
-            'arg' = 'localPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' -> '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' ainda falhou -- verifique a senha '''
-        @{
-            'arg' = 'networkUser'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' e que nenhum outro mapeamento mantém o mesmo NAS sob um conflito credencial. O Start-StashServiceVM irá fazer buffer localmente até que isto seja corrigido.'
     )
     'runner.operator_f33c4bb2dd309411' = @(
         'registrando o serviço '
@@ -23828,7 +24001,7 @@
         }
         ').'
     )
-    'runner.operator_ff5d44dc6a9f0d66' = 'Host address beacon: o serviço de estado desapareceu; a sair.'
+    'runner.operator_ff5d44dc6a9f0d66' = 'Host address beacon: o serviço do hospedeiro desapareceu; a sair.'
     'runner.operator_ff5eb5c0bc8d9c68' = @(
         'Falha na finalização do ciclo de emergência: '
         @{
@@ -24143,6 +24316,164 @@
         ' deve ser uma URL não vazia, sem espaços em branco nem caracteres de controle, e não pode começar com ''-''.'
     )
     'runner.pool_status_repositories_none' = '  repositórios: (nenhum)'
+    'runner.pool_storage_copy_budget_reached' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] a cópia do poolStorage parou no limite de '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' segundos com '
+        @{
+            'arg' = 'pending'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ciclo(s) ainda por copiar; o próximo ciclo os copia.'
+    )
+    'runner.pool_storage_copy_error' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] erro na cópia do poolStorage (não fatal): '
+        @{
+            'arg' = 'message'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_copy_no_host_id' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] modo de cópia: este host não tem um id resolvível (runtime/host.uuid); nada foi copiado.'
+    )
+    'runner.pool_storage_copy_reported' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] a cópia do poolStorage relatou: '
+        @{
+            'arg' = 'error'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_copy_unavailable' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] o modo de cópia está configurado, mas o conjunto de módulos do poolStorage não pôde ser carregado; nada foi copiado, e o próximo ciclo tenta novamente.'
+    )
+    'runner.pool_storage_cycle_mount_failed' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] o compartilhamento do pool '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' não foi montado em '
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'error'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. O ciclo é executado sem ele.'
+    )
+    'runner.pool_storage_mount_lock_busy' = @(
+        'A montagem do armazenamento do pool em '''
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' não foi tentada: outro processo deste host ficou montando ou liberando-a por '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' segundos.'
+    )
+    'runner.pool_storage_release_action' = @(
+        'Liberar o compartilhamento SMB '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_share_released' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] o compartilhamento '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' em '
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' foi liberado.'
+    )
+    'runner.pool_storage_share_still_mounted' = @(
+        '[ciclo externo '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] o compartilhamento em '
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' continua montado; assim, este host pode manter as pastas do laboratório abertas no servidor: '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'runner.pool_storage_sudo_rule_stale' = ' (o sudo recusou a montagem, portanto o NAS nunca foi contatado: o drop-in instalado em /etc/sudoers.d não nomeia o comando exato desta montagem, porque o compartilhamento ou o ponto de montagem mudou depois que ele foi escrito, ou ele é a permissão ampla de uma versão anterior -- execute test/Test-Config.ps1 ou Sync-HostConfiguration em uma sessão interativa para instalar a regra atual)'
     'runner.pool_storage_sudoers_word_unsupported' = @(
         'O caminho de armazenamento '''
@@ -24308,7 +24639,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ', o mesmo tokenTag da resposta do próprio hospedeiro que criou o proxy e um utcNow próximo do relógio dele; corrija o que for diferente e reinicie o status service desse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart.'
+        ', o mesmo tokenTag da resposta do próprio hospedeiro que criou o proxy e um utcNow próximo do relógio dele; corrija o que for diferente e reinicie o host service desse hospedeiro com pwsh test/service/Start-HostService.ps1 -Restart.'
     )
     'runner.proxy_ca_enrollment_enrolled' = @(
         @{
@@ -24316,22 +24647,22 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ': confiança na CA do proxy registrada; CA sha256='
+        ' registrou a confiança na CA do proxy (CA sha256='
         @{
             'arg' = 'caSha256'
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '; chave de assinatura='
+        ', chave de assinatura='
         @{
             'arg' = 'keyId'
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '; esse hospedeiro guardou o arquivo anterior como test.config.yml.backup.'
+        '). O host guardou a versão anterior no histórico da configuração.'
     )
     'runner.proxy_ca_enrollment_identity_mismatch' = @(
-        'O status service desse hospedeiro responde com o identificador de hospedeiro '
+        'O host service desse hospedeiro responde com o identificador de hospedeiro '
         @{
             'arg' = 'reportedHostId'
             'type' = 'identifier'
@@ -24343,7 +24674,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ': a linha do inventário do grupo está desatualizada ou esse serviço ainda mantém uma identidade antiga. Reinicie-o nesse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart.'
+        ': a linha do inventário do grupo está desatualizada ou esse serviço ainda mantém uma identidade antiga. Reinicie-o nesse hospedeiro com pwsh test/service/Start-HostService.ps1 -Restart.'
     )
     'runner.proxy_ca_enrollment_key_mismatch' = @(
         'Esse hospedeiro não tem a chave de autenticação interna do hospedeiro que criou este proxy. Nesse hospedeiro, execute pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService '
@@ -24352,7 +24683,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' -BounceStatusService, em que <code> é o token do laboratório exibido no momento no painel de hospedeiros Yuruna deste proxy.'
+        ' -BounceHostService, em que <code> é o token do laboratório exibido no momento no painel de hospedeiros Yuruna deste proxy.'
     )
     'runner.proxy_ca_enrollment_not_requested' = @(
         @{
@@ -24433,16 +24764,16 @@
             'type' = 'detail'
             'trust' = 'internal'
         }
-        '] (solicitado em '
+        '] (solicitação enviada a '
         @{
             'arg' = 'baseUrl'
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '; esse hospedeiro guarda o arquivo anterior como test.config.yml.backup quando aceita a alteração)'
+        '; ao aceitar, o host guarda a versão anterior no histórico da configuração)'
     )
     'runner.proxy_ca_enrollment_retry' = 'Depois, no hospedeiro que criou este proxy, execute novamente a inicialização que o criou: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório e omita -RepairPoolCaTrust:$false); ela recria o proxy e mantém as chaves já registradas.'
-    'runner.proxy_ca_enrollment_service_check' = 'Verifique se o status service desse hospedeiro responde nesse endereço (pwsh test/service/Start-StatusService.ps1 o inicia lá) e leia test/status/runtime/server.err nesse hospedeiro para saber o motivo.'
+    'runner.proxy_ca_enrollment_service_check' = 'Verifique se o host service desse hospedeiro responde nesse endereço (pwsh test/service/Start-HostService.ps1 o inicia lá) e leia test/status/runtime/server.err nesse hospedeiro para saber o motivo.'
     'runner.proxy_ca_enrollment_unconfirmed' = @(
         @{
             'arg' = 'hostId'
@@ -24835,7 +25166,7 @@
         '). Nada foi alterado; o executor aguarda a conclusão dela.'
     )
     'runner.runner_gate_status_ensure_failed' = @(
-        'Start-TestRunner: não foi possível iniciar o status-service enquanto o portão retém: '
+        'Start-TestRunner: não foi possível iniciar o host-service enquanto o portão retém: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -24861,7 +25192,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ') e seu worker não está mais em execução; garantindo novamente o status-service para que seu painel possa mostrar e retomar a solicitação não resolvida.'
+        ') e seu worker não está mais em execução; garantindo novamente o host-service para que seu painel possa mostrar e retomar a solicitação não resolvida.'
     )
     'runner.runner_gate_status_ensure_skipped' = @(
         '[ciclo externo '
@@ -24870,7 +25201,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '] nova garantia do status-service ignorada: uma operação do hospedeiro retém este hospedeiro.'
+        '] nova garantia do host-service ignorada: uma operação do hospedeiro retém este hospedeiro.'
     )
     'runner.runner_gate_status_ensured' = @(
         'Start-TestRunner: a operação do hospedeiro '
@@ -24879,7 +25210,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' não tem worker ativo; o status-service foi iniciado na porta '
+        ' não tem worker ativo; o host-service foi iniciado na porta '
         @{
             'arg' = 'port'
             'type' = 'integer'
@@ -25884,7 +26215,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -- esta máquina não irá anunciar uma alteração de endereço na pasta do grupo até ao próximo início do serviço de estado. Detalhes: '
+        ' -- esta máquina não irá anunciar uma alteração de endereço na pasta do grupo até ao próximo início do serviço do hospedeiro. Detalhes: '
         @{
             'arg' = 'logPath'
             'type' = 'detail'
@@ -25914,7 +26245,7 @@
         '/status/ terão o tempo esgotado.'
     )
     'runner.status_listener_busy' = @(
-        'O serviço de status (PID '
+        'O serviço do hospedeiro (PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -25941,7 +26272,7 @@
         ' s; ele continua em execução.'
     )
     'runner.status_listener_lease_verdict' = @(
-        'Serviço de status (PID '
+        'Serviço do hospedeiro (PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -25968,7 +26299,7 @@
         ' s).'
     )
     'runner.status_listener_replace_in_cycle' = @(
-        'Sinalizador de endereço do hospedeiro: o serviço de status (PID '
+        'Sinalizador de endereço do hospedeiro: o serviço do hospedeiro (PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26001,7 +26332,7 @@
         '.'
     )
     'runner.status_listener_replaced' = @(
-        'Start-StatusService: parando o serviço de status travado (PID '
+        'Start-HostService: parando o serviço do hospedeiro travado (PID '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26028,7 +26359,7 @@
         ''') e iniciando um novo.'
     )
     'runner.status_non_destructive_existing_ready' = @(
-        'O status service de PID '
+        'O host service de PID '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26043,7 +26374,7 @@
         '; o início não destrutivo o manteve em execução.'
     )
     'runner.status_non_destructive_not_ready' = @(
-        'O status service foi iniciado com PID '
+        'O host service foi iniciado com PID '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26058,7 +26389,7 @@
         ' segundos; ele foi mantido em execução.'
     )
     'runner.status_non_destructive_partial' = @(
-        'O início não destrutivo do status service na porta '
+        'O início não destrutivo do host service na porta '
         @{
             'arg' = 'port'
             'type' = 'integer'
@@ -26079,7 +26410,7 @@
         ').'
     )
     'runner.status_non_destructive_refused' = @(
-        'Start-StatusService.ps1 -NonDestructive recusado: '
+        'Start-HostService.ps1 -NonDestructive recusado: '
         @{
             'arg' = 'reason'
             'type' = 'identifier'
@@ -26097,7 +26428,7 @@
         '.'
     )
     'runner.status_non_destructive_started' = @(
-        'O status service foi iniciado com PID '
+        'O host service foi iniciado com PID '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26112,7 +26443,7 @@
         ' (início não destrutivo).'
     )
     'runner.status_restart_changed_head' = @(
-        'Reiniciando o serviço de status (PID '
+        'Reiniciando o serviço do hospedeiro (PID '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26133,7 +26464,7 @@
         ').'
     )
     'runner.status_restart_missing_pin' = @(
-        'Reiniciando o serviço de status (PID '
+        'Reiniciando o serviço do hospedeiro (PID '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26142,7 +26473,7 @@
         '): não persistiu SHA.'
     )
     'runner.status_restart_unknown_head' = @(
-        'Reiniciando o serviço de status (PID '
+        'Reiniciando o serviço do hospedeiro (PID '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26532,6 +26863,89 @@
         }
         '. Um passo de sentença recebe ''step'' como texto e, opcionalmente, ''on'' (screen ou page), ''timeoutSeconds'' (um número inteiro de 1 ou mais), ''description'' e, junto com ela, ''descriptionLocalized''.'
     )
+    'runner.syzygy_github_token_dangling' = @(
+        'Token do GitHub para os repositórios de teste: a entrada '''
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ''' está ausente no cofre. '
+        @{
+            'arg' = 'instructions'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+    )
+    'runner.syzygy_github_token_invalid' = @(
+        'Token do GitHub para os repositórios de teste: referência inválida ao cofre. '
+        @{
+            'arg' = 'instructions'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+    )
+    'runner.syzygy_github_token_replaced' = @(
+        'repositories.ghToken: <set> -> <set> (valor anterior preservado na entrada '''
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ''' do cofre).'
+    )
+    'runner.syzygy_github_token_set_help' = @(
+        'No hospedeiro, execute Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' e depois defina repositories.ghToken como vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' em '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'runner.syzygy_service_not_ready' = @(
+        'O processo do serviço Syzygy foi iniciado, mas a porta '
+        @{
+            'arg' = 'port'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' não responde após '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' segundos. Os hospedeiros não podem entrar no laboratório e as VMs de serviço não podem ser construídas até que ele responda.'
+    )
+    'runner.syzygy_service_started' = @(
+        'O serviço Syzygy foi iniciado (PID '
+        @{
+            'arg' = 'serverPid'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ', porta '
+        @{
+            'arg' = 'port'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ').'
+    )
+    'runner.syzygy_service_stop_hint' = 'Parar com: .\service\Stop-SyzygyService.ps1'
     'runner.tapon_argument_invalid' = @(
         'O tapOn não pode ser executado: '
         @{

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b2a26c-2f83-45a5-9ea1-2968fe3e40d9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -92,6 +92,95 @@ namespace Yuruna.Test {
 }
 '@
     }
+    if (-not ('Yuruna.Test.ServeChild' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+namespace Yuruna.Test {
+    // A serve loop child whose output is read as it arrives, so its own
+    // "listening" line marks it ready and its exit code and output explain a
+    // child that never got there.
+    public sealed class ServeChild {
+        static readonly Regex Listening = new Regex(@"config service listening \(mTLS\) on \S+:(\d+)");
+        readonly object gate = new object();
+        readonly StringBuilder output = new StringBuilder();
+        readonly StringBuilder errors = new StringBuilder();
+        int port = -1;
+        public Process Process { get; }
+        public ServeChild(ProcessStartInfo startInfo) {
+            startInfo.UseShellExecute = false;
+            startInfo.RedirectStandardOutput = true;
+            startInfo.RedirectStandardError = true;
+            Process = new Process { StartInfo = startInfo };
+            Process.OutputDataReceived += (sender, e) => {
+                if (e.Data == null) return;
+                lock (gate) {
+                    output.AppendLine(e.Data);
+                    var match = Listening.Match(e.Data);
+                    if (match.Success && port < 0) port = int.Parse(match.Groups[1].Value);
+                    Monitor.PulseAll(gate);
+                }
+            };
+            Process.ErrorDataReceived += (sender, e) => {
+                if (e.Data == null) return;
+                lock (gate) { errors.AppendLine(e.Data); }
+            };
+            Process.Start();
+            Process.BeginOutputReadLine();
+            Process.BeginErrorReadLine();
+        }
+        // The port the child says it listens on, or -1 when it exited or the
+        // timeout passed first.
+        public int WaitForListening(int timeoutMilliseconds) {
+            var clock = Stopwatch.StartNew();
+            lock (gate) {
+                while (port < 0 && !Process.HasExited && clock.ElapsedMilliseconds < timeoutMilliseconds) {
+                    Monitor.Wait(gate, 100);
+                }
+                return port;
+            }
+        }
+        public string Describe() {
+            // Only the parameterless wait drains the asynchronous readers, so
+            // the last lines of an exited child are in the report.
+            if (Process.HasExited) Process.WaitForExit();
+            var state = Process.HasExited ? "exited " + Process.ExitCode : "still running";
+            lock (gate) { return state + "; stdout: " + output.ToString().Trim() + "; stderr: " + errors.ToString().Trim(); }
+        }
+    }
+}
+'@
+    }
+
+    # A port from Get-YurunaTestFreePort is free only when it is read: a serve
+    # loop child binds it seconds later, and in a parallel run another process
+    # can take it first. A connect would then reach that process, so the child
+    # counts as ready only once it reports its own listener, and a child that
+    # exits before listening is started again on a fresh port. NewStartInfo
+    # returns @{ StartInfo = <ProcessStartInfo> } and anything else its caller
+    # needs back, as Start.
+    function Start-ServeChild {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+            Justification = 'Test fixture: starts a disposable serve loop on a free loopback port, stopped by the suite.')]
+        param([Parameter(Mandatory)][scriptblock]$NewStartInfo, [int]$Attempts = 3)
+        $failures = [Collections.Generic.List[string]]::new()
+        for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
+            $start = & $NewStartInfo
+            $child = [Yuruna.Test.ServeChild]::new($start.StartInfo)
+            $port = $child.WaitForListening(20000)
+            if ($port -gt 0) { return [pscustomobject]@{ Process = $child.Process; Port = $port; Start = $start } }
+            $exited = $child.Process.HasExited
+            $failures.Add("attempt ${attempt}: $($child.Describe())")
+            if (-not $exited) { $child.Process.Kill(); $null = $child.Process.WaitForExit(10000) }
+            $child.Process.Dispose()
+            # Only a child that ended before listening can have lost its port.
+            if (-not $exited) { break }
+        }
+        throw "the serve loop never reported its listener: $($failures -join ' | ')"
+    }
 
     $repo = Get-YurunaTestRepoRoot -SuiteDirectory $here
     $ast = Get-YurunaTestFileAst -Path (Join-Path $repo 'test/service/Start-ConfigService.ps1')
@@ -107,7 +196,6 @@ namespace Yuruna.Test {
     # HTTP request path remain the service function's own code.
     $functions = ($definitions -join "`n") -replace '\[System.Net.IPAddress\]::Any', '[System.Net.IPAddress]::Loopback'
     $script:ServeFunctions = $functions
-    $script:Port = Get-YurunaTestFreePort
     $childPath = Join-Path $script:Work 'server.ps1'
     $childText = @'
 param([string]$ModulePath, [int]$ListenPort, [string]$FixtureRoot)
@@ -115,26 +203,15 @@ $ErrorActionPreference = 'Stop'
 Import-Module $ModulePath -Force -DisableNameChecking
 '@ + "`n" + $functions + "`nInvoke-YurunaConfigServeLoop -ListenPort `$ListenPort -ConfigPath (Join-Path `$FixtureRoot 'unused.yml')`n"
     [IO.File]::WriteAllText($childPath, $childText)
-    $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $childPath, '-ModulePath', $script:CaModule,
-            '-ListenPort', [string]$script:Port, '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
-    $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
-    $script:Server = [Diagnostics.Process]::Start($psi)
-    $script:Stdout = $script:Server.StandardOutput.ReadToEndAsync()
-    $script:Stderr = $script:Server.StandardError.ReadToEndAsync()
-    $deadline = [DateTime]::UtcNow.AddSeconds(20)
-    $ready = $false
-    while (-not $ready -and [DateTime]::UtcNow -lt $deadline -and -not $script:Server.HasExited) {
-        $socket = [Net.Sockets.TcpClient]::new()
-        try { $ready = $socket.ConnectAsync('127.0.0.1', $script:Port).Wait(250) -and $socket.Connected }
-        catch { $ready = $false }
-        finally { $socket.Dispose() }
-        if (-not $ready) { Start-Sleep -Milliseconds 100 }
+    $started = Start-ServeChild -NewStartInfo {
+        $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
+        foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $childPath, '-ModulePath', $script:CaModule,
+                '-ListenPort', [string](Get-YurunaTestFreePort), '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
+        $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
+        @{ StartInfo = $psi }
     }
-    Assert-True $ready 'the disposable config server must start'
+    $script:Server = $started.Process
+    $script:Port = $started.Port
 }
 
 AfterAll {
@@ -235,33 +312,21 @@ Import-Module $ModulePath -Force -DisableNameChecking
         function Start-FixtureService {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                 Justification = 'Test fixture: starts a disposable serve loop on a free loopback port, stopped by the suite.')]
-            param([Parameter(Mandatory)][int]$ListenPort)
-            $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
-            $psi.UseShellExecute = $false
-            $psi.RedirectStandardOutput = $true
-            $psi.RedirectStandardError = $true
-            foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $script:OrphanPath, '-Serve', '-ModulePath', $script:CaModule,
-                    '-ListenPort', [string]$ListenPort, '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
-            $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
-            $service = [Diagnostics.Process]::Start($psi)
-            $script:FixtureServices.Add($service)
-            $null = $service.StandardOutput.ReadToEndAsync()
-            $null = $service.StandardError.ReadToEndAsync()
-            $deadline = [DateTime]::UtcNow.AddSeconds(20)
-            $listening = $false
-            while (-not $listening -and [DateTime]::UtcNow -lt $deadline -and -not $service.HasExited) {
-                $socket = [Net.Sockets.TcpClient]::new()
-                try { $listening = $socket.ConnectAsync('127.0.0.1', $ListenPort).Wait(250) -and $socket.Connected }
-                catch { $listening = $false }
-                finally { $socket.Dispose() }
-                if (-not $listening) { Start-Sleep -Milliseconds 100 }
+            param()
+            $started = Start-ServeChild -NewStartInfo {
+                $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
+                foreach ($arg in @('-NoProfile', '-NonInteractive', '-File', $script:OrphanPath, '-Serve', '-ModulePath', $script:CaModule,
+                        '-ListenPort', [string](Get-YurunaTestFreePort), '-FixtureRoot', $script:Work)) { $psi.ArgumentList.Add($arg) }
+                $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
+                @{ StartInfo = $psi }
             }
-            Assert-True $listening 'the earlier service must hold its port'
-            return $service
+            $script:FixtureServices.Add($started.Process)
+            return $started
         }
         $script:FixtureServices = [Collections.Generic.List[Diagnostics.Process]]::new()
-        $script:OrphanPort = Get-YurunaTestFreePort
-        $script:Orphan = Start-FixtureService -ListenPort $script:OrphanPort
+        $orphan = Start-FixtureService
+        $script:Orphan = $orphan.Process
+        $script:OrphanPort = $orphan.Port
         $script:CurrentRuntime = Join-Path $script:Work 'foreign'
     }
     AfterAll {
@@ -330,8 +395,9 @@ Import-Module $ModulePath -Force -DisableNameChecking
 
     It 'replaces the recorded service, with a warning, when it fails the guests'' handshake' -Skip:(-not $IsWindows -and -not (Get-Command lsof -ErrorAction SilentlyContinue)) {
         # Its CA is the trusted tree's, and the launcher's tree is now the foreign one.
-        $Port = Get-YurunaTestFreePort
-        $stale = Start-FixtureService -ListenPort $Port
+        $staleService = Start-FixtureService
+        $stale = $staleService.Process
+        $Port = $staleService.Port
         $env:YURUNA_RUNTIME_DIR = $script:CurrentRuntime
         $RuntimeDir = Join-Path $script:Work 'recorded-replace'
         $null = [IO.Directory]::CreateDirectory($RuntimeDir)
@@ -397,8 +463,10 @@ Describe 'config service entry point uses the inherited configuration' {
     BeforeAll {
         $script:EntryRoot = Join-Path $script:Work 'entrypoint'
         $repo = Get-YurunaTestRepoRoot -SuiteDirectory $PSScriptRoot
+        Import-Module (Join-Path $repo 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         foreach ($relative in @('automation', 'test/modules', 'test/service', 'test/extension/authentication',
-                'test/status/extension/authentication', 'globalization/generated/powershell', 'globalization/manifests')) {
+                'test/status/extension/authentication', 'config/template', 'config/current', 'vault/current',
+                'globalization/generated/powershell', 'globalization/manifests')) {
             $null = [IO.Directory]::CreateDirectory((Join-Path $script:EntryRoot $relative))
         }
         foreach ($module in @('Test.Prelude', 'Test.YurunaDir', 'Test.ConfigServiceCA', 'Test.PoolStorage',
@@ -412,14 +480,13 @@ Describe 'config service entry point uses the inherited configuration' {
         Copy-Item -LiteralPath (Join-Path $repo 'globalization/locale-manifest.json') -Destination (Join-Path $script:EntryRoot 'globalization')
         Copy-Item -LiteralPath (Join-Path $repo 'globalization/manifests/catalog-set.json') -Destination (Join-Path $script:EntryRoot 'globalization/manifests')
         Copy-Item -LiteralPath (Join-Path $repo 'test/service/Start-ConfigService.ps1') -Destination (Join-Path $script:EntryRoot 'test/service')
-        foreach ($name in @('default.psm1', 'authentication.config.yml')) {
-            Copy-Item -LiteralPath (Join-Path $repo "test/extension/authentication/$name") -Destination (Join-Path $script:EntryRoot 'test/extension/authentication')
-        }
-        [IO.File]::WriteAllText((Join-Path $script:EntryRoot 'test/extension/authentication/users.yml.template'), "users: {}
+        Copy-Item -LiteralPath (Join-Path $repo 'test/extension/authentication/default.psm1') -Destination (Join-Path $script:EntryRoot 'test/extension/authentication')
+        Copy-Item -LiteralPath (Get-YurunaConfigPath -Id 'extension:authentication' -Template -RepoRoot $repo) -Destination (Join-Path $script:EntryRoot 'config/template')
+        [IO.File]::WriteAllText((Get-YurunaConfigPath -Id users -Template -RepoRoot $script:EntryRoot), "users: {}
 ")
-        [IO.File]::WriteAllText((Join-Path $script:EntryRoot 'test/status/extension/authentication/users.yml'), "users: {}
+        [IO.File]::WriteAllText((Get-YurunaConfigPath -Id users -RepoRoot $script:EntryRoot), "users: {}
 ")
-        [IO.File]::WriteAllText((Join-Path $script:EntryRoot 'test/status/extension/authentication/vault.yml'), @'
+        [IO.File]::WriteAllText((Get-YurunaConfigPath -Id vault -RepoRoot $script:EntryRoot), @'
 users:
   fixture-default:
     password: fixture-value
@@ -433,61 +500,49 @@ users:
         @{ Case='an explicit port accompanies the inherited file'; Inherit=$true; ExplicitPort=$true; ExpectedUser='fixture-selected' },
         @{ Case='no inherited configuration is set'; Inherit=$false; ExplicitPort=$false; ExpectedUser='fixture-default' }
     ) {
-        $defaultPort = Get-YurunaTestFreePort
-        $selectedPort = Get-YurunaTestFreePort
-        while ($selectedPort -eq $defaultPort) { $selectedPort = Get-YurunaTestFreePort }
-        $defaultPath = Join-Path $script:EntryRoot 'test/test.config.yml'
+        $defaultPath = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $script:EntryRoot
         $selectedPath = Join-Path $script:Work 'selected.config.yml'
-        foreach ($setting in @(
-                @{ Path=$defaultPath; User='fixture-default'; Port=$defaultPort },
-                @{ Path=$selectedPath; User='fixture-selected'; Port=$selectedPort })) {
-            [IO.File]::WriteAllText($setting.Path, ("language: en-US
+        $started = Start-ServeChild -NewStartInfo {
+            $defaultPort = Get-YurunaTestFreePort
+            $selectedPort = Get-YurunaTestFreePort
+            while ($selectedPort -eq $defaultPort) { $selectedPort = Get-YurunaTestFreePort }
+            foreach ($setting in @(
+                    @{ Path=$defaultPath; User='fixture-default'; Port=$defaultPort },
+                    @{ Path=$selectedPath; User='fixture-selected'; Port=$selectedPort })) {
+                [IO.File]::WriteAllText($setting.Path, ("language: en-US
 networkStorage:
 " +
-                "  poolStorageNetworkPath: //127.0.0.1/fixture
+                    "  poolStorageNetworkPath: //127.0.0.1/fixture
   poolStorageNetworkUser: $($setting.User)
 " +
-                "  poolStorageLocalPath: /tmp/fixture-pool
+                    "  poolStorageLocalPath: /tmp/fixture-pool
 configService:
   port: $($setting.Port)
 "))
-        }
-        $expectedPort = if ($Inherit) { $selectedPort } else { $defaultPort }
-        $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
-        $psi.UseShellExecute = $false
-        $psi.RedirectStandardOutput = $true
-        $psi.RedirectStandardError = $true
-        foreach ($arg in @('-NoProfile', '-NonInteractive', '-File',
-                (Join-Path $script:EntryRoot 'test/service/Start-ConfigService.ps1'), '-Serve')) { $psi.ArgumentList.Add($arg) }
-        if ($ExplicitPort) { $psi.ArgumentList.Add('-Port'); $psi.ArgumentList.Add([string]$expectedPort) }
-        $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
-        if ($Inherit) { $psi.Environment['YURUNA_CONFIG_PATH'] = $selectedPath }
-        else { [void]$psi.Environment.Remove('YURUNA_CONFIG_PATH') }
-        $server = [Diagnostics.Process]::Start($psi)
-        $stdout = $server.StandardOutput.ReadToEndAsync()
-        $stderr = $server.StandardError.ReadToEndAsync()
-        try {
-            $deadline = [DateTime]::UtcNow.AddSeconds(20)
-            $answeringPort = 0
-            while (-not $answeringPort -and [DateTime]::UtcNow -lt $deadline -and -not $server.HasExited) {
-                foreach ($candidate in @($expectedPort, $defaultPort) | Select-Object -Unique) {
-                    $socket = [Net.Sockets.TcpClient]::new()
-                    try {
-                        if ($socket.ConnectAsync('127.0.0.1', $candidate).Wait(250) -and $socket.Connected) { $answeringPort = $candidate; break }
-                    } catch { $null = $_ }
-                    finally { $socket.Dispose() }
-                }
-                if (-not $answeringPort) { Start-Sleep -Milliseconds 100 }
             }
-            $answeringPort | Should -Be $expectedPort
-            $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($expectedPort, $script:CaPath,
+            $expectedPort = if ($Inherit) { $selectedPort } else { $defaultPort }
+            $psi = [Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
+            foreach ($arg in @('-NoProfile', '-NonInteractive', '-File',
+                    (Join-Path $script:EntryRoot 'test/service/Start-ConfigService.ps1'), '-Serve')) { $psi.ArgumentList.Add($arg) }
+            if ($ExplicitPort) { $psi.ArgumentList.Add('-Port'); $psi.ArgumentList.Add([string]$expectedPort) }
+            $psi.Environment['YURUNA_RUNTIME_DIR'] = $script:TrustedRuntime
+            $psi.Environment['YURUNA_ROOT'] = $script:EntryRoot
+            if ($Inherit) { $psi.Environment['YURUNA_CONFIG_PATH'] = $selectedPath }
+            else { [void]$psi.Environment.Remove('YURUNA_CONFIG_PATH') }
+            @{ StartInfo = $psi; ExpectedPort = $expectedPort }
+        }
+        $server = $started.Process
+        try {
+            # The service names the port it bound, so a listener on the other
+            # configured port cannot pass for it.
+            $started.Port | Should -Be $started.Start.ExpectedPort
+            $response = [Yuruna.Test.ConfigTlsProbe]::Exchange($started.Port, $script:CaPath,
                 (Join-Path $script:Work 'client.crt'), (Join-Path $script:Work 'client.key'), '/v1/nas/pool')
             $response | Should -Match '^HTTP/1.1 200 OK'
             $payload = ($response -split "`r`n`r`n", 2)[1] | ConvertFrom-Json
             $payload.username | Should -BeExactly $ExpectedUser
         } finally {
             if (-not $server.HasExited) { $server.Kill(); $null = $server.WaitForExit(10000) }
-            $null = $stdout.GetAwaiter().GetResult(), $stderr.GetAwaiter().GetResult()
             $server.Dispose()
         }
     }

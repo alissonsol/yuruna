@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c1e552-e3c2-4c54-b73a-ac2577a100fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 
 # ConvertTo-LowerHex (SHA-256 -> lowercase-hex) lives in the leaf Test.Hash module
@@ -25,14 +26,14 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.ps
 Import-Module (Join-Path $PSScriptRoot 'Test.Hash.psm1') -Global -Force
 
 # --- REGION: https://yuruna.link/42d69dfa-0017
-# Single source of truth for reading test.config.yml. Cache key is path +
+# Shared YAML reader for files outside the configuration registry. Cache key is path +
 # mtime + SHA-256 of the first 64 KB; -NoCache forces a fresh read.
 
 # Ordinal (case-sensitive) key comparer: the cache is keyed by the resolved absolute
 # path, and on a case-sensitive filesystem two paths differing only in case are
 # DIFFERENT files that must not share a slot (the default @{} literal is case-
 # insensitive). Bounded by a small FIFO cap -- the resolved-config-path set is normally
-# small (test.config.yml plus the handful of schema-validated configs), so the cap is a
+# small (the sequence files and snippet libraries Test-Config scans), so the cap is a
 # safety net against unbounded growth, not a hot path.
 $script:TestConfigCacheMax = 64
 function Initialize-TestConfigCacheStore {
@@ -133,9 +134,8 @@ function Read-TestConfig {
         [switch]$NoCache,
         [switch]$ThrowOnError,
         [switch]$LastGoodOnError,
-        # Freshness triple already computed by the caller (Read-TestConfigOrSnapshot
-        # computes it to compare against the snapshot envelope). When all three are
-        # supplied, skip recomputing the 64 KB SHA-256 a second time on fallthrough.
+        # Callers that already computed freshness can pass the triple to avoid
+        # hashing the file again.
         [string]$KnownResolvedPath,
         [object]$KnownMtime,
         [string]$KnownHash
@@ -219,190 +219,6 @@ function Clear-TestConfigCache {
     }
 }
 
-function Get-TestConfigSnapshotPath {
-    <#
-    .SYNOPSIS
-        Returns the on-disk path for the parsed-config snapshot the outer publishes
-        for the inner to consume, one slot per source config.
-    .DESCRIPTION
-        Cross-process snapshot location. Outer parses a config, writes the parsed
-        result here as JSON tagged with the source file's mtime + content hash; inner
-        reads the snapshot if its tag still matches the live YAML's mtime + hash. Avoids
-        the second YAML re-parse per cycle without sacrificing freshness (an operator
-        edit between outer's read and inner's read makes the tags mismatch, and inner
-        falls back to a full YAML parse). The resolved SOURCE PATH is hashed into the
-        filename so distinct configs (test.config.yml, vault.yml, ...) get distinct slots
-        instead of clobbering one shared file -- the schema validator reads several
-        configs through the same reader.
-    .PARAMETER SourcePath
-        The resolved source config path this snapshot belongs to.
-    #>
-    [CmdletBinding()]
-    [OutputType([string])]
-    param([Parameter(Mandatory)][string]$SourcePath)
-    # Hash the resolved source path into the filename. The resolved path is canonical,
-    # so this respects filesystem case (matching the Ordinal cache key): the same file
-    # always maps to the same slot, and case-distinct files on a case-sensitive FS get
-    # distinct slots.
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        $tag = (ConvertTo-LowerHex (
-            $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($SourcePath)))).Substring(0, 12)
-    } finally { $sha.Dispose() }
-    # $env:TEMP is Windows-only ($null on macOS/Linux); [IO.Path]::GetTempPath() resolves
-    # the temp dir on every platform.
-    if (-not [string]::IsNullOrWhiteSpace($env:YURUNA_RUNTIME_DIR)) {
-        # The runner's runtime dir is per-runner and not world-writable.
-        $dir = $env:YURUNA_RUNTIME_DIR
-    } else {
-        # A standalone caller (e.g. Test-Config.ps1) with no runtime dir would otherwise
-        # land in the world-writable shared system temp, where another local user could
-        # collide with -- or plant a poisoned snapshot for -- this one. Namespace under a
-        # per-user subdirectory so each user's snapshots are isolated.
-        $user    = if ($env:USERNAME) { $env:USERNAME } elseif ($env:USER) { $env:USER } else { 'nouser' }
-        $userTag = [System.Text.RegularExpressions.Regex]::Replace($user, '[^A-Za-z0-9._-]', '_')
-        $dir     = Join-Path ([System.IO.Path]::GetTempPath()) "yuruna-$userTag"
-        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force -ErrorAction SilentlyContinue | Out-Null }
-    }
-    return (Join-Path $dir ".test.config.snapshot.$tag.json")
-}
-
-function Publish-TestConfigSnapshot {
-    <#
-    .SYNOPSIS
-        Persist a parsed test.config.yml + freshness tag to disk so the
-        inner process can consume it without re-parsing the YAML.
-    .DESCRIPTION
-        Best-effort atomic write: serializes the config payload + a
-        small header (sourcePath, sourceMtime, sourceHash, publishedAt,
-        publisherPid) to <runtimeDir>/.test.config.snapshot.json via a
-        temp-file rename. A consumer compares its source file's
-        (mtime, hash) against the snapshot's header to decide whether
-        the snapshot is still authoritative.
-
-        Failure modes are logged Verbose; the publisher's main flow
-        never raises because the worst case is the consumer falls back
-        to its own YAML parse. Pair with Read-TestConfigOrSnapshot.
-    .PARAMETER Config
-        Already-parsed configuration (the dictionary returned by Read-
-        TestConfig).
-    .PARAMETER SourcePath
-        Absolute path of the YAML file that was parsed.
-    .PARAMETER SourceMtime
-        LastWriteTimeUtc of the YAML file at parse time.
-    .PARAMETER SourceHash
-        Get-TestConfigContentHash of the YAML file at parse time.
-    #>
-    [CmdletBinding(SupportsShouldProcess)]
-    [OutputType([string])]
-    param(
-        [Parameter(Mandatory)][System.Collections.IDictionary]$Config,
-        [Parameter(Mandatory)][string]$SourcePath,
-        [Parameter(Mandatory)][datetime]$SourceMtime,
-        [Parameter(Mandatory)][string]$SourceHash
-    )
-    # Snapshot publish is strictly best-effort: a consumer that can't read it just
-    # re-parses the YAML. So the WHOLE body (path resolution included) is wrapped --
-    # it must never raise into Read-TestConfig and turn a clean parse into a failure.
-    $dest = $null
-    try {
-        # See https://yuruna.link/4213a0b3-0033
-        if ($SourcePath -match '[\\/]extension[\\/]authentication[\\/]') { return $null }
-        $dest = Get-TestConfigSnapshotPath -SourcePath $SourcePath
-        if (-not $PSCmdlet.ShouldProcess($dest, (Format-YurunaOperatorMessage -Key 'runner.operator_3253a16415bb3bf0'))) { return $dest }
-        $envelope = [ordered]@{
-            sourcePath   = [string]$SourcePath
-            sourceMtime  = $SourceMtime.ToString('o')
-            sourceHash   = [string]$SourceHash
-            publishedAt  = (Get-Date).ToUniversalTime().ToString('o')
-            publisherPid = $PID
-            config       = $Config
-        }
-        $json = $envelope | ConvertTo-Json -Depth 32 -Compress
-        $tmp  = "$dest.tmp"
-        [System.IO.File]::WriteAllText($tmp, $json, [System.Text.UTF8Encoding]::new($false))
-        Move-Item -LiteralPath $tmp -Destination $dest -Force
-    } catch {
-        Write-Verbose "Publish-TestConfigSnapshot: $($_.Exception.Message)"
-    }
-    return $dest
-}
-
-function Read-TestConfigOrSnapshot {
-    <#
-    .SYNOPSIS
-        Prefer the cross-process snapshot when its freshness tag still
-        matches the source YAML; fall back to Read-TestConfig otherwise.
-    .DESCRIPTION
-        Saves one YAML re-parse per inner-cycle when the outer has
-        already published a snapshot for the same (path, mtime, hash)
-        triple. On any snapshot miss (file absent, parse error, hash /
-        mtime drift, IDictionary shape mismatch), transparently falls
-        through to Read-TestConfig with the same parameters. The
-        in-process cache from Read-TestConfig is still honored when
-        the fallback path fires.
-
-        Output shape is identical to Read-TestConfig so existing
-        callers can swap call sites without further changes.
-    .PARAMETER Path
-        Absolute or relative path of the YAML to load.
-    .PARAMETER NoCache
-        Force a fresh read AND refuse the snapshot. Use when an
-        intentional mid-cycle edit must be observed (e.g. the outer's
-        Get-OuterStepTimeoutSeconds re-read).
-    .PARAMETER ThrowOnError
-        Re-throw on parse failure (forwarded to the fallback path).
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.IDictionary])]
-    param(
-        [Parameter(Mandatory)][string]$Path,
-        [switch]$NoCache,
-        [switch]$ThrowOnError
-    )
-    $known = $null
-    if (-not $NoCache -and (Test-Path -LiteralPath $Path)) {
-        try {
-            # Source freshness triple; reuse it on the fallback parse below so
-            # the 64 KB SHA-256 is computed at most once per call. Shares the
-            # macOS null-Resolve-Path fallback with Read-TestConfig so a null
-            # resolve does not throw and silently forfeit the snapshot.
-            $known    = Get-TestConfigFreshnessTriple -Path $Path
-            $resolved = $known.Path
-            $mtime    = $known.Mtime
-            $hash     = $known.Hash
-            # Per-source slot: the snapshot filename is keyed by the resolved source
-            # path, so a snapshot published for a different config cannot be mistaken
-            # for this one.
-            $snapshotPath = Get-TestConfigSnapshotPath -SourcePath $resolved
-            if (Test-Path -LiteralPath $snapshotPath) {
-                $raw      = Get-Content -Raw -LiteralPath $snapshotPath -ErrorAction Stop
-                $envelope = $raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-                $sourceMtime = if ($envelope.sourceMtime -is [datetime]) {
-                    $envelope.sourceMtime.ToUniversalTime()
-                } else {
-                    [datetime]::Parse($envelope.sourceMtime, [cultureinfo]::InvariantCulture,
-                        [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
-                }
-                if ($envelope -is [System.Collections.IDictionary] `
-                    -and $envelope.Contains('sourcePath')  -and ($envelope.sourcePath  -ieq $resolved) `
-                    -and $envelope.Contains('sourceHash')  -and ($envelope.sourceHash  -ieq $hash) `
-                    -and $envelope.Contains('sourceMtime') -and ($sourceMtime -eq $mtime) `
-                    -and $envelope.Contains('config')      -and ($envelope.config -is [System.Collections.IDictionary])) {
-                    return $envelope.config
-                }
-            }
-        } catch {
-            Write-Verbose "Read-TestConfigOrSnapshot: snapshot read fell through ($($_.Exception.Message)); using full parse."
-        }
-    }
-    if ($known) {
-        return (Read-TestConfig -Path $Path -NoCache:$NoCache -ThrowOnError:$ThrowOnError `
-            -KnownResolvedPath $known.Path -KnownMtime $known.Mtime -KnownHash $known.Hash)
-    }
-    return (Read-TestConfig -Path $Path -NoCache:$NoCache -ThrowOnError:$ThrowOnError)
-}
-
 function Get-TestConfigValue {
     <#
     .SYNOPSIS
@@ -480,20 +296,15 @@ function Resolve-CleanupVmNamePrefix {
     return $ordered.ToArray()
 }
 
-function Get-YurunaStatusServiceSeed {
+function Get-YurunaHostServiceSeed {
     <#
     .SYNOPSIS
-        Status-service port for a guest seed, plus the parsed config the
+        Host-service port for a guest seed, plus the parsed config the
         caller almost always needs next.
     .DESCRIPTION
-        Every New-VM.ps1 bakes the host status-service address into its guest
-        seed, and every one of them resolved the port the same way: default to
-        8080, read test/test.config.yml, take statusService.port if it is
-        there. The copies drifted along four axes -- which variable held the
-        result, which held the path, whether the existence test honored
-        -LiteralPath, and, the one that mattered, whether the file was read
-        through Read-TestConfig or parsed raw. The raw readers bypassed the
-        mtime-and-hash cache and re-parsed the file on every build.
+        Every New-VM.ps1 bakes the host-service address into its guest
+        seed. Resolve the runner's selected configuration and read the
+        corresponding host or Syzygy service port from it.
 
         Config is returned alongside Port because the caller that needs the
         port usually needs the document too -- pool storage, brand identity
@@ -506,11 +317,15 @@ function Get-YurunaStatusServiceSeed {
         self-heals its host coordinates, so refusing to build here would turn a
         recoverable condition into a failed cycle.
     .PARAMETER RepoRoot
-        Framework repo root. The config is read from test/test.config.yml
-        beneath it.
+        Framework repo root for resolving the configuration document.
+    .PARAMETER Service
+        Host (the default) reads hostService.port. Syzygy reads
+        syzygyService.port: the service VMs build from the Syzygy service,
+        not from the host service a test guest uses.
     .PARAMETER DefaultPort
         Port to use when the config is absent, unparseable, or silent about
-        statusService.port. Matches the status service's own default.
+        the port. Defaults to the service's own default: 8080 for the host
+        service, 8081 for the Syzygy service.
     .OUTPUTS
         [hashtable] Port (string), Config (IDictionary or $null), ConfigPath.
     #>
@@ -518,21 +333,21 @@ function Get-YurunaStatusServiceSeed {
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [string]$DefaultPort = '8080'
+        [ValidateSet('Host', 'Syzygy')][string]$Service = 'Host',
+        [string]$DefaultPort
     )
 
-    $configPath = Join-Path $RepoRoot 'test/test.config.yml'
-    # Read-TestConfig already tests for the file and returns $null when it is
-    # missing or does not parse, so no separate existence guard is needed.
-    $config = Read-TestConfig -Path $configPath
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+    $config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $configPath
 
-    $port = $DefaultPort
-    if ($config -and $config.statusService -and $config.statusService.port) {
-        $port = "$($config.statusService.port)"
+    $key = if ($Service -eq 'Syzygy') { 'syzygyService' } else { 'hostService' }
+    $port = if ($DefaultPort) { $DefaultPort } elseif ($Service -eq 'Syzygy') { '8081' } else { '8080' }
+    if ($config -and $config[$key] -and $config[$key].port) {
+        $port = "$($config[$key].port)"
     }
 
     return @{ Port = $port; Config = $config; ConfigPath = $configPath }
 }
 
-Export-ModuleMember -Function Read-TestConfig, Clear-TestConfigCache, Get-TestConfigValue, Get-TestConfigSnapshotPath, Publish-TestConfigSnapshot, Read-TestConfigOrSnapshot, Get-TestConfigFreshnessTriple, Resolve-CleanupVmNamePrefix, `
-    Get-YurunaStatusServiceSeed
+Export-ModuleMember -Function Read-TestConfig, Clear-TestConfigCache, Get-TestConfigValue, Get-TestConfigFreshnessTriple, Resolve-CleanupVmNamePrefix, `
+    Get-YurunaHostServiceSeed

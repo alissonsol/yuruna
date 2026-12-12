@@ -208,7 +208,7 @@ const DataheILremediation = `{
   "remediation.operator_331d83be3f8e49ab": "עצרו את תהליך pwsh היתום שמחזיק ביציאה",
   "remediation.operator_36573af397a13ade": "⁦Repair-ScreenshotRing⁩ משחזר את הלכידה; חזרה על הפעולה אינה משנה את התוצאה",
   "remediation.operator_377f2e3910815162": "העניקו לאסימון GH_TOKEN של מארח זה הרשאת קריאה אל projectUrl שהוקצה",
-  "remediation.operator_38a152014944599f": "בדקו את test⁦/status/extension/authentication/vault.yml⁩ עבור האורח המושפע",
+  "remediation.operator_38a152014944599f": "בדקו את ⁦vault/current/vault.yml⁩ עבור האורח המושפע",
   "remediation.operator_3b44f5cc88984d87": [
     "⁦Invoke-Remediation⁩: הקובץ ",
     {
@@ -223,7 +223,7 @@ const DataheILremediation = `{
   "remediation.operator_3f8475af2fbbaf26": "הוציאו משימוש מארחים שאינם פעילים באמצעות test⁦/pool/Remove-PoolHost.ps1⁩, שמסיר גם את תיקיית השורש של הארכיון שלהם (כולל תיקייה מלפני האיחוד)",
   "remediation.operator_4046c1f6949f7aad": "תקיעה בתעבורה, לא תשובה שגויה",
   "remediation.operator_4155d913c9defc45": "קראו את ⁦causeDetail.consoleStaticSeconds⁩ ואת consoleFlood בקובץ ⁦last_failure.json⁩ -- פרק זמן ארוך ללא שינוי עם שורה דומיננטית שחוזרת על עצמה מצביע על אורח שממתין, ולא על הצפת פלט פעילה",
-  "remediation.operator_424dd8ef292c44da": "  פתרו באחת מהדרכים הבאות:\n    - עצרו את status service של הבעלים האחר (ייתכן שהוא שייך לחשבון משתמש אחר); או\n    - הקצו לעותק עבודה זה יציאה משלו ב-test⁦/test.config.yml⁩ (⁦statusService.port⁩) והריצו שוב.",
+  "remediation.operator_424dd8ef292c44da": "  פתרו באחת מהדרכים הבאות:\n    - עצרו את host service של הבעלים האחר (ייתכן שהוא שייך לחשבון משתמש אחר); או\n    - הקצו לעותק עבודה זה יציאה משלו ב-⁦config/current/test.config.yml⁩ (⁦hostService.port⁩) והריצו שוב.",
   "remediation.operator_4398282a54e50a13": [
     "pool_storage_full: בשיתוף המאגר לא נותר מקום לתוצאות המחזור של מארח זה, ולכן לא ניתן היה להעביר את פלט המחזור לארכיון. שום פעולה של רכיב ההרצה לא תשנה זאת -- אין לו ארכיונים משלו למחיקה, והמחזור הבא רק יפיק עוד נתונים לאחסון. במצב move השיתוף מחזיק בעותק היחיד של תוצאות המחזור, ולכן השמירה בארכיון היא חובה והמחזורים נשארים בהשהיה עד שיתפנה מקום.",
     {
@@ -254,7 +254,7 @@ const DataheILremediation = `{
   ],
   "remediation.operator_5a4aff635afbeff4": "הפעילו מחדש את test⁦/Start-TestRunner.ps1⁩; בדיקת ההרשאות המוגברות בהפעלה מאמתת את המארח לפני המחזור הראשון",
   "remediation.operator_5c64242438df86ec": [
-    "status service של Yuruna כבר מגיב ביציאה ",
+    "host service של Yuruna כבר מגיב ביציאה ",
     {
       "arg": "port",
       "type": "detail",
@@ -389,7 +389,7 @@ const DataheILremediation = `{
   ],
   "remediation.operator_7d87024301324c31": "התהליך המחזיק אינו נגיש לחשבון זה והרשאות מוגברות לא היו זמינות -- ל-sudo אין הרשאה פעילה והרצה זו אינה יכולה לבקש אותה (הריצו 'sudo -v', ואז הריצו שוב)",
   "remediation.operator_7db5a2977e4790b2": "תקנו את ההרחבה והריצו שוב את המחזור",
-  "remediation.operator_7fb881306771c597": "  ההפעלה נדחית: status service נוסף אינו יכול להיקשר לאותה יציאה, והרצת\n  המחזור בלעדיו מסתירה את לוח הבקרה החי / פקדי נקודות העצירה (מצב שקשה לנפות בו שגיאות).",
+  "remediation.operator_7fb881306771c597": "  ההפעלה נדחית: host service נוסף אינו יכול להיקשר לאותה יציאה, והרצת\n  המחזור בלעדיו מסתירה את לוח הבקרה החי / פקדי נקודות העצירה (מצב שקשה לנפות בו שגיאות).",
   "remediation.operator_807e58f44f8a5743": "נסו שוב את שלב האינסטרומנטציה שנכשל.",
   "remediation.operator_82a3c5762fc4648e": "אבחנו את שגיאת הסקריפט שבבסיס הבעיה",
   "remediation.operator_85eda07f90b4d887": "תקנו את הגורם לחזרה במקום להריץ שוב את ההמתנה -- הארכת הזמן הקצוב אינה יכולה להפוך תצוגה שדורסת את עצמה לקריאה",
@@ -526,7 +526,7 @@ const DataheILremediation = `{
   ],
   "remediation.operator_b9e5f8c44bec51fc": "שלב חרג מתקציב הזמן שלו; הניסיון הבא מתחיל ממחזור נקי",
   "remediation.operator_ba08eed1519e3ec9": [
-    "יציאת שירות המצב ",
+    "יציאת שירות המארח ",
     {
       "arg": "port",
       "type": "detail",
@@ -640,7 +640,7 @@ const DataheILremediation = `{
     "); נדרש אובייקט JSON."
   ],
   "remediation.operator_e12111b50564c2b8": [
-    "יציאת שירות המצב ",
+    "יציאת שירות המארח ",
     {
       "arg": "port",
       "type": "detail",
@@ -688,7 +688,7 @@ const DataheILremediation = `{
     },
     ": תת־מערכת תמונות המצב עצמה אינה תקינה. השחזור האוטומטי אינו יכול להמשיך ללא פעולת שחזור בסיסית תקינה."
   ],
-  "remediation.operator_efc4491d25c27bc3": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא לוח בקרת המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦statusService.port⁩ בקובץ test⁦/test.config.yml⁩ והריצו מחדש.",
+  "remediation.operator_efc4491d25c27bc3": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא לוח בקרת המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש.",
   "remediation.operator_f0a29d5f6e38b4ec": "כדי להריץ בלעדיו, קבעו כתובת באמצעות ⁦$env:YURUNA_EXTENSION_HOST_⁩⁦<AREA>⁩, או הגדירו את ⁦testCycle.labHealth.enabled⁩ לערך false כדי להפסיק להמתין לכל שירות",
   "remediation.operator_f0fd4b357ed63f38": "ודאו שהמחזור הקודם שחרר משאבי מעבד / זיכרון במארח (אין מכונה וירטואלית יתומה שמחזיקה משאבים)",
   "remediation.operator_f170c655d3aa9ec7": "אם הכשל חוזר, שמרו תוצרי צילום מסך וזיהוי תווים אופטי (OCR) בתיקיית המחזור והשהו לצורך בדיקה",
@@ -707,7 +707,7 @@ const DataheILremediation = `{
     ": חיבור SSH / הבדיקה לא הגיעו למצב מוכן. בדרך כלל זהו כשל זמני -- המתנה קצרה (5-30 s) פותרת אותו ללא פעולה מצד המפעילים."
   ],
   "remediation.operator_fc7632bc7d328be6": [
-    "יציאת שירות המצב ",
+    "יציאת שירות המארח ",
     {
       "arg": "port",
       "type": "detail",
@@ -719,7 +719,7 @@ const DataheILremediation = `{
       "type": "detail",
       "trust": "external"
     },
-    "/⁩.\n  זהו שריון כתובת URL של ⁦HTTP.sys⁩: יצירתו דורשת הרשאות מוגברות. שום תהליך אינו מחזיק\n  ביציאה -- זו בעיית הרשאות, ולא התנגשות ביציאה.\n  ההפעלה נחסמה: status service נקשר לאותה קידומת עם תו כללי (כדי שאורחים\n  יוכלו לגשת אליו בכתובת ה־IP של המארח ברשת המקומית, ולא רק דרך localhost) וייכשל באותו אופן.\n  לפתרון, בחרו אחת מהאפשרויות:\n    - הפעילו מעטפת זו כמנהל מערכת; או\n    - שריינו את כתובת ה־URL פעם אחת, ואז הריצו מחדש ללא הרשאות מוגברות:"
+    "/⁩.\n  זהו שריון כתובת URL של ⁦HTTP.sys⁩: יצירתו דורשת הרשאות מוגברות. שום תהליך אינו מחזיק\n  ביציאה -- זו בעיית הרשאות, ולא התנגשות ביציאה.\n  ההפעלה נחסמה: host service נקשר לאותה קידומת עם תו כללי (כדי שאורחים\n  יוכלו לגשת אליו בכתובת ה־IP של המארח ברשת המקומית, ולא רק דרך localhost) וייכשל באותו אופן.\n  לפתרון, בחרו אחת מהאפשרויות:\n    - הפעילו מעטפת זו כמנהל מערכת; או\n    - שריינו את כתובת ה־URL פעם אחת, ואז הריצו מחדש ללא הרשאות מוגברות:"
   ],
   "remediation.operator_fe73e80924c46670": "במסוף, התקינו את קובץ התצורה המשלים של מנגנון ההרצה: הודעת הכשל כוללת את הכלל המדויק עבור ⁦/etc/sudoers.d/yuruna-runner⁩",
   "remediation.operator_fe77fdc3a8c79bc8": "המשיכו את המחזור לאחר תיקון הסקריפט",
@@ -732,7 +732,7 @@ const DataheILremediation = `{
     }
   ],
   "remediation.port_holder": [
-    "יציאת שירות המצב ",
+    "יציאת שירות המארח ",
     {
       "arg": "port",
       "type": "detail",
@@ -753,7 +753,7 @@ const DataheILremediation = `{
     ")."
   ],
   "remediation.port_holder_owned": [
-    "יציאת שירות המצב ",
+    "יציאת שירות המארח ",
     {
       "arg": "port",
       "type": "detail",
@@ -796,7 +796,7 @@ const DataheILremediation = `{
     },
     " לא החזירה פלט"
   ],
-  "remediation.port_root_listener": "  לרוב מדובר ב־status service שנותר פועל בתור ROOT מהרצת sudo קודמת של\n  סקריפט התקנה או הרצה. בדקו זאת ושחררו את היציאה באמצעות:",
+  "remediation.port_root_listener": "  לרוב מדובר ב־host service שנותר פועל בתור ROOT מהרצת sudo קודמת של\n  סקריפט התקנה או הרצה. בדקו זאת ושחררו את היציאה באמצעות:",
   "remediation.port_still_held_help": [
     "  ההפעלה נחסמה. בדקו באמצעות 'lsof -iTCP:",
     {
@@ -804,7 +804,7 @@ const DataheILremediation = `{
       "type": "detail",
       "trust": "external"
     },
-    " -sTCP:LISTEN' (או 'netsh http show servicestate'),\n  שחררו את היציאה, או הגדירו ערך אחר עבור ⁦statusService.port⁩ בקובץ test⁦/test.config.yml⁩ והריצו מחדש."
+    " -sTCP:LISTEN' (או 'netsh http show servicestate'),\n  שחררו את היציאה, או הגדירו ערך אחר עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
   ],
   "remediation.port_stop_command": [
     "        ",

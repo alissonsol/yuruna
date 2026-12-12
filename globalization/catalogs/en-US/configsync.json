@@ -3,6 +3,35 @@
   "domain": "configsync",
   "locale": "en-US",
   "messages": {
+    "configsync.config_shared_secret_unavailable": {
+      "message": "{path}: the reference did not supply a verified secret. Keeping the local value.",
+      "description": "A host synchronization warning when a reference host supplies no verified credential.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "repositories.ghToken"
+        }
+      }
+    },
+    "configsync.config_shared_secret_replaced": {
+      "message": "{path}: {previous} -> <set>",
+      "description": "A masked before-write report. Both <set> and <unset> are redaction markers.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "repositories.ghToken"
+        },
+        "previous": {
+          "type": "identifier",
+          "trust": "internal",
+          "example": "<unset>"
+        }
+      }
+    },
     "configsync.credential_action": {
       "description": "Complete credential action message selected by whether the vault entry already exists. The selector is a stable boolean value.",
       "lifecycle": "active",
@@ -185,7 +214,7 @@
       }
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "message": "A Lab token was entered, but no caching-proxy service this host names answered on :9400, so it cannot be redeemed here. Enroll separately and re-run this sync: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceStatusService",
+      "message": "A Lab token was entered, but no caching-proxy service this host names answered on :9400, so it cannot be redeemed here. Enroll separately and re-run this sync: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -335,7 +364,7 @@
       }
     },
     "configsync.operator_67b60623c8140b5b": {
-      "message": "{referenceHost} has no internal authentication key configured, so it cannot serve credentials to a peer. Enroll BOTH hosts with the Lab token shown on the Yuruna hosts dashboard (on {referenceHost2}: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService), then re-run this sync.",
+      "message": "{referenceHost} has no internal authentication key configured, so it cannot serve credentials to a peer. Enroll BOTH hosts with the Lab token shown on the Yuruna hosts dashboard (on {referenceHost2}: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService), then re-run this sync.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {
@@ -598,7 +627,7 @@
       "lifecycle": "active"
     },
     "configsync.operator_a693215e036db1c5": {
-      "message": "host-aliases: {referenceHost} could not supply its networkStorage name->IP map ({reason}). Any name that does not resolve here has to be entered by hand; restarting the status service on {referenceHost} (test/service/Start-StatusService.ps1 -Restart) usually clears this.",
+      "message": "host-aliases: {referenceHost} could not supply its networkStorage name->IP map ({reason}). Any name that does not resolve here has to be entered by hand; restarting the host service on {referenceHost} (test/service/Start-HostService.ps1 -Restart) usually clears this.",
       "description": "Host configuration and credential setup guidance. Preserve command syntax, configuration keys, and external values.",
       "lifecycle": "active",
       "placeholders": {

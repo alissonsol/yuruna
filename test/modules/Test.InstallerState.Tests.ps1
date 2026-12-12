@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d9d074-28e8-46bf-a0d7-68b45ee5ec8c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -33,7 +33,7 @@ BeforeAll {
     function New-InstallerStateFixture {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Creates isolated files under Pester TestDrive.')]
-        param([switch]$ExternalConfig, [switch]$CleanExit, [switch]$CustomRuntime)
+        param([switch]$ExternalConfig, [switch]$CleanExit, [switch]$CustomRuntime, [switch]$RetiredOptionName, [switch]$LegacyPath)
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $repo = Join-Path $root 'checkout'
         $runtime = if ($CustomRuntime) { Join-Path $root 'operator-runtime' } else { Join-Path $repo 'test/status/runtime' }
@@ -41,19 +41,29 @@ BeforeAll {
         $null = New-Item -ItemType Directory -Path $runtime, $private, (Join-Path $repo 'test') -Force
         $runner = Join-Path $repo 'test/Start-TestRunner.ps1'
         Copy-Item (Join-Path $script:RepoRoot 'test/Start-TestRunner.ps1') $runner
-        $config = if ($ExternalConfig) { Join-Path $root 'operator.yml' } else { Join-Path $repo 'test/test.config.yml' }
+        $config = if ($ExternalConfig) { Join-Path $root 'operator.yml' } else { Join-Path $repo 'config/current/test.config.yml' }
         $content = "test:`n  projectUrl: file:///operator/project`n  gitSource:`n    mode: direct`n    verificationPublicKeys:`n      - operator-key`n"
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
         [IO.File]::WriteAllText($config, $content)
         if (-not $IsWindows) { [IO.File]::SetUnixFileMode($config, [IO.UnixFileMode]384) }
+        $legacy = Join-Path $repo 'test/test.config.yml'
+        $recordedConfig = if ($LegacyPath) { $legacy } else { $config }
         $record = @{
             schemaVersion = 1; runnerProtocolVersion = 1; scriptPath = $runner
             repoRoot = $repo; runtimeDir = $runtime; workingDirectory = (Join-Path $repo 'test')
             runner = @{ pid = 999999; startTimeUnixMs = 1 }
-            parameters = @{ ConfigPath = $config; NoGitPull = $true; NoStatusService = $true
+            parameters = @{ ConfigPath = $recordedConfig; NoGitPull = $true; NoHostService = $true
                 NoConfigGate = $false; CycleDelaySeconds = 73; logLevel = 'Debug' }
             explicitlyBound = @('ConfigPath', 'NoGitPull', 'CycleDelaySeconds')
             environment = @{ YURUNA_RUNTIME_DIR = $runtime; YURUNA_TEST_SECRET = 'private-value' }
             cleanExit = [bool]$CleanExit; endedUtc = $null
+        }
+        if ($LegacyPath) { $record.environment.YURUNA_CONFIG_PATH = $legacy }
+        if ($RetiredOptionName) {
+            # The shape a runner wrote before the host service took its name.
+            $record.parameters.Remove('NoHostService')
+            $record.parameters.NoStatusService = $true
+            $record.explicitlyBound = @('ConfigPath', 'NoGitPull', 'NoStatusService')
         }
         $keyPath = $runtime.TrimEnd('/', '\')
         if (-not $IsLinux) { $keyPath = $keyPath.ToLowerInvariant() }
@@ -61,7 +71,7 @@ BeforeAll {
         $recordPath = Join-Path $private "runner-launch.$key.record"
         $write = Write-YurunaCriticalRecord -Path $recordPath -Kind runner-launch -Payload $record -ExpectedGeneration 0 -Confirm:$false
         if (-not $write.Committed) { throw "Fixture record failed: $($write.Reason)" }
-        return @{ Repo = $repo; Runtime = $runtime; Private = $private; Config = $config; Content = $content
+        return @{ Repo = $repo; Runtime = $runtime; Private = $private; Config = $config; Legacy = $legacy; Content = $content
             Snapshot = (Join-Path $root 'saved/state.json'); Record = $record; RecordPath = $recordPath }
     }
 }
@@ -89,6 +99,54 @@ Describe 'Standalone installer recovery state' {
             ([int](Get-Item (Split-Path $f.Snapshot -Parent)).UnixFileMode -band 63) | Should -Be 0
             ([int](Get-Item $f.Config).UnixFileMode -band 63) | Should -Be 0
         }
+    }
+
+    It 'reads a record that names the option NoStatusService under its current name' {
+        $f = New-InstallerStateFixture -RetiredOptionName
+        $capture = Invoke-YurunaInstallerState -Action Capture -RepoRoot $f.Repo -RuntimeDir $f.Runtime -PrivateRoot $f.Private -SnapshotPath $f.Snapshot
+        $capture.launchRecord.parameters.NoHostService | Should -BeTrue
+        $capture.launchRecord.parameters.Contains('NoStatusService') | Should -BeFalse
+        @($capture.launchRecord.explicitlyBound) | Should -Be @('ConfigPath', 'NoGitPull', 'NoHostService')
+        $saved = Invoke-YurunaInstallerState -Action Read -RepoRoot $f.Repo -SnapshotPath $f.Snapshot
+        $saved.launchRecord.parameters.NoHostService | Should -BeTrue
+        $saved.launchRecord.parameters.Contains('NoStatusService') | Should -BeFalse
+    }
+
+    It 'captures the current file for a legacy default launch path without changing the frozen options' {
+        $f = New-InstallerStateFixture -LegacyPath
+        [IO.File]::WriteAllText($f.Legacy, 'old legacy file left in place')
+        $capture = Invoke-YurunaInstallerState -Action Capture -RepoRoot $f.Repo -RuntimeDir $f.Runtime -PrivateRoot $f.Private -SnapshotPath $f.Snapshot
+        $capture.configPath | Should -BeExactly $f.Config
+        $capture.launchRecord.parameters.ConfigPath | Should -BeExactly $f.Legacy
+        @($capture.configurations).Count | Should -Be 1
+        $capturedBytes = [Convert]::FromBase64String($capture.configurations[0].bytes)
+        [Text.Encoding]::UTF8.GetString($capturedBytes) | Should -BeExactly $f.Content
+        [IO.File]::ReadAllText($f.Legacy) | Should -BeExactly 'old legacy file left in place'
+    }
+
+    It 'refuses a missing current config even when the recorded legacy file remains' {
+        $f = New-InstallerStateFixture -LegacyPath
+        [IO.File]::Move($f.Config, $f.Legacy)
+        $path = $f.Config
+        { Invoke-YurunaInstallerState -Action Capture -RepoRoot $f.Repo -RuntimeDir $f.Runtime -PrivateRoot $f.Private -SnapshotPath $f.Snapshot } |
+            Should -Throw "Recorded configuration is missing: $path"
+        [IO.File]::Exists($f.Snapshot) | Should -BeFalse
+        [IO.File]::ReadAllText($f.Legacy) | Should -BeExactly $f.Content
+    }
+
+    It 'restores an older snapshot to the recorded legacy file while retaining the current file' {
+        $f = New-InstallerStateFixture -LegacyPath
+        $null = Invoke-YurunaInstallerState -Action Capture -RepoRoot $f.Repo -RuntimeDir $f.Runtime -PrivateRoot $f.Private -SnapshotPath $f.Snapshot
+        $older = [IO.File]::ReadAllText($f.Snapshot) | ConvertFrom-Json -AsHashtable
+        $older.configPath = $f.Legacy
+        $older.configurations[0].path = $f.Legacy
+        [IO.File]::WriteAllText($f.Snapshot, (ConvertTo-Json -InputObject $older -Depth 30))
+        [IO.File]::WriteAllText($f.Config, 'operator keeps this value')
+        $read = Invoke-YurunaInstallerState -Action Read -RepoRoot $f.Repo -SnapshotPath $f.Snapshot
+        $read.configPath | Should -BeExactly $f.Legacy
+        $null = Invoke-YurunaInstallerState -Action Restore -RepoRoot $f.Repo -SnapshotPath $f.Snapshot
+        [IO.File]::ReadAllText($f.Legacy) | Should -BeExactly $f.Content
+        [IO.File]::ReadAllText($f.Config) | Should -BeExactly 'operator keeps this value'
     }
 
     It 'refuses changed config rather than replacing a concurrent operator edit' {
@@ -187,6 +245,17 @@ Describe 'Explicit start from captured installer state' {
         Import-Module (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1') -Force -DisableNameChecking
     }
 
+    It 'reads a live record that names the option NoStatusService under its current name' {
+        $f = New-InstallerStateFixture -RetiredOptionName
+        $read = Read-YurunaRunnerLaunchRecord -RuntimeDir $f.Runtime -PrivateRoot $f.Private
+        $read.Valid | Should -BeTrue
+        $read.Record.parameters.NoHostService | Should -BeTrue
+        $read.Record.parameters.Contains('NoStatusService') | Should -BeFalse
+        @($read.Record.explicitlyBound) | Should -Be @('ConfigPath', 'NoGitPull', 'NoHostService')
+        $spec = Test-YurunaRunnerLaunchSpec -Record $read -ScriptPath (Join-Path $f.Repo 'test/Start-TestRunner.ps1')
+        $spec.Valid | Should -BeTrue
+    }
+
     It 'refuses an existing runner without launching a replacement' {
         $f = New-InstallerStateFixture
         $null = Invoke-YurunaInstallerState -Action Capture -RepoRoot $f.Repo -RuntimeDir $f.Runtime -PrivateRoot $f.Private -SnapshotPath $f.Snapshot
@@ -196,15 +265,29 @@ Describe 'Explicit start from captured installer state' {
         Should -Invoke Start-YurunaDetachedProcess -ModuleName Test.SingleInstance -Times 0 -Exactly
     }
 
-    It 'starts a new process with recorded values for cleanExit=<Clean>' -ForEach @(
-        @{ Clean = $false }, @{ Clean = $true }
+    It 'accepts the absent default for restart and still refuses a missing external config' {
+        $f = New-InstallerStateFixture -LegacyPath
+        [IO.File]::Delete($f.Config)
+        $runner = Join-Path $f.Repo 'test/Start-TestRunner.ps1'
+        $valid = Test-YurunaRunnerLaunchSpec -Record $f.Record -ScriptPath $runner -RequireExistingConfig
+        $valid.Valid | Should -BeTrue
+        $f.Record.parameters.ConfigPath = $f.Config
+        (Test-YurunaRunnerLaunchSpec -Record $f.Record -ScriptPath $runner -RequireExistingConfig).Valid | Should -BeTrue
+        $f.Record.parameters.ConfigPath = Join-Path $TestDrive 'missing-operator-config.yml'
+        $external = Test-YurunaRunnerLaunchSpec -Record $f.Record -ScriptPath $runner -RequireExistingConfig
+        $external.Valid | Should -BeFalse
+        $external.Reason | Should -BeExactly 'config-missing'
+    }
+
+    It 'starts a new process with recorded values for cleanExit=<Clean> and legacy path=<Legacy>' -ForEach @(
+        @{ Clean = $false; Legacy = $false }, @{ Clean = $true; Legacy = $false }, @{ Clean = $true; Legacy = $true }
     ) {
-        $f = New-InstallerStateFixture -CleanExit:$Clean
+        $f = New-InstallerStateFixture -CleanExit:$Clean -LegacyPath:$Legacy
         $modulePath = (Join-Path $PSScriptRoot 'Test.SingleInstance.psm1').Replace("'", "''")
         $privatePath = $f.Private.Replace("'", "''")
         $runner = Join-Path $f.Repo 'test/Start-TestRunner.ps1'
         $child = @'
-param([string]$ConfigPath, [switch]$NoGitPull, [switch]$NoStatusService, [switch]$NoConfigGate,
+param([string]$ConfigPath, [switch]$NoGitPull, [switch]$NoHostService, [switch]$NoConfigGate,
     [ValidateRange(0, 3600)][int]$CycleDelaySeconds = 10, [string]$logLevel)
 $ErrorActionPreference = 'Stop'
 Import-Module '__MODULE__' -DisableNameChecking
@@ -243,11 +326,16 @@ Start-Sleep -Seconds 20
             $record.Record.parameters.ConfigPath | Should -BeExactly $f.Config
             $record.Record.parameters.CycleDelaySeconds | Should -Be 73
             $record.Record.parameters.NoGitPull | Should -BeTrue
-            $record.Record.parameters.NoStatusService | Should -BeTrue
+            $record.Record.parameters.NoHostService | Should -BeTrue
             $record.Record.parameters.NoConfigGate | Should -BeFalse
             $record.Record.environment.YURUNA_TEST_SECRET | Should -Be 'private-value'
+            if ($Legacy) { $record.Record.environment.YURUNA_CONFIG_PATH | Should -BeNullOrEmpty }
             $saved = Invoke-YurunaInstallerState -Action Read -RepoRoot $f.Repo -SnapshotPath $f.Snapshot
             $saved.launchRecord.cleanExit | Should -Be $Clean
+            if ($Legacy) {
+                $saved.launchRecord.parameters.ConfigPath | Should -BeExactly $f.Legacy
+                $saved.launchRecord.environment.YURUNA_CONFIG_PATH | Should -BeExactly $f.Legacy
+            }
         } finally {
             Restore-YurunaTestEnvironment -Saved $sessionEnvironment
             $pidFile = Join-Path $f.Runtime 'runner.pid'

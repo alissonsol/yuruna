@@ -31,7 +31,7 @@ import (
 // one refusing host swallow the whole fan-out, and it sends control calls a
 // host cannot verify.
 
-// ctlHost is one member's status service: it records the control routes it was
+// ctlHost is one member's host service: it records the control routes it was
 // driven on and serves the status.json the read side maps.
 type ctlHost struct {
 	mu     sync.Mutex

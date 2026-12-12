@@ -177,8 +177,9 @@
       "message": "⁦last_failure.json⁩ פוענח לערך שאינו אובייקט ({gotType}); נדרש אובייקט JSON."
     },
     "remediation.operator_e12111b50564c2b8": {
-      "sourceHash": "b510982f653511f9dd8de3ac209df18e234952ea845b981a58999e03280aae4b",
-      "message": "יציאת שירות המצב {port} נמצאת בשימוש, אך מזהה התהליך שמחזיק בה אינו גלוי למשתמש זה."
+      "sourceHash": "78ae47d03419a3633bbb3adaa3ea45d09adeedde9b9d54f22de5cf2c00f3d304",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} נמצאת בשימוש, אך מזהה התהליך שמחזיק בה אינו גלוי למשתמש זה."
     },
     "remediation.operator_e15a652575a58f85": {
       "sourceHash": "248091829b1ec3e3bcbdc874c88613f4729ccbd74d2d3b12b13efd8ea4c38fdb",
@@ -213,8 +214,9 @@
       "message": "snapshot_restore_failed במכונה {vmName}: תת־מערכת תמונות המצב עצמה אינה תקינה. השחזור האוטומטי אינו יכול להמשיך ללא פעולת שחזור בסיסית תקינה."
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "sourceHash": "a45d5d145f05652caf76b37c19fe42f64fbe2af257b8d3f9a8a70df83259181c",
-      "message": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא לוח בקרת המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦statusService.port⁩ בקובץ test⁦/test.config.yml⁩ והריצו מחדש."
+      "sourceHash": "c0e4bdc2c7e035a6a27b1ecddaa13364dda1e2d9e614a3ccf8e7bc7e67338f88",
+      "origin": "machine",
+      "message": "  ההפעלה נחסמה כדי שהמחזור לא ירוץ ללא לוח בקרת המצב / פקדי נקודות העצירה שלו.\n  לפתרון, עצרו את התהליך הזה (ייתכן שהוא שייך למשתמש אחר), או הגדירו ערך אחר\n  עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
       "sourceHash": "4607a0042dd4ba4f40c2e63a785d7d0fb1c79d5099689d7d38280fe788573f50",
@@ -253,8 +255,9 @@
       "message": "network_timeout במכונה {vmName}: חיבור SSH / הבדיקה לא הגיעו למצב מוכן. בדרך כלל זהו כשל זמני -- המתנה קצרה (5-30 s) פותרת אותו ללא פעולה מצד המפעילים."
     },
     "remediation.operator_fc7632bc7d328be6": {
-      "sourceHash": "5490fa8bd4d840c7b8e88213061a576b507ab5ae4f88106504ac11a4756a1a58",
-      "message": "יציאת שירות המצב {port} פנויה, אך תהליך זה אינו מורשה לשריין את ⁦http://*:{port}/⁩.\n  זהו שריון כתובת URL של ⁦HTTP.sys⁩: יצירתו דורשת הרשאות מוגברות. שום תהליך אינו מחזיק\n  ביציאה -- זו בעיית הרשאות, ולא התנגשות ביציאה.\n  ההפעלה נחסמה: status service נקשר לאותה קידומת עם תו כללי (כדי שאורחים\n  יוכלו לגשת אליו בכתובת ה־IP של המארח ברשת המקומית, ולא רק דרך localhost) וייכשל באותו אופן.\n  לפתרון, בחרו אחת מהאפשרויות:\n    - הפעילו מעטפת זו כמנהל מערכת; או\n    - שריינו את כתובת ה־URL פעם אחת, ואז הריצו מחדש ללא הרשאות מוגברות:"
+      "sourceHash": "453d418b5a88d4e8ae04be45d792e134f466a1a2381a9ea3195d50527e28afe2",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} פנויה, אך תהליך זה אינו מורשה לשריין את ⁦http://*:{port}/⁩.\n  זהו שריון כתובת URL של ⁦HTTP.sys⁩: יצירתו דורשת הרשאות מוגברות. שום תהליך אינו מחזיק\n  ביציאה -- זו בעיית הרשאות, ולא התנגשות ביציאה.\n  ההפעלה נחסמה: host service נקשר לאותה קידומת עם תו כללי (כדי שאורחים\n  יוכלו לגשת אליו בכתובת ה־IP של המארח ברשת המקומית, ולא רק דרך localhost) וייכשל באותו אופן.\n  לפתרון, בחרו אחת מהאפשרויות:\n    - הפעילו מעטפת זו כמנהל מערכת; או\n    - שריינו את כתובת ה־URL פעם אחת, ואז הריצו מחדש ללא הרשאות מוגברות:"
     },
     "remediation.operator_fe73e80924c46670": {
       "sourceHash": "35e34a063dbee71f696956fba8cfec347cc898c413d9ab86b9eb51e6896d81fd",
@@ -269,12 +272,14 @@
       "message": "  אבחון: {detail}"
     },
     "remediation.port_holder": {
-      "sourceHash": "c1a656010f9d58726b65f2e358ba42d3620428097757115ce58d0aed7b5df66b",
-      "message": "יציאת שירות המצב {port} מוחזקת בידי התהליך שמזההו {pid} ({process})."
+      "sourceHash": "c711cb3de5c85f5f51e27807308a5dfcadbd4c2b33d5d9cdab3ad6ec000cca58",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} מוחזקת בידי התהליך שמזההו {pid} ({process})."
     },
     "remediation.port_holder_owned": {
-      "sourceHash": "ac81a203176142ae024772dc6b3ded76aac747947006a967b474da1b43ac620d",
-      "message": "יציאת שירות המצב {port} מוחזקת בידי התהליך שמזההו {pid} ({process}) בבעלות '{owner}'."
+      "sourceHash": "a25a3ccab24dc6b4af172c125000753bf38aac81d306fc91e9d203940f4a62b4",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} מוחזקת בידי התהליך שמזההו {pid} ({process}) בבעלות '{owner}'."
     },
     "remediation.port_inspect_command": {
       "sourceHash": "675f710fd10d2675b1ae7844e64c2092a1f338f582409bc1dea8a4491084944a",
@@ -285,12 +290,14 @@
       "message": "{command} לא החזירה פלט"
     },
     "remediation.port_root_listener": {
-      "sourceHash": "62daf76eb6f7b10205a1544b754083ac78ec1ec3b1a12fd933d8d347e62493ad",
-      "message": "  לרוב מדובר ב־status service שנותר פועל בתור ROOT מהרצת sudo קודמת של\n  סקריפט התקנה או הרצה. בדקו זאת ושחררו את היציאה באמצעות:"
+      "sourceHash": "3695592f1aefb96818769f0d22ed87061d1e727b678e7655c36d720dbcbb3ac9",
+      "origin": "machine",
+      "message": "  לרוב מדובר ב־host service שנותר פועל בתור ROOT מהרצת sudo קודמת של\n  סקריפט התקנה או הרצה. בדקו זאת ושחררו את היציאה באמצעות:"
     },
     "remediation.port_still_held_help": {
-      "sourceHash": "5280b2f3c1f40692e9c9615b9d9d53d9474ac45dcbc23d45c4bd91f8a2130d1e",
-      "message": "  ההפעלה נחסמה. בדקו באמצעות 'lsof -iTCP:{port} -sTCP:LISTEN' (או 'netsh http show servicestate'),\n  שחררו את היציאה, או הגדירו ערך אחר עבור ⁦statusService.port⁩ בקובץ test⁦/test.config.yml⁩ והריצו מחדש."
+      "sourceHash": "4aca3df70196f6f5a50a249e0d4fb0d9f43f0874a302a2a0e1de049022481767",
+      "origin": "machine",
+      "message": "  ההפעלה נחסמה. בדקו באמצעות 'lsof -iTCP:{port} -sTCP:LISTEN' (או 'netsh http show servicestate'),\n  שחררו את היציאה, או הגדירו ערך אחר עבור ⁦hostService.port⁩ בקובץ ⁦config/current/test.config.yml⁩ והריצו מחדש."
     },
     "remediation.port_stop_command": {
       "sourceHash": "c090c76e3af1f133e640e3045dd40d2873575320079ece6a660bd60acc7be1f5",
@@ -421,8 +428,8 @@
       "message": "⁦Repair-ScreenshotRing⁩ משחזר את הלכידה; חזרה על הפעולה אינה משנה את התוצאה"
     },
     "remediation.operator_38a152014944599f": {
-      "sourceHash": "f2ab689086d964546705e366b4a226a5d1eb72592856b8c7e884d2fbb7c33496",
-      "message": "בדקו את test⁦/status/extension/authentication/vault.yml⁩ עבור האורח המושפע"
+      "sourceHash": "11bd66211ba148fa2b6767ad80702da396a904b9a41dfdc253ef3df7d2781300",
+      "message": "בדקו את ⁦vault/current/vault.yml⁩ עבור האורח המושפע"
     },
     "remediation.operator_3b44f5cc88984d87": {
       "sourceHash": "c87c0cbf5e852ec9bf66bd3609dc832c694afa5bddfd824d24fdfa6eb965176f",
@@ -445,8 +452,9 @@
       "message": "תקיעה בתעבורה, לא תשובה שגויה"
     },
     "remediation.operator_424dd8ef292c44da": {
-      "sourceHash": "1e8355d5a7d4a6f981285d2a666f9c8909dbb0a80de2980664814b15cfc4344d",
-      "message": "  פתרו באחת מהדרכים הבאות:\n    - עצרו את status service של הבעלים האחר (ייתכן שהוא שייך לחשבון משתמש אחר); או\n    - הקצו לעותק עבודה זה יציאה משלו ב-test⁦/test.config.yml⁩ (⁦statusService.port⁩) והריצו שוב."
+      "sourceHash": "e7ceef7855ab10f79974ff00b995128eea1278f25a5c764ccf5d536a88a20364",
+      "origin": "machine",
+      "message": "  פתרו באחת מהדרכים הבאות:\n    - עצרו את host service של הבעלים האחר (ייתכן שהוא שייך לחשבון משתמש אחר); או\n    - הקצו לעותק עבודה זה יציאה משלו ב-⁦config/current/test.config.yml⁩ (⁦hostService.port⁩) והריצו שוב."
     },
     "remediation.operator_4398282a54e50a13": {
       "sourceHash": "3d7caffa9dd2b1fd97f63685bb92e04470614e5057208b522d0b6340d3e501fc",
@@ -473,8 +481,9 @@
       "message": "הפעילו מחדש את test⁦/Start-TestRunner.ps1⁩; בדיקת ההרשאות המוגברות בהפעלה מאמתת את המארח לפני המחזור הראשון"
     },
     "remediation.operator_5c64242438df86ec": {
-      "sourceHash": "fe9b586f10d21f34834da87907cc0584438d8335072f5e9729a9fad0e89c5fdd",
-      "message": "status service של Yuruna כבר מגיב ביציאה {port}{suffix} -- הוא הופעל מעותק עבודה אחר או בידי משתמש אחר."
+      "sourceHash": "0a47bc3123838b75c01a4b5ca1fb85dffc042682fca4e3cf419526c72419253c",
+      "origin": "machine",
+      "message": "host service של Yuruna כבר מגיב ביציאה {port}{suffix} -- הוא הופעל מעותק עבודה אחר או בידי משתמש אחר."
     },
     "remediation.operator_5d3d876075d1100d": {
       "sourceHash": "029d6d8cc4d7c51718b0cca66593fc536ff9d7d217ca8303bf01850040cadb35",
@@ -577,8 +586,9 @@
       "message": "תקנו את ההרחבה והריצו שוב את המחזור"
     },
     "remediation.operator_7fb881306771c597": {
-      "sourceHash": "c47c2dea15f8ddca5fbf329692b8efb23bada210a0bfcccc9e49c70f456f764f",
-      "message": "  ההפעלה נדחית: status service נוסף אינו יכול להיקשר לאותה יציאה, והרצת\n  המחזור בלעדיו מסתירה את לוח הבקרה החי / פקדי נקודות העצירה (מצב שקשה לנפות בו שגיאות)."
+      "sourceHash": "390da7c0fa8803898038ed05ffef1a7d11ad33390d4610ff630f46da4b63bc1c",
+      "origin": "machine",
+      "message": "  ההפעלה נדחית: host service נוסף אינו יכול להיקשר לאותה יציאה, והרצת\n  המחזור בלעדיו מסתירה את לוח הבקרה החי / פקדי נקודות העצירה (מצב שקשה לנפות בו שגיאות)."
     },
     "remediation.operator_807e58f44f8a5743": {
       "sourceHash": "dca2ab68cd322252cc85d1935b5ec018d812885b1e0bc7ec7456f61c43eee720",
@@ -681,8 +691,9 @@
       "message": "שלב חרג מתקציב הזמן שלו; הניסיון הבא מתחיל ממחזור נקי"
     },
     "remediation.operator_ba08eed1519e3ec9": {
-      "sourceHash": "e2f4336cb40a0e2dd29e5b50775071637b9153ec01d8d23dded6abc83800396d",
-      "message": "יציאת שירות המצב {port} עדיין תפוסה לאחר עצירת תהליכי pwsh היתומים שהחזיקו בה ({join})."
+      "sourceHash": "71fec5566b115c69274e6cacecbcd159aa30dde3915e930f5016d43cb91f7b8e",
+      "origin": "machine",
+      "message": "יציאת שירות המארח {port} עדיין תפוסה לאחר עצירת תהליכי pwsh היתומים שהחזיקו בה ({join})."
     },
     "remediation.operator_bac6cb55b45e16b5": {
       "sourceHash": "f9442fbad292e939f5ab4379877c27e7517a5287df682849f6a022201cd16dd2",

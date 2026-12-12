@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42becfc9-11ad-4fcc-b60f-652868f872ec
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -57,6 +57,8 @@ set -euo pipefail
 log()  { printf 'LOG %s\n' "$*"; }
 warn() { printf 'WARN %s\n' "$*"; }
 die()  { printf 'DIE %s\n' "$*"; exit 1; }
+sudo_notice() { printf 'NOTICE %s\n' "$*"; }
+yuruna_sudo_prompt() { printf 'PROMPT(%s)' "$1"; }
 note_issue() { printf 'ISSUE %s\n' "$*"; }
 answer() { [[ -f "$FAKE_ROOT/$1" ]] || return 1; cat "$FAKE_ROOT/$1"; }
 has() { [[ -f "$FAKE_ROOT/$1" ]]; }
@@ -211,7 +213,7 @@ Describe 'asking for sudo once' {
         $root = New-StepSandbox
         try {
             $r = Invoke-StepShell -Root $root -Body 'yuruna_can_elevate() { return 0; }; sudo() { echo "SUDO $*"; return 1; }; rc=0; yuruna_prime_sudo || rc=$?; echo "RC $rc HELD $YURUNA_SUDO_HELD"'
-            Assert-Match '(?m)^SUDO -v$' $r.Output $r.Output
+            Assert-Match '(?m)^SUDO -v -p PROMPT\(make the changes listed above\)$' $r.Output $r.Output
             Assert-Match '(?m)^RC 1 HELD 0$' $r.Output $r.Output
         } finally { Remove-YurunaTestTempDir $root }
     }
@@ -223,9 +225,61 @@ Describe 'asking for sudo once' {
                 'yuruna_prime_sudo; kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true; ' +
                 'yuruna_elevate_late "a floor"; yuruna_elevate_late "the grant"; echo "HELD $YURUNA_SUDO_HELD"'
             $r = Invoke-StepShell -Root $root -Body $body
-            Assert-Equal -Expected 1 -Actual @([regex]::Matches($r.Output, '(?m)^SUDO -v$')).Count -Because $r.Output
+            Assert-Equal -Expected 1 -Actual @([regex]::Matches($r.Output, '(?m)^SUDO -v -p ')).Count -Because $r.Output
             Assert-Match '(?m)^HELD 1$' $r.Output $r.Output
         } finally { Remove-YurunaTestTempDir $root }
+    }
+
+    It 'stops its keepalive without holding the run''s output open' {
+        # Stopping the keepalive in its sleep leaves that sleep running. A sleep
+        # shim records its PID and becomes the real sleep, so the stop lands
+        # mid-sleep every time; the fixture completes only when that orphan
+        # does not hold its output.
+        $root = New-StepSandbox
+        try {
+            $body = 'yuruna_can_elevate() { return 0; }; sudo() { return 0; }; real_sleep=$(command -v sleep); ' +
+                'mkdir -p "$FAKE_ROOT/bin"; ' +
+                'printf ''#!/usr/bin/env bash\necho $$ > "%s/sleeping"\nexec "%s" "$@"\n'' "$FAKE_ROOT" "$real_sleep" > "$FAKE_ROOT/bin/sleep"; ' +
+                'chmod +x "$FAKE_ROOT/bin/sleep"; PATH="$FAKE_ROOT/bin:$PATH"; ' +
+                'yuruna_prime_sudo; ' +
+                'for _ in $(seq 200); do [[ -s "$FAKE_ROOT/sleeping" ]] && break; "$real_sleep" 0.1; done; ' +
+                '[[ -s "$FAKE_ROOT/sleeping" ]] && echo SLEEPING; kill "$SUDO_KEEPALIVE_PID"; echo STOPPED'
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $r = Invoke-StepShell -Root $root -Body $body
+            Assert-Match '(?m)^SLEEPING$' $r.Output "the keepalive reached its sleep before it was stopped: $($r.Output)"
+            Assert-Match '(?m)^STOPPED$' $r.Output $r.Output
+            Assert-True ($clock.Elapsed.TotalSeconds -lt 20) "the run's output ends with the run, not with the keepalive's sleep ($($clock.Elapsed.TotalSeconds) s)"
+        } finally {
+            $orphan = Join-Path $root 'sleeping'
+            if (Test-Path -LiteralPath $orphan) {
+                $null = Invoke-YurunaTestShell -Body "kill `"`$(cat '$orphan')`" 2>/dev/null || true"
+            }
+            Remove-YurunaTestTempDir $root
+        }
+    }
+
+    It 'starts the same keepalive in the macOS installer' {
+        $keepalive = '(?m)^\s*\( while true; do sudo -n true .*\) </dev/null >/dev/null 2>&1 &$'
+        $macText = Get-Content -LiteralPath (Join-Path $repoRoot 'install/macos.utm.sh') -Raw
+        $ubuntu = [regex]::Match($script:InstallerText, $keepalive)
+        $mac = [regex]::Match($macText, $keepalive)
+        Assert-True $ubuntu.Success 'the Ubuntu keepalive runs with its standard streams on /dev/null'
+        Assert-True $mac.Success 'the macOS keepalive runs with its standard streams on /dev/null'
+        Assert-Equal -Expected $ubuntu.Value.Trim() -Actual $mac.Value.Trim() -Because 'one keepalive, tested once, runs in both installers'
+    }
+
+    It 'shows the sudo announcement and prompt in yellow in both installers, the same way' {
+        $helpers = '(?ms)^sudo_notice\(\) \{[^\n]*\n^yuruna_sudo_prompt\(\) \{[^\n]*\n.*?^export SUDO_PROMPT$'
+        $macText = Get-Content -LiteralPath (Join-Path $repoRoot 'install/macos.utm.sh') -Raw
+        $ubuntu = [regex]::Match($script:InstallerText, $helpers)
+        $mac = [regex]::Match($macText, $helpers)
+        Assert-True $ubuntu.Success 'the Ubuntu installer defines the sudo notice and prompt'
+        Assert-Equal -Expected $ubuntu.Value -Actual $mac.Value -Because 'one announcement style, tested once, runs in both installers'
+        $r = Invoke-YurunaTestShell -Body ($ubuntu.Value + "`nsudo_notice 'needed for: x'`nyuruna_sudo_prompt 'make a test change'`necho`nprintf '%s\n' `"`$SUDO_PROMPT`"")
+        $esc = [char]27
+        Assert-True ($r.Output.Contains("$esc[1;33m==> needed for: x$esc[0m")) "the announcement is yellow: $($r.Output)"
+        Assert-True ($r.Output.Contains("$esc[33m[sudo] Administrator rights are needed to make a test change. Login password for %u on this machine: $esc[0m")) "the prompt is yellow and says why: $($r.Output)"
+        Assert-True ($r.Output.Contains('needed to run the step in progress. Login password for %u')) 'a sudo started without -p still says why it asks'
     }
 
     It 'holds a credential in an unattended run without asking for one' {
@@ -243,7 +297,7 @@ Describe 'asking for sudo once' {
             $body = 'yuruna_can_elevate() { return 0; }; sudo() { return 1; }; ' +
                 'if yuruna_elevate_late "PowerShell is below its floor"; then echo RAN; else note_issue "left undone"; fi; echo CONTINUED'
             $r = Invoke-StepShell -Root $root -Body $body
-            Assert-Match '(?m)^LOG This step needs administrator rights \(sudo\): PowerShell is below its floor$' $r.Output $r.Output
+            Assert-Match '(?m)^NOTICE This step needs administrator rights \(sudo\): PowerShell is below its floor$' $r.Output $r.Output
             Assert-Match '(?m)^ISSUE left undone$' $r.Output $r.Output
             Assert-Match '(?m)^CONTINUED$' $r.Output $r.Output
         } finally { Remove-YurunaTestTempDir $root }
@@ -388,6 +442,95 @@ Describe 'install/ubuntu.kvm.sh guards every privileged region' {
     }
 }
 
+Describe 'GitHub CLI apt maintenance' {
+    BeforeAll {
+        $script:GitHubAptFunctions = Get-YurunaTestShellFunction -Text $script:InstallerText -Name @(
+            'apt_key_fingerprints', 'verify_key_fingerprints', 'apt_package_held', 'gh_apt_source_line',
+            'install_gh_apt_keyring', 'rotate_gh_apt_keyring', 'gh_apt_managed', 'include_gh_apt_upgrade', 'refresh_apt_index')
+        $script:GitHubAptStubs = @'
+GH_APT_LIST="$FAKE_ROOT/github-cli.list"
+GH_APT_KEYRING="$FAKE_ROOT/githubcli-archive-keyring.gpg"
+GH_APT_KEY_FPR_NEW=current
+GH_APT_KEY_FPR_OLD=legacy
+GH_APT_KEY_FPR_NEW=${GH_APT_KEY_FPR_NEW^^}
+GH_APT_KEY_FPR_OLD=${GH_APT_KEY_FPR_OLD^^}
+yuruna_track_tmp() { :; }
+retire_pwsh_noble_source() { :; }
+retry_apt_update_without_pwsh_noble_source() { return 100; }
+sudo() { while [[ "$1" == *=* ]]; do shift; done; "$@"; }
+apt-mark() { answer holds || true; }
+dpkg() {
+  if [[ "$1" == --print-architecture ]]; then echo amd64; else [[ "$2 $3 $4" == '2.105.0 lt 2.107.0' ]]; fi
+}
+dpkg-query() {
+  if [[ "$1" == -S ]]; then printf '%s: %s\n' "$(answer gh.owner)" "${@: -1}"; else echo 2.105.0; fi
+}
+apt-cache() {
+  if [[ "$1" == policy ]]; then printf 'Candidate: 2.107.0\n'; else answer madison.gh; fi
+}
+apt-get() {
+  printf 'APT %s\n' "$*" >> "$FAKE_ROOT/calls"
+  if [[ "$1" == update ]]; then grep -x CURRENT "$GH_APT_KEYRING" >/dev/null; else ! has gh.uninstallable; fi
+}
+curl() { answer downloaded.key > "${@: -1}"; }
+gpg() { while IFS= read -r key; do printf 'pub:::::::::\nfpr:::::::::%s:\n' "$key"; done < "${@: -1}"; }
+install() { printf 'INSTALL %s\n' "${@: -1}" >> "$FAKE_ROOT/calls"; cp -- "$3" "$4"; }
+unset -f gh
+mkdir -p "$FAKE_ROOT/bin"
+printf '#!/bin/sh\n' > "$FAKE_ROOT/bin/gh"
+chmod +x "$FAKE_ROOT/bin/gh"
+PATH="$(cd "$FAKE_ROOT/bin" && pwd -P):$PATH"
+'@
+        function Invoke-GitHubAptFixture {
+            param([string]$Root, [string]$Body)
+            return Invoke-StepShell -Root $Root -Body (@($script:GitHubAptStubs, $script:GitHubAptFunctions, $Body) -join "`n")
+        }
+    }
+
+    It 'refreshes apt after rotating an installer-shaped source from the retired signing key' {
+        $root = New-StepSandbox -Files @{ 'downloaded.key' = "CURRENT`nLEGACY"; 'githubcli-archive-keyring.gpg' = 'LEGACY' }
+        try {
+            $r = Invoke-GitHubAptFixture -Root $root -Body 'gh_apt_source_line > "$GH_APT_LIST"; refresh_apt_index; echo UPDATED'
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Match '(?m)^UPDATED$' $r.Output
+            $calls = Get-Content -LiteralPath (Join-Path $root 'calls') -Raw
+            Assert-Match 'INSTALL [^\n]+/githubcli-archive-keyring\.gpg\nAPT update -q' $calls 'the verified ring is installed before apt reads the index'
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+
+    It 'retains the existing keyring for <Case>' -ForEach @(
+        @{ Case = 'an operator-modified source'; Key = 'LEGACY'; Download = 'CURRENT'; Source = 'echo "# operator note" >> "$GH_APT_LIST"' }
+        @{ Case = 'an already current source'; Key = 'CURRENT'; Download = 'CURRENT'; Source = ':' }
+        @{ Case = 'an unexpected replacement key'; Key = 'LEGACY'; Download = 'FOREIGN'; Source = ':' }
+    ) {
+        $root = New-StepSandbox -Files @{ 'downloaded.key' = $Download; 'githubcli-archive-keyring.gpg' = $Key }
+        try {
+            $r = Invoke-GitHubAptFixture -Root $root -Body ('gh_apt_source_line > "$GH_APT_LIST"; ' + $Source + '; rotate_gh_apt_keyring')
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Equal $Key ((Get-Content -LiteralPath (Join-Path $root 'githubcli-archive-keyring.gpg') -Raw).Trim())
+            Assert-False (Test-Path -LiteralPath (Join-Path $root 'calls')) 'no replacement key was installed'
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+
+    It 'selects an apt GitHub CLI upgrade only when allowed for <Case>' -ForEach @(
+        @{ Case = 'an apt-managed GitHub CLI with an available candidate'; Held = 1; Owner = 'gh'; Files = @{}; Select = $true }
+        @{ Case = 'a non-sudo run'; Held = 0; Owner = 'gh'; Files = @{}; Select = $false }
+        @{ Case = 'an operator-held package'; Held = 1; Owner = 'gh'; Files = @{ holds = 'gh' }; Select = $false }
+        @{ Case = 'a different executable on PATH'; Held = 1; Owner = 'custom'; Files = @{}; Select = $false }
+        @{ Case = 'a candidate that cannot resolve'; Held = 1; Owner = 'gh'; Files = @{ 'gh.uninstallable' = 'yes' }; Select = $false }
+        @{ Case = 'a candidate absent from configured sources'; Held = 1; Owner = 'gh'; Files = @{ 'madison.gh' = '' }; Select = $false }
+    ) {
+        $seed = @{ 'gh.owner' = $Owner; 'madison.gh' = 'gh | 2.107.0 | https://cli.github.com/packages stable/main amd64 Packages' }
+        foreach ($name in $Files.Keys) { $seed[$name] = $Files[$name] }
+        $root = New-StepSandbox -Files $seed
+        try {
+            $r = Invoke-GitHubAptFixture -Root $root -Body "YURUNA_SUDO_HELD=$Held; include_gh_apt_upgrade; printf 'PACKAGE %s\n' `"`${APT_PACKAGES[@]}`""
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Equal $Select ($r.Output -match '(?m)^PACKAGE gh$') $r.Output
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+}
+
 Describe 'a PowerShell this account installs for itself' {
     BeforeAll {
         $script:UserLifted = Get-YurunaTestShellFunction -Text $script:InstallerText -Name @('pwsh_source', 'install_pwsh_user_tarball', 'run_pwsh_source')
@@ -395,6 +538,7 @@ Describe 'a PowerShell this account installs for itself' {
             param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Body)
             # The release download is a stub that leaves a verified archive of
             # a fake pwsh; nothing here asks for root.
+            $shellRoot = ConvertTo-ShellPath $Root
             $text = @(
                 'set -euo pipefail'
                 'log() { printf ''LOG %s\n'' "$*"; }'
@@ -402,13 +546,24 @@ Describe 'a PowerShell this account installs for itself' {
                 'yuruna_cleanup_tmp_paths() { :; }'
                 'sudo() { echo "UNEXPECTED sudo $*"; return 1; }'
                 'powershell_deb_installed() { return 1; }'
-                "HOME='$Root/home'; USER=tester; ARCH=x86_64; PWSH_VERSION=7.7.0"
+                "HOME='$shellRoot/home'; USER=tester; ARCH=x86_64; PWSH_VERSION=7.7.0"
                 'PWSH_USER_DIR="$HOME/.local/opt/microsoft/powershell/7"; PWSH_USER_LINK="$HOME/.local/bin/pwsh"'
-                "fetch_pwsh_release_asset() { [[ `"`$3`" == user ]] || { echo `"UNEXPECTED staging `$3`"; return 1; }; PWSH_RELEASE_ASSET='$Root/pwsh.tar.gz'; }"
+                "fetch_pwsh_release_asset() { [[ `"`$3`" == user ]] || { echo `"UNEXPECTED staging `$3`"; return 1; }; PWSH_RELEASE_ASSET='$shellRoot/pwsh.tar.gz'; }"
                 $script:UserLifted
                 $Body
             ) -join "`n"
-            return Invoke-YurunaTestShell -Body $text
+            # Git Bash otherwise copies the target, so readlink cannot show the
+            # link the installer wrote. Emulated symlinks need no host privilege.
+            $environment = @{}
+            if ($IsWindows) { $environment.MSYS = (@($env:MSYS, 'winsymlinks:sys') | Where-Object { $_ }) -join ' ' }
+            return Invoke-YurunaTestShell -Body $text -Environment $environment
+        }
+        # GNU tar reads a C:\... argument as host:path, so on Windows the shell
+        # gets the POSIX spelling Git Bash gives the same directory.
+        function ConvertTo-ShellPath {
+            param([Parameter(Mandatory)][string]$Path)
+            if ($IsWindows) { return (& cygpath -u $Path) }
+            return $Path
         }
         function New-PwshArchive {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -416,7 +571,9 @@ Describe 'a PowerShell this account installs for itself' {
             param([Parameter(Mandatory)][string]$Root)
             New-Item -ItemType Directory -Path (Join-Path $Root 'payload'), (Join-Path $Root 'home') -Force | Out-Null
             [IO.File]::WriteAllText((Join-Path $Root 'payload/pwsh'), "#!/bin/sh`necho 7.7.0`n")
-            & tar -czf (Join-Path $Root 'pwsh.tar.gz') -C (Join-Path $Root 'payload') pwsh
+            # Relative arguments, which every tar reads as local paths.
+            Push-Location -LiteralPath $Root
+            try { & tar -czf 'pwsh.tar.gz' -C 'payload' pwsh } finally { Pop-Location }
         }
     }
 
@@ -426,7 +583,7 @@ Describe 'a PowerShell this account installs for itself' {
             New-PwshArchive -Root $root
             $r = Invoke-UserPwsh -Root $root -Body 'install_pwsh_user_tarball; readlink "$PWSH_USER_LINK"; echo "SOURCE $(pwsh_source "$PWSH_USER_LINK")"'
             Assert-False ($r.Output -match 'UNEXPECTED|DIE ') $r.Output
-            Assert-Match ([regex]::Escape("$root/home/.local/opt/microsoft/powershell/7/pwsh")) $r.Output 'the link names the fixed directory'
+            Assert-Match ([regex]::Escape("$(ConvertTo-ShellPath $root)/home/.local/opt/microsoft/powershell/7/pwsh")) $r.Output 'the link names the fixed directory'
             Assert-Match '(?m)^SOURCE user$' $r.Output 'a copy in the fixed directory reads as this account''s own'
             Assert-True (Test-Path -LiteralPath (Join-Path $root 'home/.local/opt/microsoft/powershell/7/pwsh')) 'the interpreter is in place'
         } finally { Remove-YurunaTestTempDir $root }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f463f6-e84a-4c17-b6df-5f7f46b59e05
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -416,10 +416,21 @@ Describe 'Prearmed guest flight recorder' {
         [void][IO.Directory]::CreateDirectory($bin)
         $upload=Join-Path $fixture 'uploaded.txt'
         $uploadClock=Join-Path $fixture 'uploaded.utc'
+        # The stub stamps the upload that releases the payload: the first one
+        # that reports the recorder stopped. The kernel recorder can deliver
+        # that report twice when the process recorder stops during one of its
+        # samples, and its final upload then follows the payload's end; a
+        # stamp on every upload would describe that repeat instead. The stamp
+        # precedes the copy: the payload stamps its own end as soon as it sees
+        # the copy, and on a loaded host that can come before a date run after
+        # the copy.
         $stub=@'
 #!/bin/bash
 for arg in "$@"; do
-    case "$arg" in --post-file=*) cp -- "${arg#*=}" '__UPLOAD__'; date -u +%s%N > '__CLOCK__';; esac
+    case "$arg" in --post-file=*)
+        if [ ! -e '__CLOCK__' ] && grep -qs '^recorderState=stopped$' "${arg#*=}"; then date -u +%s%N > '__CLOCK__'; fi
+        cp -- "${arg#*=}" '__UPLOAD__';;
+    esac
 done
 '@
         [IO.File]::WriteAllText((Join-Path $bin 'wget'),$stub.Replace('__UPLOAD__',$upload).Replace('__CLOCK__',$uploadClock))
@@ -573,7 +584,7 @@ Describe 'Recorder context delivery' {
         $module=New-Module -ScriptBlock ([scriptblock]::Create(@'
 function Get-CycleGuestDataFolder { param($VMName) return '/tmp/log/42.incomplete/test-vm' }
 $script:NonzeroScriptExitSentinel='NONZERO SCRIPT EXIT:'
-function Resolve-StatusServiceEndpoint { throw 'Host-driver discovery must not run while building a fetch context.' }
+function Resolve-HostServiceEndpoint { throw 'Host-driver discovery must not run while building a fetch context.' }
 '@+"`n"+$functions))
         $context=@{VMName='test-vm';Step=@{};StepInvocationId='step-42';SequenceInvocationId='sequence-42'}
         $built=& $module {param($c) Get-FetchExecutionContext -Context $c -CommandLine true} $context

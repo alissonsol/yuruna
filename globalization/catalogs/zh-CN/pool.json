@@ -559,8 +559,8 @@
       "message": "没有可检查的配置URL"
     },
     "pool.diagnostic_configuration_configure": {
-      "sourceHash": "55685dbe1826e4676945d171e837dfa8d9319237ea5fc2ae952c78a9c9ea85ef",
-      "message": "客户机初始化时，若池NAS上没有可写存储库，则会创建一个；此处为空表示初始化时未挂载NAS。请在/etc/yuruna/pool-control-service.env中设置POOL_CONTROL_CONFIGURATION_GIT_URL（每次请求时重新读取，无需重启），或在重新构建前设置test/test.config.yml中的pool.configurationGitUrl。"
+      "sourceHash": "fbb8cfd4bce910c035b5730547352e230d6d65f6cc54f707ffaedc33c8da9a98",
+      "message": "客户机初始化时，若池NAS上没有可写存储库，则会创建一个；此处为空表示初始化时未挂载NAS。请在/etc/yuruna/pool-control-service.env中设置POOL_CONTROL_CONFIGURATION_GIT_URL（每次请求时重新读取，无需重启），或在重新构建前设置config/current/test.config.yml中的pool.configurationGitUrl。"
     },
     "pool.diagnostic_configuration_empty": {
       "sourceHash": "b190436464cc31e41a271a2151a7e943ec3bc8fad88bf2e2ec1d3a533db8ef0b",
@@ -667,20 +667,23 @@
       "message": "git报告的版本为{git}，但{file}记录的是{sidecar}"
     },
     "pool.diagnostic_revision_corrupt": {
-      "sourceHash": "4e03168980e5d79e486bfb54cf19f133d61d77dd093a7822260aebf76e411af7",
-      "message": "修订版本附属文件已损坏，无法验证已部署的提交。请从status service重新获取框架归档包，然后重启pool-control-service.service。"
+      "sourceHash": "3f663795877a6c670a4f84451cff79db6818587ca5d32751616d3333282a4390",
+      "origin": "machine",
+      "message": "修订版本附属文件已损坏，无法验证已部署的提交。请从host service重新获取框架归档包，然后重启pool-control-service.service。"
     },
     "pool.diagnostic_revision_git": {
       "sourceHash": "074cd510e08d5e8d1bded2cb9ab9f4d1f9aa5e2b55d8669d194627a1e33207c9",
       "message": "{revision}（Git检出副本）"
     },
     "pool.diagnostic_revision_missing": {
-      "sourceHash": "d446044d03aab268eb62c397644925ac338d0267610891362731ac00e890e7e1",
-      "message": "检出副本中没有任何内容标明提交，因此无法将此部署关联到已审核的源代码。请从status service重新获取框架归档包，然后重启pool-control-service.service。"
+      "sourceHash": "24eebf9a454868ea4cb9590fea5dc0faacdf729ccdf06371997713f6b959d9ba",
+      "origin": "machine",
+      "message": "检出副本中没有任何内容标明提交，因此无法将此部署关联到已审核的源代码。请从host service重新获取框架归档包，然后重启pool-control-service.service。"
     },
     "pool.diagnostic_revision_mixed": {
-      "sourceHash": "4d8c13eceaabd4bf2b542fe88c894639fc1f0c884dd9e6add5a72008e97337f1",
-      "message": "检出副本与其修订版本附属文件指向不同的提交；目录树混合了不同来源的内容。请从status service重新获取框架归档包，然后重启pool-control-service.service。"
+      "sourceHash": "1d815222f0d71cbdd106dac7ca37d33142ed64577041fc1e198da5d6d0d1afdf",
+      "origin": "machine",
+      "message": "检出副本与其修订版本附属文件指向不同的提交；目录树混合了不同来源的内容。请从host service重新获取框架归档包，然后重启pool-control-service.service。"
     },
     "pool.diagnostic_revision_no_source": {
       "sourceHash": "54a70340e1f81ef735209e6886a9770bf817f1290cb7ae8c60e6a3ec6449e67e",
@@ -869,7 +872,7 @@
       "message": "修复请求包含不支持的字段{field}；远程请求一律不接受强制和硬停止选项。"
     },
     "pool.host_repair_host_address_unknown": {
-      "sourceHash": "104e3767b3218b7df3b905c0acd721383e9ad9c2f7471b13ec1c3951d5bd952d",
+      "sourceHash": "9dc18bc36ef7106c1617f141015dbb0ec3d2f06d730748d0129846799afc0e07",
       "message": "池聚合器已知宿主机{hostId}，但没有其地址。"
     },
     "pool.host_repair_host_id_invalid": {
@@ -943,8 +946,9 @@
       "message": "将“{value1}”应用于池{value3}中的全部{value2}台宿主机？"
     },
     "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": {
-      "sourceHash": "00ec6bbebc90d02f9fe56f8650303d97acd99c9f0274926ca4a5600346df0084",
-      "message": "向网络中的每个地址查询Yuruna宿主机status service，并将有响应的宿主机\n      添加到监控列表，无论其是否属于池、是否已登记。\n      扫描不会更改宿主机本身。"
+      "sourceHash": "4975d1886e11a548f56abca8506b54da9eda527c38cf6fd7df373fda79f8a6e0",
+      "origin": "machine",
+      "message": "向网络中的每个地址查询Yuruna宿主机host service，并将有响应的宿主机\n      添加到监控列表，无论其是否属于池、是否已登记。\n      扫描不会更改宿主机本身。"
     },
     "pool.board": {
       "sourceHash": "3780e851a9e0840d1fbb36c3cd10e9a43b59a1457aa13bad56d2f8ee4395471b",

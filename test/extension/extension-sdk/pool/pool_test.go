@@ -21,9 +21,12 @@ import (
 type fakeAggregator struct {
 	srv        *httptest.Server
 	statusHits atomic.Int64
+	extHits    atomic.Int64
 	statusBody string
 	extBody    string
 	extStatus  int
+	// registryBody, when set, is the whole unfiltered extension-hosts answer.
+	registryBody string
 }
 
 func newFakeAggregator(t *testing.T) *fakeAggregator {
@@ -39,6 +42,7 @@ func newFakeAggregator(t *testing.T) *fakeAggregator {
 		_, _ = w.Write([]byte(a.statusBody))
 	})
 	mux.HandleFunc("GET /api/v1/extension-hosts", func(w http.ResponseWriter, r *http.Request) {
+		a.extHits.Add(1)
 		if a.extStatus != http.StatusOK {
 			http.Error(w, "no live host serves this area", a.extStatus)
 			return
@@ -46,6 +50,10 @@ func newFakeAggregator(t *testing.T) *fakeAggregator {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("area") != "" {
 			_, _ = w.Write([]byte(a.extBody))
+			return
+		}
+		if a.registryBody != "" {
+			_, _ = w.Write([]byte(a.registryBody))
 			return
 		}
 		_, _ = w.Write([]byte(`{"pool":"default","areas":{"stash-service":` + a.extBody + `},"services":[` + a.extBody + `]}`))
@@ -329,6 +337,75 @@ func TestExtensionTargetResolvesThroughTheSnapshot(t *testing.T) {
 	}
 	if got := c.ExtensionTarget(context.Background(), "zzz", "stash-service"); got != "" {
 		t.Errorf("an unknown host resolved to %q", got)
+	}
+}
+
+// The Syzygy registers the service VMs it builds but is not a pool host, so
+// pool-status has no row for it; its areas resolve through the registry.
+const syzygyRegistry = `{
+  "pool": "default",
+  "areas": {"stash-service": {"area":"stash-service","host":"10.0.0.30","target":"http://10.0.0.30","hostId":"syz","source":"registration"}},
+  "services": [
+    {"area":"pool-control-service","host":"","target":"","hostId":"syz","source":"registration",
+     "suppressed":true,"suppressedTarget":"http://10.0.0.31","suppressReason":"not yet confirmed by the pool"},
+    {"area":"stash-service","host":"10.0.0.30","target":"http://10.0.0.30","hostId":"syz","source":"registration"},
+    {"area":"stash-service","host":"10.0.0.40","target":"javascript:alert(1)","hostId":"poison","source":"announce"}
+  ]
+}`
+
+func TestExtensionTargetFallsBackToTheRegistryForANonHost(t *testing.T) {
+	agg := newFakeAggregator(t)
+	agg.statusBody = twoHostStatus
+	agg.registryBody = syzygyRegistry
+	c := New(Options{BaseURL: agg.srv.URL})
+	ctx := context.Background()
+
+	if got := c.ExtensionTarget(ctx, "syz", "stash-service"); got != "http://10.0.0.30" {
+		t.Fatalf("a Syzygy-registered stash = %q, want http://10.0.0.30", got)
+	}
+	if agg.extHits.Load() != 1 {
+		t.Fatalf("the registry was asked %d times, want once", agg.extHits.Load())
+	}
+	if got := c.ExtensionTarget(ctx, "syz", "pool-control-service"); got != "" {
+		t.Errorf("a suppressed registry entry resolved to %q", got)
+	}
+	if got := c.ExtensionTarget(ctx, "poison", "stash-service"); got != "" {
+		t.Errorf("a non-http registry target resolved to %q", got)
+	}
+}
+
+func TestExtensionTargetFromAHostRowDoesNotAskTheRegistry(t *testing.T) {
+	agg := newFakeAggregator(t)
+	agg.statusBody = twoHostStatus
+	agg.registryBody = syzygyRegistry
+	c := New(Options{BaseURL: agg.srv.URL})
+
+	if got := c.ExtensionTarget(context.Background(), "aaa", "stash-service"); got != "http://10.0.0.9" {
+		t.Fatalf("stash target = %q, want http://10.0.0.9", got)
+	}
+	if got := c.ExtensionTarget(context.Background(), "aaa", "pool-control-service"); got != "http://10.0.0.11" {
+		t.Fatalf("pool-control target = %q, want http://10.0.0.11", got)
+	}
+	if n := agg.extHits.Load(); n != 0 {
+		t.Fatalf("a host row answer asked the registry %d times", n)
+	}
+}
+
+func TestExtensionTargetUnknownIdentityStaysEmpty(t *testing.T) {
+	agg := newFakeAggregator(t)
+	agg.statusBody = twoHostStatus
+	agg.registryBody = syzygyRegistry
+	c := New(Options{BaseURL: agg.srv.URL})
+	ctx := context.Background()
+
+	for _, tc := range [][2]string{{"zzz", "stash-service"}, {"syz", "download-agent-service"}, {"bbb", "stash-service"}, {"", "stash-service"}} {
+		if got := c.ExtensionTarget(ctx, tc[0], tc[1]); got != "" {
+			t.Errorf("(%q, %q) resolved to %q, want \"\"", tc[0], tc[1], got)
+		}
+	}
+	agg.extStatus = http.StatusInternalServerError
+	if got := c.ExtensionTarget(ctx, "syz", "stash-service"); got != "" {
+		t.Errorf("a failing registry resolved to %q", got)
 	}
 }
 

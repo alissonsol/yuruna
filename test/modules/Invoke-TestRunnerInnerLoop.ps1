@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b44044-9076-41c3-a573-d5fa643cd35e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,15 +23,15 @@
     see docs/test-harness.md for harness architecture.
 
 .PARAMETER ConfigPath
-    test.config.yml path (default: next to this script)
+    test.config.yml path (default: the file YURUNA_CONFIG_PATH names, else config/current/test.config.yml)
 .PARAMETER NoGitPull
     Skip `git pull` at cycle start
 .PARAMETER NoConfigGate
     Skip this cycle's Test-Config.ps1 preflight
 .PARAMETER ConfigGateInherited
     The parent already ran Test-Config.ps1; still check the synchronized project.
-.PARAMETER NoStatusService
-    Skip the built-in HTTP status service
+.PARAMETER NoHostService
+    Skip the built-in HTTP host service
 .PARAMETER CycleDelaySeconds
     Pause between cycles (default 30)
 .PARAMETER logLevel
@@ -54,7 +54,7 @@ cycle that first waits for the operator's preserved pauses and holds.
 param(
     [string]$ConfigPath        = $null,
     [switch]$NoGitPull,
-    [switch]$NoStatusService,
+    [switch]$NoHostService,
     # Skip the in-cycle Update-ProjectClone (wipe + re-clone of
     # <RepoRoot>/project from repositories.projectUrl). Used by Invoke-TestProject.ps1,
     # which performs the wipe + clone itself as discrete steps before
@@ -79,11 +79,12 @@ param(
     [string]$logLevel
 )
 
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+
 # Capture cmdline override for three-state resolution. PSBoundParameters
 # is the only reliable source -- `[string]` defaults to '' when omitted,
 # which would shadow "operator left it blank" vs "operator typed nothing"
 # if we just read $logLevel.
-Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 $script:CmdLineLogLevel = if ($PSBoundParameters.ContainsKey('logLevel')) { $logLevel } else { $null }
 
 # Canonical cascade implementation: Test.LogLevel.psm1. See docs/loglevels.md
@@ -97,10 +98,10 @@ Import-Module (Join-Path $PSScriptRoot 'Test.LogLevel.psm1') -Global -Force
 # so callers in this file resolve the function via the global scope.
 
 # Wraps Test.LogLevel\Resolve-LogLevel so the bootstrap stays terse. Called
-# (a) at startup with cmdline-only data and (b) after Update-TestConfigFromTemplate
+# (a) at startup with cmdline-only data and (b) after config reconciliation
 # loads $script:Config. The per-step refresh inside a cycle is the module sibling
-# Resolve-RunnerLogLevel (run after each Sync-RunnerCycleConfig), so a JSON edit
-# reaches the next step's child processes via $env:YURUNA_LOG_LEVEL.
+# Resolve-RunnerLogLevel (run after each Sync-RunnerCycleConfig), so a
+# configuration edit reaches the next step's children via $env:YURUNA_LOG_LEVEL.
 function Resolve-LogLevel {
     [CmdletBinding()]
     param()
@@ -112,7 +113,7 @@ function Resolve-LogLevel {
 }
 
 # Initial pass: cmdline-only (test.config.yml hasn't been loaded yet). The
-# next pass runs right after Update-TestConfigFromTemplate; per-step refreshes
+# next pass runs right after config reconciliation; per-step refreshes
 # inside a cycle run via Resolve-RunnerLogLevel.
 Resolve-LogLevel
 
@@ -139,12 +140,9 @@ $SequencesDir   = $paths.SequencesDir
 $ExitOk      = Get-EntryPointExitCode -Outcome Ok
 $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 $ConfigPath     = $paths.ConfigPath
-# Publish the resolved config path so Test.Transport's
-# Update-TransportDefault reads the SAME file Sync-RunnerCycleConfig uses.
-# Outer also publishes this on its own ForwardEnvNames list; setting it
-# here covers the standalone-direct invocation case (operator runs
-# Invoke-TestRunnerInnerLoop.ps1 by hand).
-$env:YURUNA_CONFIG_PATH = $ConfigPath
+# Publish an operator-selected file even when this script runs directly,
+# so the transport and the runner reload the same configuration.
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 
 # See https://yuruna.link/4213a0b3-0014
 Initialize-YurunaEntryPointModuleSet -For Inner -ModulesDir $ModulesDir
@@ -166,7 +164,7 @@ $HandoffMode = Get-YurunaHandoffInnerMode -RuntimeDir $env:YURUNA_RUNTIME_DIR
 # (per-step caching-proxy-service reachability probe).
 
 # ConfigPath was resolved by Initialize-YurunaEntryPoint above.
-$TemplatePath = Join-Path $TestRoot "test.config.yml.template"
+$TemplatePath = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $RepoRoot
 
 # --- REGION: Single-instance guard
 # See https://yuruna.link/4213a0b3-0015
@@ -281,9 +279,9 @@ if (Test-Path $yurunaLogModule) {
     Import-Module $yurunaLogModule -Global -Force
 }
 
+# --- REGION: https://yuruna.link/4220a755-0003
 # Shared retry policy with automation/yuruna-retry.sh (Get-YurunaRetryBackoff).
 # Used by the post-cycle-failure backoff path in the cycle catch handler.
-# --- REGION: https://yuruna.link/4220a755-0003
 $yurunaRetryModule = Join-Path -Path $RepoRoot -ChildPath "automation" -AdditionalChildPath "Yuruna.Retry.psm1"
 if (Test-Path $yurunaRetryModule) {
     Import-Module $yurunaRetryModule -Global -Force
@@ -307,17 +305,10 @@ if ($HandoffMode.Mode -ne 'preflight' -and -not (Test-Path $StatusFile)) {
     }
 }
 
-# test.config.yml <-> template reconciliation lives in Test.ConfigSync.psm1
-# (imported with the Inner module set): ConvertTo-MergedHashtable,
-# Copy-HashtableWithoutSecretNode, Test-ConfigMatchesTemplateShape,
-# Update-TestConfigFromTemplate (the cycle-start overlay + structure-departure
-# guard), and Hide-SecretsInConfig (redacts the 'secrets' node before logging).
-
 # Mutable per-run config state consumed by Invoke-RunnerInnerCycle
-# (Test.RunnerInnerLoop.psm1): the mtime parse-cache slots plus the reloadable
-# knobs. Built once here so the cmdline log level and the -CycleDelaySeconds
-# fallback are captured; Sync-RunnerCycleConfig mutates it each step inside the
-# cycle, keeping the parse-cache + reloadable-knob rules in one tested place.
+# (Test.RunnerInnerLoop.psm1). Built once here so the command-line log level
+# and the -CycleDelaySeconds fallback are captured. Each step reload keeps
+# the last usable config when the current copy cannot be read.
 $script:RunnerCfgState = New-RunnerConfigState -CmdLineLogLevel $script:CmdLineLogLevel -CycleDelaySecondsFallback $CycleDelaySeconds
 
 # --- REGION: Read config (syncs against template first)
@@ -327,12 +318,27 @@ if (-not (Test-Path $ConfigPath) -and -not (Test-Path $TemplatePath)) {
 if ($HandoffMode.Mode -eq 'preflight') {
     # Read only: the preflight must not rewrite the operator's config file.
     $Config = $null
-    try { $Config = Read-TestConfig -Path $ConfigPath } catch {
+    try { $Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath } catch {
         Write-Verbose "Handoff preflight: config unreadable: $($_.Exception.Message)"
         $Config = $null
     }
+} elseif (-not (Test-Path -LiteralPath $TemplatePath)) {
+    Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bd2bb274eb562e76' -Arguments @{ templatePath = $TemplatePath })
+    $Config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
 } else {
-    $Config = Update-TestConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $TemplatePath
+    $reconciliation = Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'template-overlay' -Confirm:$false
+    if ($reconciliation.Seeded) {
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.config_reconciliation_seeded' -Arguments @{ path = $ConfigPath })
+    }
+    # See https://yuruna.link/4213a0b3-0045
+    if ($reconciliation.Removed.Count -gt 0) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.config_reconciliation_dropped' -Arguments @{
+            keys = $reconciliation.Removed -join ', '
+            previousPath = $reconciliation.PreviousPath
+        })
+        exit $ExitFailure
+    }
+    $Config = $reconciliation.Content
 }
 $script:Config = $Config
 # Re-resolve now that JSON values are loaded -- the early Resolve-LogLevel
@@ -367,7 +373,7 @@ if ($HandoffMode.Mode -ne 'preflight') {
     if (-not $gate.passed) { exit (Get-ConfigGateFailureExitCode) }
 }
 
-# --- REGION: Bootstrap
+# --- REGION: Detect host type
 $HostType = Get-HostType
 
 # --- REGION: Handoff preflight
@@ -375,7 +381,7 @@ $HostType = Get-HostType
 # until the host operation releases the runner, and exit. Nothing below this block
 # runs in preflight -- no host registration, no stash marker (an Apple Events
 # call on macOS), no host-condition set, no VM stop or service restore, no
-# status service.
+# host service.
 if ($HandoffMode.Mode -eq 'preflight') {
     $preflightDeadline = New-YurunaDeadline -TotalMilliseconds 120000
     $preflight = Invoke-YurunaHandoffPreflight -Mode $HandoffMode -HostType ([string]$HostType) -RepoRoot $RepoRoot `
@@ -529,13 +535,13 @@ $combineMode = ($env:YURUNA_OCR_COMBINE -eq 'And') ? 'And' : 'Or'
 Write-Debug "OCR engines: $($activeEngines -join ', ') | combine: $combineMode"
 if (-not (Assert-TesseractInstalled)) { exit $ExitFailure }
 
-Write-RunnerPhase -Phase 'status-service'
-$startScript = Join-Path $TestRoot "service/Start-StatusService.ps1"
-# Startup: no -Restart -- Start-YurunaStatusServiceIfEnabled lets the server
+Write-RunnerPhase -Phase 'host-service'
+$startScript = Join-Path $TestRoot "service/Start-HostService.ps1"
+# Startup: no -Restart -- Start-YurunaHostServiceIfEnabled lets the server
 # compare-and-skip the relaunch when its in-memory code is still current (zero
 # downtime on the common no-change cycle). The shared gate (Test.Prelude) keeps
-# enabled / -NoStatusService / port handling identical across the entry-point trio.
-$null = Start-YurunaStatusServiceIfEnabled -Config $Config -StartScript $startScript -NoStatusService:$NoStatusService
+# enabled / -NoHostService / port handling identical across the entry-point trio.
+$null = Start-YurunaHostServiceIfEnabled -Config $Config -StartScript $startScript -NoHostService:$NoHostService
 
 # NOTE: the config service (mTLS NAS-credential endpoint) is NOT started here.
 # It is a companion of the CACHING PROXY (it serves NAS creds to the caching-proxy-service
@@ -563,7 +569,7 @@ $script:CycleFinalized    = $true    # have Complete-Run/Stop-LogFile been calle
 $cycleState = @{
     RepoRoot=$RepoRoot; TestRoot=$TestRoot; SequencesDir=$SequencesDir; ScreenshotsDir=$ScreenshotsDir
     StatusFile=$StatusFile; ConfigPath=$ConfigPath; TemplatePath=$TemplatePath; HostType=$HostType; ModulesDir=$ModulesDir
-    NoStatusService=[bool]$NoStatusService; NoGitPull=[bool]$NoGitPull; NoProjectClone=[bool]$NoProjectClone; CycleDelaySeconds=$CycleDelaySeconds
+    NoHostService=[bool]$NoHostService; NoGitPull=[bool]$NoGitPull; NoProjectClone=[bool]$NoProjectClone; CycleDelaySeconds=$CycleDelaySeconds
     NoConfigGate=[bool]$NoConfigGate
     CachingProxyServiceUrl=$cachingProxyUrl; StartScript=$startScript; StepHeartbeatFile=$StepHeartbeatFile
     ShutdownState=$script:ShutdownState; RunnerCfgState=$script:RunnerCfgState; Config=$script:Config

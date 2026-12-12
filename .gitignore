@@ -360,7 +360,13 @@ kubeconfig_*
 # Crash log files
 crash.log
 
-# Test configuration (contains credentials)
+# Host configuration and credential stores. Templates are tracked.
+config/current/
+config/previous/
+vault/current/
+vault/previous/
+
+# Legacy test configuration (contains credentials)
 test/test-config.json
 test/test.config.yml
 test/test.config.yml.backup
@@ -393,13 +399,13 @@ project.previous/
 #   test/status/runtime/    pids, status.json, control flags,
 #                           ipaddresses.txt, caching-proxy-service.txt, server.err,
 #                           yuruna-caching-proxy-service.yml, host.uuid,
-#                           .status-service.ps1, etc. See Test.YurunaDir.psm1
+#                           .host-service.ps1, etc. See Test.YurunaDir.psm1
 #                           -- $env:YURUNA_RUNTIME_DIR defaults here so the
-#                           status service can serve /runtime/<name>.
+#                           host service can serve /runtime/<name>.
 #   test/status/log/        HTML transcripts, OCR debug artifacts, failure
 #                           screenshots. See Test.YurunaDir.psm1 --
-#                           $env:YURUNA_LOG_DIR defaults here so the status
-#                           server can serve /log/<name>.
+#                           $env:YURUNA_LOG_DIR defaults here so the host
+#                           service can serve /log/<name>.
 #   test/status/perf/       JSONL perf rows + content-addressed host/guest
 #                           dump sidecars.
 #   test/status/extension/  Per-extension runtime state. Today:

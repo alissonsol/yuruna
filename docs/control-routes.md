@@ -12,7 +12,7 @@
 ## What is gated
 
 The status page's action buttons call **state-changing `/control/*` routes** on the
-host's status service. Those routes rewrite the host's `test.config.yml`, start and stop
+host's host service. Those routes rewrite the host's `test.config.yml`, start and stop
 cycles, and run diagnostics -- so anything that can call them owns the host.
 
 A state-changing control request is accepted only when the caller is **one of**:
@@ -32,13 +32,22 @@ anyone on the LAN, `status.json` is served, and the config-sync read
 | `control/test-config`, `control/perf-aggregates` | on `POST`/`PUT` -- their read path stays open |
 | `control/runner-status`, `control/control-status`, `control/host-facts` | never -- read-only, and pool services read them |
 
+The Syzygy service (`syzygyService.port`, 8081 by default) runs the same
+listener with `-Role Syzygy` and drives nothing. It answers only `GET` and
+`HEAD`, only for the reads that joining hosts and service VMs make: the config
+sync (`control/test-config`), `control/host-aliases`, `control/vault-credential`,
+`/livecheck`, `/syzygy.json`, `/ca.crt`, the framework archives and
+`/yuruna-repo/`, with the same checks as on the host service. Any other path
+gets a `404`, and any other method a `405`, so no state-changing route exists
+there to guard.
+
 The listener reads these guards, and the proof scope each route accepts, from one
 table: `Get-StatusControlRouteGuard` in
 [Test.StatusControlRoute.psm1](../test/modules/Test.StatusControlRoute.psm1). A new
 state-changing route is guarded by adding its row there; a route missing from the
 table is a read route.
 
-The browser UI uses the status service's own origin. State-changing control
+The browser UI uses the host service's own origin. State-changing control
 requests require `X-Yuruna: 1`; cross-origin browsers must preflight that custom
 header, and the service returns no `Access-Control-Allow-*` grants. This stops a
 foreign page from driving the host. Guest and installer ingestion routes use
@@ -144,7 +153,7 @@ see item 5 in the 403 table below.
 **2. Enroll the host.**
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceStatusService
+pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService
 ```
 
 The script redeems the code at the aggregator's `POST /api/v1/lab-token` and stores the
@@ -165,7 +174,7 @@ consuming the enrollment on a timeout. When none answers, probing continues for 
 minutes, so a momentary outage does not cost you a code; a claim that loses its probe is
 replaced with the address that won, so the next run does not pay for it again. When nothing
 answers at all, the script asks for the address (or takes `-CachingProxyService <address>`).
-When this host already has a `test/test.config.yml`, that answer is written to
+When this host already has a `config/current/test.config.yml`, that answer is written to
 `vmStart.cachingProxyIp` and binds the host to this lab's proxy from then on. On a machine
 so new it has no config file yet, the address is used for this enrollment only -- the
 `Sync-HostConfiguration.ps1` run below brings over a config whose `vmStart.cachingProxyIp`
@@ -175,7 +184,7 @@ The script is idempotent -- a lost token, a rebuilt proxy, or a doubtful host st
 fixed by reading the current code and running it again. It declares the `users.yml` vault
 key, stores the token, and verifies the round-trip through the same lookup the control
 gate performs -- so a key stored under one name and read under another (a silent `403`)
-cannot happen. `-BounceStatusService` restarts the status service so the token takes
+cannot happen. `-BounceHostService` restarts the host service so the token takes
 effect immediately instead of at the next cycle; `-WhatIf` previews without touching the
 vault. The vault writes are sub-second; the restart is the slow part (it re-asserts the
 caching-proxy-service port map and waits for the port to answer), so expect tens of
@@ -186,7 +195,7 @@ Bringing a **new** host into the pool? Enroll it first, then sync its config -- 
 reads the just-stored token from this host's own vault to fetch credentials:
 
 ```
-pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -BounceStatusService
+pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy> -BounceHostService
 pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>
 ```
 
@@ -203,14 +212,14 @@ its first entry is that row's full id, GUID-formatted, to read and copy. In *Poo
 its second entry repeats the host link, so two cells per row carry the proof -- but
 **Control** is still the one that tells you whether control is on offer.
 
-The Pool-control service's own tables link host ids at the same redirect. **Every browser
-link to `/go/*` is plain http, even where the aggregator has a TLS leaf** -- the redirect
-lands on a host's plain-http status page, so https protects nothing the next hop does not
-already carry in clear, while putting a proxy-CA interstitial in front of every host link
-(an operator's browser has no reason to trust that CA). The aggregator answers both
-protocols on the same port, so server-to-server callers keep their TLS. For the same
-reason, cloud-init substitutes a plain-http base into the dashboard, and `goBaseURL` in
-the pool-control daemon downgrades the configured URL before the UI builds a link from it.
+The Pool-control service's own tables link host IDs through the same redirect. **Browser
+links to `/go/*` use plain HTTP even when the aggregator has a TLS leaf.** The `/go/host`
+redirect leads to a host's plain HTTP status page. Using HTTPS for the redirect would
+add a certificate warning for operator browsers that do not trust the proxy CA, and
+the host status page would still load over HTTP. With a readable TLS certificate and
+key, the aggregator serves both protocols on the same port. Cloud-init inserts a plain HTTP
+base into the dashboard, and the pool-control daemon's `goBaseURL` supplies the same
+scheme when the UI builds a link from the configured URL.
 
 **The Control cell answers "is this host enrolled?" before you click.** It reads:
 
@@ -285,7 +294,7 @@ message, and the status pages render it in place of a bare `HTTP 403`:
 | `proof-missing` | The request carried no proof at all -- usually item 1 or 2. |
 | `proof-expired` | A well-formed proof whose expiry has passed (item 1). |
 | `proof-invalid` | A proof that does not verify against this host's token (item 4). |
-| `verifier-unavailable` | The status service could not load its verifier; check its log. |
+| `verifier-unavailable` | The host service could not load its verifier; check its log. |
 
 1. **Your browser is not on loopback.** Only a genuine loopback address is exempt.
    Browsing `http://<this-host's-own-LAN-IP>:<port>` **from the host itself is _not_ loopback** --
@@ -298,7 +307,7 @@ message, and the status pages render it in place of a bare `HTTP 403`:
    lasts about 15 minutes.
 3. **The host has no `internal-auth-key` vault entry** (or an empty vault key) -- non-loopback
    control is refused by design until the host is enrolled. Read the current Lab token off
-   the dashboard and run `pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceStatusService`
+   the dashboard and run `pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -BounceHostService`
    ([Enabling remote control on a host](#enabling-remote-control-on-a-host) above).
 4. **The host's token does not match the proxy's** -- typically a host enrolled against a
    proxy since rebuilt with a new token. Re-enroll: read the current Lab token off the
@@ -479,7 +488,7 @@ since, which is what ended it. `hostRestarted` is `null` when either boot time
 is unknown. A record whose `pid` is not the one in `runner.pid` belongs to
 another runner and is not reported.
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 Runner-liveness detection for /control/runner-status (the start-cycle worker
 re-reads runner state itself, after its cleanup). Delegates the runner.pid + runner.start
@@ -568,7 +577,7 @@ lock, never from a timestamp. The record's state is cached for 30 seconds; the r
 reads the record on every request. The summary is cached for 5 seconds, and a controller state
 file whose heartbeat is more than 30 seconds old counts as absent.
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 Read-only and always open -- deliberately NOT in the CSRF lists
 above: it changes nothing, and the pool-aggregator service must be
@@ -630,7 +639,7 @@ or `repair_proof_missing` / `_malformed` / `_version_unsupported` / `_invalid` /
 `_not_yet_valid` / `_expired`. A loopback caller skips both proof checks but still needs
 `X-Yuruna: 1`.
 
-**The body cannot stall the host.** The status service handles one request at a time, so
+**The body cannot stall the host.** The host service handles one request at a time, so
 the body is read asynchronously while the service keeps answering everything else. It
 must arrive complete within two seconds of the request, however slowly it trickles in;
 at most four bodies are read at once.
@@ -831,7 +840,7 @@ instead, which only Administrators and SYSTEM can write, and it holds no console
 ## POST /control/start-cycle
 
 The Config page's **Save and start cycle** asks for this after saving `test.config.yml`.
-`POST` or `PUT`, no body. The status service changes nothing itself: it records a
+`POST` or `PUT`, no body. The host service changes nothing itself: it records a
 start-cycle reservation -- refused as `busy` while a host operation holds the host, so a
 runner that a host operation holds parked is never un-paused from here -- launches the detached
 worker `test/modules/Invoke-StartCycleWorker.ps1`, and answers:
@@ -856,7 +865,7 @@ restarts its cycle. The runner started here reuses the options its last recorded
 carried. A worker that is missing a dependency, cannot take the lock or cannot confirm its
 reservation changes nothing. Whatever the outcome, the worker clears its reservation before
 it exits; one that could not load the reservation API leaves it to be cleared once the
-worker is gone. A reservation whose launch the status service could not record stays
+worker is gone. A reservation whose launch the host service could not record stays
 until that service exits, and the failure is logged to `server.err`.
 
 Progress is `runtime/start-cycle.state.json`: `operationId`, `generation`, `phase`
@@ -867,7 +876,7 @@ Progress is `runtime/start-cycle.state.json`: `operationId`, `generation`, `phas
 `internal_error`). The worker's streams and the runner's stay in the host's private state
 directory, not under `runtime/`.
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 POST /control/start-cycle once the method and route checks passed: secure
 the private worker directory, reserve the host under the short admission
@@ -905,7 +914,7 @@ finished run whose report cannot be sent is answered with its failure sentence
 
 ## File serving: URL-prefix dispatch and deny-list
 
-The status service's file-serving side dispatches by URL prefix:
+The host service's file-serving side dispatches by URL prefix:
 `yuruna-repo/<rel>` maps to the repo working tree (deny-listed),
 `runtime/<name>` to the runtime dir (pids, `status.json`, control flags,
 `ipaddresses.txt`, `caching-proxy-service.txt`, `current-action.json`, `server.err`,
@@ -1033,7 +1042,7 @@ identity, so a leading `history.<date>/` segment is dropped and an `.incomplete`
 deny-list are then applied against the share root exactly as against the local one,
 and only *this* host's own `hostId` is ever used -- a host can never serve another
 host's archives. Nothing is mounted here: the fallback is skipped unless the mount
-is already present, because the status service never runs `sudo`. The `/log/` root
+is already present, because the host service never runs `sudo`. The `/log/` root
 index also lists archived cycles (deduplicated against local ones by the same stable
 identity, so a local `<base>.aborted.<UTC>` folder hides its archived `<base>`), so the
 directory does not look empty on a move-mode host.
@@ -1064,7 +1073,7 @@ directory lookup.
 The outer runner prints one of these per finished cycle, e.g.
 `Cycle 004062 - FAIL: http://192.168.7.101:8080/cycle/004062`.
 
-**`test/service/Start-StatusService.ps1`.**
+**`test/service/Start-HostService.ps1`.**
 
 Short, shareable per-cycle link: /cycle/<number> -> that cycle's
 HTML transcript. The transcript's real path carries the cycle's
@@ -1131,7 +1140,7 @@ a file and carries none.
 
 How it hands it over depends on what the browser offers. `navigator.share` can
 carry the file itself, so where it is available the message arrives with the
-archive attached. It is secure-context gated and the status service speaks plain
+archive attached. It is secure-context gated and the host service speaks plain
 HTTP over the LAN, so on a lab host it is normally absent -- then the archive
 downloads and the page reveals a draft link, subject and body filled in, for the
 operator to click and attach to. `mailto:` cannot carry an attachment ([RFC 6068
@@ -1173,6 +1182,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

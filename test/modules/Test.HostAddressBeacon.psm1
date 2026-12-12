@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d5663b-af64-472f-8342-ab50456c2fc4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -34,7 +34,7 @@
     currently answers on, and when that has changed it:
 
       * rewrites runtime/ipaddresses.txt, which is otherwise written once at
-        status-service start and is wrong from the first renewal onward;
+        host-service start and is wrong from the first renewal onward;
       * announces to the aggregator, whose confirm probe re-reads this host's
         status.json and matches the hostId before moving the row;
       * generates one request through squid, so the log-tail path sees the
@@ -236,7 +236,7 @@ function Write-HostAddressRecord {
 .SYNOPSIS
     Refresh runtime/ipaddresses.txt to the addresses this host holds now.
 .DESCRIPTION
-    Same file and same format Start-StatusService writes at startup (IPv4
+    Same file and same format Start-HostService writes at startup (IPv4
     line, then IPv6 line, loopback excluded). Rewritten here because startup
     is the only moment it was ever written: after one DHCP renewal the footer
     it feeds names an address nobody answers, and an operator reading it goes
@@ -295,8 +295,8 @@ function Send-HostAddressAnnounce {
     The caching-proxy machine's address (the pool services host).
 .PARAMETER HostId
     This host's stable hostId (runtime/host.uuid).
-.PARAMETER StatusPort
-    The port this host's status service listens on.
+.PARAMETER HostServicePort
+    The port this host's host service listens on.
 .OUTPUTS
     System.Boolean
 #>
@@ -305,11 +305,11 @@ function Send-HostAddressAnnounce {
     param(
         [Parameter(Mandatory)][string]$CacheAddress,
         [Parameter(Mandatory)][string]$HostId,
-        [Parameter(Mandatory)][int]$StatusPort
+        [Parameter(Mandatory)][int]$HostServicePort
     )
     try {
         $uri  = "http://${CacheAddress}:$($script:AggregatorPort)/api/v1/host-announce"
-        $body = @{ hostId = $HostId; statusPort = $StatusPort } | ConvertTo-Json -Compress
+        $body = @{ hostId = $HostId; hostServicePort = $HostServicePort } | ConvertTo-Json -Compress
         $null = Invoke-RestMethod -Method Post -Uri $uri -Body $body -ContentType 'application/json' `
             -TimeoutSec $script:AnnounceTimeoutSec -NoProxy -ErrorAction Stop
         return $true
@@ -948,7 +948,7 @@ function Get-HostAddressStabilityReport {
         }
         default {
             # See https://yuruna.link/4213a0b3-005f
-            $serviceMarker = Join-Path $RuntimeDir '.status-service.ps1'
+            $serviceMarker = Join-Path $RuntimeDir '.host-service.ps1'
             if (Test-Path -LiteralPath $serviceMarker) {
                 $report.severity = 'warning'
                 $report.message  = ((Format-YurunaOperatorMessage -Key 'runner.operator_65f8d9dea572a6b6'))
@@ -1016,11 +1016,11 @@ function Resolve-HostAddressBeaconDirectory {
     with or, when that was empty, the first aggregator that answers.
 .DESCRIPTION
     A beacon starts with whatever $env:YURUNA_CACHING_PROXY_SERVICE_IP held
-    when the status service spawned it, and the status service sets that
+    when the host service spawned it, and the host service sets that
     variable only once the proxy answers. Start-CachingProxyServiceVM starts
-    the status service in the step before it creates the proxy VM, so the
+    the host service in the step before it creates the proxy VM, so the
     beacon it spawns starts empty. Being single-instance and bound to
-    server.pid, that beacon also outlives every later status-service start
+    server.pid, that beacon also outlives every later host-service start
     that would have handed it the address -- so without a second look this
     host is never announced at all.
 
@@ -1079,7 +1079,7 @@ function Invoke-HostAddressBeaconTick {
 
     Announces on change AND on the interval AND on the first tick after
     start. Those three triggers together are what make the process lifetime
-    stop mattering -- a status service that restarts, a collector that
+    stop mattering -- a host service that restarts, a collector that
     restarts, and a host that renumbers all converge without anyone deciding
     which of them happened.
 .PARAMETER RuntimeDir
@@ -1092,8 +1092,8 @@ function Invoke-HostAddressBeaconTick {
 .PARAMETER CacheAddress
     The caching-proxy machine's address. Empty means no pool directory in
     this lab, and the tick reduces to keeping the local record honest.
-.PARAMETER StatusPort
-    The port this host's status service listens on.
+.PARAMETER HostServicePort
+    The port this host's host service listens on.
 .OUTPUTS
     System.Boolean. True when this tick published something.
 #>
@@ -1103,7 +1103,7 @@ function Invoke-HostAddressBeaconTick {
         [Parameter(Mandatory)][string]$RuntimeDir,
         [Parameter(Mandatory)][AllowEmptyString()][string]$CurrentAddress,
         [Parameter()][AllowEmptyString()][string]$CacheAddress = '',
-        [Parameter()][int]$StatusPort = 8080
+        [Parameter()][int]$HostServicePort = 8080
     )
     if ([string]::IsNullOrWhiteSpace($CurrentAddress)) { return $false }
 
@@ -1164,7 +1164,7 @@ function Invoke-HostAddressBeaconTick {
     }
     if ([string]::IsNullOrWhiteSpace($hostId)) { return $false }
 
-    $announced = Send-HostAddressAnnounce -CacheAddress $CacheAddress -HostId $hostId -StatusPort $StatusPort
+    $announced = Send-HostAddressAnnounce -CacheAddress $CacheAddress -HostId $hostId -HostServicePort $HostServicePort
     Invoke-HostAddressSquidNudge -CacheAddress $CacheAddress
 
     # Only a confirmed announce advances the state. A failed one leaves the

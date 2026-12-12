@@ -28,8 +28,8 @@ Test sequences log in as the per-guest test user (`yauser1`, set in
 [test/sequences/start.guest.amazon.linux.2023.yml](../../../test/sequences/start.guest.amazon.linux.2023.yml)
 and mirrored as the `-Username` default of `New-VM.ps1`). cloud-init
 creates it on top of the cloud-image default `ec2-user`. The password
-is managed by the authentication extension (per-cycle vault.yml at
-`test/status/extension/authentication/vault.yml`, code under
+is managed by the authentication extension (the persistent vault at
+`vault/current/vault.yml`, code under
 [test/extension/authentication/](../../../test/extension/authentication/)).
 cloud-init's chpasswd default `expire: true` triggers the
 Current/New/Retype rotation on first console login.
@@ -58,6 +58,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../../README.md)

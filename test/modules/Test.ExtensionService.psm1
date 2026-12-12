@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42eeeb9d-fb5a-4c19-9424-9b112f3e3721
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,10 +25,6 @@ Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -D
 $script:RepoRoot     = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $script:ExtensionDir = Join-Path $script:RepoRoot 'test/extension'
 
-# Mtime-keyed cache for parsed manifests, mirroring Test.Extension's config
-# cache: the registration writer reads every area's manifest on every write.
-$script:ManifestCache = @{}
-
 <#
 .SYNOPSIS
     The `service:` manifest an extension area declares, or $null when the area
@@ -53,16 +49,14 @@ function Get-ExtensionServiceManifest {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$Area)
 
-    $file = Join-Path $script:ExtensionDir $Area -AdditionalChildPath "$Area.config.yml"
-    if (-not (Test-Path -LiteralPath $file)) { return $null }
+    if ($Area -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z' -or
+        -not [IO.Directory]::Exists((Join-Path $script:ExtensionDir $Area))) { return $null }
+    # This reader is used during startup without the configuration provider.
+    # Only framework templates carry service settings.
+    $file = Join-Path $script:RepoRoot "config/template/$Area.config.yml.template"
+    if (-not [IO.File]::Exists($file)) { return $null }
     try {
-        $resolved = (Resolve-Path -LiteralPath $file).Path
-        $mtime    = (Get-Item -LiteralPath $resolved).LastWriteTimeUtc
-        if ($script:ManifestCache.ContainsKey($resolved)) {
-            $entry = $script:ManifestCache[$resolved]
-            if ($entry.Mtime -eq $mtime) { return $entry.Manifest }
-        }
-        $svc = Read-ExtensionServiceBlock -Path $resolved
+        $svc = Read-ExtensionServiceBlock -Path $file
         $manifest = $null
         if ($svc -and $svc.Count -gt 0) {
             $manifest = @{
@@ -79,7 +73,6 @@ function Get-ExtensionServiceManifest {
                 WriteGate        = if ($svc['writeGate']) { [string]$svc['writeGate'] } else { 'lab-token' }
             }
         }
-        $script:ManifestCache[$resolved] = @{ Mtime = $mtime; Manifest = $manifest }
         return $manifest
     } catch {
         Write-Verbose "Get-ExtensionServiceManifest '$Area': $($_.Exception.Message)"
@@ -89,7 +82,7 @@ function Get-ExtensionServiceManifest {
 
 <#
 .SYNOPSIS
-    The `service:` mapping from an <area>.config.yml, as an ordered dictionary.
+    The `service:` mapping from the extension template, as an ordered dictionary.
 .DESCRIPTION
     Read by lines, deliberately, and never through a YAML parser.
 
@@ -117,7 +110,7 @@ function Read-ExtensionServiceBlock {
 
     $out = [ordered]@{}
     $inBlock = $false
-    foreach ($line in (Get-Content -LiteralPath $Path)) {
+    foreach ($line in (Get-Content -LiteralPath $Path -ErrorAction Stop)) {
         if ($line -match '^\s*(#.*)?$') { continue }
         if ($line -match '^service:\s*$') { $inBlock = $true; continue }
         if (-not $inBlock) { continue }
@@ -169,8 +162,8 @@ function Get-ExtensionServiceVmRoster {
 .SYNOPSIS
     Every extension area that declares a `service:` manifest, area-sorted.
 .DESCRIPTION
-    Discovery by directory, the same rule Get-ExtensionAreaName follows: an area
-    joins by existing, not by being added to a list somewhere else.
+    An area has a code directory and a matching manifest template, the same
+    discovery rule used by Get-ExtensionAreaName.
 .PARAMETER WithVMOnly
     Return only services this host builds a VM for -- what a roster of
     startable, stoppable VMs means. A service hosted inside another area's VM
@@ -761,7 +754,7 @@ function Get-ExtensionServiceHostNameSeed {
     .PARAMETER Config
         A parsed test configuration; $null yields an empty list.
     .PARAMETER RepoRoot
-        Framework checkout whose test/test.config.yml is read; a missing or
+        Framework checkout whose test configuration is read. A missing or
         unparseable file yields an empty list.
     .OUTPUTS
         [string] comma-separated names, or ''.
@@ -773,10 +766,8 @@ function Get-ExtensionServiceHostNameSeed {
         [Parameter(Mandatory, ParameterSetName = 'RepoRoot')][string]$RepoRoot
     )
     if ($PSCmdlet.ParameterSetName -eq 'RepoRoot') {
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -DisableNameChecking -Verbose:$false
-        }
-        $Config = Read-TestConfig -Path (Join-Path $RepoRoot 'test/test.config.yml')
+        Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
+        $Config = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot
     }
     if ($null -eq $Config) { return '' }
     $dnsName = '^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$'

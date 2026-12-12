@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c69a51-1c69-4dba-ad62-2dda7b368e9c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,6 +31,7 @@ if (-not $global:YurunaOutputState) {
         CurrentSection    = ''
         Failures          = New-Object System.Collections.Generic.List[pscustomobject]
         WarningsBySection = [ordered]@{}
+        RunLevelWarnings  = [System.Collections.Generic.List[string]]::new()
         DiagnosticsJson   = '{}'
     }
 }
@@ -39,6 +40,9 @@ if (-not $global:YurunaOutputState) {
 # so downstream readers don't NRE on first access.
 if (-not $global:YurunaOutputState.Contains('WarningsBySection')) {
     $global:YurunaOutputState['WarningsBySection'] = [ordered]@{}
+}
+if (-not $global:YurunaOutputState.Contains('RunLevelWarnings')) {
+    $global:YurunaOutputState['RunLevelWarnings'] = [System.Collections.Generic.List[string]]::new()
 }
 if (-not $global:YurunaOutputState.Contains('DiagnosticsJson')) {
     $global:YurunaOutputState['DiagnosticsJson'] = '{}'
@@ -61,6 +65,7 @@ function Reset-OutputState {
     $script:State.CurrentSection = ''
     $script:State.Failures = New-Object System.Collections.Generic.List[pscustomobject]
     $script:State.WarningsBySection = [ordered]@{}
+    $script:State.RunLevelWarnings = [System.Collections.Generic.List[string]]::new()
     $script:State.DiagnosticsJson = '{}'
 }
 
@@ -168,16 +173,20 @@ function Write-Fail {
 function Write-Warn {
     <#
     .SYNOPSIS
-        Emit a WARN line, bump the warn counter, and record the message
-        under the current section so Write-Summary's FAILURES block can
-        repeat the section's warnings alongside each FAIL entry. Operators
-        otherwise had to scroll up to find the warnings a FAIL like
-        "see warnings above" was pointing at.
+        Emit and count a warning. Save ordinary warnings when a section is
+        active. Save run-level advisories for the caller's sidecar.
+    .PARAMETER RunLevel
+        Record an advisory about the entire run so a caller can show it even
+        on success. The transcript shows it where it was detected.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Message)
+    param([Parameter(Mandatory)][string]$Message, [switch]$RunLevel)
     Write-Output "  [WARN] $Message"
     $script:State.WarnCount++
+    if ($RunLevel) {
+        $script:State.RunLevelWarnings.Add($Message)
+        return
+    }
     $section = $script:State.CurrentSection
     if ($section) {
         if (-not $script:State.WarningsBySection.Contains($section)) {
@@ -239,6 +248,7 @@ function Write-FailureSidecar {
         schema    = 'yuruna.preflight-failures/v1'
         failCount = [int]$script:State.FailCount
         warnCount = [int]$script:State.WarnCount
+        warnings  = $script:State.RunLevelWarnings.ToArray()
         diagnostics = ConvertFrom-Json -InputObject $script:State.DiagnosticsJson -AsHashtable
         failures  = @(foreach ($f in $script:State.Failures) {
                 [ordered]@{
@@ -272,10 +282,9 @@ function Write-Summary {
     <#
     .SYNOPSIS
         End-of-run banner. Always prints the PASS/WARN/FAIL tally; then a
-        numbered WARNINGS block (every WARN, grouped by section) when WARN > 0,
+        numbered WARNINGS block for section warnings,
         and a numbered FAILURES block (section + message + optional FullPath)
-        when FAIL > 0 -- so the operator never has to scroll back through the
-        log to find every WARN and FAIL sign.
+        when FAIL > 0.
     #>
     [CmdletBinding()]
     param()
@@ -284,10 +293,8 @@ function Write-Summary {
     Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_10c685bcf110c44a' -FormatValues ($script:State.PassCount, $script:State.WarnCount, $script:State.FailCount) -FormatBindings @{ passCount = '0,3'; warnCount = '1,3'; failCount = '2,3' })
     Write-Output "-----------------------------------------"
     if ($script:State.WarnCount -gt 0) {
-        # Reprint every WARN (grouped by section, in section order) so the
-        # operator sees the full advisory list at the end without scrolling the
-        # log. WarningsBySection captures every Write-Warn issued inside a
-        # section, which is the normal path.
+        # Reprint section warnings in section order so the operator can find
+        # the context for failures without scrolling the log.
         $allWarns = New-Object System.Collections.Generic.List[pscustomobject]
         foreach ($sectionKey in $script:State.WarningsBySection.Keys) {
             foreach ($w in $script:State.WarningsBySection[$sectionKey]) {

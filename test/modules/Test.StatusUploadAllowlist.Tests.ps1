@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42db5b4f-9255-4491-9e61-27cc60af1914
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test status-service upload allowlist pester
+.TAGS yuruna test host-service upload allowlist pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,9 +18,9 @@
 
 <#
 .SYNOPSIS
-    Guards the /log-upload extension allowlist on the status service.
+    Guards the /log-upload extension allowlist on the host service.
 .DESCRIPTION
-    /log-upload is the one unauthenticated WRITE surface the status service
+    /log-upload is the one unauthenticated WRITE surface the host service
     exposes: a failing guest installer PUTs its logs there before the VM dies,
     so it cannot require a credential. The extension allowlist is what keeps
     that surface narrow, and it is load-bearing in two directions -- too tight
@@ -32,7 +32,7 @@
     this cannot pass against an allowlist that no longer exists or has been
     widened somewhere else in the file.
 
-    Read from test/service/Invoke-StatusServiceRuntime.ps1, the tracked
+    Read from test/service/Invoke-HostServiceRuntime.ps1, the tracked
     runtime the service runs.
 
     Throw-based assertions (no Should), so the file runs standalone.
@@ -42,7 +42,7 @@
 BeforeAll {
 $here     = Split-Path -Parent $PSCommandPath
 $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
-$svcPath  = Join-Path $repoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'
+$svcPath  = Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
@@ -55,7 +55,7 @@ $script:UploadRegex = if ($UploadRegexMatch.Success) { $UploadRegexMatch.Groups[
 
 }
 
-Describe 'status-service /log-upload allowlist' {
+Describe 'host-service /log-upload allowlist' {
     It 'still has an extension allowlist on the upload route' {
         Assert-True ($null -ne $script:UploadRegex) `
             "no '-match' extension allowlist found near uploadRel in $svcPath -- the write surface may have been widened"

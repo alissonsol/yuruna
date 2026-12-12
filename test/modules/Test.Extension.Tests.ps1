@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 423477ea-a0ec-419b-b7b3-939dd00dc84a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,6 +59,57 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 # BeforeAll -- a file-scope temp dir would be created and deleted during
 # discovery, leaving the Its probing a path that no longer exists.
 
+function Initialize-AuthenticationFixtureAutomation {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Prepares production dependencies in a disposable authentication fixture.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Root)
+    $source = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) automation
+    $target = Join-Path $Root automation
+    $null = [IO.Directory]::CreateDirectory($target)
+    foreach ($name in @('Yuruna.Common', 'Yuruna.Configuration', 'Yuruna.StateFile')) {
+        Copy-Item -LiteralPath (Join-Path $source "$name.psm1") -Destination $target
+    }
+    $templateDir = Join-Path $Root 'config/template'
+    $null = [IO.Directory]::CreateDirectory($templateDir)
+    $template = Join-Path (Split-Path -Parent $source) 'config/template/users.yml.template'
+    Copy-Item -LiteralPath $template -Destination $templateDir
+    $null = [IO.Directory]::CreateDirectory((Join-Path $Root 'config/current'))
+    $null = [IO.Directory]::CreateDirectory((Join-Path $Root 'vault/current'))
+    $null = [IO.Directory]::CreateDirectory((Join-Path $Root 'test/status/extension/authentication'))
+    # Use the live catalog files without copying the entire catalog tree into every fixture.
+    $localeModule = (Join-Path $source 'Yuruna.Globalization.psm1').Replace("'", "''")
+    [IO.File]::WriteAllText((Join-Path $target 'Yuruna.Globalization.psm1'), @"
+Import-Module '$localeModule' -DisableNameChecking
+Export-ModuleMember -Function Format-YurunaOperatorMessage
+"@)
+}
+
+function Clear-AuthenticationFixtureSession {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Unloads only modules loaded from the disposable fixture checkout.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Root)
+
+    $automation = Join-Path $Root 'automation'
+    foreach ($name in @('Yuruna.Configuration', 'Yuruna.StateFile')) {
+        $path = Join-Path $automation "$name.psm1"
+        Get-Module -All $name | Where-Object Path -EQ $path | Remove-Module -Force
+    }
+}
+
+function Get-AuthenticationFixtureStatePath {
+    param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$Name)
+
+    $directory = switch -Wildcard ($Name) {
+        'users.yml*' { 'config/current' }
+        'vault.yml*' { 'vault/current' }
+        'events.log' { 'test/status/extension/authentication' }
+        default { throw "Unknown authentication fixture file '$Name'." }
+    }
+    Join-Path -Path $Root -ChildPath $directory -AdditionalChildPath $Name
+}
+
 function Use-ExtensionDir {
     <#
     .SYNOPSIS
@@ -67,7 +118,11 @@ function Use-ExtensionDir {
         is the only way to exercise the loader against a synthetic tree.
     #>
     [CmdletBinding()] [OutputType([void])] param([Parameter(Mandatory)][string]$Path)
-    & (Get-Module Test.Extension) { param($p) $script:ExtensionDir = $p } $Path
+    & (Get-Module Test.Extension) {
+        param($p)
+        $script:ExtensionDir = $p
+        $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $p)
+    } $Path
 }
 
 function Get-ExtensionDirInUse {
@@ -82,8 +137,8 @@ function Get-ExtensionDirInUse {
 function New-ExtensionArea {
     <#
     .SYNOPSIS
-        Write a synthetic extension area: <root>/<Area>/<Area>.config.yml plus
-        optional contract and module files.
+        Write a synthetic extension's manifest template and code directory,
+        with optional contract and module files.
     .PARAMETER ActiveName
         Names for the config's `active:` list. Pass @() for an empty list.
     .PARAMETER ModuleName
@@ -109,7 +164,9 @@ function New-ExtensionArea {
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     if (-not $NoConfig) {
         $lines = if ($ActiveName.Count -eq 0) { @('active: []') } else { @('active:') + ($ActiveName | ForEach-Object { "  - $_" }) }
-        Set-Content -LiteralPath (Join-Path $dir "$Area.config.yml") -Value ($lines -join "`n")
+        $templateDir = Join-Path (Split-Path -Parent (Split-Path -Parent $Root)) 'config/template'
+        $null = [IO.Directory]::CreateDirectory($templateDir)
+        Set-Content -LiteralPath (Join-Path $templateDir "$Area.config.yml.template") -Value ($lines -join "`n")
     }
     if ($EmptyContract) {
         Set-Content -LiteralPath (Join-Path $dir "$Area.contract.yml") -Value "area: $Area"
@@ -133,7 +190,8 @@ function New-ExtensionArea {
     if (-not $realExtensionDir) {
         throw 'Test.Extension exposes no $script:ExtensionDir to redirect; the loader cannot be pointed at a synthetic tree.'
     }
-    $extRoot = New-YurunaTestTempDir -Prefix 'yuruna-ext'
+    $fixtureRoot = New-YurunaTestTempDir -Prefix 'yuruna-ext'
+    $extRoot = Join-Path $fixtureRoot 'test/extension'
 
     # yzsolo    : healthy single-extension area, contract fully covered.
     # yzpartial : contract declares two verbs, the module exports one -> warns.
@@ -168,7 +226,7 @@ AfterAll {
     foreach ($m in @('yzsolo1', 'yzpart1', 'yznocon1', 'yzblank1', 'yzmulti1', 'yzmulti2')) {
         Remove-Module -Name $m -Force -ErrorAction SilentlyContinue
     }
-    Remove-YurunaTestTempDir $extRoot
+    Remove-YurunaTestTempDir $fixtureRoot
 }
 
 Describe 'authentication provider read-only credential plans' {
@@ -179,9 +237,8 @@ Describe 'authentication provider read-only credential plans' {
                 Justification = 'Writes only disposable authentication fixtures under TestDrive.')]
             [CmdletBinding()]
             param([string]$Users, [string]$Vault)
-            $null = [IO.Directory]::CreateDirectory($script:AuthState)
-            if ($PSBoundParameters.ContainsKey('Users')) { [IO.File]::WriteAllText((Join-Path $script:AuthState 'users.yml'), $Users) }
-            if ($PSBoundParameters.ContainsKey('Vault')) { [IO.File]::WriteAllText((Join-Path $script:AuthState 'vault.yml'), $Vault) }
+            if ($PSBoundParameters.ContainsKey('Users')) { [IO.File]::WriteAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'users.yml'), $Users) }
+            if ($PSBoundParameters.ContainsKey('Vault')) { [IO.File]::WriteAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'vault.yml'), $Vault) }
         }
         function Get-AuthFixtureSnapshot {
             @(Get-ChildItem -LiteralPath $script:AuthRoot -Recurse -Force | Sort-Object FullName | ForEach-Object {
@@ -246,15 +303,17 @@ Describe 'authentication provider read-only credential plans' {
     }
     BeforeEach {
         $script:AuthRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        Initialize-AuthenticationFixtureAutomation -Root $script:AuthRoot
         $provider = Join-Path $script:AuthRoot 'test/extension/authentication'
         $null = [IO.Directory]::CreateDirectory($provider)
         $copy = Join-Path $provider 'AuthReadOnlyFixture.psm1'
         Copy-Item -LiteralPath $script:AuthSource -Destination $copy
-        Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $script:AuthSource) 'users.yml.template') -Destination $provider
-        $script:AuthState = Join-Path $script:AuthRoot 'test/status/extension/authentication'
         $script:AuthModule = Import-Module -Name $copy -Force -PassThru -DisableNameChecking
     }
-    AfterEach { Remove-Module -ModuleInfo $script:AuthModule -Force }
+    AfterEach {
+        Remove-Module -ModuleInfo $script:AuthModule -Force
+        Clear-AuthenticationFixtureSession -Root $script:AuthRoot
+    }
 
     It 'snapshots current directory metadata instead of stale enumeration values' {
         $directory=Join-Path $script:AuthRoot 'metadata'
@@ -282,7 +341,7 @@ Describe 'authentication provider read-only credential plans' {
         $before = Get-AuthFixtureSnapshot
         $status = & $script:AuthModule { Get-StoredCredentialStatus -LogicalUser 'github-mirror-token' }
         $status.Configured | Should -BeTrue
-        $status.Path | Should -BeExactly (Join-Path $script:AuthState 'vault.yml')
+        $status.Path | Should -BeExactly (Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'vault.yml')
         ($status.Keys | Sort-Object) -join ',' | Should -BeExactly 'Configured,Path'
         ($status | ConvertTo-Json) | Should -Not -Match 'fixture-existing-secret'
         Get-AuthFixtureSnapshot | Should -BeExactly $before
@@ -307,7 +366,7 @@ Describe 'authentication provider read-only credential plans' {
         (& $script:AuthModule { $script:UsersConfig }) | Should -BeNullOrEmpty
     }
     It 'uses the template mapping without bootstrapping users.yml' {
-        $template = Join-Path $script:AuthRoot 'test/extension/authentication/users.yml.template'
+        $template = Join-Path $script:AuthRoot 'config/template/users.yml.template'
         [IO.File]::WriteAllText($template, "users:`n  fixture-user:`n    vaultKey: operator-slot`n")
         $before = Get-AuthFixtureSnapshot
         { Invoke-AuthPreview } | Should -Throw '*operator-slot*'
@@ -325,7 +384,7 @@ Describe 'authentication provider read-only credential plans' {
     ) {
         Set-AuthFixtureData -Users "users:`n  fixture-user:`n    vaultKey: '$Mapping'`n" `
             -Vault "users:`n  ${Key}:`n    password: fixture-existing-secret`n    previousPassword: fixture-prior-secret`n"
-        [IO.File]::WriteAllText((Join-Path $script:AuthState 'events.log'), "fixture audit record`n")
+        [IO.File]::WriteAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'events.log'), "fixture audit record`n")
         $before = Get-AuthFixtureSnapshot
         Invoke-AuthPreview | Should -BeExactly 'fixture-existing-secret'
         Get-AuthFixtureSnapshot | Should -BeExactly $before
@@ -364,8 +423,10 @@ Describe 'authentication provider read-only credential plans' {
         & $script:AuthModule {
             function script:New-RandomPassword { throw 'Preview attempted generation' }
             function script:Write-VaultUnlocked { throw 'Preview attempted persistence' }
-            function script:Write-AuthStateFile { throw 'Preview attempted persistence' }
-            function script:Invoke-WithVaultLock { throw 'Preview attempted locking' }
+            function script:Set-YurunaConfigDocument { throw 'Preview attempted persistence' }
+            function script:New-YurunaConfigDocument { throw 'Preview attempted bootstrap' }
+            function script:Update-YurunaConfigDocument { throw 'Preview attempted template reconciliation' }
+            function script:Use-YurunaConfigLock { throw 'Preview attempted locking' }
             function script:Merge-UsersTemplateEntry { throw 'Preview attempted template merge' }
             function script:Write-VaultEvent { throw 'Preview attempted auditing' }
         }
@@ -375,22 +436,28 @@ Describe 'authentication provider read-only credential plans' {
         @{ Name='users.yml' }, @{ Name='vault.yml' }
     ) {
         Set-AuthFixtureData
-        $null = [IO.Directory]::CreateDirectory((Join-Path $script:AuthState $Name))
+        $null = [IO.Directory]::CreateDirectory((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $Name))
         $before = Get-AuthFixtureSnapshot
         { Invoke-AuthPreview } | Should -Throw
         Get-AuthFixtureSnapshot | Should -BeExactly $before
     }
     It 'reads existing files whose mode permits no writes without changing their modes' -Skip:$IsWindows {
         Set-AuthFixtureData -Users 'users: {}' -Vault "users:`n  fixture-user:`n    password: fixture-existing-secret`n"
-        $files = @(Get-ChildItem -LiteralPath $script:AuthState -File)
+        $targets = @('users.yml', 'vault.yml' | ForEach-Object { Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $_ })
+        $directories = @($targets | Split-Path -Parent)
+        $files = @(Get-Item -LiteralPath $targets)
         try {
             foreach ($file in $files) { [IO.File]::SetUnixFileMode($file.FullName, [IO.UnixFileMode]::UserRead) }
-            [IO.File]::SetUnixFileMode($script:AuthState, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserExecute)
+            foreach ($directory in $directories) {
+                [IO.File]::SetUnixFileMode($directory, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserExecute)
+            }
             $before = Get-AuthFixtureSnapshot
             Invoke-AuthPreview | Should -BeExactly 'fixture-existing-secret'
             Get-AuthFixtureSnapshot | Should -BeExactly $before
         } finally {
-            [IO.File]::SetUnixFileMode($script:AuthState, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite -bor [IO.UnixFileMode]::UserExecute)
+            foreach ($directory in $directories) {
+                [IO.File]::SetUnixFileMode($directory, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+            }
             foreach ($file in $files) { [IO.File]::SetUnixFileMode($file.FullName, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
         }
     }
@@ -451,7 +518,7 @@ Describe 'authentication provider read-only credential plans' {
         Set-AuthFixtureData -Users 'users: {}' -Vault "users:`n  operator-slot:`n    password: fixture-mapped-secret`n"
         $null = & $script:AuthModule { Read-UsersConfig }
         $cached = & $script:AuthModule { $script:UsersConfig | ConvertTo-Json -Depth 10 -Compress }
-        [IO.File]::WriteAllText((Join-Path $script:AuthState 'users.yml'), "users:`n  fixture-user:`n    vaultKey: operator-slot`n")
+        [IO.File]::WriteAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'users.yml'), "users:`n  fixture-user:`n    vaultKey: operator-slot`n")
         $before = Get-AuthFixtureSnapshot
         Invoke-AuthPreview | Should -BeExactly 'fixture-mapped-secret'
         (& $script:AuthModule { $script:UsersConfig | ConvertTo-Json -Depth 10 -Compress }) | Should -BeExactly $cached
@@ -460,19 +527,18 @@ Describe 'authentication provider read-only credential plans' {
     It 'preserves normal bootstrap, generation, audit and repeated lookup behavior' {
         $first = & $script:AuthModule { Get-Password -Username 'fixture-user' }
         $first | Should -Not -BeNullOrEmpty
-        $vault = Get-Content -Raw -LiteralPath (Join-Path $script:AuthState 'vault.yml') | ConvertFrom-Yaml
+        $vault = Get-Content -Raw -LiteralPath (Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'vault.yml') | ConvertFrom-Yaml
         $vault.users.'fixture-user'.password | Should -BeExactly $first
         $second = & $script:AuthModule { Get-Password -Username 'fixture-user' }
         $second | Should -BeExactly $first
-        Test-Path -LiteralPath (Join-Path $script:AuthState 'users.yml') | Should -BeTrue
-        @(Get-Content -LiteralPath (Join-Path $script:AuthState 'events.log')).Count | Should -BeGreaterThan 1
+        Test-Path -LiteralPath (Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'users.yml') | Should -BeTrue
+        @(Get-Content -LiteralPath (Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'events.log')).Count | Should -BeGreaterThan 1
     }
 }
 
 Describe 'authentication state files that cannot be read as a mapping' {
-    # An interrupted copy of test/status leaves zero-byte vault.yml and
-    # users.yml under their usual names; the config gate refused every cycle
-    # over them until an operator cleared the folder by hand.
+    # An interrupted copy can leave zero-byte files under their usual names.
+    # A normal writer must leave those bytes in place for repair to retain.
     BeforeAll {
         $script:AuthSource = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'test/extension/authentication/default.psm1'
         $script:OperatorUsers = "strict: true`nusers:`n  yuuser24:`n    localOsUser: yuuser24`n    corporate:`n      domain: FIXTURE`n      sam: operator-sam`n      upn: operator@fixture.test`n    vaultKey: operator-slot`n    localOsPasswordRef: ''`n"
@@ -482,28 +548,38 @@ Describe 'authentication state files that cannot be read as a mapping' {
                 Justification = 'Writes only disposable authentication fixtures under TestDrive.')]
             [CmdletBinding()]
             param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyString()][string]$Text)
-            $null = [IO.Directory]::CreateDirectory($script:AuthState)
-            [IO.File]::WriteAllText((Join-Path $script:AuthState $Name), $Text)
+            [IO.File]::WriteAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $Name), $Text)
         }
-        function Get-AuthStateText([string]$Name) { [IO.File]::ReadAllText((Join-Path $script:AuthState $Name)) }
-        function Get-AuthStateBackup([string]$Name) { @(Get-ChildItem -LiteralPath $script:AuthState -Filter "$Name.unreadable-*" -File) }
+        function Get-AuthStateText([string]$Name) { [IO.File]::ReadAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $Name)) }
+        function Get-AuthStateBackup([string]$Name) {
+            $store = if ($Name -eq 'vault.yml') { 'vault' } else { 'config' }
+            $historyPath = Join-Path $script:AuthRoot "$store/previous/$Name"
+            if ([IO.Directory]::Exists($historyPath)) {
+                Get-ChildItem -LiteralPath $historyPath -File
+            }
+        }
     }
     BeforeEach {
         $script:AuthRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        Initialize-AuthenticationFixtureAutomation -Root $script:AuthRoot
         $provider = Join-Path $script:AuthRoot 'test/extension/authentication'
         $null = [IO.Directory]::CreateDirectory($provider)
         $copy = Join-Path $provider 'AuthRepairFixture.psm1'
         Copy-Item -LiteralPath $script:AuthSource -Destination $copy
-        $script:TemplatePath = Join-Path $provider 'users.yml.template'
-        Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $script:AuthSource) 'users.yml.template') -Destination $script:TemplatePath
-        $script:AuthState = Join-Path $script:AuthRoot 'test/status/extension/authentication'
+        $script:TemplatePath = Join-Path $script:AuthRoot 'config/template/users.yml.template'
         $script:AuthModule = Import-Module -Name $copy -Force -PassThru -DisableNameChecking
     }
-    AfterEach { Remove-Module -ModuleInfo $script:AuthModule -Force }
+    AfterEach {
+        Remove-Module -ModuleInfo $script:AuthModule -Force
+        Clear-AuthenticationFixtureSession -Root $script:AuthRoot
+    }
 
-    It 'moves an empty users.yml aside and recreates it from the template' {
+    It 'retains an empty users.yml in history and recreates it from the template' {
         Set-AuthStateFile -Name 'users.yml' -Text ''
         Set-AuthStateFile -Name 'vault.yml' -Text $script:OperatorVault
+        { & $script:AuthModule { Set-UserVaultKey -LogicalUser yuuser24 -VaultKey operator-slot -Confirm:$false } } |
+            Should -Throw '*config-corrupt*'
+        Get-AuthStateText 'users.yml' | Should -BeExactly ''
         $repairs = @(& $script:AuthModule { Repair-AuthenticationStateFile -Confirm:$false })
         $repairs.Count | Should -Be 1
         $repairs[0].Name | Should -BeExactly 'users.yml'
@@ -516,8 +592,10 @@ Describe 'authentication state files that cannot be read as a mapping' {
         $backup[0].Length | Should -Be 0
         Get-AuthStateText 'vault.yml' | Should -BeExactly $script:OperatorVault
         (& $script:AuthModule { Read-UsersConfig }).users.Contains('yuuser24') | Should -BeTrue
+        (& $script:AuthModule { Set-UserVaultKey -LogicalUser yuuser24 -VaultKey operator-slot -Confirm:$false }) | Should -BeTrue
+        (Get-AuthStateText 'users.yml' | ConvertFrom-Yaml).users.yuuser24.vaultKey | Should -BeExactly 'operator-slot'
     }
-    It 'moves an unparseable vault.yml aside, keeps its bytes and leaves the vault empty' {
+    It 'retains the exact bytes of an unparseable vault.yml and leaves the vault absent' {
         $broken = "users:`n  operator-slot:`n    password: [unterminated`n"
         Set-AuthStateFile -Name 'vault.yml' -Text $broken
         Set-AuthStateFile -Name 'users.yml' -Text $script:OperatorUsers
@@ -526,7 +604,7 @@ Describe 'authentication state files that cannot be read as a mapping' {
         $repairs[0].Name | Should -BeExactly 'vault.yml'
         $repairs[0].Problem | Should -BeExactly 'unparseable'
         $repairs[0].Recreated | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $script:AuthState 'vault.yml') | Should -BeFalse
+        Test-Path -LiteralPath (Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'vault.yml') | Should -BeFalse
         [IO.File]::ReadAllText($repairs[0].BackupPath) | Should -BeExactly $broken
         Get-AuthStateText 'users.yml' | Should -BeExactly $script:OperatorUsers
         & $script:AuthModule { Test-VaultEntry -VaultKey 'operator-slot' } | Should -BeFalse
@@ -542,16 +620,17 @@ Describe 'authentication state files that cannot be read as a mapping' {
     It 'leaves readable files and every operator value in them untouched' {
         Set-AuthStateFile -Name 'users.yml' -Text $script:OperatorUsers
         Set-AuthStateFile -Name 'vault.yml' -Text $script:OperatorVault
-        $before = @(Get-ChildItem -LiteralPath $script:AuthState -File | ForEach-Object { "$($_.Name):$((Get-FileHash -LiteralPath $_.FullName).Hash):$($_.LastWriteTimeUtc.Ticks)" })
+        $targets = @('users.yml', 'vault.yml' | ForEach-Object { Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $_ })
+        $before = @(Get-Item -LiteralPath $targets | ForEach-Object { "$($_.Name):$((Get-FileHash -LiteralPath $_.FullName).Hash):$($_.LastWriteTimeUtc.Ticks)" })
         @(& $script:AuthModule { Repair-AuthenticationStateFile -Confirm:$false }).Count | Should -Be 0
-        @(Get-ChildItem -LiteralPath $script:AuthState -File | ForEach-Object { "$($_.Name):$((Get-FileHash -LiteralPath $_.FullName).Hash):$($_.LastWriteTimeUtc.Ticks)" }) | Should -Be $before
+        @(Get-Item -LiteralPath $targets | ForEach-Object { "$($_.Name):$((Get-FileHash -LiteralPath $_.FullName).Hash):$($_.LastWriteTimeUtc.Ticks)" }) | Should -Be $before
         Get-AuthStateText 'users.yml' | Should -BeExactly $script:OperatorUsers
     }
     It 'does not repair a file that a writer completes between the two reads' {
         Set-AuthStateFile -Name 'users.yml' -Text ''
         Set-AuthStateFile -Name 'vault.yml' -Text $script:OperatorVault
         $finished = $script:OperatorUsers
-        $usersPath = Join-Path $script:AuthState 'users.yml'
+        $usersPath = Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'users.yml'
         Mock Start-Sleep -ModuleName AuthRepairFixture { [IO.File]::WriteAllText($usersPath, $finished) }
         @(& $script:AuthModule { Repair-AuthenticationStateFile -Confirm:$false }).Count | Should -Be 0
         Get-AuthStateText 'users.yml' | Should -BeExactly $script:OperatorUsers
@@ -573,7 +652,7 @@ Describe 'default authentication provider state files that cannot be read or rep
     # caller, lets the next write replace what the file still holds.
     BeforeAll {
         $script:AuthSource = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'test/extension/authentication/default.psm1'
-        $script:AuthTemplate = Join-Path (Split-Path -Parent $script:AuthSource) 'users.yml.template'
+        $script:AuthTemplate = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'config/template/users.yml.template'
         $script:TwoEntries = "users:`n  fixture-a:`n    password: fixture-secret-a`n  fixture-b:`n    password: fixture-secret-b`n"
         $script:OperatorUsers = "strict: true`nusers:`n  yuruna-pool:`n    vaultKey: smb.yuruna-pool`n  internal-auth-key:`n    vaultKey: internal-auth-key`n"
         # One argument set per call, shared by the call made inside this
@@ -593,17 +672,22 @@ Describe 'default authentication provider state files that cannot be read or rep
                 Justification = 'Writes only disposable authentication fixtures under a test temp folder.')]
             [CmdletBinding()]
             param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][AllowEmptyString()][string]$Text)
-            [IO.File]::WriteAllText((Join-Path $script:AuthState $Name), $Text)
+            [IO.File]::WriteAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $Name), $Text)
         }
         function Get-VaultStateSnapshot {
-            @(Get-ChildItem -LiteralPath $script:AuthState -Recurse -Force | Sort-Object FullName | ForEach-Object {
+            $currentDirectories = $script:VaultFile, $script:UsersFile | Split-Path -Parent
+            $auditDirectory = Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'events.log' | Split-Path -Parent
+            @(Get-ChildItem -LiteralPath ($currentDirectories + $auditDirectory) -Recurse -Force | Sort-Object FullName | ForEach-Object {
                     # Windows directory enumeration can return metadata cached before fixture writes.
                     $_.Refresh()
                     $hash = if ($_.PSIsContainer) { 'directory' } else { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
-                    '{0}|{1}|{2}' -f [IO.Path]::GetRelativePath($script:AuthState, $_.FullName), $hash, $_.LastWriteTimeUtc.Ticks
+                    '{0}|{1}|{2}' -f [IO.Path]::GetRelativePath($script:AuthRoot, $_.FullName), $hash, $_.LastWriteTimeUtc.Ticks
                 }) -join "`n"
         }
-        function Get-StateTemporaryFile { @(Get-ChildItem -LiteralPath $script:AuthState -Force -Filter '*.tmp' | ForEach-Object Name) }
+        function Get-StateTemporaryFile {
+            $directories = $script:VaultFile, $script:UsersFile | Split-Path -Parent
+            @(Get-ChildItem -LiteralPath $directories -Force -Filter '*.tmp' | ForEach-Object Name)
+        }
         function Invoke-VaultCall {
             # Runs the call inside the module, under Continue.
             param([Parameter(Mandatory)][string]$Call)
@@ -624,11 +708,25 @@ Describe 'default authentication provider state files that cannot be read or rep
             # that went on.
             param(
                 [Parameter(Mandatory)][string]$Call,
-                [ValidateSet('Continue', 'SilentlyContinue', 'Ignore')][string]$Preference = 'Continue'
+                [ValidateSet('Continue', 'SilentlyContinue', 'Ignore')][string]$Preference = 'Continue',
+                [switch]$RefuseTemporaryFile
             )
             $shell = [PowerShell]::Create()
             try {
-                [void]$shell.AddScript('param($Path) Import-Module powershell-yaml -ErrorAction Stop; Import-Module $Path -DisableNameChecking -ErrorAction Stop').AddArgument($script:AuthModule.Path)
+                [void]$shell.AddScript({
+                    param($Path, $RefuseTemporaryFile)
+                    Import-Module powershell-yaml -ErrorAction Stop
+                    Import-Module $Path -DisableNameChecking -ErrorAction Stop
+                    if ($RefuseTemporaryFile) {
+                        $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $Path)))
+                        $state = Import-Module (Join-Path $root 'automation/Yuruna.StateFile.psm1') -DisableNameChecking -PassThru
+                        & $state {
+                            function script:New-YurunaStateFileStream {
+                                throw [IO.IOException]::new('Fixture could not create the temporary state file.')
+                            }
+                        }
+                    }
+                }.ToString()).AddArgument($script:AuthModule.Path).AddArgument([bool]$RefuseTemporaryFile)
                 $null = $shell.Invoke()
                 $shell.Commands.Clear()
                 [void]$shell.AddScript("`$ErrorActionPreference = '$Preference'`n`$returned = @($($script:VaultCallText[$Call]))`n'caller continued'`n`$returned")
@@ -640,14 +738,12 @@ Describe 'default authentication provider state files that cannot be read or rep
             } finally { $shell.Dispose() }
         }
         function Invoke-VaultDeniedProbe {
-            # Models a state file whose existence probe or content read is
-            # refused (another process holding it exclusively, or an access list
-            # that denies reading) while every other path stays readable.
+            # Refuse the probe or the actual provider read everywhere it is used.
             param([Parameter(Mandatory)][ValidateSet('existence', 'content')][string]$Probe, [Parameter(Mandatory)][string]$Path)
-            & $script:AuthModule {
-                param($Probe, $DeniedPath)
-                $script:DeniedProbePath = $DeniedPath
-                if ($Probe -eq 'existence') {
+            if ($Probe -eq 'existence') {
+                & $script:AuthModule {
+                    param($DeniedPath)
+                    $script:DeniedProbePath = $DeniedPath
                     function script:Test-Path {
                         [CmdletBinding()]
                         [OutputType([bool])]
@@ -659,19 +755,22 @@ Describe 'default authentication provider state files that cannot be read or rep
                         }
                         Microsoft.PowerShell.Management\Test-Path @PSBoundParameters
                     }
-                } else {
-                    function script:Get-Content {
-                        [CmdletBinding()]
-                        param([Parameter(Position = 0)][string[]]$Path, [string[]]$LiteralPath, [switch]$Raw)
-                        $target = @($LiteralPath) + @($Path) | Where-Object { $_ } | Select-Object -First 1
-                        if ($target -eq $script:DeniedProbePath) {
-                            Write-Error -Message 'Fixture state file is unreadable.' -Category PermissionDenied
-                            return
-                        }
-                        Microsoft.PowerShell.Management\Get-Content @PSBoundParameters
-                    }
-                }
-            } $Probe $Path
+                } $Path
+                return
+            }
+            $configPath = Join-Path $script:AuthRoot 'automation/Yuruna.Configuration.psm1'
+            $configModule = Get-Module -All Yuruna.Configuration | Where-Object Path -eq $configPath
+            & $configModule {
+                param($DeniedPath)
+                $provider = $script:YurunaConfigProviders['yaml-file']
+                $read = $provider.Read
+                $deniedReadPath = $DeniedPath
+                $provider.Read = {
+                    param($location, $arguments)
+                    if ($location.Path -eq $deniedReadPath) { throw 'Fixture state file is unreadable.' }
+                    & $read $location $arguments
+                }.GetNewClosure()
+            } $Path
         }
         function Read-OpenHandle {
             param([Parameter(Mandatory)][IO.FileStream]$Stream)
@@ -682,19 +781,59 @@ Describe 'default authentication provider state files that cannot be read or rep
     }
     BeforeEach {
         $script:AuthRoot = New-YurunaTestTempDir -Prefix 'yuruna-auth-state'
+        Initialize-AuthenticationFixtureAutomation -Root $script:AuthRoot
         $provider = Join-Path $script:AuthRoot 'test/extension/authentication'
         $null = [IO.Directory]::CreateDirectory($provider)
         Copy-Item -LiteralPath $script:AuthSource -Destination (Join-Path $provider 'AuthStateFixture.psm1')
-        Copy-Item -LiteralPath $script:AuthTemplate -Destination $provider
-        $script:AuthState = Join-Path $script:AuthRoot 'test/status/extension/authentication'
-        $null = [IO.Directory]::CreateDirectory($script:AuthState)
-        $script:VaultFile = Join-Path $script:AuthState 'vault.yml'
-        $script:UsersFile = Join-Path $script:AuthState 'users.yml'
+        $script:VaultFile = Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'vault.yml'
+        $script:UsersFile = Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'users.yml'
         $script:AuthModule = Import-Module -Name (Join-Path $provider 'AuthStateFixture.psm1') -Force -PassThru -DisableNameChecking
+        & $script:AuthModule {
+            Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.StateFile.psm1') -DisableNameChecking
+        }
     }
     AfterEach {
         Remove-Module -ModuleInfo $script:AuthModule -Force
+        Clear-AuthenticationFixtureSession -Root $script:AuthRoot
         Remove-YurunaTestTempDir $script:AuthRoot
+    }
+
+    It 'reconciles users through the configuration module without replacing operator values or comments' {
+        $original = @'
+strict: false
+users:
+  # Keep this operator comment.
+  operator:
+    localOsUser: operator-account
+    vaultKey: operator-slot
+'@
+        Set-VaultStateFile -Name 'users.yml' -Text $original
+        $template = @'
+strict: true
+users:
+  operator:
+    localOsUser: template-account
+  new-user:
+    localOsUser: new-account
+  curated-domain:
+    corporate: { domain: EXAMPLE }
+  curated-key:
+    vaultKey: remote-slot
+  curated-reference:
+    localOsPasswordRef: remote-password
+'@
+        [IO.File]::WriteAllText((Join-Path $script:AuthRoot 'config/template/users.yml.template'), $template)
+        $result = & $script:AuthModule {
+            Update-YurunaConfigDocument -Id users -RepoRoot $script:RepoRoot -Writer 'fixture' -Confirm:$false
+        }
+        $result.Wrote | Should -BeTrue
+        $result.Added | Should -BeExactly 'new-user'
+        [IO.File]::ReadAllText($script:UsersFile).StartsWith($original, [StringComparison]::Ordinal) | Should -BeTrue
+        $result.Content.strict | Should -BeFalse
+        $result.Content.users.operator.localOsUser | Should -BeExactly 'operator-account'
+        $result.Content.users.operator.vaultKey | Should -BeExactly 'operator-slot'
+        $result.Content.users.'new-user'.localOsUser | Should -BeExactly 'new-account'
+        @($result.Content.users.Keys | Sort-Object) -join ',' | Should -BeExactly 'new-user,operator'
     }
 
     Context 'an existing vault.yml that cannot be read is never taken for an empty vault' {
@@ -751,21 +890,26 @@ Describe 'default authentication provider state files that cannot be read or rep
             $vault.users.'fixture-new'.password | Should -BeExactly 'fixture-new-secret'
             Get-StateTemporaryFile | Should -BeNullOrEmpty
         }
-        It 'still treats a zero-byte vault.yml as an empty vault' {
+        It 'refuses a zero-byte vault until repair retains it in history' {
             Set-VaultStateFile -Name 'vault.yml' -Text ''
+            { Invoke-VaultCall -Call 'Test-VaultEntry' } | Should -Throw '*config-corrupt*'
+            { Invoke-VaultCall -Call 'Set-Password' } | Should -Throw '*config-corrupt*'
+            [IO.File]::ReadAllText($script:VaultFile) | Should -BeExactly ''
+            $repair = @(& $script:AuthModule { Repair-AuthenticationStateFile -Confirm:$false })
+            $repair.Count | Should -Be 1
+            $repair[0].Problem | Should -BeExactly 'empty'
+            [IO.File]::ReadAllText($repair[0].BackupPath) | Should -BeExactly ''
             Invoke-VaultCall -Call 'Test-VaultEntry' | Should -BeFalse
             Invoke-VaultCall -Call 'Set-Password'
             (Get-Content -Raw -LiteralPath $script:VaultFile | ConvertFrom-Yaml).users.'fixture-new'.password | Should -BeExactly 'fixture-new-secret'
         }
         It 'reads, keeps and extends a vault whose checkout path holds wildcard characters' {
             $root = Join-Path $script:AuthRoot 'lab[1]'
+            Initialize-AuthenticationFixtureAutomation -Root $root
             $provider = Join-Path $root 'test/extension/authentication'
             $null = [IO.Directory]::CreateDirectory($provider)
             Copy-Item -LiteralPath $script:AuthSource -Destination (Join-Path $provider 'AuthWildcardFixture.psm1')
-            Copy-Item -LiteralPath $script:AuthTemplate -Destination $provider
-            $state = Join-Path $root 'test/status/extension/authentication'
-            $null = [IO.Directory]::CreateDirectory($state)
-            $vault = Join-Path $state 'vault.yml'
+            $vault = Get-AuthenticationFixtureStatePath -Root $root -Name 'vault.yml'
             [IO.File]::WriteAllText($vault, $script:TwoEntries)
             $module = Import-Module -Name (Join-Path $provider 'AuthWildcardFixture.psm1') -Force -PassThru -DisableNameChecking
             try {
@@ -774,8 +918,11 @@ Describe 'default authentication provider state files that cannot be read or rep
                 & $module { Set-Password -Username 'fixture-new' -NewPassword 'fixture-new-secret' }
                 $after = Get-Content -Raw -LiteralPath $vault | ConvertFrom-Yaml
                 @($after.users.Keys | Sort-Object) -join ',' | Should -BeExactly 'fixture-a,fixture-b,fixture-new'
-                Test-Path -LiteralPath (Join-Path $state 'events.log') | Should -BeTrue -Because 'the audit log is written beside the vault'
-            } finally { Remove-Module -ModuleInfo $module -Force }
+                Test-Path -LiteralPath (Get-AuthenticationFixtureStatePath -Root $root -Name 'events.log') | Should -BeTrue
+            } finally {
+                Remove-Module -ModuleInfo $module -Force
+                Clear-AuthenticationFixtureSession -Root $root
+            }
         }
         It 'Initialize-VaultConnection creates an absent vault once and leaves an existing one byte for byte' {
             Invoke-VaultCall -Call 'Initialize-VaultConnection'
@@ -783,7 +930,7 @@ Describe 'default authentication provider state files that cannot be read or rep
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Invoke-VaultCall -Call 'Initialize-VaultConnection'
             [IO.File]::ReadAllText($script:VaultFile) | Should -BeExactly $script:TwoEntries
-            $details = @(Get-Content -LiteralPath (Join-Path $script:AuthState 'events.log') | ConvertFrom-Json | Where-Object event -EQ 'init' | ForEach-Object detail)
+            $details = @(Get-Content -LiteralPath (Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'events.log') | ConvertFrom-Json | Where-Object event -EQ 'init' | ForEach-Object detail)
             $details | Should -Be @('created', 'reused')
             Get-StateTemporaryFile | Should -BeNullOrEmpty
         }
@@ -801,7 +948,7 @@ Describe 'default authentication provider state files that cannot be read or rep
         It 'Set-Password with a reader holding vault.yml either stores the entry or throws, and leaves no temporary copy' {
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
-            Mock Start-Sleep -ModuleName AuthStateFixture {}
+            Mock Start-Sleep -ModuleName Yuruna.StateFile {}
             $reader = [IO.File]::Open($script:VaultFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
             $message = $null
             try {
@@ -813,14 +960,14 @@ Describe 'default authentication provider state files that cannot be read or rep
             Get-StateTemporaryFile | Should -BeNullOrEmpty
             if ($null -ne $message) {
                 $message | Should -Match ([regex]::Escape($script:VaultFile))
-                Should -Invoke Start-Sleep -ModuleName AuthStateFixture -Times 19 -Exactly
+                Should -Invoke Start-Sleep -ModuleName Yuruna.StateFile -Times 19 -Exactly
             }
         }
         It 'Set-Password stores the entry once a reader lets go of vault.yml during the retry' {
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
             $reader = [IO.File]::Open($script:VaultFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
-            Mock Start-Sleep -ModuleName AuthStateFixture { $reader.Dispose() }
+            Mock Start-Sleep -ModuleName Yuruna.StateFile { $reader.Dispose() }
             try { Invoke-VaultCall -Call 'Set-Password' } finally { $reader.Dispose() }
             $vault = Get-Content -Raw -LiteralPath $script:VaultFile | ConvertFrom-Yaml
             @($vault.users.Keys | Sort-Object) -join ',' | Should -BeExactly 'fixture-a,fixture-b,fixture-new'
@@ -830,17 +977,17 @@ Describe 'default authentication provider state files that cannot be read or rep
         It 'refuses a vault write whose temporary copy cannot be created, and records nothing as stored' {
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
-            $null = [IO.Directory]::CreateDirectory("$($script:VaultFile).tmp")
+            Mock New-YurunaStateFileStream -ModuleName Yuruna.StateFile { throw [IO.IOException]::new('fixture could not create temporary file') }
             $refused = $false
             try { Invoke-VaultCall -Call 'Set-Password' } catch { $refused = $true }
             $refused | Should -BeTrue
             [IO.File]::ReadAllText($script:VaultFile) | Should -BeExactly $script:TwoEntries
-            $events = Join-Path $script:AuthState 'events.log'
+            $events = Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'events.log'
             if (Test-Path -LiteralPath $events) { Get-Content -Raw -LiteralPath $events | Should -Not -Match '"event":"set"' }
         }
         It 'gives up on a vault path it cannot replace after a bounded retry, naming it and leaving no temporary copy' {
             $null = [IO.Directory]::CreateDirectory($script:VaultFile)
-            Mock Start-Sleep -ModuleName AuthStateFixture {}
+            Mock Start-Sleep -ModuleName Yuruna.StateFile {}
             $message = $null
             try {
                 & $script:AuthModule {
@@ -852,14 +999,15 @@ Describe 'default authentication provider state files that cannot be read or rep
             @(Get-ChildItem -LiteralPath $script:VaultFile -Force).Count | Should -Be 0
             Get-StateTemporaryFile | Should -BeNullOrEmpty
         }
-        It 'replaces a temporary copy that an interrupted write left behind, and leaves none' {
+        It 'ignores another writer''s temporary file and publishes with a unique name' {
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
-            Set-VaultStateFile -Name 'vault.yml.tmp' -Text "users:`n  fixture-stale:`n    password: fixture-stale-secret`n"
+            Set-VaultStateFile -Name 'vault.yml.111-fixture.tmp' -Text "users:`n  fixture-stale:`n    password: fixture-stale-secret`n"
             Invoke-VaultCall -Call 'Set-Password'
             $vault = Get-Content -Raw -LiteralPath $script:VaultFile | ConvertFrom-Yaml
             @($vault.users.Keys | Sort-Object) -join ',' | Should -BeExactly 'fixture-a,fixture-b,fixture-new'
-            Get-StateTemporaryFile | Should -BeNullOrEmpty
+            @(Get-StateTemporaryFile) -join ',' | Should -BeExactly 'vault.yml.111-fixture.tmp'
+            [IO.File]::ReadAllText((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name 'vault.yml.111-fixture.tmp')) | Should -Match 'fixture-stale-secret'
         }
         It '<Call> leaves a reader that already opened vault.yml with the whole previous vault' -ForEach @(
             @{ Call = 'Set-Password'; Expected = 'fixture-a,fixture-b,fixture-new' }
@@ -870,7 +1018,7 @@ Describe 'default authentication provider state files that cannot be read or rep
             Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
             $reader = [IO.File]::Open($script:VaultFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
             $script:SeenThroughReader = $null
-            Mock Start-Sleep -ModuleName AuthStateFixture {
+            Mock Start-Sleep -ModuleName Yuruna.StateFile {
                 if ($null -eq $script:SeenThroughReader) { $script:SeenThroughReader = Read-OpenHandle -Stream $reader; $reader.Dispose() }
             }
             try {
@@ -885,22 +1033,21 @@ Describe 'default authentication provider state files that cannot be read or rep
         It 'Set-Password keeps vault.yml in place while a scanner holds its new copy for <Access>' -ForEach @(
             @{ Access = 'Read' }, @{ Access = 'Write' }
         ) {
-            # A writer that deletes vault.yml before it moves the new copy in
-            # leaves no vault when that move fails, and a reader without the lock
-            # can find none even when it succeeds. On Windows a scanner holding
-            # the new copy without delete sharing makes the move fail: a held Read
-            # handle still admits a temporary write that shares Read, a held Write
-            # handle one that shares Write, so either kind of write reaches the
-            # move. Where an open handle does not block a rename, the write lands.
+            # An open handle without delete sharing can prevent publication on
+            # Windows. On platforms that permit the rename, the write lands.
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
-            Set-VaultStateFile -Name 'vault.yml.tmp' -Text ''
-            Mock Start-Sleep -ModuleName AuthStateFixture {}
-            $scanner = [IO.File]::Open("$($script:VaultFile).tmp", [IO.FileMode]::Open, [IO.FileAccess]$Access, [IO.FileShare]::ReadWrite)
+            Mock Start-Sleep -ModuleName Yuruna.StateFile {}
+            $move = & (Get-Module -All Yuruna.StateFile | Where-Object Path -eq (Join-Path $script:AuthRoot 'automation/Yuruna.StateFile.psm1')) {
+                Get-Command Move-YurunaStateFile
+            }
+            $scannerAccess = [IO.FileAccess]$Access
+            Mock Move-YurunaStateFile -ModuleName Yuruna.StateFile {
+                $scanner = [IO.File]::Open($Source, [IO.FileMode]::Open, $scannerAccess, [IO.FileShare]::ReadWrite)
+                try { & $move -Source $Source -Destination $Destination -Retry:$Retry } finally { $scanner.Dispose() }
+            }
             $message = $null
-            try {
-                try { $null = Invoke-VaultCall -Call 'Set-Password' } catch { $message = $_.Exception.Message }
-            } finally { $scanner.Dispose() }
+            try { $null = Invoke-VaultCall -Call 'Set-Password' } catch { $message = $_.Exception.Message }
             [IO.File]::Exists($script:VaultFile) | Should -BeTrue -Because 'the previous vault stays until the new one replaces it'
             $vault = Get-Content -Raw -LiteralPath $script:VaultFile | ConvertFrom-Yaml
             @($vault.users.Keys | Where-Object { $_ -in 'fixture-a', 'fixture-b' }).Count | Should -Be 2
@@ -916,8 +1063,8 @@ Describe 'default authentication provider state files that cannot be read or rep
             # it retries.
             Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
             Set-VaultStateFile -Name 'users.yml' -Text $script:OperatorUsers
-            Mock Start-Sleep -ModuleName AuthStateFixture {}
-            $target = Join-Path $script:AuthState $File
+            Mock Start-Sleep -ModuleName Yuruna.StateFile {}
+            $target = Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $File
             [IO.File]::SetAttributes($target, [IO.FileAttributes]::ReadOnly)
             $null = Invoke-VaultCall -Call $Call
             if ($Call -eq 'Set-Password') {
@@ -939,7 +1086,7 @@ Describe 'default authentication provider state files that cannot be read or rep
             $previous = [IO.File]::ReadAllText($script:UsersFile)
             $reader = [IO.File]::Open($script:UsersFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)
             $script:SeenThroughReader = $null
-            Mock Start-Sleep -ModuleName AuthStateFixture {
+            Mock Start-Sleep -ModuleName Yuruna.StateFile {
                 if ($null -eq $script:SeenThroughReader) { $script:SeenThroughReader = Read-OpenHandle -Stream $reader; $reader.Dispose() }
             }
             try {
@@ -966,13 +1113,13 @@ Describe 'default authentication provider state files that cannot be read or rep
             $previous = [IO.File]::ReadAllText($script:UsersFile)
             $usersFile = $script:UsersFile
             $script:UsersAtLock = [System.Collections.Generic.List[string]]::new()
-            Mock Invoke-WithVaultLock -ModuleName AuthStateFixture {
+            Mock Use-YurunaConfigLock -ModuleName AuthStateFixture {
                 $script:UsersAtLock.Add([IO.File]::ReadAllText($usersFile))
                 & $Action
                 $script:UsersAtLock.Add([IO.File]::ReadAllText($usersFile))
             }
             Invoke-VaultCall -Call $Call | Should -BeTrue
-            Should -Invoke Invoke-WithVaultLock -ModuleName AuthStateFixture -Times 1 -Exactly
+            Should -Invoke Use-YurunaConfigLock -ModuleName AuthStateFixture -Times 1 -Exactly
             $script:UsersAtLock[0] | Should -BeExactly $previous -Because 'nothing replaces the mapping before the lock is held'
             $script:UsersAtLock[1] | Should -Not -BeExactly $previous
             $script:UsersAtLock[1] | Should -BeExactly ([IO.File]::ReadAllText($script:UsersFile)) -Because 'the new mapping lands while the lock is held'
@@ -983,7 +1130,7 @@ Describe 'default authentication provider state files that cannot be read or rep
             Set-VaultStateFile -Name 'users.yml' -Text $script:OperatorUsers
             $null = & $script:AuthModule { Read-UsersConfig }
             $before = Get-VaultStateSnapshot
-            Mock Invoke-WithVaultLock -ModuleName AuthStateFixture { & $Action }
+            Mock Use-YurunaConfigLock -ModuleName AuthStateFixture { & $Action }
             $changed = & $script:AuthModule {
                 param($Call)
                 switch ($Call) {
@@ -992,7 +1139,7 @@ Describe 'default authentication provider state files that cannot be read or rep
                 }
             } $Call
             $changed | Should -BeFalse
-            Should -Invoke Invoke-WithVaultLock -ModuleName AuthStateFixture -Times 0 -Exactly -Because 'a confirmation prompt must never wait while the vault mutex is held'
+            Should -Invoke Use-YurunaConfigLock -ModuleName AuthStateFixture -Times 0 -Exactly -Because 'a confirmation prompt must never wait while the vault mutex is held'
             Get-VaultStateSnapshot | Should -BeExactly $before
         }
         It 'Set-UserVaultKey refuses a users.yml it cannot read instead of replacing it with one entry' {
@@ -1064,7 +1211,6 @@ Describe 'default authentication provider state files that cannot be read or rep
                     'temporary-directory' {
                         Set-VaultStateFile -Name 'users.yml' -Text 'users: {}'
                         Set-VaultStateFile -Name 'vault.yml' -Text $script:TwoEntries
-                        $null = [IO.Directory]::CreateDirectory("$($script:VaultFile).tmp")
                     }
                     'users-directory' { $null = [IO.Directory]::CreateDirectory($script:UsersFile) }
                     'users-malformed' { Set-VaultStateFile -Name 'users.yml' -Text "strict: true`nusers:`n  yuruna-pool:`n    vaultKey: [unterminated`n" }
@@ -1072,7 +1218,6 @@ Describe 'default authentication provider state files that cannot be read or rep
                         # Every template entry is already present, so the template
                         # merge that runs before the write leaves the file as it is.
                         Set-VaultStateFile -Name 'users.yml' -Text ([IO.File]::ReadAllText($script:AuthTemplate) + "  yuruna-pool:`n    vaultKey: smb.yuruna-pool`n")
-                        $null = [IO.Directory]::CreateDirectory("$($script:UsersFile).tmp")
                     }
                 }
             }
@@ -1090,9 +1235,9 @@ Describe 'default authentication provider state files that cannot be read or rep
         ) {
             Set-RefusedCallState -State $State
             $before = Get-VaultStateSnapshot
-            $caller = Invoke-VaultCallAsCaller -Call $Call
+            $caller = Invoke-VaultCallAsCaller -Call $Call -RefuseTemporaryFile:($State -eq 'temporary-directory')
             $caller.Continued | Should -BeFalse -Because 'a refused call must not let its caller go on as if it had succeeded'
-            $caller.Threw | Should -Match ([regex]::Escape((Join-Path $script:AuthState $File)))
+            $caller.Threw | Should -Match ([regex]::Escape((Get-AuthenticationFixtureStatePath -Root $script:AuthRoot -Name $File)))
             Get-VaultStateSnapshot | Should -BeExactly $before
         }
         It 'leaves <File> as it was and reports no change when <Call> cannot <Step> it and the session preference is <Preference>' -ForEach @(
@@ -1112,7 +1257,7 @@ Describe 'default authentication provider state files that cannot be read or rep
             # or returned as a change.
             Set-RefusedCallState -State $State
             $before = Get-VaultStateSnapshot
-            $caller = Invoke-VaultCallAsCaller -Call $Call -Preference $Preference
+            $caller = Invoke-VaultCallAsCaller -Call $Call -Preference $Preference -RefuseTemporaryFile:($State -eq 'users-temporary-directory')
             $caller.Continued | Should -BeTrue -Because 'the preference discards the throw, so the caller goes on'
             Get-VaultStateSnapshot | Should -BeExactly $before -Because "a refused $Step must leave $File and events.log as they were"
             $caller.Returned | Should -Not -Contain $true -Because "a $File that did not change must not be reported as changed"
@@ -1152,24 +1297,35 @@ Describe 'Read-ExtensionConfig' {
         try { $null = Read-ExtensionConfig -Area 'yzempty' } catch { $msg = $_.Exception.Message }
         Assert-True ($msg -match "has no 'active' entries") "expected an empty-active throw, got [$msg]"
     }
-    It 'serves the parsed config from the cache while the file is unchanged' {
+    It 'serves independent copies from the same cached revision' {
         $a = Read-ExtensionConfig -Area 'yzsolo'
+        $a.active = @('changed in memory')
+        Mock -ModuleName Yuruna.Configuration ConvertFrom-Yaml { throw 'Cached configuration was parsed again' }
         $b = Read-ExtensionConfig -Area 'yzsolo'
-        Assert-True ([object]::ReferenceEquals($a, $b)) 'a second read must not re-parse the YAML'
+        Assert-Equal -Expected 'yzsolo1' -Actual (@($b.active) -join ',')
+        Should -Invoke -ModuleName Yuruna.Configuration ConvertFrom-Yaml -Times 0 -Exactly
     }
-    It 'invalidates the cache when the config file is edited' {
-        # The cache is mtime-keyed: an operator editing <area>.config.yml between
-        # cycles must not keep getting the stale active list.
+    It 'uses active overrides and refreshes framework settings from the template' {
         $area = 'yzcache'
         $null = New-ExtensionArea -Root $extRoot -Area $area -ActiveName @('first') -ModuleName @()
-        Assert-Equal -Expected 'first' -Actual (@(Get-ActiveExtensionName -Area $area) -join ',')
+        $template = Join-Path $fixtureRoot "config/template/$area.config.yml.template"
+        $file = Join-Path $fixtureRoot "config/current/$area.config.yml"
+        [IO.File]::WriteAllText($template, "active: [first]`nservice: {healthPort: 8101}")
+        $defaults = Read-ExtensionConfig -Area $area
+        @($defaults.active) -join ',' | Should -BeExactly 'first'
+        $defaults.service.healthPort | Should -Be 8101
+        [IO.File]::Exists($file) | Should -BeFalse
 
-        $file = Join-Path (Join-Path $extRoot $area) "$area.config.yml"
-        Set-Content -LiteralPath $file -Value "active:`n  - second`n  - third"
-        (Get-Item -LiteralPath $file).LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddSeconds(2)
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+        [IO.File]::WriteAllText($file, 'active: [second, third]')
+        $mtime = [IO.File]::GetLastWriteTimeUtc($template)
+        [IO.File]::WriteAllText($template, "active: [first]`nservice: {healthPort: 8102}")
+        [IO.File]::SetLastWriteTimeUtc($template, $mtime)
 
-        Assert-Equal -Expected 'second,third' -Actual (@(Get-ActiveExtensionName -Area $area) -join ',') `
-            -Because 'a newer mtime must evict the cached parse'
+        $resolved = Read-ExtensionConfig -Area $area
+        @($resolved.active) -join ',' | Should -BeExactly 'second,third'
+        $resolved.service.healthPort | Should -Be 8102
+        [IO.File]::ReadAllText($file) | Should -BeExactly 'active: [second, third]'
     }
 }
 
@@ -1188,12 +1344,13 @@ Describe 'Get-ActiveExtensionName' {
 }
 
 Describe 'Get-ExtensionAreaName' {
-    It 'lists only directories that carry a matching config file, sorted' {
+    It 'lists only areas with a matching manifest template, sorted' {
+        Set-Content -LiteralPath (Join-Path $extRoot 'yzbare/yzbare.config.yml') -Value 'active: [legacy]'
         $areas = @(Get-ExtensionAreaName)
         foreach ($expected in @('yzblank', 'yzempty', 'yzghost', 'yzmulti', 'yznocon', 'yzpartial', 'yzsolo')) {
             Assert-True ($areas -contains $expected) "discovery missed the '$expected' area"
         }
-        Assert-True ($areas -notcontains 'yzbare') 'a directory with no <area>.config.yml is not an area'
+        Assert-True ($areas -notcontains 'yzbare') 'a legacy manifest does not register an area'
         Assert-Equal -Expected ((@($areas) | Sort-Object) -join ',') -Actual ($areas -join ',') -Because 'areas come back sorted'
     }
     It 'returns an empty list when the extension root does not exist' {

@@ -1918,8 +1918,8 @@
         },
         {
           "id": "4213a0b3-0012",
-          "heading": "test/modules/Invoke-PoolStorageDrain.ps1: One-shot poolStorage drain, fired DETACHED by the outer loop at each cycle end",
-          "slug": "testmodulesinvoke-poolstoragedrainps1-one-shot-poolstorage-drain-fired-detached-by-the-outer-loop-at-each-cycle-end"
+          "heading": "test/modules/Invoke-PoolStorageDrain.ps1: One-shot poolStorage drain, run by hand",
+          "slug": "testmodulesinvoke-poolstoragedrainps1-one-shot-poolstorage-drain-run-by-hand"
         },
         {
           "id": "4213a0b3-0013",
@@ -2082,11 +2082,6 @@
           "slug": "testmodulestestcatalogpsm1-format-catalogargument"
         },
         {
-          "id": "4213a0b3-0033",
-          "heading": "test/modules/Test.Config.psm1: Publish-TestConfigSnapshot",
-          "slug": "testmodulestestconfigpsm1-publish-testconfigsnapshot"
-        },
-        {
           "id": "4213a0b3-0034",
           "heading": "test/modules/Test.ConfigNaming.psm1: Structural migration (parsed config, not raw text)",
           "slug": "testmodulestestconfignamingpsm1-structural-migration-parsed-config-not-raw-text"
@@ -2168,18 +2163,18 @@
         },
         {
           "id": "4213a0b3-0044",
-          "heading": "test/modules/Test.ConfigSync.psm1: Update-TestConfigFromTemplate",
-          "slug": "testmodulestestconfigsyncpsm1-update-testconfigfromtemplate"
+          "heading": "test/modules/Test.ConfigSync.psm1: Test configuration reconciliation",
+          "slug": "testmodulestestconfigsyncpsm1-test-configuration-reconciliation"
         },
         {
           "id": "4213a0b3-0045",
-          "heading": "test/modules/Test.ConfigSync.psm1: Schema migration (shape departed)",
-          "slug": "testmodulestestconfigsyncpsm1-schema-migration-shape-departed"
+          "heading": "test/Invoke-TestRunnerInnerLoop.ps1: Reconciliation with populated removed settings",
+          "slug": "testinvoke-testrunnerinnerloopps1-reconciliation-with-populated-removed-settings"
         },
         {
           "id": "4213a0b3-0046",
-          "heading": "test/modules/Test.ConfigSync.psm1: Schema migration (shape departed)",
-          "slug": "testmodulestestconfigsyncpsm1-schema-migration-shape-departed"
+          "heading": "test/modules/Test.ConfigSync.psm1: Rendering from the template",
+          "slug": "testmodulestestconfigsyncpsm1-rendering-from-the-template"
         },
         {
           "id": "4213a0b3-0047",
@@ -2548,8 +2543,8 @@
         },
         {
           "id": "4213a0b3-0090",
-          "heading": "test/modules/Test.Lab.psm1: Lab-level knowledge shared by the lab entry points: what a lab vault records,",
-          "slug": "testmodulestestlabpsm1-lab-level-knowledge-shared-by-the-lab-entry-points-what-a-lab-vault-records"
+          "heading": "test/modules/Test.Lab.psm1: Lab settings and credentials",
+          "slug": "testmodulestestlabpsm1-lab-settings-and-credentials"
         },
         {
           "id": "4213a0b3-0091",
@@ -3183,8 +3178,8 @@
         },
         {
           "id": "4213a0b3-010f",
-          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Pool-storage archiving, COPY mode (best-effort, DETACHED)",
-          "slug": "testmodulestestrunnerouterlooppsm1-pool-storage-archiving-copy-mode-best-effort-detached"
+          "heading": "test/modules/Test.RunnerOuterLoop.psm1: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)",
+          "slug": "testmodulestestrunnerouterlooppsm1-pool-storage-archiving-copy-mode-synchronous-time-bounded"
         },
         {
           "id": "4213a0b3-0110",
@@ -4036,6 +4031,9 @@
           "heading": "install/windows.hyper-v.ps1: Installation summary",
           "slug": "installwindowshyper-vps1-installation-summary"
         }
+      ],
+      "retiredAnchorIds": [
+        "4213a0b3-0033"
       ]
     },
     {
@@ -4497,8 +4495,8 @@
         },
         {
           "id": "42e5cdfd-0021",
-          "heading": "host/ubuntu.kvm/Enable-TestAutomation.ps1: Status-service LAN reachability (host firewall)",
-          "slug": "hostubuntukvmenable-testautomationps1-status-service-lan-reachability-host-firewall"
+          "heading": "host/ubuntu.kvm/Enable-TestAutomation.ps1: Host-service LAN reachability (host firewall)",
+          "slug": "hostubuntukvmenable-testautomationps1-host-service-lan-reachability-host-firewall"
         },
         {
           "id": "42e5cdfd-0022",
@@ -4592,8 +4590,8 @@
         },
         {
           "id": "42e5cdfd-0034",
-          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the host status service",
-          "slug": "testservicestart-cachingproxyservicevmps1-start-the-host-status-service"
+          "heading": "test/service/Start-CachingProxyServiceVM.ps1: Start the Syzygy service",
+          "slug": "testservicestart-cachingproxyservicevmps1-start-the-syzygy-service"
         },
         {
           "id": "42e5cdfd-0035",
@@ -4637,68 +4635,68 @@
         },
         {
           "id": "42e5cdfd-003d",
-          "heading": "test/service/Start-StatusService.ps1: Startup serialization and the non-destructive outcome",
-          "slug": "testservicestart-statusserviceps1-startup-serialization-and-the-non-destructive-outcome"
+          "heading": "test/service/Start-HostService.ps1: Startup serialization and the non-destructive outcome",
+          "slug": "testservicestart-hostserviceps1-startup-serialization-and-the-non-destructive-outcome"
         },
         {
           "id": "42e5cdfd-003e",
-          "heading": "test/service/Start-StatusService.ps1: Check for an existing server",
-          "slug": "testservicestart-statusserviceps1-check-for-an-existing-server"
+          "heading": "test/service/Start-HostService.ps1: Check for an existing server",
+          "slug": "testservicestart-hostserviceps1-check-for-an-existing-server"
         },
         {
           "id": "42e5cdfd-003f",
-          "heading": "test/service/Start-StatusService.ps1: Check for an existing server",
-          "slug": "testservicestart-statusserviceps1-check-for-an-existing-server"
+          "heading": "test/service/Start-HostService.ps1: Check for an existing server",
+          "slug": "testservicestart-hostserviceps1-check-for-an-existing-server"
         },
         {
           "id": "42e5cdfd-0040",
-          "heading": "test/service/Start-StatusService.ps1: Clean up leftovers from older layouts",
-          "slug": "testservicestart-statusserviceps1-clean-up-leftovers-from-older-layouts"
+          "heading": "test/service/Start-HostService.ps1: Clean up leftovers from older layouts",
+          "slug": "testservicestart-hostserviceps1-clean-up-leftovers-from-older-layouts"
         },
         {
           "id": "42e5cdfd-0041",
-          "heading": "test/service/Start-StatusService.ps1: Enumerate host IPs -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt",
-          "slug": "testservicestart-statusserviceps1-enumerate-host-ips---envyuruna_runtime_diripaddressestxt"
+          "heading": "test/service/Start-HostService.ps1: Enumerate host IPs -> $env:YURUNA_RUNTIME_DIR/ipaddresses.txt",
+          "slug": "testservicestart-hostserviceps1-enumerate-host-ips---envyuruna_runtime_diripaddressestxt"
         },
         {
           "id": "42e5cdfd-0042",
-          "heading": "test/service/Start-StatusService.ps1: Announce the forwarder teardown's sudo",
-          "slug": "testservicestart-statusserviceps1-announce-the-forwarder-teardowns-sudo"
+          "heading": "test/service/Start-HostService.ps1: Announce the forwarder teardown's sudo",
+          "slug": "testservicestart-hostserviceps1-announce-the-forwarder-teardowns-sudo"
         },
         {
           "id": "42e5cdfd-0043",
-          "heading": "test/service/Start-StatusService.ps1: Announce the forwarder teardown's sudo",
-          "slug": "testservicestart-statusserviceps1-announce-the-forwarder-teardowns-sudo"
+          "heading": "test/service/Start-HostService.ps1: Announce the forwarder teardown's sudo",
+          "slug": "testservicestart-hostserviceps1-announce-the-forwarder-teardowns-sudo"
         },
         {
           "id": "42e5cdfd-0044",
-          "heading": "test/service/Start-StatusService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt",
-          "slug": "testservicestart-statusserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"
+          "heading": "test/service/Start-HostService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt",
+          "slug": "testservicestart-hostserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"
         },
         {
           "id": "42e5cdfd-0045",
-          "heading": "test/service/Start-StatusService.ps1: Detached server launch",
-          "slug": "testservicestart-statusserviceps1-detached-server-launch"
+          "heading": "test/service/Start-HostService.ps1: Detached server launch",
+          "slug": "testservicestart-hostserviceps1-detached-server-launch"
         },
         {
           "id": "42e5cdfd-0046",
-          "heading": "test/service/Start-StatusService.ps1: Host-address beacon",
-          "slug": "testservicestart-statusserviceps1-host-address-beacon"
+          "heading": "test/service/Start-HostService.ps1: Host-address beacon",
+          "slug": "testservicestart-hostserviceps1-host-address-beacon"
         },
         {
           "id": "42e5cdfd-0047",
-          "heading": "test/service/Start-StatusService.ps1: Host-address beacon",
-          "slug": "testservicestart-statusserviceps1-host-address-beacon"
+          "heading": "test/service/Start-HostService.ps1: Host-address beacon",
+          "slug": "testservicestart-hostserviceps1-host-address-beacon"
         },
         {
           "id": "42e5cdfd-0048",
-          "heading": "test/service/Start-StatusService.ps1: Publish where this service can be reached",
-          "slug": "testservicestart-statusserviceps1-publish-where-this-service-can-be-reached"
+          "heading": "test/service/Start-HostService.ps1: Publish where this service can be reached",
+          "slug": "testservicestart-hostserviceps1-publish-where-this-service-can-be-reached"
         },
         {
           "id": "42e5cdfd-0049",
-          "heading": "test/service/Start-StatusService.ps1: LAN reachability self-heal (all host types)",
-          "slug": "testservicestart-statusserviceps1-lan-reachability-self-heal-all-host-types"
+          "heading": "test/service/Start-HostService.ps1: LAN reachability self-heal (all host types)",
+          "slug": "testservicestart-hostserviceps1-lan-reachability-self-heal-all-host-types"
         },
         {
           "id": "42e5cdfd-004a",
@@ -5026,28 +5024,28 @@
         },
         {
           "id": "42f52e37-0015",
-          "heading": "test/service/Start-StatusService.ps1: Module setup",
-          "slug": "testservicestart-statusserviceps1-module-setup"
+          "heading": "test/service/Start-HostService.ps1: Module setup",
+          "slug": "testservicestart-hostserviceps1-module-setup"
         },
         {
           "id": "42f52e37-0016",
-          "heading": "test/service/Start-StatusService.ps1: Check for an existing server",
-          "slug": "testservicestart-statusserviceps1-check-for-an-existing-server"
+          "heading": "test/service/Start-HostService.ps1: Check for an existing server",
+          "slug": "testservicestart-hostserviceps1-check-for-an-existing-server"
         },
         {
           "id": "42f52e37-0017",
-          "heading": "test/service/Start-StatusService.ps1: Ensure repoUrl is set in status.json",
-          "slug": "testservicestart-statusserviceps1-ensure-repourl-is-set-in-statusjson"
+          "heading": "test/service/Start-HostService.ps1: Ensure repoUrl is set in status.json",
+          "slug": "testservicestart-hostserviceps1-ensure-repourl-is-set-in-statusjson"
         },
         {
           "id": "42f52e37-0018",
-          "heading": "test/service/Start-StatusService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt",
-          "slug": "testservicestart-statusserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"
+          "heading": "test/service/Start-HostService.ps1: Probe proxy cache -> $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt",
+          "slug": "testservicestart-hostserviceps1-probe-proxy-cache---envyuruna_runtime_dircaching-proxy-servicetxt"
         },
         {
           "id": "42f52e37-0019",
-          "heading": "test/service/Start-StatusService.ps1: Detached server launch",
-          "slug": "testservicestart-statusserviceps1-detached-server-launch"
+          "heading": "test/service/Start-HostService.ps1: Detached server launch",
+          "slug": "testservicestart-hostserviceps1-detached-server-launch"
         },
         {
           "id": "42f52e37-0021",
@@ -5830,8 +5828,8 @@
         },
         {
           "id": "42d69dfa-001a",
-          "heading": "Why the status service exposes a /log-upload/ write endpoint?",
-          "slug": "why-the-status-service-exposes-a-log-upload-write-endpoint"
+          "heading": "Why the host service exposes a /log-upload/ write endpoint?",
+          "slug": "why-the-host-service-exposes-a-log-upload-write-endpoint"
         },
         {
           "id": "42d69dfa-001b",
@@ -7396,6 +7394,11 @@
           "slug": "the-model"
         },
         {
+          "id": "428405a0-0015",
+          "heading": "The share is mounted only while it is used",
+          "slug": "the-share-is-mounted-only-while-it-is-used"
+        },
+        {
           "id": "428405a0-0003",
           "heading": "How replication works -- the PoolStorageReplicator",
           "slug": "how-replication-works----the-poolstoragereplicator"
@@ -7852,8 +7855,8 @@
         },
         {
           "id": "42010605-0048",
-          "heading": "ACTIVE write-path pre-flight: the stash share is configured as a SUBFOLDER ('\\\\server\\share\\yuruna.s",
-          "slug": "active-write-path-pre-flight-the-stash-share-is-configured-as-a-subfolder-servershareyurunas"
+          "heading": "Stash share: credential and server checked, never mounted",
+          "slug": "stash-share-credential-and-server-checked-never-mounted"
         },
         {
           "id": "42010605-0049",
@@ -8347,8 +8350,8 @@
         },
         {
           "id": "42010605-00ab",
-          "heading": "Delete a core->edge demo key that an earlier lab run left in the status service's served tree",
-          "slug": "delete-a-core-edge-demo-key-that-an-earlier-lab-run-left-in-the-status-services-served-tree"
+          "heading": "Delete a core->edge demo key that an earlier lab run left in the host service's served tree",
+          "slug": "delete-a-core-edge-demo-key-that-an-earlier-lab-run-left-in-the-host-services-served-tree"
         },
         {
           "id": "42010605-00ac",
@@ -8964,6 +8967,16 @@
           "slug": "service-lifecycle"
         },
         {
+          "id": "42e220c4-001b",
+          "heading": "Open the host firewall (best-effort)",
+          "slug": "open-the-host-firewall-best-effort"
+        },
+        {
+          "id": "42e220c4-001c",
+          "heading": "Host service runtime boundaries",
+          "slug": "host-service-runtime-boundaries"
+        },
+        {
           "id": "42e220c4-0009",
           "heading": "Project examples",
           "slug": "project-examples"
@@ -9382,8 +9395,8 @@
         },
         {
           "id": "42b11c32-0014",
-          "heading": "Writers, the lock and the journal",
-          "slug": "writers-the-lock-and-the-journal"
+          "heading": "Writes and previous versions",
+          "slug": "writes-and-previous-versions"
         },
         {
           "id": "42b11c32-0004",
@@ -9637,13 +9650,13 @@
         },
         {
           "id": "42d38664-0020",
-          "heading": "Status-service port-orphan resolution",
-          "slug": "status-service-port-orphan-resolution"
+          "heading": "Host-service port-orphan resolution",
+          "slug": "host-service-port-orphan-resolution"
         },
         {
           "id": "42d38664-0021",
-          "heading": "Status-service port and the host firewall",
-          "slug": "status-service-port-and-the-host-firewall"
+          "heading": "Host-service port and the host firewall",
+          "slug": "host-service-port-and-the-host-firewall"
         },
         {
           "id": "42d38664-0022",

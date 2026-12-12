@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c1f5b8-9a37-4e02-b6d4-5081e7c3a9f6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -294,7 +294,7 @@ function Get-GateRemediation {
                 'entries it is meant to sum.' }
         @{ Gate = 'config-locale-seed'; Match = ''; Code = 'config-locale-seed'
             Action = 'The lab-wide language knob is not reachable from a host configuration. ' +
-                'test/test.config.yml.template must carry a top-level ''language: auto'' -- ' +
+                'config/template/test.config.yml.template must carry a top-level ''language: auto'' -- ' +
                 'reconciliation can only fill keys the template contains, so a missing one means ' +
                 'no host file ever mentions the language and the config editor has nothing to ' +
                 'offer. A real tag there is worse: it would lock every newly reconciled host to ' +
@@ -368,7 +368,7 @@ function Get-GateRemediation {
                 'fix this before regenerating that map. Same prerequisite notes as the other ' +
                 'focused slices.' }
         @{ Gate = 'status-slice-matrix'; Match = ''; Code = 'focused-suite'
-            Action = 'Run test/modules/Test.StatusServiceLocale.Tests.ps1 and ' +
+            Action = 'Run test/modules/Test.HostServiceLocale.Tests.ps1 and ' +
                 'test/modules/Test.StatusPauseSlice.Tests.ps1 directly under Pester 6; the detail ' +
                 'names the failing test and container. This row is also the matrix gate for ' +
                 'SEED-OPEN(status), so its failure closes that seed and W2-OPEN as well.' }
@@ -997,7 +997,7 @@ $focusedGates = @(
     @{ Gate = 'doc-reachability'; RelativePath = @('test/modules/Test.DocReachability.Tests.ps1') }
     @{ Gate = 'code-registry-contract'; RelativePath = @('test/modules/Test.CodeRegistry.Tests.ps1') }
     @{ Gate = 'status-slice-matrix'; RelativePath = @(
-            'test/modules/Test.StatusServiceLocale.Tests.ps1'
+            'test/modules/Test.HostServiceLocale.Tests.ps1'
             'test/modules/Test.StatusPauseSlice.Tests.ps1') }
     @{ Gate = 'pool-slice-matrix'; RelativePath = @('test/modules/Test.PoolGlobalizationSlice.Tests.ps1') }
     @{ Gate = 'reference-slice-matrix'; RelativePath = @('test/modules/Test.ReferenceSliceMatrix.Tests.ps1') }
@@ -1096,7 +1096,20 @@ if ($Stage -eq 'project-tests') {
         Add-Row -Gate 'project-tests' -State 'cannot-run' -Detail $_.Exception.Message
     }
     if (-not $testDiscoveryFailed) {
-        $python = Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        # Resolving is not proof: the Windows app execution alias for python3
+        # is an application that exits 9009 without running anything, and a
+        # Windows Python install often provides only python. Take the first
+        # that runs.
+        $python = $null
+        foreach ($name in 'python3', 'python') {
+            foreach ($candidate in @(Get-Command $name -CommandType Application -ErrorAction SilentlyContinue)) {
+                try {
+                    $null = & $candidate.Source -c 'import sys' 2>&1
+                    if ($LASTEXITCODE -eq 0) { $python = $candidate; break }
+                } catch { continue }
+            }
+            if ($python) { break }
+        }
         $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($testPrograms.Count -eq 0) {
             Add-Row -Gate 'project-tests' -State 'not-applicable' -Detail 'the project ships no test programs'

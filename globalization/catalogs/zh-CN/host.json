@@ -44,8 +44,9 @@
       "message": "请使用以下命令安装：xcode-select --install"
     },
     "host.operator_3116a0bcc76026cb": {
-      "sourceHash": "a1b29b35a68671782403ad9a68e300999e6b42efe9dd0708e3ff93c0686bd0d1",
-      "message": "  已设置缓存代理服务“{cachingProxyServiceUrl}”，但未解析出缓存IP；客户机将不带CA启动，并依靠宿主机status-service的CA自动修复。"
+      "sourceHash": "981c3ee9c3b1db37bd1d86b32be27b4ec8fbd97520e9332d72bb6a1474576a55",
+      "origin": "machine",
+      "message": "  已设置缓存代理服务“{cachingProxyServiceUrl}”，但未解析出缓存IP；客户机将不带CA启动，并依靠宿主机host-service的CA自动修复。"
     },
     "host.operator_3127c22c5596f553": {
       "sourceHash": "b41d59da3fdd46fa0722ae1eb76bcf36b45194d7a7d5322d2db23e26c19f61f4",
@@ -568,8 +569,9 @@
       "message": " 当前有一个或多个UTM虚拟机正在运行："
     },
     "host.operator_503158d3bf5fcbd6": {
-      "sourceHash": "c9478bd2444ae0f5b076fa632bc6e338d0f764e74dc126cf8e6a699cd69381fb",
-      "message": "删除Yuruna添加的status-service规则"
+      "sourceHash": "c42ac00dc0b7159fdaa4497f70f8fcb0105b41d30c037c588962e52882a8d02c",
+      "origin": "machine",
+      "message": "删除Yuruna添加的host-service规则"
     },
     "host.kvm_config_port_rule_delete": {
       "sourceHash": "20e8aa7e997c6819f5a1e10b952d15749ec47e3a67641991d4de27ccb1d72443",
@@ -1457,9 +1459,9 @@
       "message": "host/ubuntu.kvm/guest.pool-control-service/Get-Image.ps1仅在Ubuntu KVM上运行。"
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "034553857ebc04268093316ae35f3933f5c4fb356d8073f8ef918220a4f4f3da",
+      "sourceHash": "5166802ba89fdba86b6998960741b0d9e4eb86601fe3ef55ab9abf3f88a8ca4a",
       "origin": "machine",
-      "message": "内部身份验证密钥：此宿主机的保管库中没有密钥，因此已生成并存储新的实验室通用密钥（vaultKey为“{vaultKey}”）。凡是通过先前代理注册的宿主机仍持有旧密钥，因此在Yuruna宿主机仪表板上显示为“onsite (token mismatch)”，其宿主机链接返回403，其池CA注册也保持待处理状态。要重新注册此类宿主机，请在该宿主机上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService，并使用此代理的地址及其Yuruna宿主机仪表板上“实验室令牌”磁贴上的6字符代码。重新注册这些宿主机后，请在此宿主机上运行当初构建此代理的启动命令，以完成它们的池CA注册：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
+      "message": "内部身份验证密钥：此宿主机的保管库中没有密钥，因此已生成并存储新的实验室通用密钥（vaultKey为“{vaultKey}”）。凡是通过先前代理注册的宿主机仍持有旧密钥，因此在Yuruna宿主机仪表板上显示为“onsite (token mismatch)”，其宿主机链接返回403，其池CA注册也保持待处理状态。要重新注册此类宿主机，请在该宿主机上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService，并使用此代理的地址及其Yuruna宿主机仪表板上“实验室令牌”磁贴上的6字符代码。重新注册这些宿主机后，请在此宿主机上运行当初构建此代理的启动命令，以完成它们的池CA注册：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
     },
     "host.operator_20be2f035272a5ea": {
       "sourceHash": "24253cca0685c65478cfbc4bff7093a2fd6a35f4749e23b5177dc192fbec02a5",
@@ -1623,8 +1625,9 @@
       "message": "  错误    ：{detail}"
     },
     "host.operator_29aa1547e4e4c25c": {
-      "sourceHash": "971304b771cde0aafe57454cdfe5dc29efe807d03c972f83f9c4f1c853afcc92",
-      "message": "现在使用apt-get安装它们吗？[y/N]"
+      "sourceHash": "20645c3b2b828ec8007174024500a7784f6a86cce3f8a1ef784eafdcd49816df",
+      "origin": "machine",
+      "message": "现在使用apt-get安装它们吗？"
     },
     "host.operator_29c6b97f1b20760c": {
       "sourceHash": "076236f5249529939751f97c94ada5a3b3bdafb68c3051e853eedce3f8be9de6",
@@ -2307,8 +2310,9 @@
       "message": "  文件：{destPath}"
     },
     "host.operator_67b2df91dc3bcc59": {
-      "sourceHash": "d57c5ef14a5f75dffea337f4d65a3c08c67dd0892f37049cc5181a14bb1336eb",
-      "message": "将删除所有列出的项目，输入YES确认，或输入其他内容取消"
+      "sourceHash": "eb7db87f661a275b8d9cf0801aa596f002389dcbf89a1b51a42e6ca367c2ea52",
+      "origin": "machine",
+      "message": "删除所有列出的项目吗？"
     },
     "host.operator_67dd1ec8d0469702": {
       "sourceHash": "b0013588e56a202171d88e6deb47763665669bb3d22d3bd7ad0bed19409710c8",
@@ -3491,6 +3495,16 @@
       "sourceHash": "80ca2646a4e78c1714ca6046d0fdab3dfd7f36938996562847f2bbcea261187f",
       "message": "     （或将任意Win11*.iso文件保存到{downloadDir}）"
     },
+    "host.windows_iso_agent_unavailable": {
+      "sourceHash": "6d4ae549a22a3b7dea30a780b05bad90f311f0d1072bfd9feaca32095e78736e",
+      "origin": "machine",
+      "message": "  位于 {agentBaseUrl} 的下载代理无法下载 Windows 11 ISO：{reason}"
+    },
+    "host.windows_iso_agent_manual_folder": {
+      "sourceHash": "584c61e67bb2381e7cf8842dcc87e4baa51683ee38a28bc325eb06a6c967f29a",
+      "origin": "machine",
+      "message": "     （或将 ISO 保存到下载代理的文件夹，以便所有主机都能使用：{folder}）"
+    },
     "host.operator_aa82b2cbd9678151": {
       "sourceHash": "9ddf22965a044596ab3b568410b165187c79e96dbb6ec35df000017348179dc7",
       "message": "  （日志仅限root访问；download-agent-service-admin具有NOPASSWD sudo权限，因此可通过测试框架密钥运行“sudo tail”）"
@@ -3876,8 +3890,9 @@
       "message": "无法停止libvirt网络“{networkName}”（virsh net-destroy退出码为{lASTEXITCODE}）；该网络仍在不可用的网桥上处于ACTIVE状态，连接到它的客户机将无法通过DHCP获取地址。"
     },
     "host.operator_f2bb24df290cd0c1": {
-      "sourceHash": "951eb896f3fe6205e5985acb99a0748c444d827fe3b82d0573ce55860e8c25d7",
-      "message": "  客户机启动时没有CA证书；更新时将从宿主机的status service自动恢复CA证书。通过:3128提供的HTTP缓存不受影响。"
+      "sourceHash": "39c6b1d7d10c6fa7808ba72c1264f0ceab367bbe40d48b2175016a1e5d5084f9",
+      "origin": "machine",
+      "message": "  客户机启动时没有CA证书；更新时将从宿主机的host service自动恢复CA证书。通过:3128提供的HTTP缓存不受影响。"
     },
     "host.operator_f303b03da5066386": {
       "sourceHash": "fbf1ebd91feb417e472cc46e273de0d6ac1844b6c9dcddc8625204b0010b0d6c",
@@ -4648,8 +4663,8 @@
       "message": "     待共享GUI/SSH序列可用后，通过这些序列对客户机"
     },
     "host.operator_88043c49f7b71195": {
-      "sourceHash": "b2b6c7a1627d9499b96906e1b44719dd286c5d1c13b16779a6085236fc8f2a39",
-      "message": "执行ufw allow {statusPort}/tcp"
+      "sourceHash": "c69d73833b2bf0713b41535d48ae19ef3c25360bb3b4e3f86f3061c8f1a233d2",
+      "message": "执行ufw allow {hostServicePort}/tcp"
     },
     "host.operator_891e818fe6ad2659": {
       "sourceHash": "55caf09b2df58413a3a69a99da8ea510cf62df49b8eb83b7961b07e29e7ee329",

@@ -2,7 +2,7 @@
 
 The crisp version lives in [Yuruna Test ...](README.md); this file holds the
 full configuration table, the authentication vault, sequence development,
-logging knobs, and status-service details.
+logging knobs, and host-service details.
 
 ## Configuration keys
 
@@ -32,26 +32,23 @@ under `vmStart`, `vmImage`, `vmCommunication`, `repositories`, and
 | `repositories.frameworkUrl` | `https://github.com/alissonsol/yurunadev` | URL of the framework repo. Used by status page for commit links AND polled by the outer runner during a failure-pause to break out early when a new commit lands upstream. |
 | `repositories.projectUrl` | `https://github.com/alissonsol/yurunadev-project` | URL of the project-under-test repo. Polled alongside `repositories.frameworkUrl` during a failure-pause, so a fix pushed to the project also breaks out of the 1-hour wait. Empty value disables the project clone (in-tree `project/` is used instead). |
 | `repositories.ghToken` | `""` | Fine-grained read-only GitHub token for private framework/project repos |
-| `statusService.enabled` | `true` | Start built-in HTTP status service |
-| `statusService.port` | `8080` | Port for status service |
+| `hostService.enabled` | `true` | Start built-in HTTP host service |
+| `hostService.port` | `8080` | Port for host service |
+| `syzygyService.port` | `8081` | Port for the Syzygy service that joining hosts and service VMs read |
 | `configService.enabled` | `true` | Start the mTLS config service that serves NAS credentials to this host's VMs |
 | `configService.port` | `8443` | Port for the config service |
 
 ### Format enforcement and auto-reset
 
-At cycle start the runner overlays `test.config.yml.template` to pick up
-any newly added keys. If the on-disk `test.config.yml` no longer matches
-the nested node layout above -- for example a checkout still using the flat
-layout -- the runner does **not** silently migrate it. Instead it:
+At cycle start, the runner reconciles `config/current/test.config.yml` with
+`config/template/test.config.yml.template`. It applies registered renames,
+adds missing defaults, and preserves operator values that still map to the
+template. Before writing a change, it saves the exact current bytes under
+`config/previous/test.config.yml/`.
 
-1. Copies the current file to `test.config.yml.backup`.
-2. Rewrites `test.config.yml` from the template, carrying over every value
-   that still maps to the same key.
-3. Warns and stops the test when a populated value no longer maps.
-
-Copy the values the warning lists from `test.config.yml.backup` into the new
-`test.config.yml` by hand, then restart. The earlier versions (the newest 20) are also kept in
-`test.config.yml.journal/` (see [test configuration](../docs/test-config.md)).
+When a populated setting no longer maps, the runner warns and stops. Review
+the named keys and previous version in the warning before restarting. See
+[test configuration](../docs/test-config.md) for write and restore behavior.
 
 ### Guest ordering and skipping
 
@@ -78,8 +75,8 @@ event code (`cycle.failure`, `config.smoke`).
    [Domains](https://resend.com/domains), or use `onboarding@resend.dev`
    for testing.
 4. Copy
-   [`extension/notification/transports.yml.template`](extension/notification/transports.yml.template)
-   to `test/status/extension/notification/transports.yml` and fill in:
+   [`config/template/transports.yml.template`](../config/template/transports.yml.template)
+   to `config/current/transports.yml` and fill in:
     - `transports.resend.apiKey`
     - `transports.resend.fromEmail`
     - `subscribers["cycle.failure"][].address` (one entry per recipient)
@@ -179,8 +176,8 @@ declares a default that any sequence above it can redefine.
 
 Logical usernames map to corporate identities (Active Directory /
 Entra / SSSD-against-LDAP / ...) via
-`test/status/extension/authentication/users.yml`. The committed
-template at `test/extension/authentication/users.yml.template` ships
+`config/current/users.yml`. The committed
+template at `config/template/users.yml.template` ships
 pre-seeded with the four bundled logical users (`yuuser24`,
 `yuuser26`, `yauser1`, `ywuser1`) plus the service-VM admin accounts,
 all with empty corporate fields -> out of the box, behavior is the
@@ -299,7 +296,7 @@ each sequence in the chain; `-StopStep` leaves the VM running.
 
 Parameters: `-SequenceName` (required), `-StartStep` (default 1),
 `-StopStep`, `-ConfigPath`, `-VMName`, `-GuestKey`, `-ShowSensitive`,
-`-NoConfigGate`, `-NoStatusService`, `-NoProjectClone`, `-logLevel`.
+`-NoConfigGate`, `-NoHostService`, `-NoProjectClone`, `-logLevel`.
 
 ## Logging knobs
 
@@ -324,7 +321,7 @@ lifetime of the runner) > `logLevel` in `test.config.yml` >
 shows pass/fail, per-guest step status (New-VM, Start-VM,
 New-VM.Resource, Start-GuestOS, Screenshots, Start-GuestWorkload),
 history, and clickable cycle-start timestamps. Stop
-the detached server with `pwsh test/service/Stop-StatusService.ps1`.
+the detached server with `pwsh test/service/Stop-HostService.ps1`.
 
 ## Adding a test sequence
 
@@ -340,6 +337,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

@@ -2,11 +2,15 @@
 
 This page maps runner telemetry, guest stages, diagnostic preservation, and recovery controls to the current public test harness.
 
-[Yuruna Architecture](../architecture.md) defines the capability model; [Runtime data flows](03-data-flows.md) traces the exchanges. Each view contains at most seven elements, including start/end markers. State aliases use underscores where Mermaid's state grammar requires them; only the first view describes the persisted runner enum.
+The first view describes the persisted runner states. The remaining views
+expand provisioning, validation, and recovery paths into diagrams of at most
+seven elements each, counting start and end markers. [Architecture](../architecture.md), [runtime data flows](03-data-flows.md)
 
 ## Persistent outer lifecycle
 
-[Test.RunnerState.psm1](../../test/modules/Test.RunnerState.psm1) declares six states, their transition matrix, `runner.state.json`, and `runner_state_transition` events. [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) initializes state and enters the loop in [Test.RunnerOuterLoop.psm1](../../test/modules/Test.RunnerOuterLoop.psm1) through `Invoke-RunnerOuterSupervisor`. The diagram shows the declared transition pairs with their common runtime causes; holds and dispatch outcomes are not additional enum values.
+[Test.RunnerState.psm1](../../test/modules/Test.RunnerState.psm1) declares six states, their transition matrix, `runner.state.json`, and `runner_state_transition` events. [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) initializes state and enters the loop in [Test.RunnerOuterLoop.psm1](../../test/modules/Test.RunnerOuterLoop.psm1) through `Invoke-RunnerOuterSupervisor`. The diagram shows the declared transition pairs with their common runtime causes. Holds and dispatch outcomes use the existing states.
+
+The [worker setup handoff](03-data-flows.md#pool-worker-setup-completion) offers [Start-Runner.ps1](../../test/Start-Runner.ps1) as a console entry point. The launcher forwards arguments to a new PowerShell process whose command line names `Start-TestRunner.ps1`, the identity tracked by host operations. An ordinary resident launch checks configuration unless `-NoConfigGate` was supplied, then initializes its state and starts supervision. A failed startup gate exits before the cycle loop. [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1), [configuration gate](../../test/modules/Test.ConfigPreflight.psm1)
 
 ```mermaid
 stateDiagram-v2
@@ -65,12 +69,12 @@ stateDiagram-v2
     state "Start-VM" as start_vm
     state "Start-GuestOS" as start_guest_os
     state "New-VM.Resource" as new_vm_resource
-    state "Record failure" as complete_guest_step_failure
+    state "Handle guest failure" as complete_guest_step_failure
     [*] --> new_vm
     new_vm --> start_vm: Created
     start_vm --> start_guest_os: Boot initiated
     start_guest_os --> new_vm_resource: Passed or skipped
-    new_vm_resource --> [*]: VM running
+    new_vm_resource --> [*]: Ready for validation
     new_vm --> complete_guest_step_failure: Creation failed
     start_vm --> complete_guest_step_failure: Start failed
     start_guest_os --> complete_guest_step_failure: Sequence failed
@@ -79,7 +83,15 @@ stateDiagram-v2
     complete_guest_step_failure --> [*]: Apply failure policy
 ```
 
-The final marker leaves this view for validation or failure policy. Unless `stopOnFailure` is set or another failure of the cycle already stands, a start or workload stage that ended on a wedged guest kernel (`guest_kernel_stalled`) returns to `New-VM` instead, once per guest per cycle: the failure tail saves the evidence, removes the VM and records no failure, and a second failure of the guest is recorded as any other. Before guest iteration, the cycle resolves configuration and sequences, prepares images, and applies admission, bootstrap, and host-health gates. The iteration removes a same-name remnant and, on hosts with four or fewer logical processors, force-stops other running guests of this cycle; preamble admission has already refused competing VMs. Guests remain serialized.
+The success exit leads to guest validation and cleanup. If an eligible start
+or workload step ends on a wedged kernel (`guest_kernel_stalled`), the failure
+tail saves evidence and removes the VM before rebuilding it once. A rebuild
+requires `stopOnFailure` to be off and an otherwise passing cycle. A second
+failure follows the ordinary failure path. Before guest iteration the cycle
+resolves configuration and sequences, prepares images, and applies admission,
+bootstrap, and host-health gates. The iteration removes a same-name remnant.
+Hosts with four or fewer logical processors also force-stop other running
+guests of this cycle. Guest iterations run in order. [Validation and cleanup](#validation-and-cleanup)
 
 Before resetting the cycle status or building VMs, `Test-RunnerHypervisorControlGate`
 asks a capable host driver to exercise a no-op lifecycle command. The
@@ -112,7 +124,17 @@ The SSH start sequences for [Ubuntu 24](../../test/sequences/start.guest.ubuntu.
 
 On macOS UTM the Ubuntu overlay ends the install with a power-off, because a warm reset can wedge the first boot under UTM's QEMU. The UTM start sequences use `startVm` with `installPowerOff: true`, which waits up to 2,400 seconds for the stopped state and then starts the installed system cold; the login wait and its bounded cold restart remain as a safety net. A power-off that never comes saves the same evidence but stays `provisioning_failure`, since the install did not finish. An installer that caught its own error waits at a shell and never powers off either, so the same wait reads the text of each frame it captures, across every OCR engine, and ends on a declared `failurePatterns` entry: the step then fails as `pattern_matched_failure` with that frame as evidence instead of spending the rest of the deadline. The [Ubuntu 24 UTM](../../test/sequences/start.guest.ubuntu.server.24.macos.utm.yml) and [Ubuntu 26 UTM](../../test/sequences/start.guest.ubuntu.server.26.macos.utm.yml) sequences declare `install_fail.crash`, `Press enter to start a shell`, and `An error occurred` on that step.
 
-[Test.GuestQuarantine.psm1](../../test/modules/Test.GuestQuarantine.psm1) can skip repeatedly failing guests until their configured skip budget or a framework/project revision change releases them. Preflight and image failures can skip a guest before VM creation. These decisions do not create extra persisted lifecycle states.
+Quarantine can skip repeatedly failing guests until their skip budget or a
+framework or project revision change releases them. During image refresh a
+failed `Get-Image` can still use an existing local image. Without one, the
+cycle records the image failure before VM creation. A deterministic Ubuntu
+image refusal for an unsupported host architecture on KVM or Hyper-V, or a
+missing Hyper-V VM disk directory, records kind `unsupported` and class
+`plan_invalid`. [Guest quarantine](../../test/modules/Test.GuestQuarantine.psm1),
+[image preparation](../../test/modules/Test.RunnerInnerLoop.psm1#L4133),
+[result classes](../../host/modules/Yuruna.HostProvision.psm1#L360),
+[KVM image helper](../../host/ubuntu.kvm/modules/Get-UbuntuServerImage.ps1),
+[Hyper-V image helper](../../host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1)
 
 ## Startup login retry
 
@@ -152,7 +174,7 @@ The inner runs configured screenshot checks and [Test.Start-GuestWorkload.psm1](
 stateDiagram-v2
     state "Screenshots" as screenshots
     state "Start-GuestWorkload" as start_guest_workload
-    state "Record failure" as complete_guest_step_failure
+    state "Handle guest failure" as complete_guest_step_failure
     state "Stop and remove" as remove_vm
     [*] --> screenshots: Checks configured
     [*] --> start_guest_workload: No screenshot checks
@@ -234,7 +256,7 @@ Release returns supervision to its normal outcome policy, which may still includ
 
 ## Pause, restart, and cancellation
 
-The status listener in [Invoke-StatusServiceRuntime.ps1](../../test/service/Invoke-StatusServiceRuntime.ps1), launched by [Start-StatusService.ps1](../../test/service/Start-StatusService.ps1), serves dashboard controls as runtime flag files; [Test.StatusControlRoute.psm1](../../test/modules/Test.StatusControlRoute.psm1) supplies its bounded request, reply, and worker-launch helpers. [Test.SequenceEngine.psm1](../../test/modules/Test.SequenceEngine.psm1) handles step-boundary pause and restart markers. The inner handles finalization, boundary cleanup, pause, and delay in this separate control view.
+The status listener in [Invoke-HostServiceRuntime.ps1](../../test/service/Invoke-HostServiceRuntime.ps1), launched by [Start-HostService.ps1](../../test/service/Start-HostService.ps1), serves dashboard controls as runtime flag files; [Test.StatusControlRoute.psm1](../../test/modules/Test.StatusControlRoute.psm1) supplies its bounded request, reply, and worker-launch helpers. [Test.SequenceEngine.psm1](../../test/modules/Test.SequenceEngine.psm1) handles step-boundary pause and restart markers. The inner handles finalization, boundary cleanup, pause, and delay in this separate control view.
 
 ```mermaid
 stateDiagram-v2
@@ -288,7 +310,7 @@ stateDiagram-v2
     state "Disarm watchdog" as stop_watchdog
     [*] --> start_watchdog
     start_watchdog --> runner_step_heartbeat: Capture inner identity
-    start_watchdog --> stop_watchdog: Lapsed, resident guards cycle
+    start_watchdog --> stop_watchdog: Inner identity unavailable
     runner_step_heartbeat --> runner_step_heartbeat: Heartbeat within bound
     runner_step_heartbeat --> get_watchdog_inner_identity_script: Heartbeat stale
     runner_step_heartbeat --> stop_watchdog: Inner exits
@@ -299,9 +321,41 @@ stateDiagram-v2
     stop_watchdog --> [*]: Supervisor cleanup
 ```
 
-Defaults in `Get-RunnerTunableDefault` in [Test.RunnerOuterLoop.psm1](../../test/modules/Test.RunnerOuterLoop.psm1) are 2,700 seconds for steps, 600 seconds for preamble work, and 30-second polling. `runner.phase` selects the tighter preamble bound until the inner clears it on entering the cycle body; configuration can override or disable the tighter bound. Missing step heartbeats age from watchdog arming. Preamble phases are `bootstrap`, `handoff-preflight` in a preflight chain, `config-gate`, `host-detect`, `host-registration`, `host-driver`, `handoff-barrier` on the first chain after a handoff, `stash-address`, `host-conditions`, `vm-admission`, `host-network`, `service-vm-restore`, `caching-proxy-gate`, and `status-service`; the cycle body briefly re-enters the `config-gate` phase for its project storage gate. Each phase write also appends an `[inner phase]` line with PID and generation to `outer.log`, so a kill stays attributable after `runner.phase` is overwritten. When no inner is found, the watchdog writes `runner.watchdog.lapsed` with the bounds it would have applied, the resident outer guards the cycle with them, and the cycle worker reports the lapse when the inner returns.
+Defaults in `Get-RunnerTunableDefault` in [Test.RunnerOuterLoop.psm1](../../test/modules/Test.RunnerOuterLoop.psm1) are 2,700 seconds for steps, 600 seconds for preamble work, and 30-second polling. `runner.phase` selects the tighter preamble bound until the inner clears it on entering the cycle body; configuration can override or disable the tighter bound. Missing step heartbeats age from watchdog arming. Preamble phases are `bootstrap`, `handoff-preflight` in a preflight chain, `config-gate`, `host-detect`, `host-registration`, `host-driver`, `handoff-barrier` on the first chain after a handoff, `stash-address`, `host-conditions`, `vm-admission`, `host-network`, `service-vm-restore`, `caching-proxy-gate`, and `host-service`; the cycle body briefly re-enters the `config-gate` phase for its project storage gate. Each phase write also appends an `[inner phase]` line with PID and generation to `outer.log`, so a kill stays attributable after `runner.phase` is overwritten. When no inner is found, the watchdog writes `runner.watchdog.lapsed` with the bounds it would have applied, the resident outer guards the cycle with them, and the cycle worker reports the lapse when the inner returns.
 
-The resident outer also bounds the cycle process itself, independently of the watchdog that runs inside it. `testCycle.maxCycleSeconds`, 21,600 seconds by default and disabled by 0, is re-read for each cycle and measured on a monotonic stopwatch over working time: step pauses, cycle pauses, lab holds and debug breaks stop the clock, and once the cycle publishes its plan the bound rises to two step timeouts per planned run when that is more. At the bound the outer writes `runner.watchdog-kill.json` with class `cycle_killed`, stops the cycle process and its descendants, and reports the outcome as unrecorded with reason `cycle-ceiling`, which takes the in-cycle failure path to `fault`. When `runner.watchdog.lapsed` appears during a cycle, the outer logs it at once and guards the cycle with the bounds the watchdog recorded there; a step heartbeat older than its bound stops the cycle the same way, with the watchdog's class (`wait_timeout` or `preamble_stall`) and reason `resident-watchdog`.
+### Resident cycle guard
+
+The resident checks the cycle worker's working time and takes over step
+heartbeat checks if the inner watchdog lapses. Either guard can stop the
+cycle worker and its descendants. [Resident supervision](../../test/modules/Test.RunnerOuterLoop.psm1#L3745)
+
+```mermaid
+stateDiagram-v2
+    state "Watch cycle worker" as invoke_outer_cycle_dispatch
+    state "Guard step heartbeat" as step_outer_heartbeat_guard
+    state "Record watchdog stop" as write_outer_stop_record
+    state "Stop cycle tree" as stop_yuruna_process_tree
+    [*] --> invoke_outer_cycle_dispatch
+    invoke_outer_cycle_dispatch --> [*]: Cycle worker returns
+    invoke_outer_cycle_dispatch --> step_outer_heartbeat_guard: Watchdog lapses
+    invoke_outer_cycle_dispatch --> write_outer_stop_record: Cycle ceiling reached
+    step_outer_heartbeat_guard --> [*]: Cycle worker returns
+    step_outer_heartbeat_guard --> write_outer_stop_record: Heartbeat stale
+    step_outer_heartbeat_guard --> write_outer_stop_record: Cycle ceiling reached
+    write_outer_stop_record --> stop_yuruna_process_tree
+    stop_yuruna_process_tree --> [*]: Outer fault outcome
+```
+
+The outer rereads `testCycle.maxCycleSeconds` for each cycle. The default is
+21,600 seconds and 0 disables it. The monotonic clock excludes step and cycle
+pauses, lab holds, and debug breaks. Once the cycle publishes its plan, the
+ceiling rises to two step timeouts per planned run if that is higher. When the
+ceiling expires, the outer attempts to write `runner.watchdog-kill.json` with
+class `cycle_killed` and reports an unrecorded outcome with reason
+`cycle-ceiling`. When `runner.watchdog.lapsed` appears, the outer uses the
+step and preamble bounds it recorded. An expired heartbeat then uses class
+`wait_timeout` or `preamble_stall` and reason `resident-watchdog`. Both
+outcomes follow the in-cycle failure path to `fault`.
 
 Completed pause polls and lab-health probes refresh the runspace step heartbeat.
 A deliberate hold can therefore outlast the step timeout, while a blocked probe
@@ -341,7 +395,29 @@ to a consumer.
 
 ## Recovery and host repair
 
-[Test.RecoveryLedger.psm1](../../test/modules/Test.RecoveryLedger.psm1) registers bounded repairs and keeps their attempt ledger; the outer plans them per failure through `Invoke-OuterRecovery`, gated by `testCycle.autoRemediation.enabled` (default off). [Test.Recovery.psm1](../../test/modules/Test.Recovery.psm1) runs the startup stale-state sweep. An applied repair can bypass ordinary backoff and use the next cycle for verification. Otherwise outer failure pause defaults to one hour, polling the configured framework upstream tip, the project tip, and local configuration changes every 30 seconds; restart requests, enabled bounded repair, or the deadline can release it. The outer reads configuration through `Read-TestConfig -LastGoodOnError` in [Test.Config.psm1](../../test/modules/Test.Config.psm1), so a malformed save keeps its last parsed settings and warns instead of silently resetting recovery and timeout policy. From the third consecutive stall in the same preamble phase, the pause widens geometrically up to eight times its length while retaining early-release triggers; a passing cycle, or a failure outside a preamble stall, resets the streak. A configuration-gate refusal whose structured failures are all transient network classes holds for 120 seconds instead, doubling up to 15 minutes while consecutive holds expire without recovery; it probes repository access every 30 seconds and ends once every required source answers, while configuration edits and restart requests still end it early.
+The outer uses `Invoke-OuterRecovery` to choose actions from the recovery
+ledger when `testCycle.autoRemediation.enabled` is on. The default is off.
+The startup sweep handles stale state independently. An applied repair can
+bypass ordinary backoff and use the next cycle for verification.
+[Recovery ledger](../../test/modules/Test.RecoveryLedger.psm1),
+[outer supervision](../../test/modules/Test.RunnerOuterLoop.psm1#L1157),
+[startup recovery](../../test/modules/Test.Recovery.psm1)
+
+The ordinary failure pause defaults to one hour. Every 30 seconds it checks
+the configured framework upstream tip, the project tip, and local configuration
+changes. A restart request, an enabled bounded repair, or the deadline can
+release the pause. The outer reads settings through
+`Get-YurunaConfigContent -Id test-config -LastGoodOnError`, so a malformed save
+warns and retains the last parsed recovery and timeout settings. From the third
+consecutive stall in the same preamble phase, the pause widens up to eight
+times its length while retaining early-release triggers. A passing cycle or
+a failure outside a preamble stall resets the streak. If a configuration gate
+refuses the cycle and every structured failure is transient network-related,
+the hold starts at 120 seconds and doubles to 15 minutes while consecutive
+holds expire without recovery. It probes repository access every 30 seconds
+and can release when every required source answers, configuration changes, or
+a restart is requested. [Failure pause and configuration reads](../../test/modules/Test.RunnerOuterLoop.psm1),
+[configuration store](../../automation/Yuruna.Configuration.psm1)
 
 
 With automatic remediation enabled, a failure pause also runs the registered
@@ -398,7 +474,7 @@ stateDiagram-v2
 
 Closed, recovery-pending, handoff, or unreadable gates prevent ordinary pulls, spawns, and sweeps. An earlier private root that has not been moved yet (`migration-pending`) or that remains beside the current one (`migration-conflict`) reads as unknown and holds every spawn, and a normal [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) start refuses until it is resolved. A valid handoff admits a preflight inner, which probes the host from its final process ancestry and writes a readiness acknowledgment without ordinary Git, VM, control-sweep, or status-document work. The repair worker, a host update's runner start, or the resident outer validates that acknowledgment before release. Failed preflight holds again; it is not counted as an ordinary failed test.
 
-The outer can re-ensure the status service when a held gate is proven orphaned
+The outer can re-ensure the host service when a held gate is proven orphaned
 and has no live handoff, keeping the dashboard's recovery controls reachable.
 That exception does not release cycle dispatch. On a normal
 [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) start, an orphaned
@@ -417,7 +493,7 @@ Manual repair rungs are provider-specific and further constrained by qualificati
 
 ## Host update
 
-**Update host** on the Diagnostics page, sent through the status listener's `host-update` route in [Invoke-StatusServiceRuntime.ps1](../../test/service/Invoke-StatusServiceRuntime.ps1), and [Invoke-HostUpdate.ps1](../../test/lab/Invoke-HostUpdate.ps1) each queue one request row in the journal of [Test.HostOperationJournal.psm1](../../test/modules/Test.HostOperationJournal.psm1). The host controller, [Invoke-HostUpdateController.ps1](../../test/lab/Invoke-HostUpdateController.ps1), claims the row and walks the scope's phases in [Test.HostUpdate.psm1](../../test/modules/Test.HostUpdate.psm1); it drains in its own process and runs every other phase as a detached [Invoke-HostUpdateStep.ps1](../../test/lab/Invoke-HostUpdateStep.ps1) child from [Test.HostUpdateStep.psm1](../../test/modules/Test.HostUpdateStep.psm1). A shim starts the controller from a private snapshot of the framework code that each host's Enable-TestAutomation deploys. On Ubuntu KVM, [Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1) installs [yuruna-host-controller.service](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service), which starts [yuruna-host-controller-shim.sh](../../test/lab/yuruna-host-controller-shim.sh); on Windows, [Enable-TestAutomation.ps1](../../host/windows.hyper-v/Enable-TestAutomation.ps1) registers the scheduled task `Yuruna Host Controller` from [yuruna-host-controller.task.xml](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml), which starts [yuruna-host-controller-shim.ps1](../../test/lab/yuruna-host-controller-shim.ps1); on macOS, [Enable-TestAutomation.ps1](../../host/macos.utm/Enable-TestAutomation.ps1) registers nothing, and an ordinary [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) start from the desktop session starts the shell shim in a `tmux` or `screen` session of its own, so nothing starts that controller again before the next ordinary runner start. With no controller holding its lock, a request is refused with nothing queued. Every host type declares the `restart` and `full` scopes; `full` adds `install`, `upgrade_pwsh` (Windows only) and `enable` after `update_source`, a host lists it only while the controller's elevation probe passes, and a scope the host does not list is refused as `scope_unavailable`. The view groups the six journaled phases of the `restart` scope, and folds the `full` scope's three phases into `Update source`: preflight is the entry guard, and `start_listener` and `start_runner` are folded into the transitions out of `Update source`.
+**Update host** on the Diagnostics page, sent through the status listener's `host-update` route in [Invoke-HostServiceRuntime.ps1](../../test/service/Invoke-HostServiceRuntime.ps1), and [Invoke-HostUpdate.ps1](../../test/lab/Invoke-HostUpdate.ps1) each queue one request row in the journal of [Test.HostOperationJournal.psm1](../../test/modules/Test.HostOperationJournal.psm1). The host controller, [Invoke-HostUpdateController.ps1](../../test/lab/Invoke-HostUpdateController.ps1), claims the row and walks the scope's phases in [Test.HostUpdate.psm1](../../test/modules/Test.HostUpdate.psm1); it drains in its own process and runs every other phase as a detached [Invoke-HostUpdateStep.ps1](../../test/lab/Invoke-HostUpdateStep.ps1) child from [Test.HostUpdateStep.psm1](../../test/modules/Test.HostUpdateStep.psm1). A shim starts the controller from a private snapshot of the framework code that each host's Enable-TestAutomation deploys. On Ubuntu KVM, [Enable-TestAutomation.ps1](../../host/ubuntu.kvm/Enable-TestAutomation.ps1) installs [yuruna-host-controller.service](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service), which starts [yuruna-host-controller-shim.sh](../../test/lab/yuruna-host-controller-shim.sh); on Windows, [Enable-TestAutomation.ps1](../../host/windows.hyper-v/Enable-TestAutomation.ps1) registers the scheduled task `Yuruna Host Controller` from [yuruna-host-controller.task.xml](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml), which starts [yuruna-host-controller-shim.ps1](../../test/lab/yuruna-host-controller-shim.ps1); on macOS, [Enable-TestAutomation.ps1](../../host/macos.utm/Enable-TestAutomation.ps1) registers nothing, and an ordinary [Start-TestRunner.ps1](../../test/Start-TestRunner.ps1) start from the desktop session starts the shell shim in a `tmux` or `screen` session of its own, so nothing starts that controller again before the next ordinary runner start. With no controller holding its lock, a request is refused with nothing queued. Every host type declares the `restart` and `full` scopes; `full` adds `install`, `upgrade_pwsh` (Windows only) and `enable` after `update_source`, a host lists it only while the controller's elevation probe passes, and a scope the host does not list is refused as `scope_unavailable`. The view groups the six journaled phases of the `restart` scope, and folds the `full` scope's three phases into `Update source`: preflight is the entry guard, and `start_listener` and `start_runner` are folded into the transitions out of `Update source`.
 
 ```mermaid
 stateDiagram-v2
@@ -452,6 +528,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

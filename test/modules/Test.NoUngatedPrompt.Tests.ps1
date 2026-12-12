@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42281767-d625-4032-8afb-cbb95e2cfc40
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,9 +28,10 @@
     for that closes one call site. This closes the class, by making a new
     unguarded prompt fail a test instead of failing an unattended run.
 
-    THE RULE. For each Read-Host / Get-Credential / $Host.UI.Prompt* site, a call
-    to Test-YurunaCanPrompt or Assert-YurunaPromptable must appear lexically
-    BEFORE it in the SAME body -- the same function, or file scope for a prompt
+    THE RULE. For each Read-Host / Get-Credential / $Host.UI.Prompt* site, and
+    each call to the numbered-question helpers Read-YurunaChoice and
+    Read-YurunaYesNo, a call to Test-YurunaCanPrompt or Assert-YurunaPromptable
+    must appear lexically BEFORE it in the SAME body -- the same function, or file scope for a prompt
     at file scope. A guard somewhere else in the file does not count: a function
     is entered by whoever calls it, so a file-scope check decides nothing about
     what happens inside one, and accepting it would let the guards inside those
@@ -86,14 +87,28 @@ Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1')
 # scope; Max is the number of prompt sites that body may contain.
 $script:KnownPromptSite = @(
     @{
+        File = 'automation/Yuruna.Globalization.psm1'; Function = 'Read-YurunaChoice'; Max = 1
+        Reason = @'
+The shared numbered question. It asks for whoever calls it, so the rule is held
+at each call: Read-YurunaChoice and Read-YurunaYesNo are scanned as prompts in
+the caller's body like Read-Host itself.
+'@
+    }
+    @{
+        File = 'automation/Yuruna.Globalization.psm1'; Function = 'Read-YurunaYesNo'; Max = 2
+        Reason = 'The yes/no form of the same helper: its numbered question and the confirmation word a destructive Yes needs. Held at each call, as above.'
+    }
+    @{
+        File = 'test/modules/Test.NumberedPrompt.Tests.ps1'; Function = ''; Max = 16
+        Reason = 'The helpers'' own suite: every call runs with Read-Host mocked inside Yuruna.Globalization, so no console is ever asked.'
+    }
+    @{
         File = 'install/setup.ps1'; Function = 'Read-Choice'; Max = 1
         Reason = @'
-setup.ps1's own questionnaire, and the one place in a run that legitimately owns
-the terminal: it asks BEFORE the run's single authorization is taken and the
-no-prompt contract is published to everything the script starts. It must keep
-self-answering on the answer file alone -- the contract variable is exported to
-children and grandchildren, so a run launched under an inherited copy would skip
-the entire questionnaire and record answers no operator gave.
+setup.ps1 owns the terminal for its questionnaire and its final host-settings
+choice. The final choice restores the caller's prompt environment only for the
+question. Child commands keep the noninteractive contract. With an answer file
+Read-Choice uses its resolved default without reading from the terminal.
 '@
     }
     @{
@@ -184,7 +199,7 @@ sync helpers.
 )
 
 # --- REGION: Scan
-$PromptCommand = @('Read-Host', 'Get-Credential')
+$PromptCommand = @('Read-Host', 'Get-Credential', 'Read-YurunaChoice', 'Read-YurunaYesNo')
 
 function Get-EnclosingFunctionName {
     # Innermost function whose extent contains the offset, or '' at file scope.

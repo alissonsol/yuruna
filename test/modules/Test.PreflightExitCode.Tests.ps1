@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426af937-d4d4-455e-a8ad-f831548a296b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,8 +31,9 @@
     (Set-Workload) and the root resolution (all three). Both must exit 1.
 
     Behavioral: run each entrypoint against a project root that cannot resolve
-    and assert the process exit code is non-zero. Structural: assert the guards
-    do not regress to `return $false`. Nothing here needs docker or a cluster.
+    and assert the process exit code is non-zero and the refusal reason is
+    printed at the default logLevel. Structural: assert the guards do not
+    regress to `return $false`. Nothing here needs docker or a cluster.
 #>
 
 BeforeAll {
@@ -41,21 +42,33 @@ $repoRoot = (Resolve-Path (Join-Path -Path $here -ChildPath '..' -AdditionalChil
 $script:autoDir  = Join-Path $repoRoot 'automation'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $script:autoDir 'Yuruna.Globalization.psm1') -Force -DisableNameChecking
 
 }
 
 Describe 'preflight-exit-code' {
     It 'a refused deploy exits non-zero (Set-Resource, Set-Component, Set-Workload)' {
         # A project root that cannot resolve: every entrypoint must refuse here,
-        # and refusing is only visible to `set -e` as a non-zero exit code.
+        # and refusing is only visible to `set -e` as a non-zero exit code. The
+        # default logLevel 'Error' silences warnings, so a guard that does not
+        # force its warning through refuses with no reason printed. Set-Workload
+        # refuses at its runtime pre-flight first where the runtime is not ready.
+        $refusalKeys = @{
+            'Set-Resource'  = @('automation.operator_36db573bfe1ac885')
+            'Set-Component' = @('automation.operator_d040472089a90429')
+            'Set-Workload'  = @('automation.operator_acfdc6c69e5739b9', 'automation.operator_19fa10611ea08e8b')
+        }
         $base = New-YurunaTestTempDir -Prefix 'yuruna-no-such-root'
         try {
             $missingRoot = Join-Path $base 'project'
             foreach ($e in 'Set-Resource', 'Set-Component', 'Set-Workload') {
                 $script = Join-Path $script:autoDir "$e.ps1"
-                & pwsh -NoProfile -File $script $missingRoot 'localhost' *> $null
+                $reasons = @($refusalKeys[$e] | ForEach-Object { Format-YurunaOperatorMessage -Key $_ })
+                $out = & pwsh -NoProfile -File $script $missingRoot 'localhost' 2>&1 | Out-String
                 Assert-True ($LASTEXITCODE -ne 0) `
                     "$e exited $LASTEXITCODE on a refused deploy; bash 'set -e' reads 0 as success and marches on"
+                Assert-True (@($reasons | Where-Object { "$out".Contains($_) }).Count -gt 0) `
+                    "$e refused without printing its reason at the default logLevel; output: [$out]"
             }
         } finally { Remove-YurunaTestTempDir $base }
     }

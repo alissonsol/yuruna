@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42322a4d-f414-3c38-3588-7ad936bc7aa9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,15 @@
 # locale: he-IL  domain: automation
 
 @{
+    'automation.config_github_token_unreadable' = @(
+        'לא ניתן לאתר את אסימון GitHub בנתיב '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '. האורח יאותחל ללא אסימון.'
+    )
     'automation.deploy_phase_reused' = @(
         'השלב '
         @{
@@ -992,7 +1001,7 @@
         ' שלבים נכשלו -- ההגדרה של מכונה זו לא הושלמה. רשימת השלבים שנכשלו לעיל מפרטת כל אחד מהם.'
     )
     'automation.operator_2cf639068f11200e' = @(
-        '⁦downloadAgentService.enabled⁩: false בקובץ test⁦/test.config.yml⁩ מדלג רק על סוכן ההורדות'
+        '⁦downloadAgentService.enabled⁩: false בקובץ ⁦config/current/test.config.yml⁩ מדלג רק על סוכן ההורדות'
         @{
             'arg' = 'daSize'
             'type' = 'detail'
@@ -1253,7 +1262,7 @@
         's; ייתכן שהתוצאות שלהלן אינן מלאות.'
     )
     'automation.operator_3a9c0f6767b77dc5' = @(
-        'YURUNA_STATUS_SERVICE_IP חסר או ריק בקובץ '
+        'YURUNA_HOST_SERVICE_IP חסר או ריק בקובץ '
         @{
             'arg' = 'hostEnvFile'
             'type' = 'detail'
@@ -1262,13 +1271,13 @@
     )
     'automation.operator_3ae794313d668573' = '  בדיקת הידור: תקינה (נוצר קובץ בינרי; ניתן לבנות את המסלול המהיר של Vision OCR)'
     'automation.operator_3afa1715b4f04e1b' = @(
-        'הגדרות ⁦host.env⁩: YURUNA_STATUS_SERVICE_IP='
+        'הגדרות ⁦host.env⁩: YURUNA_HOST_SERVICE_IP='
         @{
             'arg' = 'hostIp'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' YURUNA_STATUS_SERVICE_PORT='
+        ' YURUNA_HOST_SERVICE_PORT='
         @{
             'arg' = 'hostPort'
             'type' = 'detail'
@@ -1841,7 +1850,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ', אך YURUNA_STATUS_SERVICE_IP הוא '
+        ', אך YURUNA_HOST_SERVICE_IP הוא '
         @{
             'arg' = 'hostIp'
             'type' = 'detail'
@@ -1867,7 +1876,7 @@
         }
     )
     'automation.operator_55a6da533049c54d' = @(
-        'תוכן JSON של ⁦/livecheck⁩ אינו מזדהה בתור yuruna-status-service (service='''
+        'תוכן JSON של ⁦/livecheck⁩ אינו מזדהה בתור yuruna-host-service (service='''
         @{
             'arg' = 'service'
             'type' = 'detail'
@@ -2180,7 +2189,7 @@
         }
     )
     'automation.operator_655a3cbad32833be' = 'התקנה זו דורשת sudo פעם אחת, כעת, עבור:'
-    'automation.operator_657d36ac7fd4580a' = 'ודאו תחילה כי status service פועל במארח:'
+    'automation.operator_657d36ac7fd4580a' = 'ודאו תחילה כי host service פועל במארח:'
     'automation.operator_659703929bd102c5' = @(
         @{
             'arg' = 'nameUrl'
@@ -2409,7 +2418,7 @@
         }
         '⁩'
     )
-    'automation.operator_74cd64678d9ced5d' = 'status service של המארח אינו נגיש. התיקון הנתמך הוא לבנות מחדש'
+    'automation.operator_74cd64678d9ced5d' = 'host service של המארח אינו נגיש. התיקון הנתמך הוא לבנות מחדש'
     'automation.operator_74de2e28a089729b' = 'רשתות אורחים של libvirt (חכירות, גשרים, dnsmasq)'
     'automation.operator_7547f4a3d66ac1fb' = @(
         'מרשם: בדיקת המניפסט של המטמון עצמו לא קיבלה תשובה בתוך '
@@ -2620,7 +2629,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (תואם ל־YURUNA_STATUS_SERVICE_IP).'
+        ' (תואם ל־YURUNA_HOST_SERVICE_IP).'
     )
     'automation.operator_806ec1c40ae4b734' = 'DOCKER: תהליך הרקע אינו נגיש (docker info נכשל).'
     'automation.operator_80a91c7136b5ea24' = @(
@@ -2672,7 +2681,7 @@
     )
     'automation.operator_82c987150223392e' = 'DOCKER:‏ Docker אינו פועל או אינו תקין.'
     'automation.operator_83e94a134a825b6e' = @(
-        'YURUNA_STATUS_SERVICE_PORT חסר או ריק ב־'
+        'YURUNA_HOST_SERVICE_PORT חסר או ריק ב־'
         @{
             'arg' = 'hostEnvFile'
             'type' = 'detail'
@@ -5337,6 +5346,27 @@
             'trust' = 'external'
         }
     )
+    'automation.prompt_choice' = 'בחירה'
+    'automation.prompt_default_option' = @(
+        @{
+            'arg' = 'label'
+            'type' = 'text'
+            'trust' = 'internal'
+        }
+        ' (ברירת מחדל)'
+    )
+    'automation.prompt_destructive_confirm' = @(
+        'אשרו את הפעולה ההרסנית הזו על ידי הקלדת '
+        @{
+            'arg' = 'word'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+    )
+    'automation.prompt_destructive_confirmed' = 'אושר. ממשיכים; הפעולה עשויה להימשך זמן מה.'
+    'automation.prompt_destructive_word' = 'אישור'
+    'automation.prompt_no' = 'לא'
+    'automation.prompt_yes' = 'כן'
     'automation.retry_already_applied' = @(
         @{
             'arg' = 'label'
@@ -5690,7 +5720,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: במטמון, הריצו sudo /usr/local/bin/zot-sync-selftest.py --heal; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ test/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: '
+        ' תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: במטמון, הריצו sudo /usr/local/bin/zot-sync-selftest.py --heal; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ config/current/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: '
         @{
             'arg' = 'healthUrl'
             'type' = 'detail'
@@ -5722,7 +5752,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: שנו את /etc/zot/config.json במטמון כפי ששורת היומן של zot בדף התקינות מציינת, הפעילו מחדש את zot והריצו sudo /usr/local/bin/zot-sync-selftest.py; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ test/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: '
+        ' תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: שנו את /etc/zot/config.json במטמון כפי ששורת היומן של zot בדף התקינות מציינת, הפעילו מחדש את zot והריצו sudo /usr/local/bin/zot-sync-selftest.py; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ config/current/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: '
         @{
             'arg' = 'healthUrl'
             'type' = 'detail'

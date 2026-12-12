@@ -5652,7 +5652,7 @@
   <owl:Class rdf:about="https://yuruna.com/ontology/2026/11/security#GuestChannelKey">
     <rdfs:label xml:lang="en">guest-channel key</rdfs:label>
     <skos:prefLabel xml:lang="en">guest-channel key</skos:prefLabel>
-    <skos:definition xml:lang="en">A per-host symmetric key seeded into every guest the host builds, with which the status service proves its answers to that guest.</skos:definition>
+    <skos:definition xml:lang="en">A per-host symmetric key seeded into every guest the host builds, with which the host service proves its answers to that guest.</skos:definition>
     <y:context xml:lang="en">Yuruna</y:context>
     <dcterms:source rdf:resource="https://github.com/alissonsol/yurunadev/blob/5fda7746ded9940613d07f62f2cb8152e0d75eb4/docs/control-routes.md" />
     <dcterms:source rdf:resource="https://github.com/alissonsol/yurunadev/blob/5fda7746ded9940613d07f62f2cb8152e0d75eb4/docs/definition.md" />
@@ -8702,7 +8702,7 @@
   <owl:Class rdf:about="https://yuruna.com/ontology/2026/11/testing#RunnerLostMidCycle">
     <rdfs:label xml:lang="en">runner lost mid-cycle</rdfs:label>
     <skos:prefLabel xml:lang="en">runner lost mid-cycle</skos:prefLabel>
-    <skos:definition xml:lang="en">A host whose test runner ended inside a cycle while the host and its status service stayed up, so nothing restarts the runner.</skos:definition>
+    <skos:definition xml:lang="en">A host whose test runner ended inside a cycle while the host and its host service stayed up, so nothing restarts the runner.</skos:definition>
     <y:context xml:lang="en">Yuruna</y:context>
     <dcterms:source rdf:resource="https://github.com/alissonsol/yurunadev/blob/a65116888ac2f3f1ee06aafd07ffdcc677a9245e/docs/pool-dashboard.md" />
     <dcterms:source rdf:resource="https://github.com/alissonsol/yurunadev/blob/a65116888ac2f3f1ee06aafd07ffdcc677a9245e/docs/pool-aggregator-implementation-notes.md" />
@@ -8869,8 +8869,8 @@
     <y:codeToken>start.*</y:codeToken>
   </owl:Class>
   <owl:Class rdf:about="https://yuruna.com/ontology/2026/11/testing#StatusService">
-    <rdfs:label xml:lang="en">status service</rdfs:label>
-    <skos:prefLabel xml:lang="en">status service</skos:prefLabel>
+    <rdfs:label xml:lang="en">host service</rdfs:label>
+    <skos:prefLabel xml:lang="en">host service</skos:prefLabel>
     <skos:definition xml:lang="en">The host-side HTTP service exposing runner status and existing runtime artifacts.</skos:definition>
     <y:context xml:lang="en">Yuruna</y:context>
     <dcterms:source rdf:resource="https://github.com/alissonsol/yurunadev/blob/49bf4c9df89aa5ec604b892d06c3b0840a0e6465/docs/control-routes.md" />
@@ -8880,6 +8880,7 @@
     <y:evidenceBasis xml:lang="en">Source-defined concept; no occurrence asserted.</y:evidenceBasis>
     <y:relatedConcept rdf:resource="https://yuruna.com/ontology/2026/11/testing#RunnerStatus" />
     <y:retiredLabel xml:lang="en">status server</y:retiredLabel>
+    <y:retiredLabel xml:lang="en">status service</y:retiredLabel>
   </owl:Class>
   <owl:Class rdf:about="https://yuruna.com/ontology/2026/11/testing#StepSentence">
     <rdfs:label xml:lang="en">step sentence</rdfs:label>
@@ -8908,6 +8909,19 @@
     <rdfs:subClassOf rdf:resource="https://yuruna.com/ontology/2026/11/yuruna#Process" />
     <y:evidenceBasis xml:lang="en">Source-defined concept; no occurrence asserted.</y:evidenceBasis>
     <y:relatedConcept rdf:resource="https://yuruna.com/ontology/2026/11/testing#DrainingIntent" />
+  </owl:Class>
+  <owl:Class rdf:about="https://yuruna.com/ontology/2026/11/testing#SyzygyService">
+    <rdfs:label xml:lang="en">Syzygy service</rdfs:label>
+    <skos:prefLabel xml:lang="en">Syzygy service</skos:prefLabel>
+    <skos:definition xml:lang="en">The HTTP service on the machine that ran Start-Syzygy that serves joining hosts and service VMs the identity, CA certificate, framework archives and configuration reads they need, and publishes no runner state.</skos:definition>
+    <y:context xml:lang="en">Yuruna</y:context>
+    <dcterms:source rdf:resource="https://github.com/alissonsol/yurunadev/blob/8de7767b130953ede77c2cfeea859e15fee6290a/test/service/README.md" />
+    <skos:scopeNote xml:lang="en">The same listener as the host service started in the Syzygy role, on its own port (8081 by default); it answers only GET and HEAD, so a Syzygy that runs no test cycle is not a pool host.</skos:scopeNote>
+    <rdfs:subClassOf rdf:resource="https://yuruna.com/ontology/2026/11/yuruna#SoftwareService" />
+    <y:evidenceBasis xml:lang="en">Source-defined concept; no occurrence asserted.</y:evidenceBasis>
+    <y:relatedConcept rdf:resource="https://yuruna.com/ontology/2026/11/testing#StatusService" />
+    <y:relatedConcept rdf:resource="https://yuruna.com/ontology/2026/11/testing#PoolAggregator" />
+    <y:codeToken>syzygyService</y:codeToken>
   </owl:Class>
   <owl:Class rdf:about="https://yuruna.com/ontology/2026/11/testing#TestCycle">
     <rdfs:label xml:lang="en">test cycle</rdfs:label>

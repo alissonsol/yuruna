@@ -298,7 +298,7 @@ func (s *Server) collectDiagnostics(ctx context.Context, locales ...i18n.Context
 	return d
 }
 
-// frameworkRevisionSidecar is the file the status service's archive endpoint
+// frameworkRevisionSidecar is the file the host service's archive endpoint
 // carries at tree root. `git archive` strips .git/, so a guest that was brought
 // up from a tarball has no repository to interrogate and every `git rev-parse`
 // there fails; the sidecar is the only thing that can still name the commit the

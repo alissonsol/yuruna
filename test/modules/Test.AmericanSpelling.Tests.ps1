@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421722f1-861c-46c1-a381-a5f62d98293e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,11 +20,10 @@
 .SYNOPSIS
     Hold the workspace to American spelling in names as well as prose.
 .DESCRIPTION
-    A prose spell check skips identifiers, so British names (a database
-    column, a variable, an enum value, a test name) kept reaching the
-    repositories and their consumers, and each one later cost a rename across
-    every producer and consumer. tools/Test-AmericanSpelling.ps1 splits names
-    into subwords and checks each one against tools/american-spelling.json.
+    A prose spell check skips identifiers. Check database columns, variables,
+    enum values, and test names separately because renaming them requires
+    updating every producer and consumer. tools/Test-AmericanSpelling.ps1 splits
+    names into subwords and checks each one against tools/american-spelling.json.
 
     The fixture cases prove what it flags and what it leaves alone in a
     throwaway repository. The last case runs it over this repository and the

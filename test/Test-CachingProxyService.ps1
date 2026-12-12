@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429d2507-81f3-45bf-89aa-1a0471f4641c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -100,13 +100,12 @@ if ($CacheIp) {
     $resolvedIp   = $CacheIp
     $resolvedFrom = "-CacheIp parameter"
 } else {
-    # Same source extraction as Invoke-TestRunnerInnerLoop.ps1: env var
-    # trimmed, config key read defensively (file or key may be absent --
-    # Read-TestConfig returns $null on a missing/broken file).
+    # Match the inner runner's Invoke-CycleCachingProxyGate: trim the environment
+    # value and read the config key when available. The configuration reader
+    # returns $null if the file is missing or invalid.
     $envCacheIp    = if ($Env:YURUNA_CACHING_PROXY_SERVICE_IP) { $Env:YURUNA_CACHING_PROXY_SERVICE_IP.Trim() } else { '' }
     $configCacheIp = ''
-    Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Global -Force
-    $cpConfig = Read-TestConfig -Path (Join-Path $PSScriptRoot 'test.config.yml')
+    $cpConfig = Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot
     if ($cpConfig -and $cpConfig.vmStart -is [System.Collections.IDictionary] -and $cpConfig.vmStart.Contains('cachingProxyIp')) {
         $configCacheIp = "$($cpConfig.vmStart.cachingProxyIp)".Trim()
     }

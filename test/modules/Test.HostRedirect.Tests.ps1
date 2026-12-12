@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42059317-b175-4928-938e-8776d088f5e7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -211,7 +211,7 @@ Describe 'ConvertTo-HostScriptArgument' {
     It 'forwards only what was passed, so an omitted parameter keeps the target default' {
         $bound = @{ ReferenceHost = 'alius202607a1' }
         $argv  = @(ConvertTo-HostScriptArgument -BoundParameters $bound)
-        Assert-Equal -Expected 2 -Actual $argv.Count -Because 'StatusPort was never passed, so it is not forwarded'
+        Assert-Equal -Expected 2 -Actual $argv.Count -Because 'only ReferenceHost was passed, so nothing else is forwarded'
         Assert-Equal -Expected '-ReferenceHost' -Actual $argv[0]
         Assert-Equal -Expected 'alius202607a1'  -Actual $argv[1]
     }

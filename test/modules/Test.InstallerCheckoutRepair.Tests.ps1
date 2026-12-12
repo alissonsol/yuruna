@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bf15a1-0a45-4de9-b937-54eada83f868
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,6 +48,7 @@ BeforeAll {
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
     $script:SharedHelpers = @('group_names', 'unique_backup_path', 'carry_test_status', 'reclone_checkout', 'renormalize_checkout',
+        'canonical_installer_config_path', 'installer_test_config_path',
         'yuruna_require_step', 'yuruna_holds_sudo', 'yuruna_not_performed', 'report_not_performed')
     $script:Bodies = @{}
     $script:Texts = @{}
@@ -61,14 +62,16 @@ BeforeAll {
     }
     # The folder list carry_test_status walks is a top-level array, lifted with it.
     $script:StatusSubdirLines = @{}
+    $script:ConfigStoreSubdirLines = @{}
     foreach ($installer in $script:Texts.Keys) {
         $script:StatusSubdirLines[$installer] = [regex]::Match($script:Texts[$installer], '(?m)^TEST_STATUS_SUBDIRS=\(.*\)$').Value
+        $script:ConfigStoreSubdirLines[$installer] = [regex]::Match($script:Texts[$installer], '(?m)^CONFIG_STORE_SUBDIRS=\(.*\)$').Value
     }
     # Each installer's own copy, so a case that runs per installer exercises the
     # bytes that installer ships, not only the copy the equality check compares.
     $script:LiftedBy = @{}
     foreach ($installer in $script:Texts.Keys) {
-        $script:LiftedBy[$installer] = (@($script:StatusSubdirLines[$installer]) +
+        $script:LiftedBy[$installer] = (@($script:StatusSubdirLines[$installer], $script:ConfigStoreSubdirLines[$installer]) +
             ($script:SharedHelpers | ForEach-Object { $script:Bodies[$installer][$_] })) -join "`n"
     }
 
@@ -147,6 +150,8 @@ Describe 'shared checkout helpers' {
         Assert-Match '^TEST_STATUS_SUBDIRS=\(runtime perf log extension captures ssh\)$' $script:StatusSubdirLines['install/ubuntu.kvm.sh'] 'the Ubuntu installer names the state folders'
         Assert-Equal -Expected $script:StatusSubdirLines['install/ubuntu.kvm.sh'] -Actual $script:StatusSubdirLines['install/macos.utm.sh'] `
             'the state folder list differs between the macOS and Ubuntu installers'
+        Assert-Match '^CONFIG_STORE_SUBDIRS=\(config/current config/previous vault/current vault/previous\)$' $script:ConfigStoreSubdirLines['install/ubuntu.kvm.sh'] 'the shell installer names the private stores'
+        Assert-Equal -Expected $script:ConfigStoreSubdirLines['install/ubuntu.kvm.sh'] -Actual $script:ConfigStoreSubdirLines['install/macos.utm.sh'] 'the private store lists agree'
     }
 }
 
@@ -385,6 +390,26 @@ reclone_checkout '$root/checkout.backup' '$root/remote.git'
         Assert-True (Test-Path -LiteralPath (Join-Path $elsewhere '010438.2026-11-20.13-24-18.h/cycle.events.ndjson')) 'the target keeps its files'
         Assert-True ($r.Output -notmatch 'ISSUE|ERR-TRAP-FIRED|DIE') 'the link moves without an issue'
     }
+    It 'moves private config and vault directories when no runtime exists' {
+        $root = New-GitFixture -Root (Join-Path $TestDrive "configuration-$Slug")
+        $from = Join-Path $root 'checkout.backup'
+        $checkout = Join-Path $root 'checkout'
+        foreach ($directory in @('config/current', 'config/previous', 'vault/current', 'vault/previous')) {
+            $path = Join-Path $checkout $directory
+            $null = [IO.Directory]::CreateDirectory($path)
+            [IO.File]::WriteAllText((Join-Path $path 'fixture.txt'), "saved $directory")
+        }
+        $r = Invoke-HelperShell -Installer $Installer -Body @"
+YURUNA_DIR='$checkout'; YURUNA_BRANCH='main'; YURUNA_BACKUP_CREATED='$from'
+mv '$checkout' '$from'
+reclone_checkout '$from' '$root/remote.git'
+"@
+        Assert-True ($r.Output -notmatch 'ISSUE|ERR-TRAP-FIRED|DIE') 'the re-clone moves every private folder'
+        foreach ($directory in @('config/current', 'config/previous', 'vault/current', 'vault/previous')) {
+            [IO.File]::ReadAllText((Join-Path $checkout "$directory/fixture.txt")) | Should -BeExactly "saved $directory"
+            [IO.Directory]::Exists((Join-Path $from $directory)) | Should -BeFalse
+        }
+    }
     It 'is never moved by an update in place' {
         # git ignores test/status/*/, so fetch, checkout, pull and the renormalize
         # leave the state where it is.
@@ -409,7 +434,9 @@ Describe 'Windows installer test/status runtime state' {
         $rename = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Move-YurunaDirectory' }, $true)
         $list = $ast.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$TestStatusSubdirs' }, $true)
         $script:WinMoveText = $fn.Extent.Text
+        $storeList = $ast.Find({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$ConfigStoreSubdirs' }, $true)
         . ([scriptblock]::Create($list.Extent.Text))
+        . ([scriptblock]::Create($storeList.Extent.Text))
         . ([scriptblock]::Create($fn.Extent.Text))
         . ([scriptblock]::Create($rename.Extent.Text))
         $script:WinIssues = [System.Collections.Generic.List[string]]::new()
@@ -499,8 +526,25 @@ Describe 'Windows installer test/status runtime state' {
         Assert-True (Test-Path -LiteralPath (Join-Path $elsewhere '010438.2026-11-20.13-24-18.h/cycle.events.ndjson')) 'the target keeps its files'
         Assert-Equal -Expected 0 -Actual $script:WinIssues.Count 'the link moves without an issue'
     }
+    It 'carries the configuration and vault without a prior runtime folder' {
+        $from = Join-Path $TestDrive 'win-config-from'; $to = Join-Path $TestDrive 'win-config-to'
+        $null = [IO.Directory]::CreateDirectory($to)
+        foreach ($directory in $ConfigStoreSubdirs) {
+            $path = Join-Path $from $directory
+            $null = [IO.Directory]::CreateDirectory($path)
+            [IO.File]::WriteAllText((Join-Path $path 'fixture.txt'), "saved $directory")
+        }
+        Move-YurunaStatusFromCheckout -From $from -To $to
+        foreach ($directory in $ConfigStoreSubdirs) {
+            [IO.File]::ReadAllText((Join-Path $to "$directory/fixture.txt")) | Should -BeExactly "saved $directory"
+            [IO.Directory]::Exists((Join-Path $from $directory)) | Should -BeFalse
+        }
+        $script:WinIssues.Count | Should -Be 0
+    }
+
     It 'walks the same state folders as the bash installers' {
         Assert-Equal -Expected ([regex]::Match($script:StatusSubdirLines['install/ubuntu.kvm.sh'], '\((.*)\)').Groups[1].Value) -Actual ($TestStatusSubdirs -join ' ') 'the Windows state folder list differs from the bash one'
+        Assert-Equal -Expected ([regex]::Match($script:ConfigStoreSubdirLines['install/ubuntu.kvm.sh'], '\((.*)\)').Groups[1].Value) -Actual ($ConfigStoreSubdirs -join ' ') 'the Windows private store list differs from the bash one'
     }
     It 'moves the state only after a successful re-clone, never on an update in place' {
         $calls = [regex]::Matches($script:WinStatusText, '(?m)^\s*Move-YurunaStatusFromCheckout\b')
@@ -570,7 +614,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
             param([int]$Code, [string[]]$Issue = @(), [string]$Installer = 'ubuntu.kvm')
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'logs') -Force
-            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.07'
+            Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.11'
             $issueLines = ($Issue | ForEach-Object { "YURUNA_ISSUES+=('" + $_.Replace("'", "'\''") + "')" }) -join "`n"
             $body = @(
                 'set -euo pipefail', 'YURUNA_ISSUES=()', $issueLines,
@@ -597,7 +641,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $record = Get-Content -LiteralPath $r.File -Raw | ConvertFrom-Json
         $record.outcome | Should -Be 'succeeded'
         $record.exitCode | Should -Be 0
-        $record.version | Should -Be '2026.12.07'
+        $record.version | Should -Be '2026.12.11'
         $record.step | Should -Be 'Installing libvirt'
         @($record.issues).Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $r.Root 'logs/ubuntu.kvm.install.1.result.json') | Should -BeTrue
@@ -633,7 +677,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         Assert-True ($start -ge 0 -and $end -gt $start) 'fixture sanity: the writer region is found'
         $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'state'), (Join-Path $root 'checkout'), (Join-Path $root 'bin') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.07'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.11'
         # A pwsh that answers the version the test last wrote: the region asks
         # once when it is read and once more from the writer.
         Set-Content -LiteralPath (Join-Path $root 'pwsh.version') -Value '7.7.0' -NoNewline
@@ -701,7 +745,7 @@ Describe 'installer outcome record' -Skip:$IsWindows {
         $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Write-InstallResult' }, $true)
         $root = Join-Path $TestDrive 'win'
         $null = New-Item -ItemType Directory -Path (Join-Path $root 'checkout'), (Join-Path $root 'local') -Force
-        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.07'
+        Set-Content -LiteralPath (Join-Path $root 'checkout/VERSION') -Value '2026.12.11'
         $saved = Save-YurunaTestEnvironment -Name 'LOCALAPPDATA'
         try {
             $env:LOCALAPPDATA = Join-Path $root 'local'

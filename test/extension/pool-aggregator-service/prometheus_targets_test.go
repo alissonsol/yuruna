@@ -33,7 +33,7 @@ func promTargetsFor(t *testing.T, s *poolState) []promTargetGroup {
 // that is currently off. Either one, listed, is a target that is down for as
 // long as it stays listed.
 func TestPrometheusTargetsListsOnlyScrapableHosts(t *testing.T) {
-	s := newPoolState("default", defaultStatusPort)
+	s := newPoolState("default", defaultHostServicePort)
 	s.view().Hosts["42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"] = &hostView{
 		HostId: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.5", Reachable: true,
 		Status: &hostStatus{Host: "host.windows.hyper-v"},
@@ -109,7 +109,7 @@ func TestPrometheusTargetsUnixUsesConfirmedStatusEndpoint(t *testing.T) {
 // same identity, and the port must be the pool-wide setting rather than a
 // constant frozen into the document.
 func TestPrometheusTargetsFollowsTheAddressAndThePort(t *testing.T) {
-	s := newPoolState("default", defaultStatusPort)
+	s := newPoolState("default", defaultHostServicePort)
 	s.hostMetricsPort = 19182
 	hv := &hostView{
 		HostId: "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", CurrentIP: "10.0.0.5", Reachable: true,
@@ -132,7 +132,7 @@ func TestPrometheusTargetsFollowsTheAddressAndThePort(t *testing.T) {
 // malformed body whole, so "no hosts yet" has to decode as a list, not as
 // nothing at all.
 func TestPrometheusTargetsEmptyPoolIsAnEmptyDocument(t *testing.T) {
-	s := newPoolState("default", defaultStatusPort)
+	s := newPoolState("default", defaultHostServicePort)
 	rec := httptest.NewRecorder()
 	s.handlePrometheusTargets(rec, httptest.NewRequest(http.MethodGet, routePromTargets, nil))
 	if body := rec.Body.String(); body != "[]" {

@@ -2,7 +2,7 @@
 
 # Guia do operador de laboratório Yuruna
 
-Runbook de subida para um laboratório Yuruna: várias máquinas
+Procedimento para iniciar um laboratório Yuruna: várias máquinas
 compartilhando um caching-proxy-service, armazenamento de grupo e de
 stash apoiado em NAS e um serviço pool-control, organizadas em grupos que
 executam, cada um, seus próprios repositórios de framework e de projeto.
@@ -15,7 +15,7 @@ explica cada etapa. O guia termina com um exemplo prático de
 
 Pré-requisito: toda máquina do laboratório concluiu o
 [guia do operador](../operator.md) até A.2 (conectada como o usuário de
-teste). Os serviços compartilhados são compilados uma única vez, na
+teste). Os serviços compartilhados são provisionados uma única vez, na
 máquina mais potente; todas as outras máquinas apontam para eles.
 
 > **Atalho para o beacon.** [install/setup.ps1](../../install/setup.ps1)
@@ -122,7 +122,7 @@ icacls D:\work\yuruna.stash /grant 'yuruna-stash:(OI)(CI)M'
 Depois, em cada máquina que você configurar manualmente -- a máquina de
 serviços compartilhados agora e a primeira máquina de ciclos em
 [A.6](#a6-subir-a-primeira-máquina) -- preencha `networkStorage.*` em
-`test/test.config.yml` e guarde as duas senhas de compartilhamento no
+`config/current/test.config.yml` e guarde as duas senhas de compartilhamento no
 cofre do hospedeiro ([Definir as senhas SMB no cofre](../test-config.md#setting-the-smb-passwords-in-the-vault)).
 Máquinas inscritas em [A.7](#a7-inscrever-cada-máquina-adicional)
 recebem as duas coisas pela sincronização.
@@ -205,7 +205,7 @@ administração manual. Ele não liga a inscrição automática
 
 ### A.6 Subir a primeira máquina
 
-Na máquina que rodará ciclos primeiro: edite `test/test.config.yml` --
+Na máquina que rodará ciclos primeiro: edite `config/current/test.config.yml` --
 no mínimo `repositories.projectUrl` (e `GH_TOKEN` se for privado) e
 `guestSequence`, mais os valores de `networkStorage.*` e as senhas de
 compartilhamento de [A.2](#a2-criar-o-armazenamento-do-laboratório) e o
@@ -228,7 +228,7 @@ inscreveu. Corrija todo FAIL do `Test-Config`; depure o
 -- ele serve o painel de status em `http://<host>:8080/`.
 
 **Caminho guiado** -- no beacon, `install/setup.ps1` já criou
-`test/test.config.yml`, definiu `repositories.projectUrl` (se
+`config/current/test.config.yml`, definiu `repositories.projectUrl` (se
 informado) e `vmStart.cachingProxyIp` e executou esta etapa de
 validação do `Test-Config`; a inscrição de
 [A.5](#a5-iniciar-o-serviço-pool-control) também semeia `pool.enabled`
@@ -275,15 +275,18 @@ pwsh test/Start-TestRunner.ps1
 ```
 
 **Caminho guiado** -- execute `pwsh install/setup.ps1` na máquina que vai
-entrar no laboratório. Responda **Yes** à pergunta **Join lab with Syzygy server?**
+entrar no laboratório. Escolha **1** (Sim) na pergunta **Join lab with Syzygy server?**
 e informe a URL da página inicial do proxy de cache. O script descobre os
 serviços do laboratório, inscreve o hospedeiro, configura os parâmetros do
 grupo e o adiciona ao grupo Syzygy do laboratório se ele ainda não pertencer a
 um grupo, ou a `default` em um laboratório configurado antes dos grupos Syzygy.
 Sem nenhum dos dois, o hospedeiro fica sem grupo e o script emite um aviso. O
 script pede confirmação antes de aposentar VMs de serviço ou desativar
-compartilhamentos locais. Em seguida, você pode executar
-`pwsh test/Start-TestRunner.ps1` no hospedeiro do grupo.
+compartilhamentos locais. Após a inscrição, o script oferece a opção de
+ativar a automação de testes e depois executa `Test-Config.ps1`.
+Se a automação tiver sido ativada e o processo terminar sem falhas nem
+pendências, o script deixa o prompt em `test/` e exibe
+`pwsh -NoProfile -File ./Start-Runner.ps1`.
 
 ---
 
@@ -327,10 +330,10 @@ todas as VMs de serviço da execução; reserve cerca de 15 minutos para o
 proxy.
 
 Uma execução interativa grava as respostas que ela *resolveu* em
-`install/setup.answers.lab.yml`; devolva esse arquivo com `-AnswerFile`
+`config/current/setup.answers.lab.yml`; devolva esse arquivo com `-AnswerFile`
 para montar o próximo beacon do mesmo jeito. A única chave de
 laboratório é `lab.name`, acima do conjunto autônomo. O grupo do Syzygy
-não é uma escolha. Ele se chama `syzygy-<tipo de hospedeiro>-N`, como em
+não é uma escolha. Ele se chama `syzygy-<host type>-N`, como em
 `syzygy-macos-159`, em que `N` é o sufixo dos nomes das VMs de serviço. Toda
 execução o cria no armazenamento de configuração quando ele não existe e
 deixa intacto um existente. Um grupo `default` de um laboratório mais antigo
@@ -399,10 +402,17 @@ As camadas de rede duráveis ([pool-storage.md](../pool-storage.md),
 [stash-guide.md](../stash-guide.md)) são sustentadas por dois
 compartilhamentos SMB3 -- `yuruna.pool` e `yuruna.stash` -- em um NAS
 se você tiver um, senão na máquina que hospeda os serviços
-compartilhados. O `test/lab/New-Lab.ps1` cria as pastas, o cofre do
-laboratório e o repositório semeado de configuração do grupo em uma única
-etapa idempotente, executada onde o armazenamento fica; comandos:
+compartilhados. O `test/lab/New-Lab.ps1` cria as pastas, as configurações
+e o cofre do laboratório e inicializa o repositório de configuração do
+grupo em uma etapa idempotente. Veja os comandos em
 [A.2](#a2-criar-o-armazenamento-do-laboratório).
+
+`config/current/lab.<lab-name>.yml` registra o nome do laboratório, a data
+de criação, os caminhos do grupo e do stash e o caminho Git da
+configuração. O arquivo correspondente
+`vault/current/lab.<lab-name>.vault.yml` guarda o nome do laboratório e
+as credenciais dos compartilhamentos. Os dois documentos YAML usam a
+versão 3 do esquema.
 
 Ao definir o armazenamento, `Start-Syzygy.ps1` pede um `LabFolder` relativo
 e a pasta pai separadamente. Os padrões são `syzygy/macos`,
@@ -413,9 +423,9 @@ para ele. No armazenamento local, a pasta pai tem a mesma estrutura e o
 SMB continua a exportar `yuruna.pool` e `yuruna.stash`.
 
 Escolha outro `LabFolder` para um laboratório do mesmo tipo de hospedeiro
-ou aceite compartilhar o armazenamento existente. Responda **Sim** à
+ou aceite compartilhar o armazenamento existente. Escolha **1** (Sim) na
 pergunta sobre continuar com as configurações atuais para manter os
-caminhos de um laboratório configurado. Responda **Não** para redefinir o
+caminhos de um laboratório configurado. Escolha **2** (Não) para redefinir o
 armazenamento. Um armazenamento sem `LabFolder` não é mantido: o
 Start-Syzygy pede um `LabFolder` como faz para um armazenamento novo e
 oferece as pastas anteriores como origem de cópia. O `Update-Syzygy.ps1`
@@ -424,12 +434,12 @@ Um início que não pode perguntar, como um início autônomo do
 `Update-Syzygy.ps1` cuja revisão não registrou um `LabFolder`, é
 interrompido. Se um destino mudar, o Syzygy verifica
 separadamente as pastas anteriores do grupo e do stash. Se encontrar uma
-pasta, pergunta se você quer copiar os dados. Responda **Não** (a opção
+pasta, pergunta se você quer copiar os dados. Escolha **2** (Não, a opção
 padrão) para pular a cópia. Se a pasta anterior não existir, a configuração
 prossegue com a pasta escolhida e a cria se necessário. Deixe as gravações
 no armazenamento anterior terminarem antes de iniciar uma cópia para que
 ela capture um conjunto consistente de arquivos. A cópia preserva os dados
-de origem. O Syzygy recompila as VMs de serviço para usar o armazenamento
+de origem. O Syzygy recria as VMs de serviço para usar o armazenamento
 escolhido.
 
 Ele gera uma credencial por conta de compartilhamento no cofre do
@@ -464,7 +474,7 @@ Uma máquina **autônoma** ganha mais um alias, `yuruna-dash`, apontando
 para a VM do serviço caching-proxy em vez do loopback: ele torna o painel
 Yuruna hosts `http://yuruna-dash:3000/d/yuruna-pool/yuruna-hosts`, uma
 URL que vale a pena guardar nos favoritos porque sobrevive à
-recompilação da VM de cache em uma nova concessão DHCP. O `setup.ps1` o
+recriação da VM de cache com uma nova concessão DHCP. O `setup.ps1` o
 reescreve a cada execução a partir do mesmo endereço que grava em
 `vmStart.cachingProxyIp`. Um laboratório não ganha esse alias -- seu
 proxy é compartilhado, e todas as outras máquinas chegam a ele por essa
@@ -473,12 +483,12 @@ chave de configuração.
 O alias é **local do hospedeiro de propósito** -- as VMs de serviço não o
 usam. Dentro de um convidado, `127.0.0.1` é o loopback do próprio
 convidado (a montagem falha com `cifs_mount ... -111`), então cada
-compilação de VM grava o endereço em que este hospedeiro é alcançável a
+criação de uma VM grava o endereço em que este hospedeiro é alcançável a
 partir da rede daquela VM: o endereço de LAN para uma VM em bridge, o
 gateway do hipervisor para uma com NAT. Duas consequências: o endereço
-é fixado no momento da **compilação**, então um hospedeiro que muda de
+é fixado no momento da **criação da VM**, então um hospedeiro que muda de
 endereço (ou alterna entre Wi-Fi e Ethernet) precisa que as VMs de
-serviço sejam recompiladas; e a porta TCP 445 de entrada precisa estar
+serviço sejam recriadas. A porta TCP 445 de entrada precisa estar
 alcançável a partir da rede da VM para que um convidado em bridge
 consiga montar.
 
@@ -500,11 +510,11 @@ próprias contas -- crie-as no dispositivo e depois aponte
 pwsh test/service/Start-CachingProxyServiceVM.ps1
 ```
 
-Um proxy serve o laboratório inteiro. Compila a VM
+Um proxy serve o laboratório inteiro. O script cria a VM
 `yuruna-caching-proxy-service` e expõe as portas 80 (certificado da CA),
 3128/3129 (Squid), 3000 (Grafana), 9302 (acompanhamento ao vivo do parser). Elevado no
 Windows; sem elevação no macOS. Em cada máquina do laboratório, defina
-`vmStart.cachingProxyIp` com o IP deste proxy. A compilação cunha uma
+`vmStart.cachingProxyIp` com o IP deste proxy. A criação da VM gera uma
 chave de autenticação interna no cofre deste hospedeiro quando não existe
 nenhuma, e o painel "Yuruna hosts" do Grafana mostra o "Lab token"
 rotativo de 6 caracteres que as etapas seguintes resgatam para
@@ -554,8 +564,8 @@ para a configuração do grupo: criar grupos, adicionar hospedeiros, definir
 os repositórios de cada grupo. Elevado no Windows, sem elevação no macOS. Com
 UTM Shared NAT ([B.4](#b4-iniciar-o-serviço-stash)), o hospedeiro encaminha o
 serviço e os pares abrem
-`http://<host-lan-ip>:8081/` (os encaminhamentos por serviço nunca
-mudam: caching-proxy `:80`, stash `:2222`, pool-control `:8081`,
+`http://<host-lan-ip>:8091/` (os encaminhamentos por serviço nunca
+mudam: caching-proxy `:80`, stash `:2222`, pool-control `:8091`,
 download-agent `:8082`). O cloud-init compila o daemon dentro do
 convidado (sem precisar de `go` no hospedeiro) e persiste seu log de
 auditoria + status em `poolStorageNetworkPath` -- configure os
@@ -591,7 +601,7 @@ Na máquina que rodará ciclos primeiro (qualquer uma delas):
    [B.5](#b5-iniciar-o-serviço-pool-control). Sem o token, o hospedeiro ainda
    cicla de forma autônoma, mas nunca reporta aos painéis do
    laboratório.
-2. **Configure e valide** -- edite `test/test.config.yml` e execute
+2. **Configure e valide** -- edite `config/current/test.config.yml` e execute
    `pwsh test/Test-Config.ps1`
    ([guia do operador B.6](../operator.md#b6-configure-and-validate));
    inclua os valores de `networkStorage.*` e as senhas de
@@ -740,7 +750,7 @@ sudo sysadminctl -resetPasswordFor yuruna-pool -newPassword '<the lab-vault pass
 
 O tipo de hash só afeta senhas definidas *depois*, então a redefinição é
 obrigatória. A senha está em
-`test/status/extension/authentication/lab.<lab-name>.vault.yml`.
+`vault/current/lab.<lab-name>.vault.yml`.
 
 **Um script de VM de serviço relata sucesso, mas a VM não está rodando,
 ou culpa o cloud-init / a compilação do daemon / o NAS por uma VM que
@@ -750,22 +760,51 @@ que observaram, então esse sintoma significa que os scripts estão
 desatualizados.
 
 **Uma VM de serviço relata que o compartilhamento do grupo ou do stash
-não está disponível.** O hospedeiro que compila a VM resolve para ela o
+não está disponível.** O hospedeiro que cria a VM resolve para ela o
 nome do servidor NAS, e um nome que existe apenas no arquivo hosts de
 outra máquina não é resolvido em lugar nenhum numa máquina nova.
 `Start-Syzygy.ps1` e `install/setup.ps1` pedem o endereço de um nome
 assim; para adicioná-lo à mão, execute a partir de um shell elevado
 `pwsh automation/Set-HostAlias.ps1 -ComputerName ypool-nas -IPAddress <NAS address>`.
-Em uma VM compilada a partir dos seeds atuais, a renovação da credencial
+Em uma VM criada a partir dos seeds atuais, a renovação da credencial
 do NAS, a cada 30 minutos, então monta o compartilhamento e executa de
-novo a subida da VM; uma VM mais antiga precisa ser recompilada.
+novo a inicialização da VM. Uma VM mais antiga precisa ser recriada.
+
+**A configuração do worker informa que o caching proxy não alcança o
+serviço Syzygy.** Um hospedeiro que entra no laboratório encontra o Syzygy
+pelo agregador do grupo no caching proxy, que consulta o serviço Syzygy da
+máquina que criou a VM do proxy (`syzygyService.port`, 8081 por padrão).
+Execute `pwsh test/lab/Start-Syzygy.ps1` nessa máquina; ele inicia o
+serviço Syzygy e abre a porta no firewall com a regra
+`Yuruna: Allow inbound TCP :8081 (Syzygy service)`. As VMs de serviço de
+uma versão anterior ainda procuram o serviço do hospedeiro na porta
+8080. Recrie essas VMs com o mesmo comando.
+
+O agregador lê o serviço Syzygy uma vez por consulta, a cada 30 segundos por
+padrão, então um laboratório criado há poucos instantes, ou uma leitura
+que esgotou o tempo, parece não confirmado até uma consulta seguinte. A
+configuração espera até 90 segundos que o agregador confirme o serviço antes
+de falhar, e a mensagem cita o motivo que ele ainda informa: a VM do caching
+proxy não tem endereço do serviço Syzygy (recrie-a com
+`Start-Syzygy.ps1`), a última leitura do endereço falhou, com o erro do
+agregador, ou o endereço responde como outra máquina.
+`Start-Syzygy.ps1` executa a mesma descoberta no Syzygy antes de mostrar o
+endereço do painel do laboratório, então um endereço que ele imprimiu podia
+ser descoberto naquele momento.
+
+**Um hospedeiro que entra no laboratório avisa que o Syzygy não tem uma
+chave de assinatura do espelho Git registrada.** O hospedeiro entra sem
+chave, e as leituras do seu espelho Git ficam sem verificação.
+`Start-Syzygy.ps1` registra a chave do seu caching proxy no seu próprio
+`config/current/test.config.yml` depois que o proxy inicia; execute-o no Syzygy e
+depois entre de novo. Uma chave que falha na validação nunca é copiada.
 
 **A VM pool-control nunca monta o compartilhamento do grupo --
 `cifs_mount failed w/return code = -111`.** O nome de servidor do
 compartilhamento foi resolvido para algo local do hospedeiro (`mount error(13)`
-é, em vez disso, uma credencial rejeitada -- veja acima). As compilações
-atuais gravam no seed um endereço alcançável a partir do convidado; uma
-VM mais antiga precisa ser recompilada. Confirme de dentro do
+indica uma credencial rejeitada, como descrito acima). Na versão atual, a
+criação da VM grava no seed um endereço alcançável a partir do convidado.
+Uma VM mais antiga precisa ser recriada. Confirme de dentro do
 convidado:
 
 ```
@@ -821,7 +860,7 @@ pwsh test/pool/New-Pool.ps1 -PoolId poola -DisplayName 'Pool A' -ConfigurationGi
 pwsh test/pool/New-Pool.ps1 -PoolId poolb -DisplayName 'Pool B' -ConfigurationGitUrl <configuration-url>
 ```
 
-`-PoolId` é permanente -- o `New-Pool.ps1` cunha um `poolGuid` estável
+`-PoolId` é permanente: o `New-Pool.ps1` gera um `poolGuid` estável
 para ele, então renomear depois significa um
 grupo novo e bifurca o histórico de telemetria.
 
@@ -909,6 +948,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ffd71c-f88c-4908-9c29-47d3a28662d0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -99,13 +99,9 @@ function Install-NewestPester {
 
 # PSGallery modules this script installs by pin: the version and the SHA-512 the
 # gallery publishes for the package (its OData PackageHash, base64). The bytes
-# are checked before anything is unpacked, so a new upload, or anything that
-# answers for the gallery, cannot change the code the lint and the suites load.
-# The same pin lives in test/modules/Test.HostGit.psm1, which installs it on a
-# host set up without the installers; Test.HostGitInstall keeps every copy
-# equal. To move a pin, read the new version's PackageHash from
-#   https://www.powershellgallery.com/api/v2/Packages(Id='<name>',Version='<version>')
-# and compare it with the SHA-512 of the downloaded .nupkg.
+# are checked before anything is unpacked. The same pin lives in
+# test/modules/Test.HostGit.psm1. Test.HostGitInstall keeps every copy equal.
+# See https://yuruna.link/429fb30b-0016
 $script:YurunaGalleryModulePin = @{
     'PSScriptAnalyzer' = @{ Version = '1.25.0'; Sha512 = '5/tXMmLmBLqymRSuYpIdJLl8L4i1GbQSd7QD72zhY/FLfRs23HNEmmjlrlqNlQKJGxDCZBMf0YE63ym/ExwWYw==' }
 }

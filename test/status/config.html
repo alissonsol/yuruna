@@ -10,7 +10,7 @@
   <!-- viewport-fit=cover + safe-area-inset support; see yuruna.common.css. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="public, max-age=60, must-revalidate">
-  <title data-i18n="status.test_config_yml_yuruna">test.config.yml — Yuruna</title>
+  <title data-i18n="status.config_documents_title">Configuration — Yuruna</title>
   <link rel="stylesheet" href="yuruna.common.css">
   <style>
     /* dvh, not vh: on iOS Safari 100vh is the LARGE viewport (toolbars
@@ -34,17 +34,6 @@
       font-family: var(--font-mono);
       font-size: .8125rem;
     }
-
-    #config-status {
-      padding: .5rem 1.5rem;
-      font-size: .75rem;
-      border-top: 1px solid var(--border);
-      min-height: 2rem;
-      background: var(--bg-elevated);
-      color: var(--fg-muted);
-    }
-    #config-status.error { color: var(--fail-fg); background: var(--fail-soft-bg); }
-    #config-status.ok    { color: var(--pass-fg); background: var(--pass-bg); }
 
     #config-footer {
       /* Shorthand first as the fallback; browsers that understand env()/max() override with the
@@ -380,10 +369,26 @@
   <span id="banner-text" role="status" aria-atomic="true" data-i18n="status.loading">Loading…</span>
 </div>
 
-<main id="config-body">
-  <h1 class="sr-only" data-i18n="status.test_config_yml">test.config.yml</h1>
-  <div class="tree-empty" data-i18n="status.loading">Loading…</div>
+<div id="config-document-bar">
+  <label for="config-document-picker" data-i18n="status.config_document_picker">Configuration document</label>
+  <select class="tree-input" id="config-document-picker" aria-describedby="config-document-note" disabled></select>
+  <p id="config-document-note" role="status" hidden></p>
+  <p id="config-pool-overlays" data-i18n="status.config_pool_overlays_hidden" hidden>Pool overrides for testCycle settings are not shown.</p>
+</div>
+
+<main id="config-body" aria-busy="true">
+  <h1 class="sr-only" data-i18n="status.config">Config</h1>
+  <div id="config-tree"><div class="tree-empty" data-i18n="status.loading">Loading…</div></div>
 </main>
+
+<section id="config-confirmation" aria-labelledby="config-confirmation-title" hidden>
+  <h2 id="config-confirmation-title"></h2>
+  <p id="config-confirmation-detail"></p>
+  <div id="config-confirmation-actions">
+    <button type="button" class="config-btn destructive" id="config-confirmation-proceed"></button>
+    <button type="button" class="config-btn secondary" id="config-confirmation-keep" data-i18n="status.config_keep_edits">2 Keep my edits</button>
+  </div>
+</section>
 
 <div id="config-status" role="status"></div>
 

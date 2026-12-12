@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420897b3-ba3c-4550-ba93-63e8deebf8a9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -124,10 +124,10 @@ function Invoke-WorkloadChartDeployment {
     Remove-Item -LiteralPath $helmLogFile -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $helmRcFile  -Force -ErrorAction SilentlyContinue
 
+    # --- REGION: https://yuruna.link/42d69dfa-003e
     # Lint gate: a helm lint failure WILL cascade to a failed install, so
     # abort BEFORE attempting install. The chart path '.' must be passed
     # explicitly (required argument on helm 4).
-    # --- REGION: https://yuruna.link/42d69dfa-003e
     Write-Debug "Helm lint"
     $lintOutcome = @{}
     $lintSeconds = (Get-YurunaCommandTimeout -Call 'helm lint' -Entry $deployment -GlobalVariables $GlobalVariables).Seconds
@@ -146,10 +146,10 @@ function Invoke-WorkloadChartDeployment {
         return (New-YurunaResultManifest -Success $false -ErrorMessage "helm lint failed for chart '$installName' in ${workFolder}: $(Get-YurunaOutputTail -Output $lintOutput -SecretValue $secretValues)" -FailureClass 'chart_invalid' -ExitCode $lintExit -DurationMs $sw.ElapsedMilliseconds)
     }
 
+    # --- REGION: https://yuruna.link/42d69dfa-003f
     # Pre-flight: a process kill mid-upgrade leaves the release pending-*
     # (helm's atomic rollback fires only on helm-detected failures), wedging
     # every later upgrade. Detect and clear it via rollback before installing.
-    # --- REGION: https://yuruna.link/42d69dfa-003f
     Write-Debug "Helm status probe for $installName"
     $statusSeconds = (Get-YurunaCommandTimeout -Call 'helm status' -Entry $deployment -GlobalVariables $GlobalVariables).Seconds
     $statusOutput = Invoke-YurunaToolWithDeadline -Label "helm status $installName" -TimeoutSeconds $statusSeconds -ScriptBlock { helm status $installName 2>&1 }
@@ -177,11 +177,11 @@ function Invoke-WorkloadChartDeployment {
         }
     }
 
+    # --- REGION: https://yuruna.link/42d69dfa-0040
     # One idempotent-and-atomic helm call: no uninstall/install race, and
     # helm-detected failures auto-roll back. Non-zero exit is authoritative,
     # and the output is ALSO scanned for "Error:" lines because helm can
     # return 0 on post-render admission rejections; either signal aborts.
-    # --- REGION: https://yuruna.link/42d69dfa-0040
     # A fetch that fails for a passing reason (a registry or chart repository
     # that drops the connection) is retried, as the kubectl and helm tool
     # deployments are; --atomic has rolled the failed attempt back, so the

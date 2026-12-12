@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42cccee0-5874-465b-83ed-85e8f9c9e9d3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -75,11 +75,10 @@ function Get-PoolAggregatorServiceManifest {
         }
         InstallPath = '/usr/local/bin/pool-aggregator-service'
         ServicePath = '/etc/systemd/system/pool-aggregator-service.service'
-        # Pool members are auto-discovered from the squid access log + a status
-        # probe -- no static host list. Identity is the stable hostId, so a
-        # DHCP-served LAN (changing / reused IPs) collapses to one member.
+        # Pool members are auto-discovered from the squid access log + a host
+        # service probe -- no static host list. Identity is the stable hostId, so
+        # a DHCP-served LAN (changing / reused IPs) collapses to one member.
         DiscoverFrom = '/var/log/squid/yuruna_access.log'
-        StatusProbePort = 8080
     }
 }
 

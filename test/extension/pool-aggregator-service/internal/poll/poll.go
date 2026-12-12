@@ -11,15 +11,19 @@ package poll
 import (
 	"bufio"
 	"crypto/hmac"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -75,9 +79,12 @@ var clientIPRE = regexp.MustCompile(`^(\d+\.\d+)\s+\S+\s+(\S+)`)
 // Config is what a poll reads from the collector's settings. EventCursors is
 // the collector's own map, which the event tail keeps across polls.
 type Config struct {
-	State          *poolstate.State
-	Pool           string // the collector's default pool label
-	StatusPort     int
+	State           *poolstate.State
+	Pool            string // the collector's default pool label
+	HostServicePort int
+	// SyzygyHostEnv is the host.env file naming the Syzygy service address,
+	// re-read every poll; "" disables the Syzygy read.
+	SyzygyHostEnv  string
 	HostTTL        time.Duration
 	SeenTTL        time.Duration
 	AnnounceTTL    time.Duration
@@ -108,26 +115,27 @@ type Ring struct {
 // Poller runs polls over one Config.
 type Poller struct {
 	feed.Sender
-	st          *poolstate.State
-	pool        string
-	statusPort  int
-	hostTtl     time.Duration
-	seenTTL     time.Duration
-	announceTtl time.Duration
-	incidentN   int
-	incidentWin time.Duration
-	crossN      int
-	crossWin    time.Duration
-	eventCur    map[string]*EventCursor
-	proxyTag    string
-	ring        Ring
+	st              *poolstate.State
+	pool            string
+	hostServicePort int
+	syzygyHostEnv   string
+	hostTtl         time.Duration
+	seenTTL         time.Duration
+	announceTtl     time.Duration
+	incidentN       int
+	incidentWin     time.Duration
+	crossN          int
+	crossWin        time.Duration
+	eventCur        map[string]*EventCursor
+	proxyTag        string
+	ring            Ring
 }
 
 // New returns a Poller over cfg.
 func New(cfg Config) *Poller {
 	return &Poller{
 		Sender: feed.Sender{Outbox: cfg.Outbox},
-		st:     cfg.State, pool: cfg.Pool, statusPort: cfg.StatusPort, hostTtl: cfg.HostTTL, seenTTL: cfg.SeenTTL,
+		st:     cfg.State, pool: cfg.Pool, hostServicePort: cfg.HostServicePort, syzygyHostEnv: cfg.SyzygyHostEnv, hostTtl: cfg.HostTTL, seenTTL: cfg.SeenTTL,
 		announceTtl: cfg.AnnounceTTL, incidentN: cfg.IncidentN, incidentWin: cfg.IncidentWindow,
 		crossN: cfg.CrossN, crossWin: cfg.CrossWindow, eventCur: cfg.EventCursors, proxyTag: cfg.ProxyTag, ring: cfg.Ring,
 	}
@@ -382,7 +390,7 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			base := fmt.Sprintf("http://%s:%d", ip, s.statusPort)
+			base := fmt.Sprintf("http://%s:%d", ip, s.hostServicePort)
 			if st, body, err := hostpoll.FetchStatus(client, base); err == nil && st != nil && st.HostId != "" {
 				pr := &probeResult{ip: ip, st: st, ring: s.ring.ReadRows(st.HostId, body)}
 				// Best-effort: learn the host's pool + gating policy from its
@@ -439,6 +447,15 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			}
 		}(i, ip)
 	}
+	// The Syzygy is read beside the host probes, never as one of them: it is
+	// not a pool member, and its reading is merged into a view of its own.
+	var syzygy *poolstate.SyzygyReading
+	if s.syzygyHostEnv != "" {
+		wg.Go(func() {
+			r := ReadSyzygy(client, s.syzygyHostEnv, ips, sem)
+			syzygy = &r
+		})
+	}
 	wg.Wait()
 
 	// Hosts newly discovered or whose IP changed this tick: their address is
@@ -478,7 +495,7 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 			if hv == nil {
 				continue // a retired identity: it never regains a live row after handover
 			}
-			base := fmt.Sprintf("http://%s:%d", r.ip, s.statusPort)
+			base := fmt.Sprintf("http://%s:%d", r.ip, s.hostServicePort)
 			prevBase := hv.BaseURL
 			hv.CurrentIP, hv.BaseURL, hv.Reachable, hv.LastError, hv.UnreachableReported = r.ip, base, true, "", false
 			// New host (prevBase "") or an IP change -> re-beacon its address. A
@@ -616,6 +633,9 @@ func (s *Poller) Once(client *http.Client, squidLog, lokiURL string, now time.Ti
 		view.MarkPolled(now)
 	})
 	s.ring.Persist(ringSnapshot)
+	if syzygy != nil {
+		s.st.Do(func(view *poolstate.View) { view.RecordSyzygy(*syzygy, now, s.hostTtl) })
+	}
 
 	// seen records a transition as delivered. One that could not be queued is
 	// put back as unseen, so the next poll builds and sends it again instead of
@@ -693,6 +713,185 @@ func FetchRegistration(client *http.Client, base string) (string, string, *gatin
 		g.DegradedAfter = time.Duration(*reg.Gating.DegradedAfterSeconds) * time.Second
 	}
 	return reg.PoolID, reg.PoolGuid, &g, reg.ActiveExtensions, reg.ExtensionTargets, nil
+}
+
+// DefaultSyzygyServicePort is the Syzygy service's port when host.env names
+// an address without one.
+const DefaultSyzygyServicePort = 8081
+
+// syzygyHostIDRE is the hostId spelling a Syzygy service must answer with:
+// the undashed, lowercase 32-hex form every host identifier is keyed on.
+var syzygyHostIDRE = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// SyzygyAddress is where host.env says the Syzygy service listens, and which
+// machine it must be. HostID is "" when host.env carries no YURUNA_HOST_ID.
+type SyzygyAddress struct {
+	IP     string
+	Port   int
+	HostID string
+}
+
+func (a SyzygyAddress) BaseURL() string {
+	return "http://" + net.JoinHostPort(a.IP, strconv.Itoa(a.Port))
+}
+
+// ParseHostEnv reads the YURUNA_* KEY=VALUE lines of a host.env document.
+// Blank lines and # comments are skipped, and a value wrapped in one pair of
+// matching single or double quotes is unwrapped, which is how the shell that
+// also sources the file reads it.
+func ParseHostEnv(text string) map[string]string {
+	out := map[string]string{}
+	for line := range strings.SplitSeq(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		key = strings.TrimSpace(key)
+		if !ok || !strings.HasPrefix(key, "YURUNA_") {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if n := len(value); n >= 2 && (value[0] == '"' || value[0] == '\'') && value[n-1] == value[0] {
+			value = value[1 : n-1]
+		}
+		out[key] = value
+	}
+	return out
+}
+
+// ReadSyzygyHostEnv reads the Syzygy service address from a host.env file.
+// configured is false, with a nil error, when the file or its
+// YURUNA_SYZYGY_SERVICE_IP is absent; an address that is present but unusable
+// is an error, so the reason reaches the operator instead of reading as "not
+// configured".
+func ReadSyzygyHostEnv(path string) (addr SyzygyAddress, configured bool, err error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return SyzygyAddress{}, false, nil
+	}
+	if err != nil {
+		return SyzygyAddress{}, false, err
+	}
+	env := ParseHostEnv(string(data))
+	ip := env["YURUNA_SYZYGY_SERVICE_IP"]
+	if ip == "" {
+		return SyzygyAddress{}, false, nil
+	}
+	if a, perr := netip.ParseAddr(ip); perr != nil || !a.Is4() {
+		return SyzygyAddress{}, false, fmt.Errorf("YURUNA_SYZYGY_SERVICE_IP %q is not a dotted IPv4 address", ip)
+	}
+	port := DefaultSyzygyServicePort
+	if raw := env["YURUNA_SYZYGY_SERVICE_PORT"]; raw != "" {
+		p, perr := strconv.Atoi(raw)
+		if perr != nil || p < 1 || p > 65535 {
+			return SyzygyAddress{}, false, fmt.Errorf("YURUNA_SYZYGY_SERVICE_PORT %q is not a port from 1 to 65535", raw)
+		}
+		port = p
+	}
+	hostID := strings.ToLower(env["YURUNA_HOST_ID"])
+	if hostID != "" && !syzygyHostIDRE.MatchString(hostID) {
+		return SyzygyAddress{}, false, fmt.Errorf("YURUNA_HOST_ID %q is not a 32-hex host id", env["YURUNA_HOST_ID"])
+	}
+	return SyzygyAddress{IP: ip, Port: port, HostID: hostID}, true, nil
+}
+
+// syzygyIdentityProblem reports why id is not the Syzygy host.env expects,
+// or "" when it is: the Syzygy service, a well-formed hostId, and the
+// builder's host id when host.env names one.
+func syzygyIdentityProblem(id hostpoll.SyzygyIdentity, expectedHostID string) string {
+	switch {
+	case id.Service != hostpoll.SyzygyServiceName:
+		return fmt.Sprintf("syzygy.json names service %q, not %q", id.Service, hostpoll.SyzygyServiceName)
+	case !syzygyHostIDRE.MatchString(id.HostID):
+		return fmt.Sprintf("syzygy.json hostId %q is not 32 lowercase hex", id.HostID)
+	case expectedHostID != "" && id.HostID != expectedHostID:
+		return fmt.Sprintf("syzygy.json hostId %s is not YURUNA_HOST_ID %s", id.HostID, expectedHostID)
+	}
+	return ""
+}
+
+// ReadSyzygy reads the Syzygy service named by the host.env at path: its
+// identity from /syzygy.json, accepted only from the Syzygy service and, when
+// host.env names the builder's host id, only from that machine; then its
+// registration, parsed exactly as a host's.
+//
+// A Syzygy is not a pool host, so nothing else tracks it when DHCP moves it.
+// When the configured address does not answer as the expected machine, the
+// poll's candidate addresses are asked on the configured port, holding a slot
+// of sem for each probe the way the host probes do. This runs only when
+// host.env names YURUNA_HOST_ID: without it, any Syzygy service on the LAN
+// would be taken for this lab's. A machine found that way is reported at its
+// discovered address beside the configured one, so the guest-side locator can
+// rewrite host.env and the next poll reads the right address directly.
+func ReadSyzygy(client *http.Client, path string, candidates []string, sem chan struct{}) poolstate.SyzygyReading {
+	addr, configured, err := ReadSyzygyHostEnv(path)
+	if err != nil {
+		return poolstate.SyzygyReading{Err: "host.env: " + err.Error()}
+	}
+	if !configured {
+		return poolstate.SyzygyReading{}
+	}
+	base := addr.BaseURL()
+	r := poolstate.SyzygyReading{Configured: true, BaseURL: base, ConfiguredBaseURL: base, ExpectedHostID: addr.HostID}
+	id, err := hostpoll.FetchSyzygyIdentity(client, base)
+	if err != nil {
+		r.Err = err.Error()
+	} else {
+		r.Err = syzygyIdentityProblem(id, addr.HostID)
+	}
+	if r.Err != "" && addr.HostID != "" {
+		if found, fid, ok := findMovedSyzygy(client, addr, candidates, sem); ok {
+			r.Err, r.BaseURL, id = "", found, fid
+		}
+	}
+	if r.Err != "" {
+		return r
+	}
+	r.Identity = id
+	reg, err := hostpoll.FetchRegistration(client, r.BaseURL)
+	if err != nil {
+		r.RegErr = err.Error()
+		return r
+	}
+	r.RegOK, r.ActiveExtensions, r.ExtensionTargets = true, reg.ActiveExtensions, reg.ExtensionTargets
+	return r
+}
+
+// findMovedSyzygy asks each candidate IP other than the configured one for
+// /syzygy.json on the configured port, and returns the base URL and identity
+// of the first, in candidate order, that answers as the expected machine.
+func findMovedSyzygy(client *http.Client, addr SyzygyAddress, candidates []string, sem chan struct{}) (string, hostpoll.SyzygyIdentity, bool) {
+	type answer struct {
+		base string
+		id   hostpoll.SyzygyIdentity
+		ok   bool
+	}
+	answers := make([]answer, len(candidates))
+	var wg sync.WaitGroup
+	for i, ip := range candidates {
+		if ip == addr.IP {
+			continue
+		}
+		if a, err := netip.ParseAddr(ip); err != nil || !a.Is4() {
+			continue
+		}
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			base := SyzygyAddress{IP: ip, Port: addr.Port}.BaseURL()
+			if id, err := hostpoll.FetchSyzygyIdentity(client, base); err == nil && syzygyIdentityProblem(id, addr.HostID) == "" {
+				answers[i] = answer{base: base, id: id, ok: true}
+			}
+		})
+	}
+	wg.Wait()
+	for _, a := range answers {
+		if a.ok {
+			return a.base, a.id, true
+		}
+	}
+	return "", hostpoll.SyzygyIdentity{}, false
 }
 
 // Control states for the dashboard's Control column (and /api/v1/pool-status).

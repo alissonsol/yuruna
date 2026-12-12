@@ -9,6 +9,15 @@ package catalog
 // DataqpsPlocautomation is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DataqpsPlocautomation = `{
+  "automation.config_github_token_unreadable": [
+    "[Çóúļď ñóţ řéšóļṽé ţħé ĞíţĦúƀ ţóķéñ íñ ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ". Ţħé ğúéšţ šééď ŵíļļ çářřý ñó ţóķéñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+  ],
   "automation.deploy_phase_reused": [
     "[Ţħé ",
     {
@@ -993,13 +1002,13 @@ const DataqpsPlocautomation = `{
     " šţéƥ(š) ƒáíļéď -- ţħíš ɱáçħíñé íš ÑÓŢ ƒúļļý šéţ úƥ. Ţħé Ƒáíļéď ļíšţ áƀóṽé ñáɱéš éáçħ óñé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_2cf639068f11200e": [
-    "[downloadAgentService.enabled: ƒáļšé íñ ţéšţ/test.config.yml šķíƥš ţħé ďóŵñļóáď áğéñţ áļóñé",
+    "[downloadAgentService.enabled: ƒáļšé íñ çóñƒíğ/current/test.config.yml šķíƥš ţħé ďóŵñļóáď áğéñţ áļóñé",
     {
       "arg": "daSize",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_2dfbf02a6050f367": "[Úñţíļ ţħé řéƀúíļď ļáñďš, fetch-and-execute.sh ŵíļļ šíļéñţļý ƒáļļ ~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_2e15c2e53d3f7ff5": "[(ñó éţħ0/netvsc/carrier/RA ļíñéš íñ ķéřñéļ říñğ ƀúƒƒéř) ~~~~~~~~~~~~~~~~~~~~~~]",
@@ -1266,29 +1275,29 @@ const DataqpsPlocautomation = `{
     "š; řéšúļţš ƀéļóŵ ɱáý ƀé íñçóɱƥļéţé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_3a9c0f6767b77dc5": [
-    "[ÝÚŘÚÑÁ_ŠŢÁŢÚŠ_ŠÉŘṼÍÇÉ_ÍƤ ɱíššíñğ óř éɱƥţý íñ ",
+    "[ÝÚŘÚÑÁ_ĦÓŠŢ_ŠÉŘṼÍÇÉ_ÍƤ ɱíššíñğ óř éɱƥţý íñ ",
     {
       "arg": "hostEnvFile",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " ~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_3ae794313d668573": "[  çóɱƥíļé ƥřóƀé: ÓĶ (ƀíñářý ƥřóďúçéď; Ṽíšíóñ ÓÇŘ ƒášţ ƥáţħ çáñ ƀúíļď) ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_3afa1715b4f04e1b": [
-    "[host.env: ÝÚŘÚÑÁ_ŠŢÁŢÚŠ_ŠÉŘṼÍÇÉ_ÍƤ=",
+    "[host.env: ÝÚŘÚÑÁ_ĦÓŠŢ_ŠÉŘṼÍÇÉ_ÍƤ=",
     {
       "arg": "hostIp",
       "type": "detail",
       "trust": "external"
     },
-    " ÝÚŘÚÑÁ_ŠŢÁŢÚŠ_ŠÉŘṼÍÇÉ_ƤÓŘŢ=",
+    " ÝÚŘÚÑÁ_ĦÓŠŢ_ŠÉŘṼÍÇÉ_ƤÓŘŢ=",
     {
       "arg": "hostPort",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_3b6105a4e3726e67": "[Ƥáçķáğé-ɱáñáğéř ƥřóçéššéš (šţáţé, ŵçħáñ, ďéšçéñďáñţš, ƒďš) ~~~~~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_3b76598616520aa3": [
@@ -1829,7 +1838,7 @@ const DataqpsPlocautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " ƀúţ ÝÚŘÚÑÁ_ŠŢÁŢÚŠ_ŠÉŘṼÍÇÉ_ÍƤ íš ",
+    " ƀúţ ÝÚŘÚÑÁ_ĦÓŠŢ_ŠÉŘṼÍÇÉ_ÍƤ íš ",
     {
       "arg": "hostIp",
       "type": "detail",
@@ -1857,7 +1866,7 @@ const DataqpsPlocautomation = `{
     " ~~~~~~~~~~~~~]"
   ],
   "automation.operator_55a6da533049c54d": [
-    "[/livecheck ĴŠÓÑ ďóéš ñóţ íďéñţíƒý áš ýúřúñá-šţáţúš-šéřṽíçé (šéřṽíçé='",
+    "[/livecheck ĴŠÓÑ ďóéš ñóţ íďéñţíƒý áš ýúřúñá-ħóšţ-šéřṽíçé (šéřṽíçé='",
     {
       "arg": "service",
       "type": "detail",
@@ -2181,7 +2190,7 @@ const DataqpsPlocautomation = `{
     " ~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_655a3cbad32833be": "[Ţħíš šéţúƥ ñééďš šúďó óñçé, ñóŵ, ƒóř: ~~~~~~~~~~~~~~~]",
-  "automation.operator_657d36ac7fd4580a": "[Ɱáķé šúřé ţħé šţáţúš šéřṽíçé íš řúññíñğ óñ ţħé ħóšţ ƒířšţ: ~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "automation.operator_657d36ac7fd4580a": "[Ɱáķé šúřé ţħé ħóšţ šéřṽíçé íš řúññíñğ óñ ţħé ħóšţ ƒířšţ: ~~~~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_659703929bd102c5": [
     "[",
     {
@@ -2413,7 +2422,7 @@ const DataqpsPlocautomation = `{
     },
     " ~~~~~~~~~~~~~~~~~~~~~]"
   ],
-  "automation.operator_74cd64678d9ced5d": "[ħóšţ šţáţúš šéřṽíçé íš ñóţ řéáçħáƀļé. Ţħé šúƥƥóřţéď ƒíẋ íš ţó řéƀúíļď ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "automation.operator_74cd64678d9ced5d": "[ħóšţ šéřṽíçé íš ñóţ řéáçħáƀļé. Ţħé šúƥƥóřţéď ƒíẋ íš ţó řéƀúíļď ~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_74de2e28a089729b": "[ļíƀṽířţ ğúéšţ ñéţŵóřķš (ļéášéš, ƀříďğéš, ďñšɱášʠ) ~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_7547f4a3d66ac1fb": [
     "[ŘÉĞÍŠŢŘÝ: ţħé çáçħé'š óŵñ ɱáñíƒéšţ ƥřóƀé ğóţ ñó áñšŵéř ŵíţħíñ ",
@@ -2630,7 +2639,7 @@ const DataqpsPlocautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " (ɱáţçħéš ÝÚŘÚÑÁ_ŠŢÁŢÚŠ_ŠÉŘṼÍÇÉ_ÍƤ). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " (ɱáţçħéš ÝÚŘÚÑÁ_ĦÓŠŢ_ŠÉŘṼÍÇÉ_ÍƤ). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.operator_806ec1c40ae4b734": "[ĎÓÇĶÉŘ: ďáéɱóñ úñřéáçħáƀļé (ďóçķéř íñƒó ƒáíļéď). ~~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_80a91c7136b5ea24": [
@@ -2684,7 +2693,7 @@ const DataqpsPlocautomation = `{
   ],
   "automation.operator_82c987150223392e": "[ĎÓÇĶÉŘ: Ďóçķéř íš ñóţ řúññíñğ óř íš úñħéáļţħý. ~~~~~~~~~~~~~~~~~~~]",
   "automation.operator_83e94a134a825b6e": [
-    "[ÝÚŘÚÑÁ_ŠŢÁŢÚŠ_ŠÉŘṼÍÇÉ_ƤÓŘŢ ɱíššíñğ óř éɱƥţý íñ ",
+    "[ÝÚŘÚÑÁ_ĦÓŠŢ_ŠÉŘṼÍÇÉ_ƤÓŘŢ ɱíššíñğ óř éɱƥţý íñ ",
     {
       "arg": "hostEnvFile",
       "type": "detail",
@@ -5368,6 +5377,29 @@ const DataqpsPlocautomation = `{
     },
     " ~~~~~~~~~~~~~~~~~~~~]"
   ],
+  "automation.prompt_choice": "[Çħóíçé ~~~]",
+  "automation.prompt_default_option": [
+    "[",
+    {
+      "arg": "label",
+      "type": "text",
+      "trust": "internal"
+    },
+    " (ďéƒáúļţ) ~~~~~~~]"
+  ],
+  "automation.prompt_destructive_confirm": [
+    "[Ƥļéášé çóñƒířɱ ţħíš ďéšţřúçţíṽé áçţíóñ ţýƥíñğ ",
+    {
+      "arg": "word",
+      "type": "token",
+      "trust": "internal"
+    },
+    " ~~~~~~~~~~~~~~~~~~~~~]"
+  ],
+  "automation.prompt_destructive_confirmed": "[Çóñƒířɱéď. Ƥřóçééďíñğ; ţħíš çáñ ţáķé á ŵħíļé. ~~~~~~~~~~~~~~~~~~]",
+  "automation.prompt_destructive_word": "[ÇÓÑƑÍŘⱮ ~~~]",
+  "automation.prompt_no": "[Ñó ~]",
+  "automation.prompt_yes": "[Ýéš ~~]",
   "automation.retry_already_applied": [
     "[",
     {
@@ -5726,13 +5758,13 @@ const DataqpsPlocautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " ƥřóƀé íɱáğé(š) řéƒúšéď). Á řé-řúñ ďóéš ñóţ ħéļƥ. Ƒíẋéš ţħáţ ñééď ñó çóďé çħáñğé: óñ ţħé çáçħé, řúñ šúďó /usr/local/bin/zot-sync-selftest.py --ħéáļ; óř šéţ vmStart.cachingProxyZotVersion áñď vmStart.cachingProxyZotSha256 íñ ţéšţ/test.config.yml ţó á žóţ řéļéášé ţħáţ ŵóřķš áñď řéƀúíļď ţħé çáçħé; óř úƥďáţé Ýúřúñá áñď řéƀúíļď ţħé çáçħé. Ďéţáíļš: ",
+    " ƥřóƀé íɱáğé(š) řéƒúšéď). Á řé-řúñ ďóéš ñóţ ħéļƥ. Ƒíẋéš ţħáţ ñééď ñó çóďé çħáñğé: óñ ţħé çáçħé, řúñ šúďó /usr/local/bin/zot-sync-selftest.py --ħéáļ; óř šéţ vmStart.cachingProxyZotVersion áñď vmStart.cachingProxyZotSha256 íñ çóñƒíğ/current/test.config.yml ţó á žóţ řéļéášé ţħáţ ŵóřķš áñď řéƀúíļď ţħé çáçħé; óř úƥďáţé Ýúřúñá áñď řéƀúíļď ţħé çáçħé. Ďéţáíļš: ",
     {
       "arg": "healthUrl",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.system_diagnostic_registry_zot_incompatible_unexplained": [
     "[ŘÉĞÍŠŢŘÝ: ţħé çáçħé'š žóţ ",
@@ -5759,13 +5791,13 @@ const DataqpsPlocautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " ƥřóƀé íɱáğé(š) řéƒúšéď). Á řé-řúñ ďóéš ñóţ ħéļƥ. Ƒíẋéš ţħáţ ñééď ñó çóďé çħáñğé: çħáñğé /etc/zot/config.json óñ ţħé çáçħé áš žóţ'š ļóğ ļíñé óñ ţħé ħéáļţħ ƥáğé šáýš, řéšţářţ žóţ áñď řúñ šúďó /usr/local/bin/zot-sync-selftest.py; óř šéţ vmStart.cachingProxyZotVersion áñď vmStart.cachingProxyZotSha256 íñ ţéšţ/test.config.yml ţó á žóţ řéļéášé ţħáţ ŵóřķš áñď řéƀúíļď ţħé çáçħé; óř úƥďáţé Ýúřúñá áñď řéƀúíļď ţħé çáçħé. Ďéţáíļš: ",
+    " ƥřóƀé íɱáğé(š) řéƒúšéď). Á řé-řúñ ďóéš ñóţ ħéļƥ. Ƒíẋéš ţħáţ ñééď ñó çóďé çħáñğé: çħáñğé /etc/zot/config.json óñ ţħé çáçħé áš žóţ'š ļóğ ļíñé óñ ţħé ħéáļţħ ƥáğé šáýš, řéšţářţ žóţ áñď řúñ šúďó /usr/local/bin/zot-sync-selftest.py; óř šéţ vmStart.cachingProxyZotVersion áñď vmStart.cachingProxyZotSha256 íñ çóñƒíğ/current/test.config.yml ţó á žóţ řéļéášé ţħáţ ŵóřķš áñď řéƀúíļď ţħé çáçħé; óř úƥďáţé Ýúřúñá áñď řéƀúíļď ţħé çáçħé. Ďéţáíļš: ",
     {
       "arg": "healthUrl",
       "type": "detail",
       "trust": "external"
     },
-    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    " ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
   ],
   "automation.system_diagnostic_restart_not_pending": "[Řéšţářţ ƥéñďíñğ: ñó ~~~~~~~~]",
   "automation.system_diagnostic_restart_pending": [

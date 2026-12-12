@@ -50,6 +50,7 @@ write_files:
       ClientAliveInterval 15
       ClientAliveCountMax 4
       TCPKeepAlive yes
+  # --- REGION: Service coordinates
   # ystash-nas coordinates for the share backing the stash. Values single-quoted (the
   # host bake refuses a value carrying a single quote); read by the bring-up script
   # via sed-extraction, never sourced.
@@ -115,14 +116,14 @@ write_files:
     owner: root:root
     content: |
       YURUNA_HOST_ID=YURUNA_HOST_ID_PLACEHOLDER
-      YURUNA_STATUS_SERVICE_IP=YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-      YURUNA_STATUS_SERVICE_PORT=YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER
+      YURUNA_SYZYGY_SERVICE_IP=YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER
+      YURUNA_SYZYGY_SERVICE_PORT=YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER
       YURUNA_CACHING_PROXY_SERVICE_IP=YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER
       YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
   # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # status service only when it proves this key. An empty file (a host with no
+  # Syzygy service only when it proves this key. An empty file (a host with no
   # key) leaves those probes unverified.
   - path: /etc/yuruna/guest-channel.key
     permissions: '0644'
@@ -194,8 +195,8 @@ write_files:
       # --- REGION: Fetch the framework
       set +e
       HF=/etc/yuruna/host.env
-      YR_HOST=$(sed -nE 's/^YURUNA_STATUS_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
-      YR_PORT=$(sed -nE 's/^YURUNA_STATUS_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+      YR_HOST=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+      YR_PORT=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
       DEST=/home/stash-admin/yuruna
       MIRROR_URL=https://github.com/alissonsol/yuruna
       FETCH_DIR=$(mktemp -d "${DEST}.fetch.XXXXXX") || FETCH_DIR=''
@@ -243,8 +244,8 @@ write_files:
         if [ "$ATTEMPT" -lt 6 ]; then sleep 10; fi
         # Re-read the coordinates every attempt: waiting is only worth anything if
         # the address the resolver has since corrected is the one the retry uses.
-        YR_HOST=$(sed -nE 's/^YURUNA_STATUS_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
-        YR_PORT=$(sed -nE 's/^YURUNA_STATUS_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        YR_HOST=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_IP=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
+        YR_PORT=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_PORT=(.*)$/\1/p' "$HF" 2>/dev/null | head -n1)
         ATTEMPT=$((ATTEMPT + 1))
       done
       # The seed identity is trusted; the LAN supplies only its exact Git objects.
@@ -383,6 +384,8 @@ write_files:
       # --- REGION: [Install]
       [Install]
       WantedBy=timers.target
+  # --- REGION: NAS credential refresh
+  # See https://yuruna.link/428405a0-0013
   # A rotated NAS password reaches this guest through this refresh instead of
   # a rebuild; the script remounts a mounted share in place. A share the
   # configuration no longer names is released and the refresh fails until the

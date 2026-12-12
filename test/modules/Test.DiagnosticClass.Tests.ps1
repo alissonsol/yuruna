@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c62d9b-08f7-4e13-a5c4-91b7de306f28
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -163,6 +163,108 @@ $present = Get-PrometheusValue -Reading $r -Name 'yuruna_dockerhub_ratelimit_lim
                 'yuruna_prewarm_images_resident', 'yuruna_dockerhub_ratelimit_probe_ok')) {
             Assert-Match ([regex]::Escape($metric)) $source `
                 "the classification must name the $metric reading it depends on"
+        }
+    }
+}
+
+Describe 'the package-mirror probe tells a refused index from an unreachable origin' {
+
+    BeforeAll {
+        # Lifted from the script and run against the exception shapes
+        # Invoke-WebRequest raises, so no request leaves the machine.
+        . ([scriptblock]::Create((Get-DiagnosticFunction -Name 'Get-PackageMirrorIndexAnswer')))
+        function New-HttpStatusException {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+                Justification = 'Test fixture: returns an object; changes nothing.')]
+            param([System.Net.HttpStatusCode]$Status, [string]$SquidError)
+            $response = [System.Net.Http.HttpResponseMessage]::new($Status)
+            if ($SquidError) { [void]$response.Headers.TryAddWithoutValidation('X-Squid-Error', $SquidError) }
+            return [Microsoft.PowerShell.Commands.HttpResponseException]::new("Response status code does not indicate success: $([int]$Status).", $response)
+        }
+    }
+
+    It 'counts a 403 on the directory index as the origin answering' {
+        # Without a release codename the probe can only read the directory
+        # index. An HTTP refusal from that index establishes origin reachability.
+        $answer = Get-PackageMirrorIndexAnswer -Exception (New-HttpStatusException -Status Forbidden)
+        Assert-Equal -Expected 403 -Actual ([int]$answer.StatusCode) `
+            'a 403 from the origin is an answer, not an unreachable mirror'
+    }
+
+    It 'still counts a <Case> as an unreachable origin' -TestCases @(
+        @{ Case = 'DNS failure' }
+        @{ Case = 'timeout' }
+        @{ Case = 'proxy gateway error' }
+        @{ Case = 'proxy access denial' }
+        @{ Case = 'proxy authentication demand' }
+    ) {
+        $exception = switch ($Case) {
+            'DNS failure' { [System.Net.Http.HttpRequestException]::new('Name or service not known (archive.ubuntu.com:80)') }
+            'timeout' { [System.Threading.Tasks.TaskCanceledException]::new('The request was canceled due to the configured HttpClient.Timeout of 4 seconds elapsing.') }
+            'proxy gateway error' { New-HttpStatusException -Status BadGateway }
+            'proxy access denial' { New-HttpStatusException -Status Forbidden -SquidError 'ERR_ACCESS_DENIED 0' }
+            'proxy authentication demand' { New-HttpStatusException -Status ProxyAuthenticationRequired }
+        }
+        Assert-Null (Get-PackageMirrorIndexAnswer -Exception $exception) `
+            "a $Case never reached the origin, so it must stay a failure"
+    }
+
+    It 'keeps an error status on the InRelease object probe a failure' {
+        # apt fetches that object, so a 403 there is the failure apt meets.
+        Assert-Null (Get-PackageMirrorIndexAnswer -Exception (New-HttpStatusException -Status Forbidden) -ObjectProbe) `
+            'an object probe must report any HTTP error status'
+    }
+
+    It 'records <Expected> when the origin refuses <Probe> with 403' -TestCases @(
+        @{ Probe = 'the directory index'; Codename = $false; Expected = 'no problem' }
+        @{ Probe = 'the InRelease object'; Codename = $true; Expected = 'a package-mirror problem' }
+    ) {
+        # The probe block itself runs, lifted from the script by AST, with the
+        # network and the os-release files stubbed, so what is judged is the
+        # problem the diagnostic records rather than the helper on its own.
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($script:Diagnostic, [ref]$null, [ref]$null)
+        $probe = $ast.FindAll({
+                param($n)
+                $n -is [System.Management.Automation.Language.IfStatementAst] -and
+                $n.Clauses[0].Item1.Extent.Text -eq '$true' -and
+                $n.Clauses[0].Item2.Extent.Text -match '\$plainTargets\s*='
+            }, $true) | Select-Object -First 1
+        Assert-True ([bool]$probe) 'the diagnostic script has no package-mirror probe block'
+        # Not named $osRelease: the probe block's own loop variable has that
+        # name and would overwrite what the stubs read.
+        $osReleaseText = if ($Codename) { 'VERSION_CODENAME=noble' } else { '' }
+        $run = [scriptblock]::Create((Get-DiagnosticFunction -Name 'Get-PackageMirrorIndexAnswer') + @"
+
+`$osReleaseText = '$osReleaseText'
+
+"@ + @'
+$recorded = [System.Collections.Generic.List[string]]::new()
+$plainProxyUrl = $null
+function Format-YurunaOperatorMessage { param($Key, $FormatValues, $FormatBindings) $Key }
+function Write-Sub { param($Text) }
+function Add-Problem { param($Message, $Class) $recorded.Add([string]$Class) }
+function Test-Path { param($LiteralPath) [bool]$osReleaseText }
+function Get-Content { param($LiteralPath, $ErrorAction) $osReleaseText }
+function Invoke-WebRequest {
+    $response = [System.Net.Http.HttpResponseMessage]::new([System.Net.HttpStatusCode]::Forbidden)
+    throw [Microsoft.PowerShell.Commands.HttpResponseException]::new('Response status code does not indicate success: 403 (Forbidden).', $response)
+}
+$null = .
+'@ + $probe.Clauses[0].Item2.Extent.Text + @'
+
+[pscustomobject]@{ Failures = @($plainFailures); Classes = @($recorded) }
+'@)
+        $result = & $run
+        if ($Codename) {
+            Assert-Equal -Expected 3 -Actual $result.Failures.Count `
+                'apt fetches the InRelease object, so a 403 there is the failure apt meets'
+            Assert-True ($result.Classes -contains 'NETWORK.package-mirror-unavailable') `
+                'a refused InRelease object must still raise the package-mirror problem'
+        } else {
+            Assert-Equal -Expected 0 -Actual $result.Failures.Count `
+                'a 403 on the dists/ listing is the origin answering, not an unreachable mirror'
+            Assert-Equal -Expected 0 -Actual $result.Classes.Count `
+                "a refused index must raise no problem; recorded: $($result.Classes -join ', ')"
         }
     }
 }

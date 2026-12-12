@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42eb9613-e03b-4f67-8b89-1b1e1b198727
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,18 +82,22 @@ Describe 'Initialize-YurunaEntryPoint -- the bundle every entry point resolves t
         }
     }
 
-    It 'defaults ConfigPath to test.config.yml beside its tracked template and honors an override' {
-        $b = Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot
-        Assert-Equal -Expected (Join-Path $script:TestRoot 'test.config.yml') -Actual $b.ConfigPath
-        # The config itself holds credentials and is ignored by git; setup
-        # writes it from the template beside it. The template is the file a
-        # clean checkout carries, so that is the one this can require.
-        Assert-True (Test-Path -LiteralPath "$($b.ConfigPath).template" -PathType Leaf) `
-            'the template the default config is created from must exist in a clean checkout'
+    It 'resolves the managed default and its registered template and honors an override' {
+        $savedConfig = Save-YurunaTestEnvironment -Name 'YURUNA_ROOT', 'YURUNA_CONFIG_PATH'
+        try {
+            $env:YURUNA_CONFIG_PATH = $null
+            $b = Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot
+            Assert-Equal -Expected (Join-Path $script:RepoRoot 'config/current/test.config.yml') -Actual $b.ConfigPath
+            $template = Get-YurunaConfigPath -Id test-config -RepoRoot $b.RepoRoot -Template
+            Assert-Equal -Expected (Join-Path $script:RepoRoot 'config/template/test.config.yml.template') -Actual $template
+            Assert-True (Test-Path -LiteralPath $template -PathType Leaf) 'a clean checkout carries the registered template'
 
-        $override = Join-Path ([IO.Path]::GetTempPath()) 'somewhere-else.yml'
-        $o = Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot -ConfigPath $override
-        Assert-Equal -Expected $override -Actual $o.ConfigPath -Because 'an explicit -ConfigPath wins'
+            $override = Join-Path $TestDrive 'somewhere-else.yml'
+            $o = Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot -ConfigPath $override
+            Assert-Equal -Expected $override -Actual $o.ConfigPath -Because 'an explicit -ConfigPath wins'
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $savedConfig
+        }
     }
 
     It 'returns every member the callers read, and returns them ordered' {

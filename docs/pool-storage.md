@@ -49,7 +49,7 @@ which have to be created on the device itself. See
   reference see [test-config.md](test-config.md) and the stash guide.
 - **Replication is a cold archive.** It is a one-way **copy** of
   immutable, finished cycle folders -- not a live data directory -- and the pool
-  dashboard reads each host's own HTTP status service, not the NAS. So the
+  dashboard reads each host's own HTTP host service, not the NAS. So the
   replicated `<hostId>/` roots stay a durable, browsable backup, not a hot
   path. **The share as a whole is not cold**, though: the
   pool services keep their own live subtrees beside the archive -- the
@@ -71,21 +71,54 @@ which have to be created on the device itself. See
   on timeout, so a wedged NAS can never freeze the loop. Move mode is the
   deliberate exception at the edges, described next.
 
+<a id="428405a0-0015"></a>
+
+## The share is mounted only while it is used
+
+A Pool host keeps the pool share mounted only while something on it uses the
+share. A runner cycle mounts it when it starts and releases it when it ends,
+whichever way the cycle ends; the copy or move at cycle end runs before the
+release. Between cycles, while the runner pauses, holds for a lab service or
+waits out a failure, the host holds nothing open on the share. That is what lets
+a lab be removed after its hosts are paused: a server cannot finish deleting a
+folder that a client holds open.
+
+Each user of the share records a lease in the runtime folder: the runner cycle
+(`runner`), the configuration check in `Test-Config.ps1` (`config-check`), a
+drain run by hand (`drain`), and the host service while it serves an archived
+cycle (`host-service`). A release unmounts the share, without forcing it, only
+when no live lease remains, so the end of a cycle leaves the share to a host
+service still reading from it. A mount that no live lease holds, such as one
+left by a runner that stopped mid-cycle or by a setup step, is released by the
+next release: at the end of a cycle, and when the runner starts or exits. A busy
+share stays mounted and the runner warns.
+
+The host service mounts the share on request, to serve an older cycle while no
+cycle runs, and releases it two minutes after the last such request. On Linux
+it mounts through the same passwordless sudo rule as the runner. A mount that
+fails is not tried again for five minutes.
+
+The stash share is never mounted on a Pool host: the configuration check only
+confirms its credential and that the server answers, and the stash service VM
+mounts the share inside the VM. Each cycle release also unmounts a stash share
+left mounted on the host.
+
 <a id="428405a0-0003"></a>
 
 ## How replication works -- the PoolStorageReplicator
 
-At the end of every cycle the outer runner loop
-([Test.RunnerOuterLoop.psm1](../test/modules/Test.RunnerOuterLoop.psm1)) fires
-[Invoke-PoolStorageDrain.ps1](../test/modules/Invoke-PoolStorageDrain.ps1) as a
-**detached** child process and immediately continues. The drain is the
-replicator; the orchestration lives in `Invoke-PoolStorageDrain`
+At the end of every cycle, while the cycle still holds the share mounted, the
+outer runner loop
+([Test.RunnerOuterLoop.psm1](../test/modules/Test.RunnerOuterLoop.psm1)) runs
+the drain in-process. The drain is the replicator; the orchestration
+lives in `Invoke-PoolStorageDrain`
 ([Test.PoolStorage.psm1](../test/modules/Test.PoolStorage.psm1)).
+[Invoke-PoolStorageDrain.ps1](../test/modules/Invoke-PoolStorageDrain.ps1) runs
+the same drain by hand.
 
-**Asynchronous -- never delays the loop.** The drain runs in its own process
-(Windows `Start-Process` with an empty stdin sink + hidden window; macOS/Linux
-`nohup` in its own process group), so a slow copy -- or a dead NAS -- never
-blocks the cycle loop.
+**Bounded in copy mode.** A copy-mode drain starts no new cycle copy once 10
+minutes have passed; the cycles it did not reach stay pending and are copied at
+the end of the next cycle. A copy already started finishes under its own cap.
 
 **Fail-fast.** Before mounting, the drain probes `<server>:445` (a bounded TCP
 connect, ~5 s). An unreachable NAS is detected in seconds, recorded in the local
@@ -242,9 +275,9 @@ share itself -- each committed folder carries a `.yuruna-complete` sentinel.
 With `networkStorage.moveLogsToPoolStorage: true`, each finished cycle is copied,
 **verified**, and then deleted locally. Three things change.
 
-**It runs synchronously.** Copy mode fires a detached child and the loop moves on;
-move mode cannot, because whether the copy succeeded is part of the cycle's verdict.
-Each copy is bounded to 10 minutes, but the phase has no overall deadline. A slow
+**It has no overall deadline.** Copy mode stops starting copies after 10 minutes
+and leaves the rest for the next cycle; move mode cannot, because whether the copy
+succeeded is part of the cycle's verdict. Each copy is bounded to 10 minutes. A slow
 NAS produces a warning, not a failure -- a slow share is not a full one.
 
 **The commit order is load-bearing.** Verify -> sentinel -> ledger -> delete. Every
@@ -306,7 +339,7 @@ Every link in the product still names the local URL (`log/<cycle>/...`), recorde
 `status.json` history rows written while the folder was local. Rather than rewriting
 those after the fact, two read paths resolve them against the share:
 
-- **The host's own status service** re-roots a `log/...` request at
+- **The host's own host service** re-roots a `log/...` request at
   `<poolStorageLocalPath>/hosts/<hostId>/test-cycles/` when the local file is gone,
   mapping the URL onto the flat share layout (a leading `history.<date>/` segment is
   dropped and lifecycle suffixes are stripped). The same containment and deny-list
@@ -506,9 +539,9 @@ than refusing to run.
 ## Service replication (caching-proxy-service)
 
 Beyond the host-side cycle replication above, the caching-proxy-service VM archives its own
-**observability data** to the same share so a reimaged proxy can be restored. It is
-**guest-side**: the proxy's cloud-init seed carries the config + a credential,
-CIFS-mounts the share, and an hourly `ypool-nas-replicate.timer` rsyncs the data dirs to
+**observability data** to the same share so a reimaged proxy can be restored.
+The proxy mounts the share with credentials fetched at runtime from the host
+config service, and its hourly `ypool-nas-replicate.timer` copies the data to
 `<poolStorageNetworkPath>/hosts/<hostId>/services/caching-proxy-service/<svc>/`.
 
 - **Replicated:** `loki` + `prometheus` via `rsync -a` (crash-consistent, additive);
@@ -611,7 +644,7 @@ across, so cache reuse is unaffected.
 
 What it does, in order:
 
-1. **Copy + convert.** Fetches the reference config over its status service
+1. **Copy + convert.** Fetches the reference config over its host service
    (`GET /control/test-config`, JSON) and converts the host-type-specific
    values: share paths get the local slash style (`\\server\share` vs
    `//server/share`), and an EMPTY local mount path gets the local
@@ -620,8 +653,8 @@ What it does, in order:
    kept (it reflects a working mount). The local `secrets` node survives;
    the reference's is never adopted. Non-portable reference values
    (`file://` projectUrl, absolute `pool.localClonePath`) are kept local
-   with a warning. The write is atomic and the previous file lands in
-   `test.config.yml.backup`.
+   with a warning. The write is atomic and archives the preceding bytes
+   under `config/previous/test.config.yml/`.
 2. **Hosts-file alias.** Each networkStorage server name (e.g. `ypool-nas`)
    is reconciled against the reference host's own resolution of it
    (`GET /control/host-aliases`) -- the reference is the source of truth, so
@@ -633,7 +666,7 @@ What it does, in order:
    when the two already agree. If the reference can't supply an address, a
    working local mapping is kept and only a genuinely-unresolved name
    prompts. A failed alias fetch is reported with the server's reason (e.g.
-   the 500 a status service that started without its modules returns -- restart
+   the 500 a host service that started without its modules returns -- restart
    it on the reference) rather than silently dropping to a prompt.
 3. **Vault credential.** Each networkStorage user's credential is reconciled
    against the reference's `GET /control/vault-credential`. That route is
@@ -683,7 +716,7 @@ a cycle runs. When the credential is configured **and** the server is reachable,
 **actively mounts `poolStorageLocalPath` and creates the per-host
 folder `<poolStorageLocalPath>/hosts/<hostId>`** -- the same write the replicator does -- so a wrong
 SMB password, a share-name typo, a missing Linux passwordless-sudo rule, or a
-read-only share is caught here instead of failing silently in the detached drain.
+read-only share is caught here instead of failing silently at cycle end.
 With `moveLogsToPoolStorage: true` a failure of this active step is a **FAIL that stops the
 cycle** (the gate refuses to start until it is fixed, or you bypass it with
 `-NoConfigGate`) -- the local copy is about to be deleted, so archiving has to work.
@@ -702,8 +735,9 @@ Everything the drain writes lives under the runtime directory:
 | File | Purpose |
 |---|---|
 | `runtime/poolstorage.state.json` | the ledger (archived set + last-run status + the move diagnostics) |
-| `runtime/poolstorage.drain.out` / `.err` | **copy mode only** -- the last detached drain's console output (Windows writes both; macOS/Linux writes only `.err`, stdout is discarded). A move-mode host never spawns that child, so these files freeze at the moment it switched; its per-cycle summary goes to the runner console and `runtime/outer.log` instead |
-| `runtime/poolstorage.drain.lock` | single-instance lock (`{pid,startTicks}`); absent between runs. Taken by the archiver itself, so it covers the detached drain and the synchronous mover alike |
+| `runtime/poolstorage.drain.lock` | single-instance lock (`{pid,startTicks}`); absent between runs. Taken by the archiver itself, so it covers a drain run by hand and the runner's copy or move alike |
+| `runtime/poolstorage.lease.<key>.<user>.lock` | one lease per user of the mounted share (`runner`, `config-check`, `drain`, `host-service`), named for the mount point; see [the share is mounted only while it is used](#the-share-is-mounted-only-while-it-is-used) |
+| `runtime/poolstorage.mount.<key>.lock` | serializes the mounts and releases that leases make |
 | `runtime/poolstorage.space-fail.notified` | latch so a share that stays full alerts once per streak rather than once per hour; cleared by the next run that finds room |
 
 A drain's summary line reads e.g. `connectOk=True copied=20 pending=1097 error=''`.
@@ -766,7 +800,7 @@ Common findings:
   with `test/pool/Remove-PoolHost.ps1`; the runner re-checks before each cycle and
   resumes on its own. Check what else is on the volume first -- the guest-image pool
   under `images/` is usually the largest tenant.
-- **A dashboard cycle link 404s on a move-mode host** -- the host's own status service
+- **A dashboard cycle link 404s on a move-mode host** -- the host's own host service
   serves archived cycles from its mount, and the aggregator serves them from the
   proxy's. If both are away the results are reachable only from the NAS directly.
   `yuruna_pool_archive_available 0` on the proxy's `/metrics` means its mount is the
@@ -807,7 +841,7 @@ Common findings:
 ## Security notes
 
 The SMB password lives only in the per-host, gitignored vault
-(`test/status/extension/authentication/vault.yml`), never in `test.config.yml`. It
+(`vault/current/vault.yml`), never in `test.config.yml`. It
 is passed in-process (Windows) or through a transient `0600` credentials file
 (Linux); on macOS it is briefly on the `mount_smbfs` argv (the one residual
 exposure, documented above). The vault pre-check is purely read-only: the
@@ -815,17 +849,21 @@ replicator neither writes the vault nor alters the password alphabet, length,
 or storage.
 
 The service VMs that mount a share -- stash (the stash share), pool-control and the
-download agent (the pool share) -- never carry the SMB password in their seed. Each
+download-agent (the pool share) -- never carry the SMB password in their seed. Each
 seed carries a client certificate minted for that VM by the building host's Config
 CA, and at first boot `/usr/local/bin/yuruna-nas-credential.sh` fetches the
 credential from the host config service (`GET /v1/nas/stash` or `/v1/nas/pool`)
-over mutual TLS and writes the `0600` credentials file the mount reads. The service
-start pipeline ensures the host config service before it builds the VM, as the
-caching-proxy start already did. A guest that cannot reach it mounts nothing and
-says so in `cloud-init-output.log`, the same outcome as an unconfigured share. Where the
-share is configured, the seed also starts `yuruna-nas-credential-refresh.timer`,
-which runs the same script with the mount point every 30 minutes: a credential
-that changed on the host replaces the file, and a share that is mounted is
+over mutual TLS and writes the `0600` credentials file the mount reads.
+The service start pipeline ensures the host config service before building
+these VMs. A stash, pool-control, or download-agent guest that cannot reach
+the config service leaves the share unmounted and records that in
+`cloud-init-output.log`. An unconfigured share has the same outcome. The
+caching proxy fetches its pool share credential through
+`yuruna-config-fetch.sh` at boot and hourly. With a share configured, stash,
+pool-control, and download-agent also start
+`yuruna-nas-credential-refresh.timer`, which runs their credential helper
+with the mount point every 30 minutes. A credential that changed on the host
+replaces the file, and a share that is mounted is
 remounted in place (`mount -o remount`) when the credential changed or when the
 share stops answering a bounded `stat -f`. The kernel keeps the password a share
 was mounted with, so every reconnect after a rotation would otherwise fail; it
@@ -895,6 +933,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

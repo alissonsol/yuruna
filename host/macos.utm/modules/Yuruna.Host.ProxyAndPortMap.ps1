@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c9a53a-2f6e-4b3f-9f81-3316fd505899
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -155,9 +155,8 @@ function Invoke-MacElevationIfNeeded {
     if (-not (Test-YurunaCanPrompt)) {
         throw ((Format-YurunaOperatorMessage -Key 'exceptions.host_ce186b06237fbe4d'))
     }
-    Write-Information -MessageData (Format-YurunaOperatorMessage -Key 'host.operator_b5a36047ba736ed1') -InformationAction Continue
-    & sudo -v
-    if ($LASTEXITCODE -ne 0) {
+    $notice = @((Format-YurunaOperatorMessage -Key 'host.operator_b5a36047ba736ed1'))
+    if (-not (Request-YurunaSudoAuthorization -Reason 'change the macOS proxy and port forwarding settings with networksetup' -Notice $notice)) {
         throw (Format-YurunaOperatorMessage -Key 'exceptions.host_674dd7c6c0448e92')
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ff1bc2-5f12-4c34-8a53-a45f6186f94f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -168,8 +168,7 @@ try {
     # See https://yuruna.link/42885ada-0004
     # Installed before the grant assist below, which can wait on the operator
     # longer than macOS keeps a credential, and asked for only when the entry
-    # is not already in force. A module imported inside another one is not
-    # visible here, so each module this script calls is imported by name.
+    # is not already in force.
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking

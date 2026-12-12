@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429cc804-7b62-2db1-9091-f5ab5410d797
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -78,6 +78,9 @@
     'status.api_another_start_cycle_request_is_in_progress_3f51d139' = 'another start-cycle request is in progress'
     'status.api_authentication_extension_unavailable_2ece9896' = 'authentication extension unavailable'
     'status.api_body_must_be_a_json_object_831ab327' = 'body must be a JSON object'
+    'status.api_config_leaf_readonly' = 'Change this configuration setting on the host.'
+    'status.api_config_revision_conflict' = 'This configuration changed after it was read. Reload the document.'
+    'status.api_config_revision_required' = 'A configuration revision is required. Reload the document before saving.'
     'status.api_could_not_pack_folder_detail_268ee848' = @(
         'Could not pack '
         @{
@@ -353,7 +356,23 @@
     'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65' = 'Caching-proxy test timed out (15 s) — not reachable from this host?'
     'status.commit' = 'Commit'
     'status.config' = 'Config'
+    'status.config_add_user' = 'Add user'
+    'status.config_conflict_title' = 'This document changed on the host'
+    'status.config_document_picker' = 'Configuration document'
+    'status.config_documents_title' = 'Configuration — Yuruna'
+    'status.config_edits_at_risk' = @(
+        'Continuing would discard '
+        @{
+            'arg' = 'count'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' edited values.'
+    )
+    'status.config_field_active' = 'Active extension'
+    'status.config_field_address' = 'Subscriber address'
     'status.config_field_alwaysredownload' = 'alwaysRedownload'
+    'status.config_field_apikey' = 'API key'
     'status.config_field_armwindowhours' = 'armWindowHours'
     'status.config_field_autoremediation' = 'autoRemediation'
     'status.config_field_autorepairafterstalls' = 'autoRepairAfterStalls'
@@ -363,32 +382,43 @@
     'status.config_field_chardelayms' = 'charDelayMs'
     'status.config_field_cleanupvmnameprefixes' = 'cleanupVmNamePrefixes'
     'status.config_field_configservice' = 'configService'
+    'status.config_field_configurationgitpath' = 'Configuration Git repository path'
     'status.config_field_configurationgiturl' = 'configurationGitUrl'
+    'status.config_field_corporate' = 'Corporate identity'
+    'status.config_field_createdutc' = 'Created at (UTC)'
     'status.config_field_cycledelayseconds' = 'cycleDelaySeconds'
     'status.config_field_discoveryintervalseconds' = 'discoveryIntervalSeconds'
+    'status.config_field_domain' = 'Domain'
     'status.config_field_downloadagentservice' = 'downloadAgentService'
     'status.config_field_enabled' = 'enabled'
     'status.config_field_failuresbeforealert' = 'failuresBeforeAlert'
     'status.config_field_failurestoquarantine' = 'failuresToQuarantine'
     'status.config_field_frameworkurl' = 'frameworkUrl'
     'status.config_field_freshnessseconds' = 'freshnessSeconds'
+    'status.config_field_fromemail' = 'Sender email'
     'status.config_field_ghtoken' = 'ghToken'
     'status.config_field_guestquarantine' = 'guestQuarantine'
     'status.config_field_guestsequence' = 'guestSequence'
+    'status.config_field_hostservice' = 'hostService'
+    'status.config_field_lab' = 'Lab'
     'status.config_field_labhealth' = 'labHealth'
     'status.config_field_language' = 'language'
     'status.config_field_localclonepath' = 'localClonePath'
+    'status.config_field_localospasswordref' = 'Local OS password reference'
+    'status.config_field_localosuser' = 'Local OS user'
     'status.config_field_loglevel' = 'logLevel'
     'status.config_field_maxattempts' = 'maxAttempts'
     'status.config_field_maxattemptspercycle' = 'maxAttemptsPerCycle'
     'status.config_field_maxholdattempts' = 'maxHoldAttempts'
     'status.config_field_minintervalseconds' = 'minIntervalSeconds'
     'status.config_field_movelogstopoolstorage' = 'moveLogsToPoolStorage'
+    'status.config_field_name' = 'Name'
     'status.config_field_networkstorage' = 'networkStorage'
     'status.config_field_notification' = 'notification'
     'status.config_field_perflog' = 'perfLog'
     'status.config_field_pollseconds' = 'pollSeconds'
     'status.config_field_pool' = 'pool'
+    'status.config_field_poolpath' = 'Pool path'
     'status.config_field_poolstoragelocalpath' = 'poolStorageLocalPath'
     'status.config_field_poolstoragenetworkpath' = 'poolStorageNetworkPath'
     'status.config_field_poolstoragenetworkuser' = 'poolStorageNetworkUser'
@@ -401,26 +431,99 @@
     'status.config_field_refreshseconds' = 'refreshSeconds'
     'status.config_field_repositories' = 'repositories'
     'status.config_field_require' = 'require'
+    'status.config_field_resend' = 'Resend'
+    'status.config_field_sam' = 'SAM account name'
     'status.config_field_scanintervalseconds' = 'scanIntervalSeconds'
+    'status.config_field_schemaversion' = 'Schema version'
     'status.config_field_screenhistorysize' = 'screenHistorySize'
+    'status.config_field_secrets' = 'Secrets'
+    'status.config_field_service' = 'Service'
     'status.config_field_skipcycles' = 'skipCycles'
     'status.config_field_starttimeoutseconds' = 'startTimeoutSeconds'
+    'status.config_field_stashpath' = 'Stash path'
     'status.config_field_stashstoragelocalpath' = 'stashStorageLocalPath'
     'status.config_field_stashstoragenetworkpath' = 'stashStorageNetworkPath'
     'status.config_field_stashstoragenetworkuser' = 'stashStorageNetworkUser'
-    'status.config_field_statusservice' = 'statusService'
     'status.config_field_steptimeoutseconds' = 'stepTimeoutSeconds'
     'status.config_field_stoponfailure' = 'stopOnFailure'
+    'status.config_field_strict' = 'Require declared users'
+    'status.config_field_subscribers' = 'Subscribers'
     'status.config_field_successesbeforerearm' = 'successesBeforeRearm'
     'status.config_field_testcycle' = 'testCycle'
     'status.config_field_testvmnameprefix' = 'testVmNamePrefix'
     'status.config_field_timeoutseconds' = 'timeoutSeconds'
+    'status.config_field_transport' = 'Transport'
+    'status.config_field_transports' = 'Transports'
+    'status.config_field_upn' = 'User principal name'
+    'status.config_field_users' = 'Users'
+    'status.config_field_vaultkey' = 'Vault key'
     'status.config_field_vmcommunication' = 'vmCommunication'
     'status.config_field_vmimage' = 'vmImage'
     'status.config_field_vmstart' = 'vmStart'
     'status.config_field_vncport' = 'vncPort'
     'status.config_field_warmresume' = 'warmResume'
+    'status.config_host_only' = 'Edit on the host'
+    'status.config_invalid_response' = 'The host returned an invalid configuration response.'
+    'status.config_keep_edits' = '2 Keep my edits'
     'status.config_loading' = 'Loading…'
+    'status.config_not_created' = 'This document has not been created yet.'
+    'status.config_override' = @(
+        @{
+            'arg' = 'source'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        ' overrides this value with '
+        @{
+            'arg' = 'value'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'status.config_override_launch_record' = 'The runner launch record'
+    'status.config_override_pool_manifest' = 'The pool manifest'
+    'status.config_pool_overlays_hidden' = 'Pool overrides for testCycle settings are not shown.'
+    'status.config_read_only' = 'Read-only'
+    'status.config_reload_edits' = '1 Reload and lose my edits'
+    'status.config_reload_required' = 'Reload this document before saving again.'
+    'status.config_revision_missing' = 'The host did not provide a revision. Reload before saving.'
+    'status.config_secret_dangling' = 'Vault entry is missing'
+    'status.config_secret_host_steps' = @(
+        '1. On the host, run '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' and enter the secret. 2. Set '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' to '
+        @{
+            'arg' = 'reference'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'status.config_secret_on_host' = 'Edit this secret on the host.'
+    'status.config_secret_reference' = @(
+        'Vault reference for '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'status.config_secret_reference_invalid' = 'Enter a vault: reference using letters, digits, dots, underscores, or hyphens.'
+    'status.config_secret_set' = 'Set'
+    'status.config_secret_unset' = 'Not set'
+    'status.config_switch_edits' = '1 Switch and lose my edits'
+    'status.config_switch_title' = 'Switch configuration documents'
     'status.config_type_array' = @(
         'array ('
         @{
@@ -466,6 +569,9 @@
         }
         ')'
     )
+    'status.config_user_name' = 'Logical user name'
+    'status.config_user_name_in_use' = 'This user name is already in use.'
+    'status.config_user_name_invalid' = 'Use letters, digits, dots, underscores, or hyphens.'
     'status.control_host_token_missing' = 'This host holds no internal authentication key yet.'
     'status.control_instructions' = @(
         'This host accepts control only from a browser on the host itself ('
@@ -517,7 +623,7 @@
             'trust' = 'internal'
         }
     )
-    'status.control_verifier_unavailable' = "This host`’s status service could not load its token verifier (check test/status/runtime/server.err on the host)."
+    'status.control_verifier_unavailable' = "This host`’s host service could not load its token verifier (check test/status/runtime/server.err on the host)."
     'status.could_not_check_the_cycle_folder_first' = 'Could not check the cycle folder first. '
     'status.could_not_determine_runner_status_value1_save_and_start_cycle_any' = @(
         'Could not determine runner status ('
@@ -1230,7 +1336,7 @@
         }
     }
     'status.host_update_countdown' = @(
-        'The status service is restarting; expected back in '
+        'The host service is restarting; expected back in '
         @{
             'arg' = 'seconds'
             'type' = 'integer'
@@ -1424,7 +1530,7 @@
             )
             'host_type' = 'Host updates are not yet available on this host type.'
             'journal_unreadable' = 'The host cannot read its operation journal; check the host.'
-            'listener_dependency_missing' = 'The status service could not load what host updates need; restart it on the host.'
+            'listener_dependency_missing' = 'The host service could not load what host updates need; restart it on the host.'
             'other' = @(
                 'Host updates are not available on this host ('
                 @{
@@ -1754,7 +1860,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' cycle lacks per-step timing — drawn as a single gray bar. This usually means the detached status-service process predates the per-step timing in '
+                ' cycle lacks per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in '
                 @{
                     'arg' = 'endpoint'
                     'type' = 'detail'
@@ -1774,7 +1880,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' cycles lack per-step timing — drawn as a single gray bar. This usually means the detached status-service process predates the per-step timing in '
+                ' cycles lack per-step timing — drawn as a single gray bar. This usually means the detached host-service process predates the per-step timing in '
                 @{
                     'arg' = 'endpoint'
                     'type' = 'detail'
@@ -1872,7 +1978,7 @@
     'status.pill_start_guestos' = 'Start OS'
     'status.pill_start_guestworkload' = 'Workload'
     'status.preflight_failed' = 'Preflight failed'
-    'status.process_environment_value_the_status_service_inherited_at_startup' = 'Process-environment value the status service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.'
+    'status.process_environment_value_the_host_service_inherited_at_startup' = 'Process-environment value the host service inherited at startup. Read-only here; fallback source only: at cycle start the vmStart.cachingProxyIp field above is probed first and wins when its :3128 answers. Export this in the shell that launches Start-TestRunner.ps1 for hosts whose config field is empty.'
     'status.quarantine_pinned' = @(
         'Quarantined after repeated same-class failures (skipped until a new commit; pinned at '
         @{
@@ -2136,7 +2242,7 @@
     'status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this' = 'The archive is built from server logs only and downloaded to this machine. No data from this browsing session is included.'
     'status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li' = 'The control proof expired. Re-open this host from the dashboard link to get a fresh one.'
     'status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif' = 'The control proof was rejected. It may have been minted with a different internal authentication key than this host holds; re-enrolling with test/lab/Set-LabToken.ps1 realigns them.'
-    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = 'The host could not load its control-proof verifier; check the status service log.'
+    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = 'The host could not load its control-proof verifier; check the host service log.'
     'status.the_share_sheet_expired_while_the_host_packed_the_folder' = 'The share sheet expired while the host packed the folder. '
     'status.this_browser_could_not_attach_the_file_to_a_message_itself' = 'This browser could not attach the file to a message itself. '
     'status.this_cycle_is_still_running_the_archive_will_hold_what_has_been_w' = 'This cycle is still running. The archive will hold what has been written so far.'

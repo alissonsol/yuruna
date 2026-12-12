@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e62d38-20d8-4171-9157-427b737d6f11
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,7 @@ BeforeAll {
     $null = New-Item -ItemType Directory -Force $script:CauseRoot
     # Run the complete validator in a disposable checkout. Its config and
     # extension-state writers must never touch the developer's runtime.
-    $files = & git -C $script:CauseRepoRoot ls-files --cached --others --exclude-standard -- automation globalization global host/modules test/modules test/extension test/schemas test/Test-Config.ps1 test/test.config.yml.template
+    $files = & git -C $script:CauseRepoRoot ls-files --cached --others --exclude-standard -- automation globalization global host/modules test/modules test/extension test/schemas test/Test-Config.ps1 test/Start-TestRunner.ps1 config/template
     if ($LASTEXITCODE -ne 0) { throw 'Cannot enumerate validator fixture sources.' }
     foreach ($relative in $files) {
         # A tracked file deleted in the working tree is still listed until the
@@ -42,13 +42,15 @@ BeforeAll {
     }
     function Invoke-CauseGate {
         param([string]$ProjectUrl)
-        $configPath = Join-Path $script:CauseRoot 'test/test.config.yml'
-        $template = [IO.File]::ReadAllText((Join-Path $script:CauseRoot 'test/test.config.yml.template'))
+        $configPath = Join-Path $script:CauseRoot 'config/current/test.config.yml'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $configPath))
+        $template = [IO.File]::ReadAllText((Join-Path $script:CauseRoot 'config/template/test.config.yml.template'))
         $config = ConvertFrom-Yaml -Yaml $template -Ordered
+        $config.language = 'en-US'
         $config.repositories.projectUrl = $ProjectUrl
         $config.pool.enabled = $false
         [IO.File]::WriteAllText($configPath, (ConvertTo-Yaml $config))
-        $sidecar = Join-Path $script:CauseRoot 'failure-sidecar.json'
+        $sidecar = Join-Path $script:CauseRoot "failure-sidecar-$([guid]::NewGuid()).json"
         $previous = Save-YurunaTestEnvironment -Name 'YURUNA_FAILURE_SIDECAR'
         try {
             $env:YURUNA_FAILURE_SIDECAR = $sidecar
@@ -56,7 +58,10 @@ BeforeAll {
             $exitCode = $LASTEXITCODE
         } finally { Restore-YurunaTestEnvironment -Saved $previous }
         if (-not (Test-Path -LiteralPath $sidecar)) { throw ("Gate wrote no sidecar (exit {0}): {1}" -f $exitCode, ($output -join "`n")) }
-        return Get-Content -LiteralPath $sidecar -Raw | ConvertFrom-Json -AsHashtable
+        return @{
+            Record = Get-Content -LiteralPath $sidecar -Raw | ConvertFrom-Json -AsHashtable
+            Output = $output -join "`n"
+        }
     }
 }
 
@@ -99,7 +104,7 @@ Describe 'Real configuration gate causes under a controlled outage' {
     It 'records project transport and direct TCP failures as transient with independent endpoints' {
         $fixture = New-GitOutageFixture
         try {
-            $record = Invoke-CauseGate -ProjectUrl 'https://github.com/fixture/project.git'
+            $record = (Invoke-CauseGate -ProjectUrl 'https://github.com/fixture/project.git').Record
             $project = @($record.failures | Where-Object { $_.cause -eq 'git-transport-failed' })
             $tcp = @($record.failures | Where-Object { $_.cause -eq 'github-tcp-failed' })
             $project.Count | Should -Be 1 -Because ($record | ConvertTo-Json -Depth 20 -Compress)
@@ -117,7 +122,7 @@ Describe 'Real configuration gate causes under a controlled outage' {
     It 'keeps authentication denial out of the network-only class' {
         $fixture = New-GitOutageFixture -Mode Unauthorized
         try {
-            $record = Invoke-CauseGate -ProjectUrl 'https://github.com/fixture/denied.git'
+            $record = (Invoke-CauseGate -ProjectUrl 'https://github.com/fixture/denied.git').Record
             $denied = @($record.failures | Where-Object { $_.cause -eq 'git-access-denied' })
             $denied.Count | Should -Be 1 -Because ($record | ConvertTo-Json -Depth 20 -Compress)
             $denied[0].class | Should -Be 'project_access_denied'
@@ -128,7 +133,7 @@ Describe 'Real configuration gate causes under a controlled outage' {
     It 'keeps missing local project configuration out of the network-only class' {
         $fixture = New-GitOutageFixture -Mode Reset
         try {
-            $record = Invoke-CauseGate -ProjectUrl (Join-Path $TestDrive 'missing-project')
+            $record = (Invoke-CauseGate -ProjectUrl (Join-Path $TestDrive 'missing-project')).Record
             $invalid = @($record.failures | Where-Object { $_.cause -eq 'project-config-invalid' })
             $invalid.Count | Should -Be 1
             $invalid[0].class | Should -Be 'bootstrap_sync'
@@ -170,5 +175,37 @@ Describe 'Real configuration gate causes under a controlled outage' {
             $result.Port | Should -Be ([uri]$fixture.ProbeEndpoint).Port
             $result.EndpointOverride | Should -BeTrue
         } finally { Remove-GitOutageFixture -Fixture $fixture }
+    }
+}
+
+Describe 'Real configuration gate with optional extension overrides' {
+    It 'accepts absent extension overrides when the checkout has the shipped templates' {
+        $fixture = New-GitOutageFixture -Mode Reset
+        try {
+            $record = (Invoke-CauseGate -ProjectUrl (Join-Path $TestDrive 'missing-project')).Record
+            $record.failures.cause | Should -Contain 'project-config-invalid' -Because 'the validator ran and recorded an independent failure'
+            $extensionFailures = @($record.failures | Where-Object { $_.fullPath -like '*.config.yml' -and $_.fullPath -notlike '*test.config.yml' })
+            $extensionFailures.fullPath | Should -BeNullOrEmpty
+        } finally { Remove-GitOutageFixture -Fixture $fixture }
+    }
+
+    It 'rejects malformed current service configs and displays the notification warning once' {
+        $fixture = New-GitOutageFixture -Mode Reset
+        $current = Join-Path $script:CauseRoot 'config/current'
+        $null = [IO.Directory]::CreateDirectory($current)
+        $paths = @('download-agent-service.config.yml', 'stash-service.config.yml') | ForEach-Object { Join-Path $current $_ }
+        try {
+            foreach ($path in $paths) { Set-Content -LiteralPath $path -Value 'active: [' }
+            $result = Invoke-CauseGate -ProjectUrl (Join-Path $TestDrive 'missing-project')
+            foreach ($path in $paths) {
+                @($result.Record.failures | Where-Object { $_.fullPath -eq $path }).Count | Should -Be 1
+            }
+            [regex]::Matches($result.Output, 'this host sends NO notifications').Count | Should -Be 1
+            @($result.Record.warnings | Where-Object { $_ -match 'this host sends NO notifications' }).Count | Should -Be 1
+            @($result.Record.failures.warnings | Where-Object { $_ -match 'this host sends NO notifications' }).Count | Should -Be 0
+        } finally {
+            Remove-Item -LiteralPath $paths -Force -ErrorAction SilentlyContinue
+            Remove-GitOutageFixture -Fixture $fixture
+        }
     }
 }

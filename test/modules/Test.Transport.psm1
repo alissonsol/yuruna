@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426cd98f-b5bd-4102-91d1-1cc3b6887155
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,7 @@
 # Per-host I/O backends consumed by Test.HostIO's registry.
 # Backend inventory and registry contract: https://yuruna.link/4222e5f2
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:DefaultCharDelayMs = 10
 # QEMU schedules a delay after every key down/up. A 1ms pulse consumes
 # at most 4ms for a shifted chord; this floor leaves time for its release.
@@ -48,7 +49,7 @@ function Update-TransportDefault {
         once per step boundary.
     .DESCRIPTION
         Module-load callers and step-boundary callers both go through
-        this function. The mtime-keyed cache in Read-TestConfig and the
+        this function. The configuration provider cache and the
         $script:TransportConfigRefreshMinSeconds throttle below keep the
         cost flat regardless of how many -Force imports a step issues.
         Race-tolerant: a mid-write file that parses to $null is retried
@@ -77,12 +78,11 @@ function Update-TransportDefault {
     # operator running with `-ConfigPath <elsewhere>` sees their edits
     # to vmCommunication.* take effect mid-cycle (matches the contract
     # Sync-RunnerCycleConfig honors for testCycle.stopOnFailure).
-    $cfgPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } `
-               else { Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml' }
-    $cfg = Read-TestConfig -Path $cfgPath
+    $cfgPath = Get-YurunaConfigPath -Id test-config
+    $cfg = Get-YurunaConfigContent -Id test-config -Path $cfgPath
     if (-not $cfg) {
         Start-Sleep -Milliseconds 250
-        $cfg = Read-TestConfig -Path $cfgPath -NoCache
+        $cfg = Get-YurunaConfigContent -Id test-config -Path $cfgPath -NoCache
     }
     if ($cfg) {
         $comm = $cfg.vmCommunication
@@ -1713,6 +1713,7 @@ function Send-TextHyperV {
     }
 }
 
+# --- REGION: UTM keystroke transport: AppleScript chords + JXA/CGEvent text
 function Test-HardCharsInText {
     <#
     .SYNOPSIS
@@ -1759,7 +1760,6 @@ function ConvertTo-ShellEscapedText {
     return "eval ``echo -e 'eval \x24\x27$($sb.ToString())\x27'``"
 }
 
-# --- REGION: UTM keystroke transport: AppleScript chords + JXA/CGEvent text
 function Send-TextUTM {
     <#
     .SYNOPSIS
@@ -1860,6 +1860,7 @@ __KEYCALLS__
     return $false
 }
 
+# --- REGION: Hyper-V mouse transport: vmconnect window clicks
 function Initialize-HyperVMouseType {
     <#
     .SYNOPSIS
@@ -1969,7 +1970,6 @@ public class HyperVMouse {
 "@
 }
 
-# --- REGION: Hyper-V mouse transport: vmconnect window clicks
 function Send-ClickHyperV {
     <#
     .SYNOPSIS

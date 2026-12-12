@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4277ce69-f7e3-434d-85c2-cf1468b28b01
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,6 +23,7 @@
 # "absent" so two unrelated boards that both report "Default string" never look
 # like a match. Compared lowercased after trimming.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:HostIdJunkValues = @(
     '', '0',
     '00000000-0000-0000-0000-000000000000',
@@ -774,10 +775,7 @@ function Read-HostIdentityConfirm {
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)][string]$Prompt, [bool]$DefaultYes = $false)
-    $suffix = if ($DefaultYes) { '[Y/n]' } else { '[y/N]' }
-    $ans = Read-Host "$Prompt $suffix"
-    if ([string]::IsNullOrWhiteSpace($ans)) { return $DefaultYes }
-    return ($ans.Trim() -match '^(y|yes)$')
+    return (Read-YurunaYesNo -Question $Prompt.Trim() -DefaultYes:$DefaultYes)
 }
 
 # Set-PoolStorageConfigValue round-trips test.config.yml (gitignored, per-host)
@@ -809,7 +807,7 @@ function Set-PoolStorageConfigValue {
         $written = Use-TestConfigLock -Path $ConfigPath -Action {
             $doc = $null
             if (Test-Path -LiteralPath $ConfigPath) {
-                $doc = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
+                $doc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
             }
             if (-not ($doc -is [System.Collections.IDictionary])) { $doc = [ordered]@{} }
             if (-not ($doc['networkStorage'] -is [System.Collections.IDictionary])) { $doc['networkStorage'] = [ordered]@{} }
@@ -937,14 +935,14 @@ function Invoke-PoolStorageSetupAndReclaim {
     # so the reclaim/mint flow below is skipped rather than forking pool history
     # under a fresh id and attempting a write to an empty path.
     $uuidExists = $runtimeResolved -and (Test-Path -LiteralPath $uuidFile)
-    $cfgPath = Join-Path $RepoRoot 'test/test.config.yml'
+    $cfgPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
 
-    # Current values (defaults for the prompts), read raw so a stale config cache
-    # never hides an edit the operator just made by hand.
+    # Current values (defaults for the prompts), read with -NoCache so a stale config
+    # cache never hides an edit the operator just made by hand.
     $curPath = ''; $curUser = ''; $curLocal = ''; $curMove = $false
     if ((Test-Path -LiteralPath $cfgPath) -and (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
         try {
-            $cur = Get-Content -Raw -LiteralPath $cfgPath | ConvertFrom-Yaml -Ordered
+            $cur = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $cfgPath -NoCache -ThrowOnError
             if ($cur -is [System.Collections.IDictionary] -and $cur['networkStorage'] -is [System.Collections.IDictionary]) {
                 $curPath  = [string]$cur['networkStorage']['poolStorageNetworkPath']
                 $curUser  = [string]$cur['networkStorage']['poolStorageNetworkUser']
@@ -1024,9 +1022,12 @@ function Invoke-PoolStorageSetupAndReclaim {
         # yet, so we EXTEND a complete config rather than writing a poolStorage-only
         # file that drops every other setting.
         if (-not (Test-Path -LiteralPath $cfgPath)) {
-            $tmpl = Join-Path $RepoRoot 'test/test.config.yml.template'
+            $tmpl = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Template
             if (Test-Path -LiteralPath $tmpl) {
-                try { Copy-Item -LiteralPath $tmpl -Destination $cfgPath -Force; Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_fedf2a012ff69145') }
+                try {
+                    $seed = New-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $cfgPath -Writer 'pool-storage' -Confirm:$false
+                    if ($seed.Wrote) { Write-HostIdentityLine (Format-YurunaOperatorMessage -Key 'runner.operator_fedf2a012ff69145') }
+                }
                 catch { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_15ccdb82a11ae302' -Arguments @{ message = "$($_.Exception.Message)" }) }
             }
         }
@@ -1051,7 +1052,7 @@ function Invoke-PoolStorageSetupAndReclaim {
     # the first cycle.
     $cfg = $null
     if (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue) {
-        try { $cfg = Get-YurunaPoolStorageConfig -Config (Get-Content -Raw -LiteralPath $cfgPath | ConvertFrom-Yaml -Ordered) } catch { Write-Verbose "config reload: $($_.Exception.Message)" }
+        try { $cfg = Get-YurunaPoolStorageConfig -Config (Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot -Path $cfgPath -NoCache) } catch { Write-Verbose "config reload: $($_.Exception.Message)" }
     }
     if (-not $cfg) { Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_d389397a3c53cd45'); return }
 

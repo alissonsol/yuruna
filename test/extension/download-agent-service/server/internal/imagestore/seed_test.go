@@ -17,7 +17,7 @@ import (
 
 // poolStatusFixture is the aggregator's real serialization shape: hosts carry a
 // nested status whose `host` field is the "host.<hostType>" prefixed form, and a
-// host whose status server was unreachable serializes status as null.
+// host whose host service was unreachable serializes status as null.
 const poolStatusFixture = `{
   "pool": "lab",
   "lastPollUtc": "2026-08-03T12:00:00Z",

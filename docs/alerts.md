@@ -20,7 +20,7 @@ new random password; there is no default. The host that built the proxy keeps
 it in its vault with the proxy's other secrets, as the logical user
 `caching-proxy-grafana-admin`. With the default authentication extension, that
 is the `users.caching-proxy-grafana-admin.password` value in
-`test/status/extension/authentication/vault.yml`, and `previousPassword` beside
+`vault/current/vault.yml`, and `previousPassword` beside
 it holds the one before. The proxy keeps the same value in
 `/etc/yuruna/grafana-admin.env`, which only root can read. From the host that
 built it, for example:
@@ -188,6 +188,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

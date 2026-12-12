@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4269ddd2-50e1-4f8b-a2aa-0cb1d876bac8
@@ -28,10 +28,10 @@ esac
 # --- REGION: Load retry helpers
 # Optional on service guests before the update workload has run.
 if [ -r /usr/local/lib/yuruna/yuruna-retry.sh ]; then
-  # --- REGION: https://yuruna.link/4220a755-0003
+  # See https://yuruna.link/4220a755-0003
   . /usr/local/lib/yuruna/yuruna-retry.sh
-  # See https://yuruna.link/4220a755-0005
-  # Package transactions stay unbounded, including with an older baked retry library.
+  # --- REGION: https://yuruna.link/4220a755-0005
+  # Re-asserted here because a baked retry lib may still carry a wall-clock bound.
   export YURUNA_APT_STALL_TIMEOUT_SECONDS=0
 fi
 
@@ -127,29 +127,17 @@ yuruna_service_packages golang-go libcap2-bin cifs-utils curl
 go version
 
 # --- REGION: Locate the daemon source
-locate_server_dir() {
-  local repo; repo="$(yuruna_service_find_repo test/extension/stash-service/server)" || return 1
-  printf '%s' "$repo/test/extension/stash-service/server"
+locate_repo_dir() {
+  yuruna_service_find_repo test/extension/stash-service/server
 }
-SERVER_DIR=$(locate_server_dir) || {
-  echo "Could not find test/extension/stash-service/server/go.mod under any /home/*/yuruna." >&2
+REPO_DIR="$(locate_repo_dir)" || {
+  echo "stash-service: could not locate test/extension/stash-service/server/go.mod under any /home/*/yuruna." >&2
   echo "Ensure the yuruna framework is cloned on this VM before running this script." >&2
   exit 1
 }
-echo "Daemon source: $SERVER_DIR"
-# <enlistment>/test/extension/extension-sdk -- three levels up from server/.
-SDK_DIR="$(cd "$SERVER_DIR/../.." && pwd)/extension-sdk"
-[ -f "$SDK_DIR/go.mod" ] || {
-  echo "Could not find the extension SDK at $SDK_DIR (expected beside stash-service/)." >&2
-  exit 1
-}
-echo "SDK source:    $SDK_DIR"
-
-# See https://yuruna.link/42e220c4-000f
-# Read the framework version before staging; a missing version falls back to dev.
-VERSION_STR=$(cat "$SERVER_DIR/../../../../VERSION" 2>/dev/null | head -n1 | tr -d '[:space:]' || true)
+SERVER_DIR="$REPO_DIR/test/extension/stash-service/server"
+VERSION_STR=$(cat "$REPO_DIR/VERSION" 2>/dev/null | head -n1 | tr -d '[:space:]' || true)
 [ -n "$VERSION_STR" ] || VERSION_STR=dev
-echo "Framework version: $VERSION_STR"
 
 # --- REGION: Build
 # See https://yuruna.link/42e220c4-000f

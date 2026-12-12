@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421020da-84c1-40cb-8831-6d1e4c24a63f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -146,6 +146,20 @@ Describe 'Git mirror qualification binds the final candidate and every required 
         }
     }
 
+    It 'keeps migration ahead of target runner startup in the qualification contract' {
+        $actual = Get-GitMirrorQualificationContract $script:RepositoryRoot
+        $upgrade = @($actual.nativeRecipes | Where-Object id -Like 'GM-UPG-*')
+        $upgrade.Count | Should -BeGreaterThan 0
+        foreach ($recipe in $upgrade) {
+            $steps = @($recipe.commands | Where-Object { $_.arguments -contains 'MoveConfiguration' })
+            $steps | Should -HaveCount 1
+            $steps[0].stage | Should -BeExactly 'setup'
+            $index = [array]::IndexOf($recipe.commands, $steps[0])
+            $recipe.commands[$index + 1].path | Should -BeExactly 'test/Start-TestRunner.ps1'
+            $recipe.commands[$index + 1].arguments | Should -Contain '${TargetRoot}/config/current/test.config.yml'
+        }
+    }
+
     It 'freezes healthy prepared origins and their cleanup only for the provision rows that use the existing proxy' {
         $actual = Get-GitMirrorQualificationContract $script:RepositoryRoot
         foreach ($id in @('GM-FRESH-LAB-JOIN', 'GM-ROTATE-KEY')) {
@@ -154,7 +168,7 @@ Describe 'Git mirror qualification binds the final candidate and every required 
             $recipe.commands[0].stage | Should -BeExactly setup
             $recipe.cleanupCommands[-1].arguments | Should -Contain Restore
         }
-        foreach ($id in @('GM-PROXY-OWNER-FIRST', 'GM-PROXY-OLD-CHECKOUT', 'GM-PROXY-NO-STATUS-SERVICE')) {
+        foreach ($id in @('GM-PROXY-OWNER-FIRST', 'GM-PROXY-OLD-CHECKOUT', 'GM-PROXY-NO-HOST-SERVICE')) {
             $recipe = $actual.nativeRecipes | Where-Object id -CEQ $id
             @($recipe.commands | Where-Object path -CEQ 'tools/Invoke-GitMirrorNativeOrigins.ps1').Count | Should -Be 0
         }

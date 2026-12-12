@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e6d9c8-1705-43a2-89f3-6013cc25bb54
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -14,9 +14,6 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Log.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.SequenceEngine.psm1') -Force -Global -DisableNameChecking
-    # Captured before any Mock: a filtered mock alone fails the calls its
-    # filter does not match, and this suite relies on the real command there.
-    $script:RealActionHandler = & (Get-Module Test.SequenceEngine) { Get-Command Invoke-SequenceActionHandler }
     Import-Module (Join-Path $PSScriptRoot 'Test.PerfAggregate.psm1') -Force -Global -DisableNameChecking
     $script:PriorRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
     $script:PriorLog = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_DIR'
@@ -182,17 +179,26 @@ Describe 'real sequence execution preserves source positions and current-step ca
         Mock Get-VMScreenshot -ModuleName Test.SequenceEngine { $false }
         $script:FixtureEvents = [Collections.Generic.List[object]]::new()
         Mock Send-CycleEventSafely -ModuleName Test.SequenceEngine { $script:FixtureEvents.Add($EventRecord) }
-        Mock Invoke-SequenceActionHandler -ModuleName Test.SequenceEngine { & $script:RealActionHandler @PesterBoundParameters }
-        Mock Invoke-SequenceActionHandler -ModuleName Test.SequenceEngine {
-            (Get-SequenceFailureState).WaitForTextOutputStaticSeconds = 200
-            $Context.ExecutionProfile = @{ diagnosticOutcome='unavailable'; reasonCode='profile-ssh-timeout'; timedOut=$true; sshResponsive=$false; recorder=@{heartbeatAgeSeconds=180} }
-            $script:FixtureRows.Add(@{ StepInvocationId=$Context.StepInvocationId; SequenceInvocationId=$Context.SequenceInvocationId })
-            return $false
-        } -ParameterFilter { $Name -eq 'sshFetchAndExecute' }
+        $fetchAction = Get-SequenceAction -Name 'sshFetchAndExecute'
+        $fetchHandler = $fetchAction.Handler
+        $rows = $script:FixtureRows
         $script:FixtureSequence = @{steps=@(@{action='retry';maxAttempts=1;steps=@(
             @{action='retry';maxAttempts=1;steps=@(@{action='sshFetchAndExecute';script='fixture-fetch.sh'})}
         )})}
-        Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        try {
+            # Stub the leaf in the registry so both retry wrappers use the real dispatcher without running SSH.
+            $fetchAction.Handler = {
+                param([hashtable]$Context)
+                (Get-SequenceFailureState).WaitForTextOutputStaticSeconds = 200
+                $Context.ExecutionProfile = @{ diagnosticOutcome='unavailable'; reasonCode='profile-ssh-timeout'; timedOut=$true; sshResponsive=$false; recorder=@{heartbeatAgeSeconds=180} }
+                $rows.Add(@{ StepInvocationId=$Context.StepInvocationId; SequenceInvocationId=$Context.SequenceInvocationId })
+                return $false
+            }.GetNewClosure()
+            Invoke-Sequence -HostType host.ubuntu.kvm -GuestKey guest.fixture -VMName never-a-real-vm -SequencePath $script:SequenceFile | Should -BeFalse
+        } finally {
+            $fetchAction.Handler = $fetchHandler
+        }
+        $rows.Count | Should -Be 1
         $record = Get-Content (Join-Path $env:YURUNA_LOG_DIR 'last_failure.json') -Raw | ConvertFrom-Json
         $wrappers = @($script:FixtureEvents | Where-Object { $_.event -eq 'step_end' -and $_.actionVerb -eq 'retry' })
         $wrappers.Count | Should -Be 2

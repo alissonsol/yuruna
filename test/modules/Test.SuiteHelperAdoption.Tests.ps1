@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424fcb83-70f8-4a61-899b-5252d0c26fea
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,9 +77,8 @@
 
     The fifth rule covers the git runners beside them. A suite may keep its own
     Invoke-*Git name for the calls its It bodies make, as a wrapper over
-    Invoke-YurunaTestGit. It may not run git itself: the copies disagreed on
-    whether a failure threw and what came back, and one that discards a failure
-    lets a half-built fixture reach an assertion.
+    Invoke-YurunaTestGit. This gives suites one failure and result contract.
+    Discarding a git failure lets a half-built fixture reach an assertion.
 
     The sixth rule covers the $global:__Yuruna* channels the entry points
     publish to the modules (host id, run id, cycle folder, log file, cycle
@@ -110,9 +109,9 @@
     fixture.
 
     The ninth rule covers loopback listeners. A suite that constructs a
-    TcpListener or HttpListener, or accepts a connection, has copied a
-    listener, and the copies disagreed on when the port was read, on whether a
-    responder read the whole request and on whether its job was ever removed.
+    TcpListener or HttpListener, or accepts a connection, duplicates listener
+    setup. Share the rules for reading the port, reading the whole request,
+    and removing the responder job.
     New-YurunaTestTcpListener, Get-YurunaTestFreePort, New-YurunaTestSocketPair
     and Start-/Stop-YurunaTestHttpResponder do it once; a suite whose listener is
     the subject of its tests is listed with the reason.
@@ -332,8 +331,8 @@ BeforeAll {
     # block calls, a write to an entry, whether the entry is named or computed.
     # Teardown is where a test puts the process back; Restore-YurunaTestEnvironment
     # does that from what Save-YurunaTestEnvironment recorded, including that
-    # an entry was absent, where the hand copies cleared or dropped the outer
-    # value. A restore moved into a function of its own is the same copy, one
+    # an entry was absent. Teardown must preserve the caller's environment.
+    # A restore moved into a function of its own is the same copy, one
     # call away, so a function a teardown calls (directly or through another)
     # is read as part of it. Setting an entry in setup or in a test is the
     # test's own work and is not counted, and neither is a block another
@@ -412,9 +411,8 @@ BeforeAll {
     # GetRandomFileName, Get-Random), or GetTempFileName, which is both. A part
     # in parentheses or in $() counts as the statement around it. That is the
     # shape of a fixture folder, which New-YurunaTestTempDir makes and
-    # Remove-YurunaTestTempDir removes; the hand copies differed in the name,
-    # in whether the folder existed before the test used it, and in whether
-    # anything removed it. A fixed name under the temp folder (an absent path,
+    # Remove-YurunaTestTempDir removes. The helpers give the fixture one naming,
+    # creation, and cleanup contract. A fixed name under the temp folder (an absent path,
     # the folder a module is asserted to use, a listing of it) is not a fixture
     # and is not counted.
     function Get-LocalTempPathCopy {
@@ -458,9 +456,9 @@ BeforeAll {
     # A listening socket a suite opens itself: a TcpListener or HttpListener it
     # constructs ([...]::new or New-Object), or an accept it runs
     # (AcceptTcpClient, AcceptSocket, GetContext and their Async and Begin
-    # forms). The copies disagreed on when the port was read (a stopped
-    # listener reports port 0), on whether a responder read the whole request,
-    # and on whether the job that served it was ever removed.
+    # forms). Read an ephemeral TCP port while the listener is active. Once
+    # stopped, LocalEndpoint reports the requested port 0. A responder must
+    # read the whole request, and teardown must remove its job.
     # New-YurunaTestTcpListener, Get-YurunaTestFreePort, New-YurunaTestSocketPair
     # and Start-/Stop-YurunaTestHttpResponder do each of those once.
     function Get-LocalListenerCopy {
@@ -489,7 +487,7 @@ BeforeAll {
     $script:ListenerCopyAllowed = [ordered]@{
         'test/modules/Test.DownloadAgentService.Tests.ps1'    = 'a fake download agent answers the agent API from a plan the test changes as it runs (an ensure queue, Range requests, a first transfer cut short), which scripted replies cannot express'
         'test/modules/Test.PortOwner.Tests.ps1'               = 'the module under test probes a port with an HttpListener prefix bind, so the port it must find held is held by an HttpListener prefix'
-        'test/modules/Test.StatusServiceNonDestructive.Tests.ps1' = 'the test proves the listener that held the port still accepts after a refused start, so it accepts on that listener itself'
+        'test/modules/Test.HostServiceNonDestructive.Tests.ps1' = 'the test proves the listener that held the port still accepts after a refused start, so it accepts on that listener itself'
         'test/modules/Test.Transport.Tests.ps1'               = 'a fake VNC server speaks the RFB handshake and closes its end the way a stopping VM does, which is not HTTP'
         'test/modules/Test.UtmSerialConsole.Tests.ps1'        = 'a fake QEMU serial port and HMP monitor accept the connections the reader and the monitor capture open themselves, stream console bytes and prompts, and close the way a stopping VM does, which is not HTTP'
     }

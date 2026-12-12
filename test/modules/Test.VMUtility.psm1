@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42cfa437-bd81-47fb-8d48-e2ca1335fa07
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -273,7 +273,7 @@ function Get-CachingProxyServiceExposedPort {
 <#
 .SYNOPSIS
     The TCP ports the caching-proxy service exposes to the LAN, resolved in one place so
-    the parent status-service port-map setup, the inner cycle-start gate, and
+    the parent host-service port-map setup, the inner cycle-start gate, and
     Start-CachingProxyServiceVM's install list cannot drift apart on the shared set.
 .DESCRIPTION
     Returns the fixed service ports -- 80 (Apache CA cert), 3000 (Grafana),

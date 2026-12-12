@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4290efe6-0b47-4573-a67c-44f74ba35a69
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -198,7 +198,7 @@ Recorded, not cleared.
         File = 'test/modules/Test.HostCondition.Windows.psm1'; Function = 'Set-WindowsHostConditionSet'; Max = 1
         Reason = @'
 Loads Test.StatusFirewall so host setup applies the same create/enable/rebuild
-rule the status service self-heals with. Recorded, not cleared.
+rule the host service self-heals with. Recorded, not cleared.
 '@
     }
     @{

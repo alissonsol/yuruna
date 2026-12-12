@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c869eb-bcb1-4640-9d26-b9f3f7fbc926
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,6 +76,22 @@ $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 # the clean exit-code path.
 Import-Module powershell-yaml -ErrorAction Stop
 
+# --- REGION: Format-PoolRepositoryUrl
+function Format-PoolRepositoryUrl {
+    param([AllowEmptyString()][string]$Url)
+
+    if (-not $Url) { return '(none)' }
+    if ($Url -match '^[a-z][a-z\d+.-]*://') {
+        $uri = $null
+        if (-not [uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri)) { return '<redacted URL>' }
+        # Authority credentials, queries and fragments are for transport only.
+        if ($uri.UserInfo -or $uri.Query -or $uri.Fragment) {
+            return $uri.GetComponents(([UriComponents]::SchemeAndServer -bor [UriComponents]::Path), [UriFormat]::UriEscaped)
+        }
+    }
+    return ($Url -replace '\p{Cc}', ' ')
+}
+
 # --- REGION: Validate the arguments
 # Each URL reaches every member's `git clone` and, from the pool-control
 # service, a `pwsh -File` argument list: a value with whitespace would be split
@@ -92,6 +108,11 @@ if (-not $Clear) {
     }
     $FrameworkUrl = $urls['FrameworkUrl']
     $ProjectUrl   = $urls['ProjectUrl']
+    $shownRepositories = @{
+        poolId       = $PoolId
+        frameworkUrl = Format-PoolRepositoryUrl $FrameworkUrl
+        projectUrl   = Format-PoolRepositoryUrl $ProjectUrl
+    }
 }
 
 # --- REGION: Open the configuration store
@@ -104,19 +125,36 @@ $doc  = Read-YurunaPoolsDoc -ConfigurationDir $t.ConfigurationDir
 $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId $PoolId
 if (-not $pool) { Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_945821c2fef42ae6' -Arguments @{ poolId = "$PoolId" }) -ErrorAction Continue; exit $ExitFailure }
 
-if ($Clear) {
-    # Allowed on every pool, the auto-enrollment target included: clearing is
-    # how a store that gave the target pool repositories gets repaired.
-    if ($pool.Contains('repositories')) { $pool.Remove('repositories') }
-    $message = "pool: clear repositories on $PoolId"
-} else {
+if (-not $Clear) {
     # See https://yuruna.link/42010605-0095
     $targetPoolId = if ($doc['autoEnrollment'] -is [System.Collections.IDictionary]) { [string]$doc['autoEnrollment']['targetPoolId'] } else { '' }
     if ($targetPoolId -and [string]::Equals([string]$pool['poolId'], $targetPoolId, [StringComparison]::Ordinal)) {
-        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f1dc62bfb0f61720' -Arguments @{ poolId = "$PoolId"; frameworkUrl = "$FrameworkUrl"; projectUrl = "$ProjectUrl" }) -ErrorAction Continue
+        Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_f1dc62bfb0f61720' -Arguments $shownRepositories) -ErrorAction Continue
         exit $ExitFailure
     }
-    $pool['repositories'] = [ordered]@{ frameworkUrl = $FrameworkUrl; projectUrl = $ProjectUrl }
+}
+
+$previousRepositories = if ($pool['repositories'] -is [System.Collections.IDictionary]) { $pool['repositories'] } else { @{} }
+$nextRepositories = if ($Clear) { @{} } else { [ordered]@{ frameworkUrl = $FrameworkUrl; projectUrl = $ProjectUrl } }
+$reported = $false
+foreach ($key in 'frameworkUrl', 'projectUrl') {
+    $previous = [string]$previousRepositories[$key]
+    $next = [string]$nextRepositories[$key]
+    if ($previous -and $previous -cne $next) {
+        Write-Information "pools.$PoolId.repositories.${key}: $(Format-PoolRepositoryUrl $previous) -> $(Format-PoolRepositoryUrl $next)" -InformationAction Continue
+        $reported = $true
+    }
+}
+if ($reported) {
+    Write-Information 'The previous pools.yml values are in the configuration store Git history.' -InformationAction Continue
+}
+
+if ($Clear) {
+    # Clearing also repairs a store whose auto-enrollment target has repositories.
+    if ($pool.Contains('repositories')) { $pool.Remove('repositories') }
+    $message = "pool: clear repositories on $PoolId"
+} else {
+    $pool['repositories'] = $nextRepositories
     $message = "pool: set repositories on $PoolId"
 }
 
@@ -127,6 +165,6 @@ if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFail
 if ($Clear) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.pool_repositories_cleared' -Arguments @{ poolId = "$PoolId" }) -InformationAction Continue
 } else {
-    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c11b4fa818b922ab' -Arguments @{ poolId = "$PoolId"; frameworkUrl = "$FrameworkUrl"; projectUrl = "$ProjectUrl" }) -InformationAction Continue
+    Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_c11b4fa818b922ab' -Arguments $shownRepositories) -InformationAction Continue
 }
 exit $ExitOk

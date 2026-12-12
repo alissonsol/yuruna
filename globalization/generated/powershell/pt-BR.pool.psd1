@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a178ea-1824-b745-63bc-87287e0b6b9a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -113,7 +113,7 @@
         }
         '?'
     )
-    'pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic' = "Pede a todos os endereços da rede um serviço de estado da máquina Yuruna e adiciona os mesmos`nEssa resposta aos hospedeiros monitorizados — agrupados ou não, inscritos ou não.`nA digitalização não muda nada nos hospedeiros."
+    'pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic' = "Pede a todos os endereços da rede um serviço do hospedeiro Yuruna e adiciona os mesmos`nEssa resposta aos hospedeiros monitorizados — agrupados ou não, inscritos ou não.`nA digitalização não muda nada nos hospedeiros."
     'pool.board' = 'Placa'
     'pool.board_live_numbers_unavailable' = @(
         'Números em tempo real indisponíveis ('
@@ -274,7 +274,7 @@
     'pool.detail' = 'Detalhe'
     'pool.diagnostic_auto_enrollment_assignment' = 'Os hospedeiros chegam aqui automaticamente e continuam a executar o seu próprio projecto.'
     'pool.diagnostic_configuration_absent' = 'nenhuma URL de configuração para verificar'
-    'pool.diagnostic_configuration_configure' = 'A preparação do convidado cria um repositório gravável no NAS do grupo quando ele não existe; um valor vazio aqui significa que o NAS não estava montado durante a preparação. Defina POOL_CONTROL_CONFIGURATION_GIT_URL em /etc/yuruna/pool-control-service.env (relido a cada solicitação, sem reiniciar) ou pool.configurationGitUrl em test/test.config.yml antes de reconstruir.'
+    'pool.diagnostic_configuration_configure' = 'A preparação do convidado cria um repositório gravável no NAS do grupo quando ele não existe; um valor vazio aqui significa que o NAS não estava montado durante a preparação. Defina POOL_CONTROL_CONFIGURATION_GIT_URL em /etc/yuruna/pool-control-service.env (relido a cada solicitação, sem reiniciar) ou pool.configurationGitUrl em config/current/test.config.yml antes de reconstruir.'
     'pool.diagnostic_configuration_empty' = 'vazio: nenhum repositório de configuração foi determinado pela opção de inicialização ou pelo arquivo de configuração'
     'pool.diagnostic_configuration_initialize' = 'O repositório no NAS do grupo é criado durante a preparação do convidado; se o NAS foi montado depois, execute novamente o script de preparação ou use git init --bare para criá-lo.'
     'pool.diagnostic_configuration_not_bare' = @(
@@ -424,7 +424,7 @@
             'trust' = 'external'
         }
     )
-    'pool.diagnostic_revision_corrupt' = 'O sidecar de revisão está corrompido, por isso o commit implantado é improvável. Re-fetch o arquivo de framework do serviço de status e reiniciar pool-control-service.service.'
+    'pool.diagnostic_revision_corrupt' = 'O sidecar de revisão está corrompido, por isso o commit implantado é improvável. Re-fetch o arquivo de framework do serviço do hospedeiro e reiniciar pool-control-service.service.'
     'pool.diagnostic_revision_git' = @(
         @{
             'arg' = 'revision'
@@ -433,8 +433,8 @@
         }
         ' (Git checkout)'
     )
-    'pool.diagnostic_revision_missing' = 'Nada nos nomes de checkout de um commit, então esta implementação não pode ser vinculada ao código-fonte revisado. Re-fetch o arquivo de framework do serviço de status e reiniciar pool-control-service.service.'
-    'pool.diagnostic_revision_mixed' = 'O checkout e seu sidecar de revisão descrevem diferentes commits; a árvore é uma mistura de fontes. Re-fetch o arquivo de framework do serviço de status e reiniciar pool-control-service.service.'
+    'pool.diagnostic_revision_missing' = 'Nada nos nomes de checkout de um commit, então esta implementação não pode ser vinculada ao código-fonte revisado. Re-fetch o arquivo de framework do serviço do hospedeiro e reiniciar pool-control-service.service.'
+    'pool.diagnostic_revision_mixed' = 'O checkout e seu sidecar de revisão descrevem diferentes commits; a árvore é uma mistura de fontes. Re-fetch o arquivo de framework do serviço do hospedeiro e reiniciar pool-control-service.service.'
     'pool.diagnostic_revision_no_source' = @(
         'sem saída Git e sem '
         @{

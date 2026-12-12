@@ -110,7 +110,7 @@
       "id": 17,
       "type": "table",
       "title": "Extension hosts",
-      "description": "Hosts self-reporting an extension function (e.g. stash, pool-control, download-agent) -- the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
+      "description": "Extension services (e.g. stash, pool-control, download-agent), one row per service. Address is the machine that serves it, usually a service VM at its own address; Host ID is the host that registered it, from the same Host ID namespace as Pool hosts. The Extension link opens that service's UI, already unlocked unless the proxy mints no token. Extension-only hosts have no status page: open hosts from the Pool hosts table instead. Click a Host ID for its full GUID form. Details: <a href=\"https://yuruna.link/422226cb\" target=\"_blank\" rel=\"noopener\">Hosts dashboard</a> guide.",
       "gridPos": { "h": 4, "w": 24, "x": 0, "y": 22 },
       "datasource": { "type": "prometheus", "uid": "yuruna-prometheus" },
       "targets": [
@@ -121,8 +121,8 @@
           "id": "organize",
           "options": {
             "excludeByName": { "Time": true, "pool": true, "__name__": true, "job": true, "instance": true, "Value": true, "Value #A": true },
-            "renameByName": { "hostId": "Host ID", "area": "Extension" },
-            "indexByName": { "hostId": 0, "area": 1, "hostIdDashed": 2 }
+            "renameByName": { "hostId": "Host ID", "area": "Extension", "address": "Address" },
+            "indexByName": { "hostId": 0, "area": 1, "address": 2, "hostIdDashed": 3 }
           }
         }
       ],
@@ -149,6 +149,7 @@
               { "id": "links", "value": [ { "title": "Open extension service UI", "url": "${aggregator}${__data.fields.goPath}", "targetBlank": true } ] }
             ]
           },
+          { "matcher": { "id": "byName", "options": "Address" }, "properties": [ { "id": "custom.width", "value": 200 } ] },
           { "matcher": { "id": "byName", "options": "baseUrl" }, "properties": [ { "id": "custom.hidden", "value": true } ] },
           { "matcher": { "id": "byName", "options": "target" }, "properties": [ { "id": "custom.hidden", "value": true } ] },
           { "matcher": { "id": "byName", "options": "goPath" }, "properties": [ { "id": "custom.hidden", "value": true } ] },

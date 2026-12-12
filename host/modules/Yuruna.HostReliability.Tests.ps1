@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4270c5ae-4f32-42b7-a8e4-08bd28d7d218
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -210,7 +210,7 @@ Describe 'Windows guest bootstrap inputs agree across hosts' {
             return @{ Token = 'fixture-token'; FrameworkUrl = 'https://example.com/framework'; ProjectUrl = 'https://example.com/project' }
         }
         function New-WindowsGuestBootstrap {
-            param($RepoRoot, $StatusServiceIp, $StatusServicePort, $HostId, $CachingProxyIp, $GhToken, $FrameworkUrl, $ProjectUrl)
+            param($RepoRoot, $HostServiceIp, $HostServicePort, $HostId, $CachingProxyIp, $GhToken, $FrameworkUrl, $ProjectUrl)
             return @{ Token = $GhToken; FrameworkUrl = $FrameworkUrl; ProjectUrl = $ProjectUrl }
         }
         $result = & ([scriptblock]::Create($resolve.Extent.Text + "`n" + $bootstrap.Extent.Text))
@@ -707,13 +707,60 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
         @{ Script = 'host/windows.hyper-v/guest.amazon.linux.2023/Get-Image.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
         @{ Script = 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1'; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
         foreach ($relative in 'guest.windows.11/New-VM.ps1', 'guest.amazon.linux.2023/New-VM.ps1', 'modules/New-UbuntuServerVM.ps1') {
-            @{ Script = "host/windows.hyper-v/$relative"; Refusal = 'Verbose:This script requires elevation (Run as Administrator).|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
+            @{ Script = "host/windows.hyper-v/$relative"; Refusal = 'Output:host.operator_3e3de8bf7b8f6ba1|Output:host.operator_73905e18abf967cb|Output:host.operator_d9fd336c78bc7623' }
         }
     ) {
         $run = Invoke-HyperVScriptText -Text (Get-HyperVElevationText -Script $Script) -Argument @{ FixtureElevated = $false }
         $run.Thrown | Should -BeNullOrEmpty
         ($run.Lines -join '|') | Should -BeExactly $Refusal -Because 'a refusal is a failure, so its explanation stays loud and in order'
         $run.ExitCode | Should -Be 1
+    }
+
+    It 'shows reason-specific Hyper-V guidance when builder information is normally quiet' {
+        # A PowerShell information-stream redirection can capture even a
+        # suppressed record. Observe the child process's console output.
+        $fixture = Join-Path $TestDrive 'hyperv-guidance.ps1'
+        foreach ($relative in 'guest.windows.11/New-VM.ps1', 'guest.amazon.linux.2023/New-VM.ps1', 'modules/New-UbuntuServerVM.ps1') {
+            $ast = Get-YurunaTestFileAst -Path (Join-Path $script:RepoRoot "host/windows.hyper-v/$relative")
+            $check = $ast.Find({
+                    param($node)
+                    $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -match '\bAssert-HyperVEnabled\b'
+                }, $true)
+            $check | Should -Not -BeNullOrEmpty -Because "$relative checks the Hyper-V feature"
+            $text = @(
+                '$InformationPreference = ''SilentlyContinue'''
+                'function Assert-HyperVEnabled { [CmdletBinding()] param() Write-Information ''fixture: the Hyper-V feature is disabled''; return $false }'
+                $check.Extent.Text
+                'exit 7'
+            ) -join "`n"
+            [IO.File]::WriteAllText($fixture, $text)
+            $lines = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $fixture 2>&1
+            $LASTEXITCODE | Should -Be 1
+            ($lines -join '|') | Should -BeExactly 'fixture: the Hyper-V feature is disabled' -Because "$relative surfaces the provider's diagnosis"
+        }
+    }
+
+    It 'records a deterministic Hyper-V Ubuntu image refusal before exiting: <From>' -ForEach @(
+        @{ From = 'Host architecture'; To = 'Configuration'; Key = 'host.operator_1f5a3a41f93d6b9f'; Stream = 'Error' }
+        @{ From = 'Configuration'; To = 'Import host modules'; Key = 'host.operator_84177e952e2487af'; Stream = 'Output' }
+    ) {
+        $record = Join-Path $TestDrive 'ubuntu-image-provision.txt'
+        $region = Get-HyperVScriptRegion -Script 'host/windows.hyper-v/modules/Get-UbuntuServerImage.ps1' -From $From -To $To
+        $region = $region.Replace('[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture', "'UnsupportedFixtureArchitecture'")
+        $text = @(
+            'param([string]$Record, [string]$MissingFolder)'
+            'function Format-YurunaOperatorMessage { param([string]$Key) $Key }'
+            'function Get-VMHost { @{ VirtualHardDiskPath = $MissingFolder } }'
+            'function Write-YurunaProvisionResult { param([string]$Kind, [string]$Message) Set-Content -LiteralPath $Record -Value "$Kind|$Message" }'
+            $region
+            'exit 7'
+        ) -join "`n"
+        $run = Invoke-HyperVScriptText -Text $text -Argument @{ Record = $record; MissingFolder = (Join-Path $TestDrive 'missing-vhd-folder') } -CallerErrorAction 'Stop'
+        $run.Thrown | Should -BeNullOrEmpty
+        $run.ExitCode | Should -Be 1
+        $run.Lines[-1] | Should -BeExactly "${Stream}:$Key"
+        $record | Should -Exist
+        (Get-Content -LiteralPath $record) | Should -BeExactly "unsupported|$Key"
     }
 
     It 'hands a <Service> image lookup failure to a launcher that stops on errors as exit code 1' -ForEach @(
@@ -790,6 +837,43 @@ Describe 'Hyper-V scripts print a refusal only when they refuse, and hand it to 
     }
 }
 Describe 'Host control results preserve the caller contract' {
+    It 'reports when the host settings were captured on <Platform>' -ForEach @(
+        @{ Platform = 'ubuntu.kvm' }, @{ Platform = 'windows.hyper-v' }, @{ Platform = 'macos.utm' }
+    ) {
+        $source = Get-Content (Join-Path $script:RepoRoot "host/$Platform/Disable-TestAutomation.ps1") -Raw
+        $region = [regex]::Match($source, '(?ms)^# --- REGION: Read captured host settings\r?\n(.*?)(?=^# --- REGION:)')
+        $region.Success | Should -BeTrue
+        $stamp = '2026-01-01T12:34:56Z'
+        function Read-HostAutomationState { @{ capturedUtc = $stamp } }
+        function Format-YurunaOperatorMessage { param($Key, $Arguments) "$Key $($Arguments.capturedUtc)" }
+        $InformationPreference = 'Continue'
+        $records = @(& ([scriptblock]::Create($region.Groups[1].Value)) *>&1)
+        $records.Count | Should -Be 1
+        $records[0] | Should -BeOfType ([Management.Automation.InformationRecord])
+        $records[0].MessageData | Should -BeExactly "host.operator_97b7a77dbbb6e9c9 $stamp"
+    }
+
+    It 'reports successful proxy removal only at Verbose on <Platform>' -ForEach @(
+        @{ Platform = 'ubuntu.kvm'; Key = 'host.operator_b1305c31540ab9a6' }
+        @{ Platform = 'windows.hyper-v'; Key = 'host.operator_06397ff6173863e8' }
+        @{ Platform = 'macos.utm'; Key = 'host.operator_d4f53d6a06fdcc8f' }
+    ) {
+        . ([scriptblock]::Create((Get-SourceFunction "host/$Platform/modules/Yuruna.Host.psm1" 'Remove-HostProxy')))
+        function Disable-LinuxHostProxy { $true }
+        function Remove-WindowsHostProxy { }
+        function Remove-MacHostProxy { param($NetworkService) $null = $NetworkService }
+        function Invoke-MacElevationIfNeeded { }
+        function Get-MacActiveNetworkService { 'fixture' }
+        function networksetup { 'Enabled: No' }
+        function Get-HostProxyBackupPath { Join-Path $TestDrive 'fixture-proxy.json' }
+        $quiet = @(Remove-HostProxy -Confirm:$false -InformationAction Continue -Verbose:$false *>&1)
+        $quiet.Count | Should -Be 1
+        $quiet[0] | Should -BeTrue
+        $verbose = @(Remove-HostProxy -Confirm:$false -InformationAction Continue -Verbose *>&1)
+        @($verbose | Where-Object { $_ -is [Management.Automation.VerboseRecord] -and $_.Message -ceq $Key }).Count | Should -Be 1
+        @($verbose | Where-Object { $_ -is [bool] }) | Should -BeTrue
+    }
+
     It 'retains the outer Confirm setting through Restore-Knob on <Platform>' -ForEach @(
         @{ Platform = 'ubuntu.kvm' }, @{ Platform = 'windows.hyper-v' }
     ) {
@@ -1294,6 +1378,8 @@ Describe 'A host stage names the class of its failure' {
         @{ Script = 'host/ubuntu.kvm/guest.amazon.linux.2023/Get-Image.ps1'; Arch = 'riscv64' }
         @{ Script = 'host/ubuntu.kvm/guest.windows.11/Get-Image.ps1'; Arch = 'aarch64' }
         @{ Script = 'host/ubuntu.kvm/guest.stash-service/Get-Image.ps1'; Arch = 'riscv64' }
+        @{ Script = 'host/ubuntu.kvm/guest.ubuntu.server.24/Get-Image.ps1'; Arch = 'riscv64' }
+        @{ Script = 'host/ubuntu.kvm/guest.ubuntu.server.26/Get-Image.ps1'; Arch = 'riscv64' }
     ) {
         $bin = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $bin
@@ -1360,12 +1446,12 @@ Describe 'Hypervisor calls on contract paths are bounded' {
             'Get-HyperVVMStorageRequirement|Hyper-V\Get-VHD'           = 'read-only storage preflight of Start-VM, after the bounded state read; in process so a VM start adds no child process'
             'Test-VMStorageCapacity|Hyper-V\Get-VMHost'                = 'read-only configuration-path read for the provisioning allowance (-ProvisioningMemoryBytes), which only the project storage gate asks for, never a VM start; the step watchdog bounds it in a cycle'
             'Get-VMConsoleSecondOpinion|Hyper-V\Get-VM'                = 'read-only CPU figure beside a console verdict already reached; runs only in a sequence step, under the step watchdog in a cycle'
-            'Get-BestHostIp|Get-VMSwitch'                              = 'read-only switch inventory for the address a guest reaches the host at; the step watchdog bounds it in a cycle, and service starts and the status service run it outside one'
+            'Get-BestHostIp|Get-VMSwitch'                              = 'read-only switch inventory for the address a guest reaches the host at; the step watchdog bounds it in a cycle, and service starts and the host service run it outside one'
             'Get-GuestReachableHostIp|Get-VMSwitch'                    = 'read-only switch inventory for the address a guest reaches the host at; the step watchdog bounds it in a cycle, the guest diagnostic worker runs it under its own cap, and service builds and starts run it outside a cycle'
             'Get-CacheVmCandidateIp|Get-VMNetworkAdapter'              = 'read-only KVP address read of a VM object already resolved; the step watchdog bounds it in a cycle, and service builds and the caching-proxy start run it outside one'
             'Get-WindowsDefaultRoutePhysicalAdapter|Get-VMSwitch'      = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, and service builds run it outside one'
-            'Test-YurunaExternalSwitchUplink|Get-VMSwitch'             = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, and service builds and the status service run it outside one'
-            'Test-YurunaExternalSwitchUplink|Get-VMNetworkAdapter'     = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, and service builds and the status service run it outside one'
+            'Test-YurunaExternalSwitchUplink|Get-VMSwitch'             = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, and service builds and the host service run it outside one'
+            'Test-YurunaExternalSwitchUplink|Get-VMNetworkAdapter'     = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, and service builds and the host service run it outside one'
             'Test-YurunaManagementVnicAbsent|Get-VMNetworkAdapter'     = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, the guest diagnostic worker runs it under its own cap, and service builds and starts run it outside a cycle'
             'Wait-ExternalSwitchHostIpv4|Get-VMSwitch'                 = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, the guest diagnostic worker runs it under its own cap, and service builds and starts run it outside a cycle'
             'Resolve-DegradedExternalSwitchFallback|Get-VMSwitch'      = 'read-only external-switch inventory on the host-network setup and repair path; the step watchdog bounds it in a cycle, and service builds run it outside one'
@@ -1374,9 +1460,9 @@ Describe 'Hypervisor calls on contract paths are bounded' {
             'Repair-YurunaExternalSwitch|Get-VMNetworkAdapter'         = 'read-only external-switch inventory on the host-network setup and repair path; the rebind beside it is bounded; runs only in the cycle-start repair, under the step watchdog'
             'Repair-YurunaExternalSwitch|Get-VMSwitch'                 = 'read-only external-switch inventory on the host-network setup and repair path; the rebind beside it is bounded; runs only in the cycle-start repair, under the step watchdog'
             'Get-OrCreateYurunaExternalSwitch|Get-VMSwitch'            = 'read-only external-switch inventory on the host-network setup and repair path; the creation beside it is bounded; the step watchdog bounds it in a cycle, and service builds run it outside one'
-            'Test-CacheVmOnYurunaExternalSwitch|Get-VM'                = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the status service run it outside one'
-            'Test-CacheVmOnYurunaExternalSwitch|Get-VMNetworkAdapter'  = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the status service run it outside one'
-            'Test-CacheVmOnYurunaExternalSwitch|Get-VMSwitch'          = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the status service run it outside one'
+            'Test-CacheVmOnYurunaExternalSwitch|Get-VM'                = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the host service run it outside one'
+            'Test-CacheVmOnYurunaExternalSwitch|Get-VMNetworkAdapter'  = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the host service run it outside one'
+            'Test-CacheVmOnYurunaExternalSwitch|Get-VMSwitch'          = 'read-only cache-VM attachment read on the host-network setup path; the step watchdog bounds it in a cycle, and the caching-proxy start and the host service run it outside one'
             'Get-WorkingCachingProxyServiceUrl|Get-VM'                 = 'read-only cache-VM presence read of the cache discovery; the step watchdog bounds it in a cycle, and the caching-proxy start runs it outside one'
             'Resolve-CacheHostIp|Get-VM'                               = 'read-only cache-VM presence read of the cache discovery; the step watchdog bounds it in a cycle, and service builds run it outside one'
             'Start-VMSerialCapture|Hyper-V\Get-VMComPort'              = 'read-only serial pipe lookup when a capture is armed, which every VM start does; in process so a VM start adds no child process'

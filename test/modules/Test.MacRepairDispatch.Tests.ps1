@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4245aa15-0036-4384-9791-32951e4e7589
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -785,7 +785,7 @@ Describe 'Destructive regions call the install-mode guard' {
     It 'every named destructive region in the installer calls yuruna_require_install_mode before acting' {
         # Structural, not behavioral: confirms the guard call sits in the source
         # ahead of each destructive site -- the Homebrew prefix ownership change,
-        # the runner/status-service stop with the UTM quit, the package region,
+        # the runner/host-service stop with the UTM quit, the package region,
         # the clone/update region (which also carries test/status into a
         # re-clone) and the baseline reset --
         # so a future edit that deletes one of these calls is caught here even

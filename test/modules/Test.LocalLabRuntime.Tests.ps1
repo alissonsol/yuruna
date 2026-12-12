@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427d7835-537a-46e8-a963-5fe9f73d0a55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,11 +16,13 @@ BeforeAll {
     $script:TestRoot = Split-Path -Parent $PSScriptRoot
     $script:RepoRoot = Split-Path -Parent $script:TestRoot
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Global -Force -DisableNameChecking
-    $script:PriorRuntime = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
+    $script:PriorEnvironment = Save-YurunaTestEnvironment -Name @('YURUNA_RUNTIME_DIR', 'YURUNA_CONFIG_PATH')
     $env:YURUNA_RUNTIME_DIR = Join-Path $TestDrive runtime
+    $env:YURUNA_CONFIG_PATH = $null
     $null = New-Item -ItemType Directory $env:YURUNA_RUNTIME_DIR -Force
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -Global -Force
     Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Common.psm1') -DisableNameChecking
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
     Import-Module powershell-yaml -Global
     Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -Global -Force
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Global -Force -DisableNameChecking
@@ -65,7 +67,7 @@ BeforeAll {
     function Get-BestHostIp { '192.0.2.10' }
 }
 
-AfterAll { Restore-YurunaTestEnvironment -Saved $script:PriorRuntime }
+AfterAll { Restore-YurunaTestEnvironment -Saved $script:PriorEnvironment }
 
 Describe 'local account elevation forwards identity fields' {
     It 'forwards explicit first and last names from the script invocation' {
@@ -97,9 +99,10 @@ Describe 'discovery seeds and heals a local pool binding' {
     ) {
         param($Existing, $Expected)
         $fixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $labDir = Join-Path $fixtureRoot lab
+        $labDir = Join-Path $fixtureRoot 'test/lab'
         $null = New-Item -ItemType Directory $labDir -Force
-        $config = Join-Path $fixtureRoot test.config.yml
+        $config = Join-Path $fixtureRoot 'config/current/test.config.yml'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
         @{ pool=@{ configurationGitUrl=$Existing }; language='en-US' } | ConvertTo-Yaml | Set-Content $config
         Mock Import-Module { }
         $region = Get-FixtureRegion -Path 'lab/Set-LabToken.ps1' -Start '$poolHost = if' -End '$took = '
@@ -202,6 +205,63 @@ Describe 'pool worker conversion detects deployed service VMs' {
     }
 }
 
+Describe 'pool worker configuration reads' {
+    It 'loads the operator mapping before sync, rereads it afterwards, and reports invalid mappings' {
+        $RepoRoot = Join-Path $TestDrive 'conversion-config'
+        $ConfigPath = Join-Path $RepoRoot 'selected.yml'
+        $null = New-Item -ItemType Directory -Path $RepoRoot -Force
+        $preflight = Get-FixtureRegion -Path 'pool/Convert-ToPoolWorker.ps1' -Start '$preflightConfig = $null' -End '$servedShare = if'
+        $postSync = Get-FixtureRegion -Path 'pool/Convert-ToPoolWorker.ps1' -Start '# --- REGION: 5. Hand the storage over to the lab' -End "Write-ConvertStep -Title 'Hand the storage over to the lab'"
+        [IO.File]::WriteAllText($ConfigPath, "repositories:`n  projectUrl: file:///operator/project`n")
+        . $preflight
+        $preflightConfig.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
+
+        [IO.File]::WriteAllText($ConfigPath, "repositories:`n  projectUrl: file:///reference/project`n")
+        . $postSync
+        $config.repositories.projectUrl | Should -BeExactly 'file:///reference/project'
+
+        [IO.File]::WriteAllText($ConfigPath, "- fixture-not-a-mapping`n")
+        $warnings = . $postSync 3>&1
+        $config | Should -BeNullOrEmpty
+        ($warnings -join "`n") | Should -Match 'config-corrupt:'
+        ($warnings -join "`n") | Should -Not -Match 'fixture-not-a-mapping'
+    }
+}
+
+Describe 'Windows lab storage teardown elevation' {
+    It 'handles the <Name> path before removal' -ForEach @(
+        @{ Name = 'unelevated removal'; Flags = @(); Code = 1 }
+        @{ Name = 'elevated removal'; Flags = @('-Elevated'); Code = 0 }
+        @{ Name = 'unelevated report'; Flags = @('-ReportOnly'); Code = 0 }
+        @{ Name = 'unelevated preview'; Flags = @('-Preview'); Code = 0 }
+    ) {
+        $region = Get-FixtureRegion -Path 'lab/Clear-LocalLabStorage.ps1' -Start '$platform = Get-LocalLabStoragePlatform' -End '# --- REGION: Write-ClearStep'
+        $prelude = @'
+param([switch]$Elevated, [switch]$ReportOnly, [switch]$Preview)
+$ErrorActionPreference = 'Stop'
+$WhatIfPreference = [bool]$Preview
+function Get-LocalLabStoragePlatform { 'windows' }
+function Format-YurunaOperatorMessage { param($Key) $Key }
+New-Module -Name Yuruna.Common -ArgumentList ([bool]$Elevated) -ScriptBlock {
+    param([bool]$Administrator)
+    $script:Administrator = $Administrator
+    function Test-IsAdministrator { $script:Administrator }
+    Export-ModuleMember -Function Test-IsAdministrator
+} | Import-Module
+'@
+        $probe = Join-Path $TestDrive 'clear-storage-elevation.ps1'
+        [IO.File]::WriteAllText($probe, $prelude + "`n" + $region.ToString() + "`nWrite-Output 'inventory'`nexit 0`n")
+        $output = & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File $probe @Flags 2>&1
+        $LASTEXITCODE | Should -Be $Code -Because ($output -join "`n")
+        if ($Code) {
+            ($output -join "`n") | Should -Match 'runner.operator_9065276ad8ccddb6'
+            $output | Should -Not -Contain 'inventory'
+        } else {
+            $output | Should -Contain 'inventory'
+        }
+    }
+}
+
 Describe 'DHCP release has time to run before forced teardown' {
     BeforeEach {
         $script:DhcpReleaseAttempted = 0; $script:DhcpReleaseSucceeded = 0
@@ -245,7 +305,7 @@ Describe 'DHCP release has time to run before forced teardown' {
 
 Describe 'pool-control markers advertise reachable endpoints' {
     It 'advertises <Expected> for <Mode> with forwarding <Forwarded>' -TestCases @(
-        @{Mode='Shared';Forwarded=$true;Ready=$true;Unreachable=$false;Expected='http://192.0.2.10:8081'}
+        @{Mode='Shared';Forwarded=$true;Ready=$true;Unreachable=$false;Expected='http://192.0.2.10:8091'}
         @{Mode='Shared';Forwarded=$false;Ready=$true;Unreachable=$false;Expected=''}
         @{Mode='Shared';Forwarded=$true;Ready=$false;Unreachable=$false;Expected=''}
         @{Mode='Shared';Forwarded=$true;Ready=$true;Unreachable=$true;Expected=''}

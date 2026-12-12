@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424a2e17-dfe4-4ca3-ae90-6837265945f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -142,6 +142,22 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
         Assert-Equal -Expected 'LOCAL' -Actual $m.Config['secrets']['resend']['apiKey']
         Assert-True (@($m.Warnings) -match 'secrets') 'dropping the reference secrets is warned about'
     }
+    It 'keeps a retired local token in the documented key and discards peer values' {
+        $stored = [guid]::NewGuid().ToString('N')
+        $ref = New-ReferenceDoc
+        $ref.repositories.GH_TOKEN = 'remote-retired-fixture'
+        $ref.repositories.ghToken = 'vault:remote-entry'
+        $local = [ordered]@{ repositories = [ordered]@{ GH_TOKEN = $stored } }
+        $m = Merge-ConfigSyncReferenceConfig -Reference $ref -Local $local -HostType 'host.ubuntu.kvm'
+        ($m.Config.repositories.ghToken -ceq $stored) | Should -BeTrue
+        $m.Config.repositories.Contains('GH_TOKEN') | Should -BeFalse
+        ($local.repositories.GH_TOKEN -ceq $stored) | Should -BeTrue
+
+        $local.repositories.ghToken = 'vault:local-entry'
+        { Merge-ConfigSyncReferenceConfig -Reference $ref -Local $local -HostType 'host.ubuntu.kvm' } |
+            Should -Throw '*repositories.GH_TOKEN*repositories.ghToken*'
+    }
+
     It 'keeps the local projectUrl when the reference value is a non-portable local path' {
         $ref = New-ReferenceDoc
         $ref['repositories']['projectUrl'] = 'file:///home/ref/project'
@@ -173,7 +189,7 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
     # written, and the pool host then runs on a default while the operator reads
     # the reference host's value and believes it is in effect. The exceptions are
     # enumerated here so that adding one without saying so breaks this test.
-    It 'copies EVERY key from the reference, including ones it has never heard of' {
+    It 'copies ordinary settings from the reference, including unknown settings' {
         $ref = New-ReferenceDoc
         $ref['repositories']['ghToken'] = 'github_pat_FROM_REFERENCE'
         $ref['someFutureSection']        = @{ someFutureKey = 'future-value' }
@@ -181,8 +197,7 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
 
         $m = Merge-ConfigSyncReferenceConfig -Reference $ref -Local $null -HostType 'host.windows.hyper-v'
 
-        Assert-Equal -Expected 'github_pat_FROM_REFERENCE' -Actual $m.Config['repositories']['ghToken'] `
-            -Because 'a private-repo token set on the reference must reach the pool host, or its guests cannot clone'
+        Assert-False ($m.Config['repositories'].Contains('ghToken')) 'credentials come through a separate encrypted request'
         Assert-Equal -Expected 'future-value' -Actual $m.Config['someFutureSection']['someFutureKey'] `
             -Because 'a section this merge has never heard of still has to survive it'
         Assert-Equal -Expected 'Debug' -Actual $m.Config['logLevel']
@@ -191,7 +206,7 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
 
     # The exceptions, stated as a closed set. Every key of the reference must come
     # through untouched EXCEPT these -- each deliberately host-local, each warned about.
-    It 'alters only the documented exceptions: networkStorage, secrets, non-portable projectUrl / localClonePath' {
+    It 'alters only the documented exceptions: networkStorage, secret leaves, non-portable projectUrl / localClonePath' {
         $ref = New-ReferenceDoc
         $ref['repositories']['ghToken'] = 'tok'
         $ref['testCycle'] = @{ cycleDelaySeconds = 300; stopOnFailure = $true }
@@ -203,7 +218,7 @@ Describe 'Merge-ConfigSyncReferenceConfig' {
         Assert-Equal -Expected 300  -Actual $m.Config['testCycle']['cycleDelaySeconds']
         Assert-Equal -Expected $true -Actual $m.Config['testCycle']['stopOnFailure']
         Assert-Equal -Expected 168  -Actual $m.Config['vmImage']['refreshSeconds']
-        Assert-Equal -Expected 'tok' -Actual $m.Config['repositories']['ghToken']
+        Assert-False ($m.Config['repositories'].Contains('ghToken')) 'the reference secret is never copied into the config'
 
         # No key the reference had went missing.
         foreach ($k in $ref.Keys) {
@@ -259,8 +274,8 @@ Describe 'Windows drive-letter YAML round-trip' {
     }
 }
 
-Describe 'Yuruna control proof (status-service control-route auth)' {
-    # The proof the pool-aggregator service mints (Go) and the status service verifies (PowerShell)
+Describe 'Yuruna control proof (host-service control-route auth)' {
+    # The proof the pool-aggregator service mints (Go) and the host service verifies (PowerShell)
     # to gate the mutating /control/* routes. The golden vector is shared with the Go test
     # (test/extension/pool-aggregator-service/control_proof_test.go) so the two mints cannot drift.
     It 'mints the shared golden wire (must equal the Go controlProofFor vector)' {
@@ -405,14 +420,22 @@ Describe 'internal-auth-key provisioning' {
         $patTmpDir = New-YurunaTestTempDir -Prefix 'yuruna-pat'
         $script:PatSavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_TEST_PAT_DIR'
         $env:YURUNA_TEST_PAT_DIR = $patTmpDir
+        Set-YurunaConfigRoot $patTmpDir
+        $usersTemplate = Get-YurunaConfigPath -Id users -Template -RepoRoot $patTmpDir
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $usersTemplate))
+        [IO.File]::WriteAllText($usersTemplate, "users: {}$([Environment]::NewLine)")
+        $null = [IO.Directory]::CreateDirectory((Join-Path $patTmpDir 'test/extension/authentication'))
+        [IO.File]::WriteAllText((Join-Path $patTmpDir 'config/template/authentication.config.yml.template'), 'active: default')
         $patReady = [bool](Get-Command Set-InternalAuthKey -ErrorAction SilentlyContinue) -and `
                     [bool](Get-Command Set-UserVaultKey -ErrorAction SilentlyContinue)
         if ($patReady) {
             InModuleScope default {
-                $script:VaultDir    = $env:YURUNA_TEST_PAT_DIR
-                $script:VaultPath   = Join-Path $env:YURUNA_TEST_PAT_DIR 'vault.yml'
-                $script:LogPath     = Join-Path $env:YURUNA_TEST_PAT_DIR 'events.log'
-                $script:UsersPath   = Join-Path $env:YURUNA_TEST_PAT_DIR 'users.yml'
+                $script:RepoRoot    = $env:YURUNA_TEST_PAT_DIR
+                $script:VaultDir    = Join-Path $script:RepoRoot 'test/status/extension/authentication'
+                $script:VaultPath   = Get-YurunaConfigPath -Id vault -RepoRoot $script:RepoRoot
+                $script:LogPath     = Join-Path $script:VaultDir 'events.log'
+                $script:UsersPath   = Get-YurunaConfigPath -Id users -RepoRoot $script:RepoRoot
+                $script:UsersTemplate = Get-YurunaConfigPath -Id users -Template -RepoRoot $script:RepoRoot
                 $script:UsersConfig = $null
             }
         }
@@ -423,8 +446,95 @@ Describe 'internal-auth-key provisioning' {
         # the module location) and drop the throwaway dir so a later suite in the
         # same runspace sees the real vault.
         Import-Module $patAuthModule -Global -Force -DisableNameChecking -ErrorAction SilentlyContinue
+        Set-YurunaConfigRoot $null
         Remove-YurunaTestTempDir $patTmpDir
         Restore-YurunaTestEnvironment -Saved $script:PatSavedEnvironment
+    }
+
+    It 'stores a fetched secret during a <Role>' -ForEach @(
+        @{ Role = 'Syzygy join'; Syzygy = $true; Versions = 1; ExpectedOrigin = 'file:///operator/project' }
+        @{ Role = 'reference-host sync'; Syzygy = $false; Versions = 2; ExpectedOrigin = 'https://example.test/project' }
+    ) {
+        Assert-True $patReady 'the fixture authentication extension must be importable'
+        $config = Join-Path $patTmpDir ("shared-secret-$Syzygy.yml")
+        $entry = if ($Syzygy) { 'custom-github-entry' } else { 'github-token' }
+        $stored = if ($Syzygy) { "vault:$entry" } else { 'fixture-original-literal' }
+        $original = "repositories:`n  ghToken: $stored`n  projectUrl: file:///operator/project`n"
+        [IO.File]::WriteAllText($config, $original)
+        $null = Set-Password -Username $entry -NewPassword 'fixture-original-secret'
+        Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+            @{
+                repositories = @{ projectUrl = 'https://example.test/project'; ghToken = 'fixture-plaintext-ignored' }
+                networkStorage = @{
+                    poolStorageNetworkPath = '//fixture-nas/work/pool'
+                    poolStorageNetworkUser = 'fixture-pool'
+                    stashStorageNetworkPath = '//fixture-nas/work/stash'
+                    stashStorageNetworkUser = 'fixture-stash'
+                }
+            }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncHostAlias {}
+        Mock -ModuleName Test.ConfigServiceSync Set-PoolStorageSudoers { @{ Action = 'skipped'; Message = 'fixture' } }
+        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+            [pscustomobject]@{ Converged = $true; User = 'fixture-pool' }
+            [pscustomobject]@{ Converged = $true; User = 'fixture-stash' }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Receive-ConfigSyncSharedSecret {
+            [pscustomobject]@{ Descriptor = (Get-YurunaConfigSecretDescriptor -Id test-config -Shareable); Value = 'fixture-fetched-secret' }
+        }
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
+        try {
+            $env:YURUNA_CONFIG_PATH = $config
+            $options = if ($Syzygy) { @{ SyzygyProxyBaseUrl = 'http://192.0.2.4/' } } else { @{ NoPool = $true } }
+            $result = Sync-HostConfiguration -RepoRoot $patTmpDir -ReferenceHost 'fixture-host' @options `
+                -NonInteractive -AcceptMirrorKey -SkipValidation -Confirm:$false 3>&1
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
+        }
+        ($result | Where-Object { $_ -is [Management.Automation.WarningRecord] }).Message |
+            Should -Contain 'repositories.ghToken: <set> -> <set>'
+        ($result | Where-Object { $_ -isnot [Management.Automation.WarningRecord] }).Wrote | Should -BeTrue
+        $content = Get-YurunaConfigContent -Id test-config -RepoRoot $patTmpDir -Path $config -NoCache
+        $content.repositories.ghToken | Should -BeExactly "vault:$entry"
+        $content.repositories.projectUrl | Should -BeExactly $ExpectedOrigin
+        [IO.File]::ReadAllText($config) | Should -Not -Match 'fixture-(?:fetched|plaintext|original-literal)'
+        Get-VaultSecret -VaultKey $entry -RepoRoot $patTmpDir | Should -BeExactly 'fixture-fetched-secret'
+        $vault = Get-YurunaConfigContent -Id vault -RepoRoot $patTmpDir -NoCache
+        $vault.users[$entry].previousPassword | Should -BeExactly 'fixture-original-secret'
+        @(Get-YurunaConfigHistory -Id test-config -Path $config -RepoRoot $patTmpDir).Count | Should -Be $Versions
+    }
+
+    It 'keeps the local token when the credential request answers HTTP <Status>' -ForEach @(
+        @{ Status = 400 }, @{ Status = 503 }, @{ Status = 403 }, @{ Status = 404 }
+    ) {
+        Assert-True $patReady 'the fixture authentication extension must be importable'
+        $config = Join-Path $patTmpDir "shared-unavailable-$Status.yml"
+        [IO.File]::WriteAllText($config, "repositories:`n  ghToken: fixture-local-token`n  projectUrl: file:///operator/project`n")
+        Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+            @{ repositories = @{ projectUrl = 'https://example.test/project'; ghToken = 'old-peer-literal' } }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+            $ResolvedAuthKey.Value = 'fixture-auth-key'
+        }
+        Mock -ModuleName Test.ConfigServiceSync Request-ConfigSyncVaultCredential {
+            @{ Ok = $false; Status = $Status }
+        } -ParameterFilter { $Secret -eq 'test-config:repositories.ghToken' }
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
+        try {
+            $env:YURUNA_CONFIG_PATH = $config
+            $null = Sync-HostConfiguration -RepoRoot $patTmpDir -ReferenceHost 'fixture-host' -NoPool `
+                -NonInteractive -SkipValidation -Confirm:$false -WarningVariable warnings
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
+        }
+        Should -Invoke Request-ConfigSyncVaultCredential -ModuleName Test.ConfigServiceSync -Times 1 -Exactly -ParameterFilter {
+            $Secret -eq 'test-config:repositories.ghToken' -and $Token -eq 'fixture-auth-key'
+        }
+        ($warnings -join ' ') | Should -Match 'repositories.ghToken: .*Keeping the local value'
+        (Get-YurunaConfigContent -Id test-config -RepoRoot $patTmpDir -Path $config -NoCache).repositories.ghToken |
+            Should -BeExactly 'fixture-local-token'
     }
 
     It 'Get-InternalAuthKeyValue serves a legacy pool-auth-token entry when the newer names are absent' {
@@ -502,18 +612,18 @@ Describe 'internal-auth-key provisioning' {
     }
 }
 
-# --- REGION: Status-service bounce
+# --- REGION: Host-service bounce
 # See https://yuruna.link/42e220c4-0014
-Describe 'status-service bounce' {
+Describe 'host-service bounce' {
     BeforeAll {
         $bnDir = New-YurunaTestTempDir -Prefix 'yuruna-bounce'
         $bnPidFile = Join-Path $bnDir 'grandchild.pid'
-        $bnScript  = Join-Path $bnDir 'Start-StatusService.ps1'
+        $bnScript  = Join-Path $bnDir 'Start-HostService.ps1'
         # Single-quoted here-string + placeholder: the generated script needs no
         # escaping, so what runs is exactly what is written here.
         $bnBody = @'
 param([switch]$Restart)
-Write-Output 'Stopped existing status service (PID 1234).'
+Write-Output 'Stopped existing host service (PID 1234).'
 Write-Output 'Caching-proxy service: detected, port map OK'
 $dir  = '<BNDIR>'
 $sink = Join-Path $dir 'stdin.empty'
@@ -528,7 +638,7 @@ $spawn = @{
 }
 $p = Start-Process @spawn
 Set-Content -Path '<BNPIDFILE>' -Value $p.Id
-Write-Output "Status service started (PID $($p.Id))."
+Write-Output "Host service started (PID $($p.Id))."
 exit 0
 '@
         Set-Content -LiteralPath $bnScript -Encoding utf8 `
@@ -551,8 +661,8 @@ exit 0
         $mod = Get-Module Test.ConfigServiceSync
         Assert-True $mod 'Test.ConfigServiceSync must be imported'
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        # Invoke-StatusServiceBounce is module-private; call it in module scope.
-        $r = & $mod { param($e, $s) Invoke-StatusServiceBounce -PwshExe $e -StartScript $s -TimeoutSeconds 60 } `
+        # Invoke-HostServiceBounce is module-private; call it in module scope.
+        $r = & $mod { param($e, $s) Invoke-HostServiceBounce -PwshExe $e -StartScript $s -TimeoutSeconds 60 } `
                 ([System.Environment]::ProcessPath) $bnScript
         $sw.Stop()
         Assert-True $r.ok "bounce reports success (exitCode=$($r.exitCode))"
@@ -801,5 +911,133 @@ if (-not $IsWindows) {
             Assert-True ($result -is [bool])
             Assert-False $result
         }
+    }
+}
+
+Describe 'secret leaves stay local until the peer supplies an encrypted value' {
+    It 'keeps the local reference and drops a legacy peer literal during a merge' {
+        $reference = New-ReferenceDoc
+        $reference.repositories.ghToken = 'legacy-peer-fixture'
+        $local = @{ repositories = @{ ghToken = 'vault:local-github' } }
+        $merged = Merge-ConfigSyncReferenceConfig -Reference $reference -Local $local -NoPool -HostType 'host.ubuntu.kvm'
+        $merged.Config.repositories.ghToken | Should -BeExactly 'vault:local-github'
+
+        $reference = New-ReferenceDoc
+        $reference.repositories.ghToken = 'vault:peer-entry'
+        $merged = Merge-ConfigSyncReferenceConfig -Reference $reference -Local $null -NoPool -HostType 'host.ubuntu.kvm'
+        $merged.Config.repositories.Contains('ghToken') | Should -BeFalse
+    }
+
+    It 'does not count an omitted secret or its marker toward freshness' {
+        $template = Join-Path $TestDrive 'freshness.yml'
+        [IO.File]::WriteAllText($template, "repositories:`n  ghToken: ''`n  projectUrl: file:///fixture`n")
+        $reference = @{ repositories = @{ projectUrl = 'file:///fixture' } }
+        (Test-ConfigSyncReferenceFreshness -Reference $reference -TemplatePath $template).IsCurrent | Should -BeTrue
+        $reference.repositories['ghToken'] = @{ secret = 'set' }
+        (Test-ConfigSyncReferenceFreshness -Reference $reference -TemplatePath $template).IsCurrent | Should -BeTrue
+    }
+
+    It 'names the secret leaf in the request and decrypts its bound envelope' {
+        Mock -ModuleName Test.ConfigServiceSync Invoke-WebRequest {
+            $query = @{}
+            foreach ($parameter in ([uri]$Uri).Query.TrimStart('?').Split('&')) {
+                $name, $value = $parameter.Split('=', 2)
+                $query[$name] = [uri]::UnescapeDataString($value)
+            }
+            $query.Contains('user') | Should -BeFalse
+            $query.secret | Should -BeExactly 'test-config:repositories.ghToken'
+            Test-ConfigSyncProof -Token 'fixture-auth-key' -User $query.secret -Nonce $query.nonce -Proof $query.proof |
+                Should -BeTrue
+            $envelope = Protect-ConfigSyncCredential -Token 'fixture-auth-key' -User $query.secret -ClientNonce $query.nonce -Password 'synthetic-secret'
+            $envelope['ok'] = $true
+            @{ StatusCode = 200; Content = ($envelope | ConvertTo-Json -Compress) }
+        }
+        $result = Request-ConfigSyncVaultCredential -ReferenceHost 'fixture-host' -Secret 'test-config:repositories.ghToken' -Token 'fixture-auth-key'
+        $result.Ok | Should -BeTrue
+        $result.Password | Should -BeExactly 'synthetic-secret'
+        Should -Invoke Invoke-WebRequest -ModuleName Test.ConfigServiceSync -Times 1 -Exactly
+    }
+}
+
+Describe 'a Syzygy join uses the revision it read before exchanging credentials' {
+    It 'does not fetch or store a shareable secret when a NAS user is unverified' {
+        $root = Join-Path $TestDrive 'unverified-nas'
+        $config = Join-Path $root 'operator.config.yml'
+        [void][IO.Directory]::CreateDirectory($root)
+        $original = "repositories:`n  ghToken: vault:existing-entry`n"
+        [IO.File]::WriteAllText($config, $original)
+        Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+            @{
+                networkStorage = @{
+                    poolStorageNetworkPath = '//fixture-nas/work/pool'
+                    poolStorageNetworkUser = 'fixture-pool'
+                    stashStorageNetworkPath = '//fixture-nas/work/stash'
+                    stashStorageNetworkUser = 'fixture-stash'
+                }
+            }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+            [pscustomobject]@{ Converged = $true; User = 'fixture-pool' }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Receive-ConfigSyncSharedSecret {}
+        Mock -ModuleName Test.ConfigServiceSync Set-ConfigSyncSharedSecret {}
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
+        try {
+            $env:YURUNA_CONFIG_PATH = $config
+            {
+                Sync-HostConfiguration -RepoRoot $root -ReferenceHost 'fixture-host' -SyzygyProxyBaseUrl 'http://192.0.2.4/' `
+                    -NonInteractive -SkipValidation -AcceptMirrorKey -Confirm:$false
+            } | Should -Throw '*could not supply verified NAS credentials*fixture-stash*'
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
+        }
+        Should -Invoke Receive-ConfigSyncSharedSecret -ModuleName Test.ConfigServiceSync -Times 0 -Exactly
+        Should -Invoke Set-ConfigSyncSharedSecret -ModuleName Test.ConfigServiceSync -Times 0 -Exactly
+        [IO.File]::ReadAllText($config) | Should -BeExactly $original
+    }
+
+    It 'refuses a concurrent edit and preserves the new operator URL on disk' {
+        $root = Join-Path $TestDrive 'concurrent-sync'
+        $script:ChosenSyncConfig = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $root
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:ChosenSyncConfig))
+        $script:BeforeSync = "repositories:`n  projectUrl: file:///operator/before`n"
+        [IO.File]::WriteAllText($script:ChosenSyncConfig, $script:BeforeSync)
+        $script:ConcurrentText = $script:BeforeSync.Replace('file:///operator/before', 'file:///operator/latest')
+        Mock -ModuleName Test.ConfigServiceSync Get-HostType { 'host.ubuntu.kvm' }
+        Mock -ModuleName Test.ConfigServiceSync Get-ConfigSyncReferenceConfig {
+            @{
+                networkStorage = @{
+                    poolStorageNetworkPath = '//fixture-nas/work/pool'
+                    poolStorageNetworkUser = 'fixture-pool'
+                    stashStorageNetworkPath = '//fixture-nas/work/stash'
+                    stashStorageNetworkUser = 'fixture-stash'
+                }
+            }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Sync-ConfigSyncVaultCredential {
+            [IO.File]::WriteAllText($script:ChosenSyncConfig, $script:ConcurrentText)
+            [pscustomobject]@{ Converged = $true; User = 'fixture-pool' }
+            [pscustomobject]@{ Converged = $true; User = 'fixture-stash' }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Receive-ConfigSyncSharedSecret {
+            [pscustomobject]@{ Descriptor = (Get-YurunaConfigSecretDescriptor -Id test-config -Shareable); Value = 'synthetic-peer-secret' }
+        }
+        Mock -ModuleName Test.ConfigServiceSync Set-ConfigSyncSharedSecret {}
+        $priorPath = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
+        try {
+            $env:YURUNA_CONFIG_PATH = $script:ChosenSyncConfig
+            {
+                Sync-HostConfiguration -RepoRoot $root -ReferenceHost 'fixture-host' -SyzygyProxyBaseUrl 'http://192.0.2.4/' `
+                    -NonInteractive -SkipValidation -AcceptMirrorKey -Confirm:$false
+            } | Should -Throw 'config-revision-conflict:*'
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $priorPath
+        }
+        Should -Invoke Receive-ConfigSyncSharedSecret -ModuleName Test.ConfigServiceSync -Times 1 -Exactly
+        Should -Invoke Set-ConfigSyncSharedSecret -ModuleName Test.ConfigServiceSync -Times 0 -Exactly
+        [IO.File]::ReadAllText($script:ChosenSyncConfig) | Should -BeExactly $script:ConcurrentText
+        [IO.File]::Exists("$script:ChosenSyncConfig.backup") | Should -BeFalse
+        @(Get-YurunaConfigHistory -Id test-config -Path $script:ChosenSyncConfig -RepoRoot $root).Count | Should -Be 0
     }
 }

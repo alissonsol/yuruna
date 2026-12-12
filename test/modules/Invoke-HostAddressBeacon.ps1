@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421ff7ed-6fcc-4816-b558-d052d6a39c1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,11 +23,11 @@
 
 .DESCRIPTION
     Ticks Invoke-HostAddressBeaconTick on a short interval for as long as the
-    status service is up: notices an address change, refreshes the host's own
+    host service is up: notices an address change, refreshes the host's own
     address records, announces to the aggregator, and nudges the squid log.
 
-    A DETACHED PROCESS rather than a timer inside the status service, for the
-    same reason the pool push forwarder is one -- and one more. The status
+    A DETACHED PROCESS rather than a timer inside the host service, for the
+    same reason the pool push forwarder is one -- and one more. The host
     service's accept loop serves one request at a time and wakes only to renew
     its liveness lease, so work there would hold every request behind it, and
     it is the process being watched. A System.Threading.Timer cannot help
@@ -37,7 +37,7 @@
     a compiled callback could do. A separate process is the only shape that
     ticks on time without either constraint.
 
-    Bound to the status service's lifetime because that service is what the
+    Bound to the host service's lifetime because that service is what the
     beacon advertises: announcing an address nothing answers on would be
     worse than announcing nothing. It re-announces on start, on change, and on
     a periodic beat, so its own restarts, the collector's restarts, and the
@@ -45,7 +45,7 @@
 
     Single-instance via a PID+start-ticks lock claimed before anything
     expensive runs, the same shape the pool push forwarder uses: a repeated
-    status-service start must not stack beacons, and a lock naming a dead
+    host-service start must not stack beacons, and a lock naming a dead
     PID must not wedge the next one out.
 
     Each loop also runs one service-census tick (Invoke-YurunaServiceCensusTick),
@@ -60,8 +60,8 @@
     schedule either way.
 
     Each loop also runs one listener watch (Invoke-StatusListenerWatch): when
-    the status service's liveness lease has read wedged on two passes in a row
-    and the service does not answer, the beacon runs Start-StatusService.ps1
+    the host service's liveness lease has read wedged on two passes in a row
+    and the service does not answer, the beacon runs Start-HostService.ps1
     -NonDestructive -ReplaceWedged, which stops that listener and starts a new
     one without the full start's sweeps, so a wedged listener is replaced in
     the middle of a cycle. The beacon keeps running across the replacement: it
@@ -77,8 +77,8 @@
     aggregator that answers (Resolve-HostAddressBeaconDirectory); until one
     does, the beacon reduces to keeping the local records honest.
 
-.PARAMETER StatusPort
-    The port this host's status service listens on.
+.PARAMETER HostServicePort
+    The port this host's host service listens on.
 
 .PARAMETER IntervalSeconds
     Seconds between ticks. A tick that finds the address unchanged and the
@@ -89,7 +89,7 @@
 param(
     [string]$RuntimeDir   = $env:YURUNA_RUNTIME_DIR,
     [string]$CacheAddress = $env:YURUNA_CACHING_PROXY_SERVICE_IP,
-    [int]$StatusPort      = 8080,
+    [int]$HostServicePort      = 8080,
     [int]$IntervalSeconds = 15
 )
 
@@ -187,7 +187,7 @@ try {
 $listenerWatch = @{ WedgedPasses = 0 }
 $probeListener = {
     try {
-        $null = Invoke-WebRequest -Uri "http://localhost:$StatusPort/status/" -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop -Verbose:$false
+        $null = Invoke-WebRequest -Uri "http://localhost:$HostServicePort/status/" -TimeoutSec 5 -UseBasicParsing -ErrorAction Stop -Verbose:$false
         return $true
     } catch { return $false }
 }
@@ -195,11 +195,11 @@ $probeListener = {
 # is bounded by the deadline it is handed plus a margin for its own exit.
 $replaceListener = {
     $env:YURUNA_RUNTIME_DIR = $RuntimeDir
-    $starter = Join-Path $repoRoot 'test/service/Start-StatusService.ps1'
+    $starter = Join-Path $repoRoot 'test/service/Start-HostService.ps1'
     $deadline = [Environment]::TickCount64 + 90000
     $options = @{
         FilePath = (Get-Process -Id $PID).Path; PassThru = $true
-        ArgumentList = @('-NoProfile', '-NonInteractive', '-File', ('"' + $starter + '"'), '-NonDestructive', '-ReplaceWedged', '-Port', "$StatusPort", '-DeadlineTickMs', "$deadline")
+        ArgumentList = @('-NoProfile', '-NonInteractive', '-File', ('"' + $starter + '"'), '-NonDestructive', '-ReplaceWedged', '-Port', "$HostServicePort", '-DeadlineTickMs', "$deadline")
         RedirectStandardOutput = (Join-Path $RuntimeDir 'status-replace.out'); RedirectStandardError = (Join-Path $RuntimeDir 'status-replace.err')
     }
     if ($IsWindows) { $options.WindowStyle = 'Hidden' }
@@ -208,12 +208,12 @@ $replaceListener = {
     return $process.ExitCode
 }
 
-# The status service's PID file is the liveness signal this beacon follows.
+# The host service's PID file is the liveness signal this beacon follows.
 # Read once per tick rather than cached: the service can be restarted under a
 # running beacon, and the beacon should keep going for the new one rather than
 # exit on a PID that changed underneath it.
 $serverPidPath = Join-Path $RuntimeDir 'server.pid'
-function Test-StatusServiceLive {
+function Test-HostServiceLive {
     if (-not (Test-Path -LiteralPath $serverPidPath)) { return $false }
     try {
         $svcPid = [int]((Get-Content -Raw -LiteralPath $serverPidPath -ErrorAction Stop).Trim())
@@ -224,12 +224,12 @@ function Test-StatusServiceLive {
 
 try {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_187e3a1cf693b7a5' -Arguments @{ intervalSeconds = "${IntervalSeconds}"; cacheAddress = "$CacheAddress" }) -InformationAction Continue
-    # A short grace at the top: this process is spawned alongside the status
+    # A short grace at the top: this process is spawned alongside the host
     # service, so server.pid may not exist yet on the first tick or two, and
     # exiting on that race would leave the pool with no push path at all.
     $grace = 6
     while ($true) {
-        if (-not (Test-StatusServiceLive)) {
+        if (-not (Test-HostServiceLive)) {
             if ($grace -le 0) {
                 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_ff5d44dc6a9f0d66') -InformationAction Continue
                 break
@@ -243,7 +243,7 @@ try {
             if ($current) {
                 $directory = Resolve-HostAddressBeaconDirectory -Pinned $CacheAddress
                 $null = Invoke-HostAddressBeaconTick -RuntimeDir $RuntimeDir -CurrentAddress $current `
-                    -CacheAddress $directory -StatusPort $StatusPort
+                    -CacheAddress $directory -HostServicePort $HostServicePort
             }
         } catch {
             # A tick must never end the beacon: the next one may well succeed,

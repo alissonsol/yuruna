@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4241baeb-2bf8-4508-8226-252c7f0dd6ac
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test firewall statusservice pester
+.TAGS yuruna test firewall hostservice pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for Test.StatusFirewall.psm1: the cross-platform
-    Set-YurunaStatusFirewallRule that opens the status-service port so LAN
+    Set-YurunaStatusFirewallRule that opens the host-service port so LAN
     clients reach http://<host>:<port>/status/.
 .DESCRIPTION
     Throw-based Assert-* helpers (Pester 6.x). Every firewall mutation is
@@ -49,10 +49,14 @@ function Invoke-FixtureScript {
 
 Describe 'Get-YurunaStatusFirewallRuleName' {
     It 'builds the canonical Windows rule DisplayName' {
-        Assert-Equal -Expected 'Yuruna: Allow inbound TCP :8080 (Status service)' -Actual (Get-YurunaStatusFirewallRuleName -Port 8080)
+        Assert-Equal -Expected 'Yuruna: Allow inbound TCP :8080 (Host service)' -Actual (Get-YurunaStatusFirewallRuleName -Port 8080)
     }
     It 'is port-specific so two ports never collide on one rule' {
         Assert-True ((Get-YurunaStatusFirewallRuleName -Port 8080) -ne (Get-YurunaStatusFirewallRuleName -Port 9090)) 'distinct ports -> distinct names'
+    }
+    It 'names the Syzygy service rule apart from the host service rule' {
+        Assert-Equal -Expected 'Yuruna: Allow inbound TCP :8081 (Syzygy service)' -Actual (Get-YurunaStatusFirewallRuleName -Port 8081 -Service Syzygy)
+        Assert-True ((Get-YurunaStatusFirewallRuleName -Port 8080 -Service Syzygy) -ne (Get-YurunaStatusFirewallRuleName -Port 8080)) 'same port, different service -> distinct names'
     }
 }
 
@@ -252,7 +256,7 @@ if ($IsLinux) {
             Assert-True $added.Changed 'the fixture reached the allow'
             foreach ($message in @($unread.Message, $added.Message)) {
                 Assert-Match ':8443' $message 'the outcome names the port it is about'
-                Assert-False ($message -match '(?i)status') "an outcome for the config service port names no status service: $message"
+                Assert-False ($message -match '(?i)status') "an outcome for the config service port names no host service: $message"
             }
         }
     }
@@ -508,14 +512,15 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
     # decision; recorders stand in for the firewall, so no rule is touched.
     BeforeAll {
         $script:SliceRepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory (Split-Path -Parent $PSCommandPath)
+        Import-Module (Join-Path $script:SliceRepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
         Import-Module (Join-Path $script:SliceRepoRoot 'test/modules/Test.Prelude.psm1') -Force -DisableNameChecking
-        $script:SeededConfig = "statusService:`n  port: 18080`nconfigService:`n  port: 19443`n"
+        $script:SeededConfig = "hostService:`n  port: 18080`nconfigService:`n  port: 19443`n"
 
         function Get-HostSetupFirewallSlice {
             param([string]$Script)
             $path = Join-Path $script:SliceRepoRoot "host/ubuntu.kvm/$Script"
             $source = [IO.File]::ReadAllText($path)
-            $start = $source.IndexOf('# --- REGION: Status-service LAN reachability (host firewall)', [StringComparison]::Ordinal)
+            $start = $source.IndexOf('# --- REGION: Host-service LAN reachability (host firewall)', [StringComparison]::Ordinal)
             $end = if ($start -ge 0) { $source.IndexOf('# --- REGION: Host clock', $start, [StringComparison]::Ordinal) } else { -1 }
             if ($start -lt 0 -or $end -le $start) { throw "$Script no longer frames its firewall step between the two region markers" }
             return @{ Path = $path; Body = $source.Substring($start, $end - $start) }
@@ -528,7 +533,9 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
             $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $modules = Join-Path $root 'test/modules'
             $null = New-Item -ItemType Directory -Path $modules, (Join-Path $root 'bin')
-            [IO.File]::WriteAllText((Join-Path $root 'test/test.config.yml'), $ConfigText)
+            $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $root -Default
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $configPath) -Force
+            [IO.File]::WriteAllText($configPath, $ConfigText)
             # The scripts import their modules from the repository root they
             # run under; these re-export the real reader and port decision.
             foreach ($proxy in @(@{ Name = 'Test.Config'; Function = 'Read-TestConfig' }, @{ Name = 'Test.Prelude'; Function = 'Resolve-ConfigServiceStart' })) {
@@ -542,7 +549,14 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
             param([string]$Root, [string[]]$Text)
             $fixture = Join-Path $Root 'fixture.ps1'
             [IO.File]::WriteAllText($fixture, ($Text -join "`n") + "`nexit 0`n")
-            $run = Invoke-FixtureScript -Path $fixture
+            $savedConfig = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH', 'YURUNA_ROOT'
+            try {
+                $env:YURUNA_CONFIG_PATH = $null
+                $env:YURUNA_ROOT = $Root
+                $run = Invoke-FixtureScript -Path $fixture
+            } finally {
+                Restore-YurunaTestEnvironment -Saved $savedConfig
+            }
             $log = Join-Path $Root 'calls.log'
             $run.Calls = @(if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log })
             return $run
@@ -623,11 +637,11 @@ Describe 'Ubuntu KVM host setup manages the config service port beside the statu
         }
     }
 
-    It 'opens configService.port beside statusService.port for <Case>' -ForEach @(
+    It 'opens configService.port beside hostService.port for <Case>' -ForEach @(
         @{ Case = 'non-default ports seeded in the configuration'; Seeded = $true }
         @{ Case = 'a configuration without a configService node'; Seeded = $false }
     ) {
-        $configText = if ($Seeded) { $script:SeededConfig } else { "statusService:`n  port: 18080`n" }
+        $configText = if ($Seeded) { $script:SeededConfig } else { "hostService:`n  port: 18080`n" }
         # Without a configured port, the one the config service itself starts on.
         $configPort = if ($Seeded) { 19443 } else { (Resolve-ConfigServiceStart -Config $null).Port }
         $run = Invoke-EnableFirewallSlice -ConfigText $configText

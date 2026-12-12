@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b7c9d4-3f1a-4e8c-9d52-7c4a1b6e8f30
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1020,8 +1020,16 @@ log()  { printf 'LOG %s\n' "$*"; }
 warn() { printf 'WARN %s\n' "$*"; }
 die()  { printf 'DIE %s\n' "$*"; exit 1; }
 yuruna_track_tmp() { :; }
-lsb_release() { echo resolute; }
-curl() { printf 'CURL %s\n' "$*" >> "$FAKE_ROOT/calls"; }
+. "$FAKE_ROOT/etc/os-release"
+MS_APT_KEY_FPR=new-key
+MS_APT_KEY_FPR_NOBLE=old-key
+lsb_release() { [[ ! -e "$FAKE_ROOT/lsb.missing" ]] || return 127; echo resolute; }
+curl() {
+  printf 'CURL %s\n' "$*" >> "$FAKE_ROOT/calls"
+  if [[ "$1" == -fsSL ]]; then printf 'key\n' > "${@: -1}"; fi
+}
+verify_key_fingerprints() { printf 'VERIFY %s\n' "$2" >> "$FAKE_ROOT/calls"; }
+gpg() { install -m 0644 "$4" "$3"; }
 sudo() { while [[ "${1:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do shift; done; "$@"; }
 apt-get() { printf 'APT-GET %s\n' "$*" >> "$FAKE_ROOT/calls"; }
 '@
@@ -1031,7 +1039,7 @@ apt-get() { printf 'APT-GET %s\n' "$*" >> "$FAKE_ROOT/calls"; }
         try {
             foreach ($sub in @('etc/apt/sources.list.d', 'etc/apt/keyrings')) { New-Item -ItemType Directory -Path (Join-Path $root $sub) -Force | Out-Null }
             $list = Join-Path $root 'etc/apt/sources.list.d/microsoft-prod.list'
-            Set-SandboxFile -Root $root -File @{ 'etc/os-release' = 'VERSION_ID="26.04"'; 'etc/apt/keyrings/microsoft.gpg' = 'keyring'
+            Set-SandboxFile -Root $root -File @{ 'etc/os-release' = "ID=ubuntu`nVERSION_ID=26.04"; 'etc/apt/keyrings/microsoft.gpg' = 'keyring'
                 'etc/apt/sources.list.d/microsoft-prod.list' = 'the operator''s own line' }
             $body = @($script:AptSourcePrelude, $script:AptSourceLifted, 'install_pwsh_apt; echo "RC $?"') -join "`n"
             $r = Invoke-InstallerFixture -Body $body -Environment @{ FAKE_ROOT = $root }
@@ -1045,6 +1053,28 @@ apt-get() { printf 'APT-GET %s\n' "$*" >> "$FAKE_ROOT/calls"; }
             Assert-Match '(?m)^LOG Adding Microsoft apt repo \(codename=resolute\)$' $r.Output $r.Output
             Assert-Match '^deb \[arch=amd64 signed-by=\S+/etc/apt/keyrings/microsoft\.gpg\] https://packages\.microsoft\.com/ubuntu/26\.04/prod resolute main$' (Get-Content -LiteralPath $list -Raw).Trim()
         } finally { Remove-YurunaTestTempDir $root }
+    }
+    It 'uses the installed Ubuntu release and its signing key without lsb_release' {
+        foreach ($release in @(
+            @{ Version = '24.04'; Suite = 'noble'; Key = 'microsoft.asc'; Fingerprint = 'old-key' }
+            @{ Version = '26.04'; Suite = 'resolute'; Key = 'microsoft-2025.asc'; Fingerprint = 'new-key' }
+        )) {
+            $root = New-YurunaTestTempDir -Prefix 'yuruna-pwshapt'
+            try {
+                New-Item -ItemType Directory -Path (Join-Path $root 'etc/apt/sources.list.d') -Force | Out-Null
+                Set-SandboxFile -Root $root -File @{
+                    'etc/os-release' = "ID=ubuntu`nVERSION_ID=$($release.Version)`nVERSION_CODENAME=$($release.Suite)"
+                    'lsb.missing'    = 'yes'
+                }
+                $body = @($script:AptSourcePrelude, $script:AptSourceLifted, 'install_pwsh_apt; echo DONE') -join "`n"
+                $r = Invoke-InstallerFixture -Body $body -Environment @{ FAKE_ROOT = $root }
+                Assert-Equal 0 $r.ExitCode $r.Output
+                $calls = Read-SourceCall -Root $root
+                Assert-Match ([regex]::Escape("https://packages.microsoft.com/ubuntu/$($release.Version)/prod/dists/$($release.Suite)/Release")) $calls
+                Assert-Match ([regex]::Escape("https://packages.microsoft.com/keys/$($release.Key)")) $calls
+                Assert-Match "(?m)^VERIFY $($release.Fingerprint)$" $calls
+            } finally { Remove-YurunaTestTempDir $root }
+        }
     }
 }
 
@@ -1321,7 +1351,7 @@ Describe 'Microsoft''s Ubuntu 24.04 suite for PowerShell' {
         # The top-level lines of the run's own index refresh, lifted as text: the calls that
         # keep the suite from stopping a run and retire it once it is no longer needed.
         $refresh = Get-YurunaTestShellFunction -Text $script:InstallerText -Name 'refresh_apt_index'
-        $script:RefreshBlock = if ($refresh -match '(?m)^  log "Refreshing apt index"\n  sudo apt-get update -q[^\n]*\n  retire_pwsh_noble_source\n\}') { $refresh + "`nrefresh_apt_index`n" } else { '' }
+        $script:RefreshBlock = if ($refresh -match '(?m)^  log "Refreshing apt index"\n  rotate_gh_apt_keyring\n  sudo apt-get update -q[^\n]*\n  retire_pwsh_noble_source\n\}') { $refresh + "`nrefresh_apt_index`n" } else { '' }
         # madison answers from what the sandbox's apt would know: the host's own sources
         # (madison.host) and, once an update has read the suite's index, the suite. apt-get
         # update fails on apt.update-fails, and on suite.unverifiable while the suite is
@@ -1333,6 +1363,7 @@ log()  { printf 'LOG %s\n' "$*"; }
 warn() { printf 'WARN %s\n' "$*"; }
 die()  { printf 'DIE %s\n' "$*"; exit 1; }
 yuruna_track_tmp() { :; }
+rotate_gh_apt_keyring() { :; }
 sudo() { while [[ "${1:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do shift; done; "$@"; }
 install() { printf 'INSTALL %s\n' "$*" >> "$FAKE_ROOT/calls"; }
 tee() { printf 'TEE %s\n' "$1" >> "$FAKE_ROOT/calls"; command tee "$@"; }

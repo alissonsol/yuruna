@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42871662-c8fc-4b5a-9380-fa9ff5c48ae5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -197,6 +197,31 @@ Describe 'Invoke-ConfigGate' {
             Assert-Equal -Expected $plan.ConfigPath -Actual $record.configPath `
                 -Because 'the gate validates the config the caller named, not a default'
         }
+    }
+
+    It 'returns run-level advisories once for a gate exit of <exitCode>' -ForEach @(
+        @{ exitCode = 0 }
+        @{ exitCode = 1 }
+    ) {
+        $advisory = 'transports.yml is missing and the host sends no notifications'
+        $failureRows = @(
+            if ($exitCode) {
+                @{ section = 'Extension configs'; message = 'an extension config failed schema validation'; warnings = @() }
+                @{ section = 'Extension configs'; message = 'another extension config failed schema validation'; warnings = @() }
+            }
+        )
+        $sidecar = @{
+            schema = 'yuruna.preflight-failures/v1'; failCount = $failureRows.Count; warnCount = 1
+            failures = $failureRows; warnings = @($advisory)
+        }
+        $plan = New-GatePlan -Root $script:planRoot -Name "advisory-$exitCode" -Stdout @("[WARN] $advisory") -ExitCode $exitCode -Sidecar $sidecar
+        $outcome = Get-GateOutcome -TestRoot $script:gateRoot -ConfigPath $plan.ConfigPath
+
+        $outcome.Result.passed | Should -Be ($exitCode -eq 0)
+        @($outcome.Result.warningLines | Where-Object { $_ }).Count | Should -Be 1
+        $outcome.Result.warningLines | Should -BeExactly $advisory
+        $outcome.Result.failureLines | Should -Not -Contain $advisory
+        $outcome.Text | Should -Not -Match ([regex]::Escape($advisory))
     }
 
     Context 'red gate' {
@@ -620,9 +645,9 @@ Describe 'Project runner gate arguments' {
         $path = Join-Path (Split-Path -Parent $here) 'Invoke-TestProject.ps1'
         $ast = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
         $assignment = $ast.Find({param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -and $node.Left.Extent.Text -eq '$cycleState'}, $true)
-        $ModulesDir = 'fixture-modules'; $RepoRoot = 'fixture-repo'; $ConfigPath = 'fixture.yml'; $NoStatusService = $false
+        $ModulesDir = 'fixture-modules'; $RepoRoot = 'fixture-repo'; $ConfigPath = 'fixture.yml'; $NoHostService = $false
         $script:CancelState = @{ Requested = $false }
-        $null = @($ModulesDir, $RepoRoot, $ConfigPath, $NoStatusService) # Read by the production state expression below.
+        $null = @($ModulesDir, $RepoRoot, $ConfigPath, $NoHostService) # Read by the production state expression below.
         foreach ($NoConfigGate in @($false,$true)) {
             . ([scriptblock]::Create($assignment.Extent.Text))
             $cycleState.NoConfigGate | Should -Be $NoConfigGate

@@ -77,7 +77,7 @@ authentication an impersonator gains nothing a direct connection does not.
 Applies to: `main.go`, `internal/config/config.go`, `internal/httpsrv/httpsrv.go`
 
 The daemon announces itself to the pool aggregator (`POST /announce`), so the
-pool dashboard's Extension hosts row does not depend on the owning host's status
+pool dashboard's Extension hosts row does not depend on the owning host's host
 service, which is down exactly when a host reboot leaves the stash VM serving on
 its own. It sends a hello at startup (retried on a short cadence until the
 aggregator first answers), re-announces every `--presence-interval` (default two

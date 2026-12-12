@@ -1137,12 +1137,12 @@ cannot satisfy the new export's success gate.
 
 ### Host discovery and package initialization
 
-Linux update workloads re-read `/etc/yuruna/host.env` before using the host status service. Framework and project archive downloads retry once after invoking `yuruna-host-locate.sh`; a failed resolver must remain a failure, with stderr preserved. A readable file containing an old DHCP address does not prove that the host is reachable. Re-resolving prevents an unnecessary fallback to a possibly private Git repository. Windows also disables Git Credential Manager interaction: `GIT_TERMINAL_PROMPT=0` alone does not suppress its credential dialog. See [host-coordinate recovery](https://yuruna.link/4220a755-004d) and [noninteractive Git](https://yuruna.link/4220a755-004f).
+Linux update workloads re-read `/etc/yuruna/host.env` before using the host service. Framework and project archive downloads retry once after invoking `yuruna-host-locate.sh`; a failed resolver must remain a failure, with stderr preserved. A readable file containing an old DHCP address does not prove that the host is reachable. Re-resolving prevents an unnecessary fallback to a possibly private Git repository. Windows also disables Git Credential Manager interaction: `GIT_TERMINAL_PROMPT=0` alone does not suppress its credential dialog. See [host-coordinate recovery](https://yuruna.link/4220a755-004d) and [noninteractive Git](https://yuruna.link/4220a755-004f).
 
 Windows and macOS retain the seeded framework and project repository URLs when
 host archive transfer fails. Every guest therefore falls back to the configured
 repositories before using the public defaults. Repository identity must survive
-a host-address change or an unavailable status service.
+a host-address change or an unavailable host service.
 
 The standalone PowerShell tarball installer fallbacks copy the shared retry
 library's installer exactly. Both paths require a usable publisher checksum
@@ -1196,6 +1196,15 @@ An empty but syntactically valid tar archive is not a usable framework. Keep
 early diagnostic prefetch and later repository materialization on the same
 acceptance contract, including Linux's shared retry helper and inline fallback.
 
+The standalone updaters carry the pinned materialization helper, which bounds
+Git and its children through Python process groups on Linux and macOS. The
+Linux updaters define the inline copy when either installed repository helper
+is unavailable. macOS defines it before the materialization phase so that phase
+can be exercised with a substitute helper. Both paths restore the operator's
+ownership after archive extraction. Linux waits up to 30 seconds for the
+network before the first host SSH connection. Package transactions can briefly
+interrupt DHCP, so an unsettled link produces a warning and the update continues.
+
 <a id="42e220c4-000f"></a>
 
 ### Service guests
@@ -1246,10 +1255,11 @@ cannot abort an entire OS installation.
 Hyper-V service overlays leave those sections empty: the Ubuntu cloud image
 already carries KVP support, and installing `hyperv-daemons` can fail when the
 running kernel's cloud-tools package is unavailable. The caching proxy has its
-own best-effort install in `runcmd`. UTM service overlays leave them empty because
-their bundles do not expose a QEMU guest-agent channel. Ubuntu's UTM autoinstall
-seed also leaves agent installation empty and retains the provider's existing
-address-discovery fallbacks. Keep these provider distinctions.
+own best-effort install in `runcmd`. UTM service overlays install and start
+`qemu-guest-agent` as KVM does. `utmctl ip-address` asks the agent first, and a
+bridged service VM never appears in the Shared-NAT lease file. Ubuntu's UTM
+autoinstall seed leaves agent installation empty and retains the provider's
+address-discovery fallbacks.
 
 Only Ubuntu's UTM overlay fills the `SHUTDOWN` section, with `shutdown: poweroff`,
 so the runner cold-starts the installed system. The KVM and Hyper-V overlays keep
@@ -1266,11 +1276,12 @@ does not prevent cloud-init completion. Download-agent additionally installs the
 proxy CA and prepares Windows-image tooling; those blocks have no pool-control
 equivalent.
 
-All service seeds and the Windows bootstrap write `host.env` in the same key order: host ID,
-status-service IP and port, then caching-proxy IP. The caching-proxy VM points
-that last key to its own loopback address; the other guests receive the seeded
-cache address. Keep the order aligned so a diff isolates the intentional value
-exception.
+All service seeds and the Windows bootstrap write `host.env` with the host ID
+first, then the service IP and port, then the caching-proxy IP. The service seeds
+write the Syzygy service coordinates, and the Windows bootstrap writes the host
+service coordinates. The caching-proxy VM points the last key to its own
+loopback address, and the other guests receive the seeded cache address. Keep
+the order aligned so a diff isolates the intentional value exception.
 
 All four service seeds write locale settings to `/etc/yuruna/globalization.env`
 with the same key order, root ownership, and permissions. Pool-control reads
@@ -1284,7 +1295,7 @@ live inside an outer here-string. Trusted seed media carries both the bootstrap
 and host locator. A compact encoded launcher finds that media without requiring
 networking; repository URLs follow the common host coordinates in the env file.
 
-Framework fetches retry the host status service six times, re-reading `host.env`
+Framework fetches retry the Syzygy service six times, re-reading `host.env`
 after each wait because the host locator may have corrected a stale address.
 Each archive attempt bounds stalled network I/O at 30 seconds and makes one
 wget attempt; the six outer host attempts remain authoritative. Mirror clones
@@ -1324,11 +1335,20 @@ uses an ordinary comment so it does not introduce a mismatched region.
 The Ubuntu 24.04 and 26.04 first-login sequences share the same order:
 answer autoinstall, redraw and wait for the installed guest, rotate the
 password, verify a working shell, persist the confirmed password, update
-the guest, and wait for reboot. Amazon Linux starts from a prepared cloud
-image, so it omits autoinstall and waits for its ordinary login prompt.
+the guest, restart it, and wait for its login prompt. Ubuntu 24.04 restarts by
+typing `reboot`. Ubuntu 26.04 powers off through the host driver and starts
+again so native ARM64 Hyper-V can restore the workload processor count.
+Amazon Linux starts from a prepared cloud image, so it omits autoinstall and
+waits for its ordinary login prompt.
 Its shorter first-boot budget is intentional. Ubuntu SSH variants use a blind
 GRUB bridge before sshd is available, then use the same guest workload
 scripts as console variants.
+
+The CIDATA seed supplies autoinstall without a kernel command-line flag.
+Subiquity asks once for a literal `yes` before SSH is available. The sequence
+sends it about 150 seconds after the VM starts and repeats it roughly 150
+seconds later for a slow boot. An extra answer on the installer log screen
+has no effect.
 
 On macOS UTM the Ubuntu install ends with a power-off, so that host runs its own
 copies, `start.guest.ubuntu.server.24.macos.utm.yml` and
@@ -1364,9 +1384,9 @@ across an unrelated screen. A wait that already stopped on one of its own
 found a screen the step declared wrong.
 
 The login prompt behaves differently: agetty redraws it after Enter.
-Every retry therefore nudges before waiting, and Ubuntu repeats that nudge
-once a minute within the original wait deadline. A recovery placed after
-the wait cannot run when the prompt has already scrolled away.
+Every first-login retry therefore nudges before waiting, and Ubuntu repeats
+that nudge once a minute within the original wait deadline. A recovery placed
+after the wait cannot run when the prompt has already scrolled away.
 The first-login priming delay also lets terminal input settle after the redraw.
 
 Console waits repair a frozen capture feed separately from an empty OCR result.
@@ -1378,7 +1398,7 @@ reopens virt-viewer or the UTM console on their hosts. A blinking cursor changes
 live idle frames, while a cap on reconnects lets a genuinely static guest time
 out without repeatedly restarting the viewer.
 
-The status service's step-pause request writes `control.step-pause`. Check it
+The host service's step-pause request writes `control.step-pause`. Check it
 before sequence setup, so setup and the first action do not start during a pause
 between sequences, and again before each action so a mid-sequence click takes
 effect at the next step. Empty sequences have already returned before that
@@ -1418,9 +1438,10 @@ type ` echo yuruna_$(seq -s '' 1 9)_ok` and freshly match its expanded
 output. Only a shell performs that expansion; agetty merely echoes the
 literal command. The leading space absorbs an occasional first-keystroke
 loss on ARM64 Hyper-V. Persist the rotated password only after this
-confirmation. After typing reboot, allow the console to transition and
-wait for a fresh login prompt without nudging: a rebooting guest may
-temporarily have no synthetic keyboard driver.
+confirmation. After the restart, allow the console to transition before waiting
+for a fresh login prompt. A rebooting guest may temporarily have no synthetic
+keyboard driver. Ubuntu's wait first presses Enter after 60 seconds and repeats
+it once a minute within the deadline. Amazon Linux waits without nudging.
 
 Timeouts remain guest-specific where observations justify them:
 
@@ -1470,7 +1491,7 @@ pool-control, and download-agent services. Pool-control's actual
 Stash, pool-control and download-agent starts run one pipeline,
 `test/service/Start-ExtensionService.ps1`, and follow these common phases:
 validate the VM name and Windows elevation, initialize host access, check
-storage, resolve the VM builder, start the host status service, verify the
+storage, resolve the VM builder, start the host service, verify the
 framework source, build the VM, register/start UTM if applicable, confirm
 the VM is running, configure NAT forwarding, probe readiness, recover the
 address if the probe failed, evaluate the final readiness result, publish it,
@@ -1534,9 +1555,9 @@ bootstrap, so this reload loads the current modules and host driver before
 provisioning; it also protects an in-process retry. Keeping one module list
 avoids a second source of truth. The reload costs roughly a second per cycle.
 
-After a watchdog stop, the outer runner re-ensures the status service before
-the failure pause. Windows `taskkill /T` can kill the inner runner's status
-server child just when an operator needs `/control/start-cycle`; Unix reparents
+After a watchdog stop, the outer runner re-ensures the host service before
+the failure pause. Windows `taskkill /T` can kill the inner runner's host
+service child just when an operator needs `/control/start-cycle`; Unix reparents
 the server, and the config service is owned by a different process. Starting it
 from the outer runner gives it a stable parent. Invoke the starter directly so
 a transient port conflict is logged without exiting the outer runner, and wait
@@ -1560,12 +1581,11 @@ share after a real credential was stored is a warning: stash can buffer
 uploads locally and the other daemons expose the offline state. Diagnose
 the actual mount error; a sudo refusal does not test the NAS credential.
 
-The host status service must serve the local framework before the guest
-boots and also serve host registration to the aggregator. Honor its
-configured enablement and port, reuse a healthy instance, capture the
-expected framework snapshot before building, and verify the running
-daemon's source afterward. An explicitly allowed mirror source supports
-off-LAN deployment. Pool-control verifies that source before repointing
+The Syzygy service serves the local framework before the guest boots and
+supplies host registration to the aggregator. Honor its configured port, reuse
+a healthy instance, capture the expected framework snapshot before building,
+and verify the running daemon's source afterward. An explicitly allowed mirror
+source supports off-LAN deployment. Pool-control verifies that source before repointing
 the caching proxy's read-only configuration alias; that alias sync runs on the
 host, which holds the private SSH key, rather than baking that key into
 a web-facing guest. Alias synchronization is best-effort.
@@ -1579,7 +1599,7 @@ VM actually reached `running` before diagnosing the guest daemon.
 UTM network mode comes from the created bundle. Moving between Wi-Fi and
 Ethernet can require rebuilding a VM whose baked network differs from
 the host's current uplink. Shared NAT exposes stash SSH on host 2222,
-pool-control HTTP on 8081 and download-agent HTTP on 8082. The Mac's SSH
+pool-control HTTP on 8091 and download-agent HTTP on 8082. The Mac's SSH
 server owns 22 and the caching proxy already owns 80. A host-private guest
 address is not a LAN address. Repoint forwarders when DHCP identity
 changes the guest address: a listener aimed at a dead predecessor accepts
@@ -1626,8 +1646,10 @@ by the service seed rather than a leftover per-cycle override; prefer the
 address just recovered and retain the VM name as a fallback. Capture guest
 addresses, cloud-init status, systemd state, journal, listener, NAS mount,
 and cloud-init output. Generate an SSH hint only when an address is
-known, otherwise explain how to discover it. Stash additionally confirms
-that the host status service is reachable before reporting completion.
+known, otherwise explain how to discover it.
+The stash launcher also probes the Syzygy service when enabled. If it does
+not answer, the launcher warns that the aggregator must rely on the daemon's
+own beacon for its Extension hosts row.
 
 Stops clear the marker and republish registration before stopping or
 deleting the VM, avoiding an advertised endpoint that is already gone.
@@ -1774,6 +1796,44 @@ layer in the data path -- but an upgrade from the previous shape
 can leave one running, and on macOS killing the root-owned :80
 forwarder requires sudo. No-op on a fresh install.
 
+<a id="42e220c4-001b"></a>
+
+### Open the host firewall (best-effort)
+
+Service guests fetch their NAS credentials from the host's config listener.
+The raw TCP listener requires no Windows HTTP registration. It still needs an
+inbound firewall allowance on the selected port.
+
+Linux uses the same noninteractive ufw helper as the status service. Elevated
+host setup installs the persistent rule. The launcher warns whenever it cannot
+confirm the allowance, including when ufw is absent, unreadable without cached
+sudo, or refuses the rule. The helper's detail gives the cause and the elevated
+command where it applies. The launch is the operator's opportunity to see this
+warning before a guest tries to mount its share.
+
+Windows retains an existing inbound allow rule that already admits the selected
+TCP port, including an `Any` entry or a covering range. This preserves the
+operator's chosen subnets and profiles. It enables a disabled matching rule and
+adds one when needed, keeping same-named rules for ports used by other checkouts.
+Creating or enabling a rule requires Administrator privileges. A failed attempt
+warns and startup continues.
+
+<a id="42e220c4-001c"></a>
+
+### Host service runtime boundaries
+
+The detached listener receives its host type and configuration path from the
+launcher. Guest-folder discovery uses that host type. Runner status reads the
+watchdog bounds from that configuration, keeping its liveness verdict aligned
+with the runner. The worker root selects detached entry points and lets tests
+provide substitutes. Files are served from the repository root.
+
+Asset responses serve the same captured bytes used to compute their ETags and
+immutable catalog URLs. A second disk read could serve new content under an
+old URL during deployment. Assign the byte array directly in each branch.
+PowerShell enumerates an array returned by an `if` expression, which turns a
+zero-length array into null and drops the empty HTTP 200 response.
+
 <a id="42e220c4-0009"></a>
 
 ## Project examples
@@ -1866,11 +1926,12 @@ Text-to-sql initializes PostgreSQL before deploying its application. The pod's `
 ## Automation entrypoints
 
 `yuruna.ps1`, `Set-Resource.ps1`, `Set-Component.ps1`, `Set-Workload.ps1`,
-and `Invoke-Clear.ps1` share the same bootstrap phases: log level, root
-resolution, transcript path, operation module imports, transcript start,
-operation, transcript stop, and completion. `Set-Workload.ps1` additionally
-checks the container runtime before resolving the project roots; the other
-entrypoints omit that runtime preflight before root resolution.
+`Invoke-Clear.ps1`, `Test-Configuration.ps1`, and `Test-Requirement.ps1` share
+the same bootstrap phases of log level, root resolution, transcript path,
+operation module imports, transcript start, operation, transcript stop, and
+completion. `Set-Workload.ps1` also checks the container runtime before
+resolving the project roots. `Test-Requirement.ps1` checks host tools and
+resolves only the framework root.
 
 Resolve project/configuration roots and the transcript path before removing
 `Yuruna.*` modules. Both resolvers live in `Yuruna.LogLevel.psm1`, which that
@@ -1883,6 +1944,8 @@ verdict. Inspect the last output item, require its Boolean type, and fail when
 there is no verdict; testing the entire collection would treat printed
 diagnostics as success. A missing prerequisite or failed operation must exit
 with status 1 so shell callers using `set -e` stop at the failing action.
+Early deployment refusals use `-WarningAction Continue` so the operator sees
+the warning at the default `Error` log level.
 Resource, component, and workload operations return result manifests;
 clear/requirements/validation retain their Boolean outcomes. The dispatcher
 checks the result type before choosing the corresponding completion path.
@@ -2172,7 +2235,7 @@ never gets an IP. Interior symbols are safe -- the password has no spaces, so
 no `: ` / ` #` sequence forms and nothing needs quoting -- and the quoting
 characters (' ") are already absent from $script:Alphabet.
 
-**`test/extension/authentication/users.yml.template`.**
+**`config/template/users.yml.template`.**
 
 Yuruna authentication: logical-username -> corporate-identity mapping.
 
@@ -2201,7 +2264,7 @@ production AD path stays exercised on every dev cycle.
 
 Internal authentication key. NOT a login user: this entry holds the shared secret
 that gates the pool-aggregator-service's POST /ingest write route and keys the
-control proofs for the status-service /control/* routes. Leave vaultKey EMPTY
+control proofs for the host-service /control/* routes. Leave vaultKey EMPTY
 (default) to keep the host un-enrolled -- push stays disabled and control stays
 loopback-only. To populate it, run `pwsh test/lab/Set-LabToken.ps1 -LabToken <code>`
 with the code from the dashboard's "Lab token" tile; that sets vaultKey and
@@ -2409,10 +2472,10 @@ cannot produce the failure.
 
 **`test/modules/Test.ConfigServiceSync.Tests.ps1`.**
 
-The status-service bounce must be bounded by the CHILD it starts, never by the
-status service that child detaches.
+The host-service bounce must be bounded by the CHILD it starts, never by the
+host service that child detaches.
 
-Start-StatusService.ps1 launches the server as a process that outlives it by
+Start-HostService.ps1 launches the server as a process that outlives it by
 design. Windows turns handle inheritance ON for a child whenever a std stream
 is redirected, so a bounce spawned that way (`& pwsh ... *> $null` redirects)
 hands the detached server the write end of the caller's stdout pipe. The server
@@ -2699,7 +2762,7 @@ thing it was for. The tempered dot keeps the match inside ONE <strong>,
 so emphasis somewhere else on the page plus the words somewhere else
 again cannot satisfy it between them.
 
-**`test/modules/Test.StatusServiceLocale.Tests.ps1`.**
+**`test/modules/Test.HostServiceLocale.Tests.ps1`.**
 
 The commands a fresh server runspace has to end up holding, derived from the
 server rather than listed here. A hand-written list goes stale the first time
@@ -2820,12 +2883,18 @@ still offers a newer release. Windows prints the backup notice inside each `Done
 summary` outcome because the elevated console closes when the run ends. Ubuntu
 checks CPU virtualization after `Elevation announcement`.
 
+`Test.MacRepairDispatch` passes the full `install/macos.utm.sh` script as one
+argument to `bash -c`. Linux with 4 KiB pages caps that argument at 131,071 bytes
+of text. Keep the macOS installer's comments short so the command fits. The
+checkout repair helpers in the two shell installers have identical bodies, and
+the Ubuntu copy carries their longer explanation.
+
 ---
 
 LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

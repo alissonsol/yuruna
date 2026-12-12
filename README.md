@@ -9,6 +9,7 @@ A cross-platform framework for instant lab provisioning and reliable user scenar
 Three main capabilities: reproducible host/guest VM setups for development
 workspaces, Kubernetes deployment across multiple clouds, and a VM-based
 test harness. Architecture and conventions: [Yuruna Architecture](docs/architecture.md).
+See [configuration and vault files](config/README.md) for per-host settings and history.
 
 <a id="42913bde-0002"></a>
 
@@ -26,7 +27,7 @@ See the **Administrator Risk Warning** in the [Yuruna License](LICENSE.md).
 the [install scripts](install/README.md#remote-one-liners), or run the
 matching `install/` script yourself. It installs dependencies, clones
 the framework to `~/git/yuruna` (`%USERPROFILE%\git\yuruna` on
-Windows), and seeds `test/test.config.yml`. Reboot if it says RESTART
+Windows), and seeds `config/current/test.config.yml`. Reboot if it says RESTART
 REQUIRED, then run the rest from the `yuruna` folder.
 
 **2 -- Configure the host.**
@@ -112,4 +113,4 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11

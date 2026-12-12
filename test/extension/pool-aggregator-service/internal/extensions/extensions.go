@@ -362,26 +362,35 @@ func Candidates(view *poolstate.View, announceTTL time.Duration, now time.Time) 
 		}
 		best[key] = winner
 	}
-	for hostID, hv := range view.Hosts {
-		if hv == nil {
-			continue
-		}
-		// ActiveExtensions is the presence list and ExtensionTargets the address
-		// map; they are written together but are separate fields, so take the
-		// union rather than assuming one implies the other.
+	// ActiveExtensions is the presence list and ExtensionTargets the address
+	// map; they are written together but are separate fields, so take the
+	// union rather than assuming one implies the other.
+	considerRegistration := func(hostID string, active []string, targets map[string]string, lastSeen int64) {
 		seen := map[string]bool{}
-		for _, area := range hv.ActiveExtensions {
+		for _, area := range active {
 			seen[area] = true
 		}
-		for area := range hv.ExtensionTargets {
+		for area := range targets {
 			seen[area] = true
 		}
 		for area := range seen {
 			consider(Entry{
-				Area: area, Target: hv.ExtensionTargets[area], HostId: hostID,
-				Source: SourceRegistration, LastSeenUnixMs: hv.LastSeenUnixMs,
+				Area: area, Target: targets[area], HostId: hostID,
+				Source: SourceRegistration, LastSeenUnixMs: lastSeen,
 			})
 		}
+	}
+	for hostID, hv := range view.Hosts {
+		if hv == nil {
+			continue
+		}
+		considerRegistration(hostID, hv.ActiveExtensions, hv.ExtensionTargets, hv.LastSeenUnixMs)
+	}
+	// The Syzygy builds the lab's service VMs and registers them the way a host
+	// registers its own, but is not a pool host; its registration joins the
+	// merge from its own view.
+	if sv := view.Syzygy; sv.HostId != "" {
+		considerRegistration(sv.HostId, sv.ActiveExtensions, sv.ExtensionTargets, sv.LastSeenUnixMs)
 	}
 	for _, av := range view.Announce {
 		if av == nil {

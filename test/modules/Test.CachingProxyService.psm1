@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422ef01b-468d-4c38-ab4c-8337b8a3ccd5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -41,6 +41,7 @@
 # --- REGION: Path
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking -Verbose:$false
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.ServiceCensus.psm1') -DisableNameChecking
 
 function Get-CachingProxyServiceVmName {
@@ -210,7 +211,7 @@ function Save-CachingProxyServiceState {
         [string]$IpAddress,
         # Last-good caching-proxy-service CA, base64 of the PEM text (same encoding the
         # guest seed's CA_CERT_BASE64 carries). Persisted so a later provision
-        # whose live fetch flaps can fall back to it, and so the status service
+        # whose live fetch flaps can fall back to it, and so the host service
         # can serve it. Pass '' to clear; omit to leave unchanged.
         [string]$CaCert,
         # The host string the persisted CA was fetched from (cache IP or the
@@ -818,10 +819,11 @@ function Wait-CachingProxyZotSelfTest {
             return @{ ExitCode = $(if ($report.Level -eq 'FAIL') { 1 } else { 0 }); Level = $report.Level; Lines = $report.Lines }
         }
         if ((Get-Date) -ge $deadline) {
-            return @{ ExitCode = 0; Level = 'PENDING'; Lines = @(
-                    "  [WARN] zot sync self-test: no result within $([int]($TimeoutSeconds / 60)) minutes. cloud-init may still be",
-                    "    running; $healthUri shows the verdict once zot is installed, and test/Test-CachingProxyService.ps1",
-                    '    checks it from this host.') }
+            $message = Format-YurunaOperatorMessage -Key 'runner.cache_zot_self_test_pending' -Arguments @{
+                minutes = [int]($TimeoutSeconds / 60)
+                healthUrl = [string]$healthUri
+            }
+            return @{ ExitCode = 0; Level = 'PENDING'; Lines = @($message -split '\r?\n') }
         }
         Write-Information ("  ... no zot sync self-test result yet ($([int]((Get-Date) - $started).TotalSeconds)s)")
         Start-Sleep -Seconds $IntervalSeconds
@@ -1079,7 +1081,9 @@ function Resolve-CachingProxyServiceEndpoint {
     )) {
         if (-not $cand.Ip) { continue }
         if (-not (Test-IpAddress $cand.Ip)) {
-            $lines.Add("Caching-proxy service '$($cand.Ip)' (source: $($cand.Source)): rejected -- not a valid IPv4 or IPv6 address.")
+            $lines.Add((Format-YurunaOperatorMessage -Key 'runner.cache_probe_invalid_address' -Arguments @{
+                address = $cand.Ip; source = $cand.Source
+            }))
             continue
         }
         $lines.Add('')
@@ -1091,13 +1095,17 @@ function Resolve-CachingProxyServiceEndpoint {
             $effectiveCacheIp = $cand.Ip
             $result.HttpPort  = $probe.HttpPort
             if ($probe.Success) {
-                $lines.Add("Caching-proxy service at $($cand.Ip) ACCEPTED (full probe suite passed).")
+                $lines.Add((Format-YurunaOperatorMessage -Key 'runner.cache_probe_accepted' -Arguments @{ address = $cand.Ip }))
             } else {
-                $lines.Add("Caching-proxy service at $($cand.Ip) ACCEPTED (HTTP proxy :$($probe.HttpPort) reachable; see WARN/FAIL above for the non-essential checks that did not pass).")
+                $lines.Add((Format-YurunaOperatorMessage -Key 'runner.cache_probe_accepted_http' -Arguments @{
+                    address = $cand.Ip; port = [string]$probe.HttpPort
+                }))
             }
             break
         }
-        $lines.Add("Caching-proxy service at $($cand.Ip) REJECTED -- HTTP proxy :$($probe.HttpPort) not reachable.")
+        $lines.Add((Format-YurunaOperatorMessage -Key 'runner.cache_probe_unreachable' -Arguments @{
+            address = $cand.Ip; port = [string]$probe.HttpPort
+        }))
     }
     $result.EffectiveIp = $effectiveCacheIp
     $result.Lines = $lines.ToArray()
@@ -1132,18 +1140,9 @@ function Get-PoolAggregatorServiceClaim {
 
     $configIp = ''
     try {
-        $configPath = $env:YURUNA_CONFIG_PATH
-        if ([string]::IsNullOrWhiteSpace($configPath)) {
-            $configPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml'
-        }
-        if (Test-Path -LiteralPath $configPath) {
-            if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-                Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force -DisableNameChecking -Verbose:$false
-            }
-            $cfg = Read-TestConfig -Path $configPath
-            if ($cfg.vmStart -is [System.Collections.IDictionary] -and $cfg.vmStart.Contains('cachingProxyIp')) {
-                $configIp = "$($cfg.vmStart.cachingProxyIp)".Trim()
-            }
+        $cfg = Get-YurunaConfigContent -Id test-config
+        if ($cfg.vmStart -is [System.Collections.IDictionary] -and $cfg.vmStart.Contains('cachingProxyIp')) {
+            $configIp = "$($cfg.vmStart.cachingProxyIp)".Trim()
         }
     } catch { Write-Verbose "Get-PoolAggregatorServiceClaim: reading vmStart.cachingProxyIp failed: $($_.Exception.Message)" }
 
@@ -1994,15 +1993,11 @@ function Get-YurunaProxyCaVerificationKey {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param()
-    $configPath = $env:YURUNA_CONFIG_PATH
-    if ([string]::IsNullOrWhiteSpace($configPath)) { $configPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml' }
+    $configPath = Get-YurunaConfigPath -Id test-config
     $stage = 'configuration-read'
     try {
         if (-not (Test-Path -LiteralPath $configPath)) { return @{} }
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force -DisableNameChecking -Verbose:$false
-        }
-        $cfg = Read-TestConfig -Path $configPath -ThrowOnError
+        $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
         $keys = $null
         if ($cfg -and $cfg.repositories -is [System.Collections.IDictionary] -and $cfg.repositories.mirror -is [System.Collections.IDictionary]) {
             $keys = $cfg.repositories.mirror['verificationPublicKeys']
@@ -2239,18 +2234,17 @@ function Get-CachingProxyServiceCaCertBase64 {
 function Resolve-CachingProxyServiceCaCertPem {
     <#
     .SYNOPSIS
-        Resolves the caching-proxy-service CA as PEM text for the host status service's
-        /ca.crt endpoint (guest CA self-heal). Live-read first so the CURRENT
-        cache's CA is always served, sidestepping the stale-after-rebuild trap;
-        the persisted CA is only a labeled last resort.
+        Resolves the caching-proxy-service CA as PEM text for the host service's
+        /ca.crt endpoint used for guest CA self-heal. A trusted live CA takes
+        precedence so a rebuilt cache can supply its current certificate.
     .DESCRIPTION
-        Resolution order: current cache host = $env:YURUNA_CACHING_PROXY_SERVICE_IP else
-        Read-CachingProxyServiceState().ipAddress. If known, live-read
-        http://<host>/yuruna-squid-ca.crt -NoProxy and return it when it parses
-        as X509 (Source='live'). Otherwise fall back to the persisted base64 CA,
-        decoded and re-validated (Source='persisted'). '' with Source='none'
-        when neither yields a usable CA -- the endpoint then 404s so the guest
-        degrades to a diagnosed rc=60 rather than a silent 443 relaxation.
+        Read the cache address from YURUNA_CACHING_PROXY_SERVICE_IP or service
+        state. Fetch the live CA directly and serve it after the certificate
+        and trust checks. A live trust failure returns the pinned CA if one
+        is available. If fetching or parsing the live certificate fails,
+        decode and validate persisted data only when its source host matches. With
+        no acceptable CA the endpoint returns 404 so the guest can diagnose
+        the HTTPS certificate failure.
     .OUTPUTS
         [hashtable] @{ Pem [string]; Source 'live'|'pinned'|'persisted'|'none' }
     #>
@@ -2290,16 +2284,16 @@ function Set-CachingProxyGitMirrorEnrollment {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-TestConfigLock, which the rule does not follow.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-YurunaConfigLock, which the rule does not follow.')]
     param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][string]$ProxyIp)
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -DisableNameChecking
-    $templatePath = "$ConfigPath.template"
-    $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Yaml -Ordered
+    $templatePath = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -Template
+    $template = Get-YurunaConfigContent -Id test-config -Path $templatePath -ThrowOnError
     if (-not $template.repositories.mirror) { throw 'mirror-template-not-installed' }
     # Read and write under the config's write lock, so another writer's change
     # cannot land between them and be lost.
-    return [bool](Use-TestConfigLock -Path $ConfigPath -Action {
-        $current = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Yaml -Ordered
+    return [bool](Use-YurunaConfigLock -Id test-config -Path $ConfigPath -Action {
+        $current = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache -ThrowOnError
         $config = ConvertTo-MergedHashtable -Template $template -Current $current
         if ($current.Contains('secrets')) { $config['secrets'] = $current.secrets }
         $previousIp = [string]$config.vmStart.cachingProxyIp
@@ -2319,11 +2313,24 @@ function Set-CachingProxyGitMirrorEnrollment {
         $changes = @(Get-ConfigMirrorChange -Current $current -Proposed $config)
         if ($previousIp -eq $ProxyIp -and $changes.Count -eq 0) { return $false }
         if (-not $PSCmdlet.ShouldProcess($ConfigPath, 'Enroll own caching proxy')) { return $false }
-        Copy-Item -LiteralPath $ConfigPath -Destination "$ConfigPath.backup" -Force
-        if ($previousIp -cne $ProxyIp) { Write-Information "vmStart.cachingProxyIp: $previousIp -> $ProxyIp (backup: $ConfigPath.backup)" -InformationAction Continue }
-        foreach ($change in $changes) { Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (backup: $ConfigPath.backup)" -InformationAction Continue }
-        return (Write-DocumentedTestConfig -ConfigPath $ConfigPath -Config $config -TemplatePath $templatePath -Writer 'proxy-enrollment' -Confirm:$false)
+        $previousDirectory = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -Previous
+        if ($previousIp -cne $ProxyIp) {
+            Write-Information "vmStart.cachingProxyIp: $previousIp -> $ProxyIp (previous versions: $previousDirectory)" -InformationAction Continue
+        }
+        foreach ($change in $changes) {
+            Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previousDirectory)" -InformationAction Continue
+        }
+        $write = Set-YurunaConfigDocument -Id test-config -Path $ConfigPath -Content $config -Writer 'proxy-enrollment' -Confirm:$false
+        return $write.Wrote
     })
+}
+
+function Get-CachingProxyEnrollmentConfig {
+    param([string]$Url)
+    $responseHeaders = @{}
+    $document = Invoke-RestMethod -Uri $Url -NoProxy -TimeoutSec 15 -MaximumRedirection 0 -ErrorAction Stop `
+        -ResponseHeadersVariable responseHeaders
+    return @{ Document = $document; ETag = @($responseHeaders['ETag'])[0] }
 }
 
 function Repair-CachingProxyPoolCaTrust {
@@ -2387,7 +2394,7 @@ function Repair-CachingProxyPoolCaTrust {
     # same lifetime.
     $proofLifetimeSeconds = 120
     $results = [Collections.Generic.List[object]]::new()
-    foreach ($hostRow in $HostRecord) {
+    :hostRecord foreach ($hostRow in $HostRecord) {
         $hostId = [string]$hostRow.hostId
         $baseUrl = ([string]$hostRow.baseUrl).TrimEnd('/')
         $stage = 'host-record'
@@ -2395,39 +2402,58 @@ function Repair-CachingProxyPoolCaTrust {
             $uri = [uri]$baseUrl
             if ($hostId -notmatch '^[a-fA-F0-9]{32}$' -or -not $uri.IsAbsoluteUri -or $uri.Scheme -notin @('http','https') -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne '/') { throw 'host-record-invalid' }
             $configUrl = "$baseUrl/control/test-config"
-            $stage = 'host-config-read'
-            $doc = Invoke-RestMethod -Uri $configUrl -NoProxy -TimeoutSec 15 -MaximumRedirection 0 -ErrorAction Stop
-            # The host answered, so a failure from here on is in what it holds,
-            # such as an enrolled key this builder cannot read.
-            $stage = 'host-config-check'
-            $doc = $doc | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
-            $configuredProxy = [string]$doc.vmStart.cachingProxyIp
-            if ($configuredProxy -and $configuredProxy -ne $CacheHost) {
-                $results.Add(@{HostId=$hostId;Success=$true;Reason='other-proxy'})
-                continue
+            $priorExpiry = [long]::MaxValue
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+                $stage = 'host-config-read'
+                $read = Get-CachingProxyEnrollmentConfig -Url $configUrl
+                $doc = $read.Document
+                # The host answered, so a failure from here on is in what it holds,
+                # such as an enrolled key this builder cannot read.
+                $stage = 'host-config-check'
+                $doc = $doc | ConvertTo-Json -Depth 40 | ConvertFrom-Json -AsHashtable
+                $configuredProxy = [string]$doc.vmStart.cachingProxyIp
+                if ($configuredProxy -and $configuredProxy -ne $CacheHost) {
+                    $results.Add(@{HostId=$hostId;Success=$true;Reason='other-proxy'})
+                    continue hostRecord
+                }
+                if (-not $doc.repositories) { $doc.repositories = @{} }
+                if (-not $doc.repositories.mirror) { $doc.repositories.mirror = @{} }
+                $oldKeys = @($doc.repositories.mirror.verificationPublicKeys | Where-Object { $_ })
+                if ($oldKeys -ccontains [string]$export.publicKey) {
+                    $results.Add(@{HostId=$hostId;Success=$true;Reason='already-enrolled'})
+                    continue hostRecord
+                }
+                if ($attempt -eq 1 -and -not $PSCmdlet.ShouldProcess($baseUrl, "Enroll proxy CA signing key $keyId")) {
+                    $results.Add(@{HostId=$hostId;Success=$true;Reason='preview'})
+                    continue hostRecord
+                }
+                $previousIds = @($oldKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value ([string]$_) })
+                # Reported before the request, so the previous list stays on record
+                # here whatever that host answers.
+                Write-Information (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_requested' -Arguments @{
+                        hostId = $hostId; previous = ($previousIds -join ','); next = ((@($previousIds) + @($keyId)) -join ','); baseUrl = $baseUrl }) -InformationAction Continue
+                $doc.repositories.mirror.verificationPublicKeys = @($oldKeys) + @([string]$export.publicKey)
+                # The audience-bound proof has second-level expiry. Keep retries
+                # distinct even when the host returns a conflict in the same second.
+                $expiry = [Math]::Min($priorExpiry - 1, [DateTimeOffset]::UtcNow.AddSeconds($proofLifetimeSeconds).ToUnixTimeSeconds())
+                $priorExpiry = $expiry
+                $proof = Get-YurunaControlProof -Token $ControlToken -Audience $hostId -ExpiryUnixSeconds $expiry
+                $headers = @{ 'X-Yuruna' = '1'; 'X-Yuruna-Control' = $proof }
+                if ($read.ETag) { $headers['If-Match'] = $read.ETag }
+                $stage = 'host-config-write'
+                try {
+                    $reply = Invoke-RestMethod -Uri $configUrl -Method POST -Headers $headers `
+                        -Body ($doc | ConvertTo-Json -Depth 40 -Compress) -ContentType 'application/json' -NoProxy -TimeoutSec 20 -MaximumRedirection 0 -ErrorAction Stop
+                } catch {
+                    if ([int]$_.Exception.Response.StatusCode -eq 409) {
+                        if ($attempt -lt 3) { continue }
+                        $stage = 'config_revision_conflict'
+                    }
+                    throw
+                }
+                if (-not $reply.ok) { throw 'host-config-write-refused' }
+                break
             }
-            if (-not $doc.repositories) { $doc.repositories = @{} }
-            if (-not $doc.repositories.mirror) { $doc.repositories.mirror = @{} }
-            $oldKeys = @($doc.repositories.mirror.verificationPublicKeys | Where-Object { $_ })
-            if ($oldKeys -ccontains [string]$export.publicKey) {
-                $results.Add(@{HostId=$hostId;Success=$true;Reason='already-enrolled'})
-                continue
-            }
-            if (-not $PSCmdlet.ShouldProcess($baseUrl, "Enroll proxy CA signing key $keyId")) {
-                $results.Add(@{HostId=$hostId;Success=$true;Reason='preview'})
-                continue
-            }
-            $previousIds = @($oldKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value ([string]$_) })
-            # Reported before the request, so the previous list stays on record
-            # here whatever that host answers.
-            Write-Information (Format-YurunaOperatorMessage -Key 'runner.proxy_ca_enrollment_requested' -Arguments @{
-                    hostId = $hostId; previous = ($previousIds -join ','); next = ((@($previousIds) + @($keyId)) -join ','); baseUrl = $baseUrl }) -InformationAction Continue
-            $doc.repositories.mirror.verificationPublicKeys = @($oldKeys) + @([string]$export.publicKey)
-            $proof = Get-YurunaControlProof -Token $ControlToken -Audience $hostId -ExpiryUnixSeconds ([DateTimeOffset]::UtcNow.AddSeconds($proofLifetimeSeconds).ToUnixTimeSeconds())
-            $stage = 'host-config-write'
-            $reply = Invoke-RestMethod -Uri $configUrl -Method POST -Headers @{'X-Yuruna'='1';'X-Yuruna-Control'=$proof} `
-                -Body ($doc | ConvertTo-Json -Depth 40 -Compress) -ContentType 'application/json' -NoProxy -TimeoutSec 20 -MaximumRedirection 0 -ErrorAction Stop
-            if (-not $reply.ok) { throw 'host-config-write-refused' }
             $stage = 'host-config-verification'
             $check = Invoke-RestMethod -Uri $configUrl -NoProxy -TimeoutSec 15 -MaximumRedirection 0 -ErrorAction Stop
             if (@($check.repositories.mirror.verificationPublicKeys) -cnotcontains [string]$export.publicKey) { throw 'host-enrollment-not-persisted' }
@@ -2453,10 +2479,11 @@ function Repair-CachingProxyPoolCaTrust {
             # Whether that host's file changed follows from how far the request
             # got: the write route changes nothing before it answers an error.
             $outcome = if ($stage -in @('host-record', 'host-config-read', 'host-config-check')) { 'not-requested' }
-                elseif ($stage -eq 'host-config-write' -and $status -ge 400) { 'declined' }
+                elseif ($stage -in @('host-config-write', 'config_revision_conflict') -and $status -ge 400) { 'declined' }
                 else { 'unconfirmed' }
             $cause = if ($diagnosis.Cause) { $diagnosis.Cause }
                 elseif ($controlReason) { 'control-refused' }
+                elseif ($stage -eq 'config_revision_conflict') { 'config_revision_conflict' }
                 elseif ($stage -eq 'host-record') { 'record-invalid' }
                 elseif ($stage -eq 'host-config-check') { 'config-unreadable' }
                 elseif ($outcome -eq 'unconfirmed') { 'unconfirmed' }

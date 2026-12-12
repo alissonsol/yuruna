@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ba7625-4a32-4a9d-9627-423df940b755
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -77,11 +77,11 @@ function New-YurunaStepRuleLine {
     return "----- [$Index/$Total] $Name$tail -----"
 }
 
+# --- REGION: https://yuruna.link/42d69dfa-0011
 # Append one already-stringified line to the per-cycle transcript: AppendAllText
 # for per-call durability without pipeline overhead; a failed append degrades to
 # Verbose so logging never breaks the caller. Severity rides as a CSS class on a
 # wrapping <span> (body HtmlEncode'd, markup verbatim; unknown -> 'log-output').
-# --- REGION: https://yuruna.link/42d69dfa-0011
 function Add-YurunaLogLine {
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$Text,

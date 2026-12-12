@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4245d5d1-5745-4e5e-b405-e37f1c12f700
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,7 +26,7 @@
 .DESCRIPTION
     See https://yuruna.link/42010605-0021.
 .PARAMETER ConfigPath
-    test.config.yml path (default: next to this script)
+    test.config.yml path (default: the file YURUNA_CONFIG_PATH names, else config/current/test.config.yml)
 .PARAMETER logLevel
     Error|Warning|Information|Verbose|Debug. Forwarded to
     the inner. Omit to read test.config.yml.logLevel.
@@ -56,11 +56,11 @@ param(
     # in the cycle itself instead of at startup. Mirrors -NoConfigGate
     # on Start-TestRunner / Debug-TestSequence.
     [switch]$NoConfigGate,
-    # Skip the built-in HTTP status service. Invoke-TestProject starts no server of
+    # Skip the built-in HTTP host service. Invoke-TestProject starts no server of
     # its own -- it delegates that to the inner runner it spawns -- so this is
-    # forwarded to Invoke-TestRunnerInnerLoop, where the shared status-service gate
-    # honors it. Mirrors -NoStatusService on Start-TestRunner / Debug-TestSequence.
-    [switch]$NoStatusService,
+    # forwarded to Invoke-TestRunnerInnerLoop, where the shared host-service gate
+    # honors it. Mirrors -NoHostService on Start-TestRunner / Debug-TestSequence.
+    [switch]$NoHostService,
     [ValidateSet('Error', 'Warning', 'Information', 'Verbose', 'Debug', IgnoreCase = $true)]
     [string]$logLevel
 )
@@ -74,15 +74,11 @@ Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1'
 # --- REGION: Resolve paths
 Import-Module (Join-Path $PSScriptRoot 'modules/Test.Prelude.psm1') -Global -Force
 $paths       = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -ConfigPath $ConfigPath
-$TestRoot    = $paths.TestRoot
 $RepoRoot    = $paths.RepoRoot
 $ModulesDir  = $paths.ModulesDir
 $ConfigPath  = $paths.ConfigPath
-# Publish the resolved config path so every cross-module reload site
-# (Sync-RunnerCycleConfig in the inner runner, Update-TransportDefault in
-# Test.Transport) reads the SAME file when -ConfigPath <elsewhere> is
-# in play. The inner runner that this script spawns inherits the var.
-$env:YURUNA_CONFIG_PATH = $ConfigPath
+# Publish an operator-selected file so the inner runner's reloads use it.
+$env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -OverrideOnly
 $InnerScript = Join-Path $ModulesDir 'Invoke-TestRunnerInnerLoop.ps1'
 # Canonical module set for the Project entry-point: Test.Config,
 # Test.YurunaDir, Test.ConfigPreflight, Test.HostContract, Test.InnerSpawn.
@@ -149,9 +145,9 @@ if (-not (Test-Path -LiteralPath $InnerScript)) {
 if (-not (Test-Path -LiteralPath $ConfigPath)) {
     Stop-WithReason -Code $ExitFailure -Step 'Pre-flight' `
         -Reason @"
-test.config.yml not found at $ConfigPath. Bootstrap it with:
-  Copy-Item $TestRoot/test.config.yml.template $ConfigPath
-and set repositories.projectUrl before re-running.
+test.config.yml not found at $ConfigPath. Run the validator from the checkout:
+  pwsh test/Test-Config.ps1 -ConfigPath '<path shown above>'
+Then set repositories.projectUrl and run this command again.
 "@
 }
 
@@ -165,7 +161,7 @@ Import-Module powershell-yaml -ErrorAction Stop
 # Test.InnerSpawn already imported by Initialize-YurunaEntryPointModuleSet above.
 
 try {
-    $cfg = Read-TestConfig -Path $ConfigPath -ThrowOnError
+    $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
 } catch {
     Stop-WithReason -Code $ExitFailure -Step 'Pre-flight' `
         -Reason "Could not parse $ConfigPath as YAML: $($_.Exception.Message)"
@@ -242,7 +238,7 @@ try {
         PwshExe         = Get-PwshExePath
         ShutdownState   = $script:CancelState
         NoGitPull       = $true
-        NoStatusService = [bool]$NoStatusService
+        NoHostService = [bool]$NoHostService
         NoConfigGate    = [bool]$NoConfigGate
         CycleGeneration = $env:YURUNA_CYCLE_GENERATION
     }

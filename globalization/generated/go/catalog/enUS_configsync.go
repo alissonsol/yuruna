@@ -9,6 +9,28 @@ package catalog
 // DataenUSconfigsync is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DataenUSconfigsync = `{
+  "configsync.config_shared_secret_replaced": [
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": ",
+    {
+      "arg": "previous",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -> <set>"
+  ],
+  "configsync.config_shared_secret_unavailable": [
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    ": the reference did not supply a verified secret. Keeping the local value."
+  ],
   "configsync.credential_action": {
     "kind": "select",
     "selector": "hasEntry",
@@ -198,7 +220,7 @@ const DataenUSconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    " -CachingProxyService <proxy-address> -BounceStatusService"
+    " -CachingProxyService <proxy-address> -BounceHostService"
   ],
   "configsync.operator_21d662e284475037": [
     "sudo Set-HostAlias for '",
@@ -326,7 +348,7 @@ const DataenUSconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    ": pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService), then re-run this sync."
+    ": pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService), then re-run this sync."
   ],
   "configsync.operator_69ca94406cbb5c1f": "left it empty",
   "configsync.operator_6c4892a60072cac0": [
@@ -510,13 +532,13 @@ const DataenUSconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    "). Any name that does not resolve here has to be entered by hand; restarting the status service on ",
+    "). Any name that does not resolve here has to be entered by hand; restarting the host service on ",
     {
       "arg": "referenceHost",
       "type": "detail",
       "trust": "external"
     },
-    " (test/service/Start-StatusService.ps1 -Restart) usually clears this."
+    " (test/service/Start-HostService.ps1 -Restart) usually clears this."
   ],
   "configsync.operator_a98b32ec2329c210": [
     "Sync-HostConfiguration: canceled -- ",

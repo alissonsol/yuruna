@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4208c0a7-cacd-4e3f-a54a-dc38c6dcd0b3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,7 @@
 # See https://yuruna.link/4213a0b3-0090
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 function Resolve-YurunaLabFolder {
 <#
@@ -42,6 +43,25 @@ function Resolve-YurunaLabFolder {
         }
     }
     return $folder
+}
+
+# --- REGION: Get-YurunaSyzygyHostTag
+function Get-YurunaSyzygyHostTag {
+    <#
+    .SYNOPSIS
+        Return the SHA-256 owner tag for this host's Syzygy storage.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+
+    Import-Module (Join-Path $PSScriptRoot 'Test.YurunaDir.psm1') -DisableNameChecking
+    $hostId = Get-YurunaHostId
+    if ([string]::IsNullOrWhiteSpace($hostId)) {
+        throw 'The stable host ID could not be read for the Syzygy storage tag.'
+    }
+    $bytes = [Text.Encoding]::UTF8.GetBytes($hostId)
+    return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
 }
 
 # Check both separators because the vault may have been copied from a host
@@ -101,25 +121,24 @@ function Resolve-YurunaLabVaultKey {
 .SYNOPSIS
 Returns the storage root recorded by a lab already on this machine, or '' when there is none or the machine's labs disagree about it. Warns on disagreement.
 .DESCRIPTION
-Lets a second lab on a storage machine skip -Root instead of re-deriving a path the first lab already fixed -- where a typo would silently create a second, unshared set of folders beside the shared ones. Unreadable vault files are skipped, not fatal: one corrupt file must not block a machine whose other labs answer the question.
+Lets a second lab on a storage machine skip -Root instead of re-deriving a path the first lab already fixed -- where a typo would silently create a second, unshared set of folders beside the shared ones. Unreadable settings files are skipped: one corrupt file must not block a machine whose other labs answer the question.
 #>
 function Get-YurunaLabStorageRoot {
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$VaultDir)
-    if (-not (Test-Path -LiteralPath $VaultDir)) { return '' }
+    param([string]$RepoRoot = (Join-Path $PSScriptRoot '../..'))
     # Creating a lab needs no YAML at all -- only reading one back does. Without
     # powershell-yaml the discovery is simply unavailable and -Root stays
     # required, which the caller reports; it is not a per-file read failure.
     if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) { return '' }
     $poolPaths = [System.Collections.Generic.List[string]]::new()
-    foreach ($f in @(Get-ChildItem -LiteralPath $VaultDir -Filter 'lab.*.vault.yml' -File -ErrorAction SilentlyContinue)) {
+    foreach ($entry in (Get-YurunaConfigDocumentList -Family lab -RepoRoot $RepoRoot)) {
         try {
-            $doc = Get-Content -Raw -LiteralPath $f.FullName | ConvertFrom-Yaml -Ordered
-            if (-not ($doc -is [System.Collections.IDictionary]) -or -not ($doc['lab'] -is [System.Collections.IDictionary])) { continue }
+            $doc = Get-YurunaConfigContent -Id $entry.Id -RepoRoot $RepoRoot -ThrowOnError
+            if ($doc['schemaVersion'] -ne 3 -or $doc['lab'] -isnot [System.Collections.IDictionary]) { continue }
             $poolPaths.Add([string]$doc['lab']['poolPath'])
         } catch {
-            Write-Verbose "Skipping unreadable lab vault $($f.Name): $($_.Exception.Message)"
+            Write-Verbose "Skipping unreadable lab settings $($entry.FileName): $($_.Exception.Message)"
         }
     }
     $roots = @(Select-YurunaLabStorageRoot -PoolPath $poolPaths.ToArray())
@@ -139,7 +158,7 @@ The lab vault is the copyable half of the credential story: the same passwords h
 function Get-YurunaLabVaultPassword {
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param([Parameter(Mandatory)][string]$Path)
+    param([Parameter(Mandatory)][string]$Path, [string]$RepoRoot = (Join-Path $PSScriptRoot '../..'))
     $out = [ordered]@{}
     if (-not (Test-Path -LiteralPath $Path)) { return $out }
     if (-not (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
@@ -147,8 +166,11 @@ function Get-YurunaLabVaultPassword {
         return $out
     }
     try {
-        $doc = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Yaml -Ordered
-        if (-not ($doc -is [System.Collections.IDictionary]) -or -not ($doc['users'] -is [System.Collections.IDictionary])) { return $out }
+        $name = [IO.Path]::GetFileName($Path)
+        if ($name -notmatch '^lab\.([A-Za-z0-9][A-Za-z0-9._-]{0,63})\.vault\.yml$') { return $out }
+        $id = "lab-vault:$($Matches[1])"
+        $doc = Get-YurunaConfigContent -Id $id -Path $Path -RepoRoot $RepoRoot -ThrowOnError
+        if ($doc['schemaVersion'] -ne 3 -or $doc['users'] -isnot [System.Collections.IDictionary]) { return $out }
         foreach ($k in $doc['users'].Keys) {
             $entry = $doc['users'][$k]
             if ($entry -is [System.Collections.IDictionary]) { $out[[string]$k] = [string]$entry['password'] }
@@ -198,4 +220,4 @@ function Get-YurunaMachineCredential {
 
 Export-ModuleMember -Function `
     Select-YurunaLabStorageRoot, Resolve-YurunaLabVaultKey, Resolve-YurunaLabFolder, `
-    Get-YurunaLabStorageRoot, Get-YurunaLabVaultPassword, Get-YurunaMachineCredential
+    Get-YurunaLabStorageRoot, Get-YurunaLabVaultPassword, Get-YurunaMachineCredential, Get-YurunaSyzygyHostTag

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42869a92-a8d2-410d-9364-cdfba1a4ed8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -189,7 +189,7 @@ Describe 'UTM shell text round trips' {
 Describe 'transport configuration character delay' {
     It 'accepts an explicit zero from refreshed configuration' {
         $before = & $script:TransportModule { $script:DefaultCharDelayMs }
-        Mock Read-TestConfig -ModuleName Test.Transport { @{ vmCommunication = @{ charDelayMs = 0 } } }
+        Mock Get-YurunaConfigContent -ModuleName Test.Transport { @{ vmCommunication = @{ charDelayMs = 0 } } }
         try {
             Update-TransportDefault -Force
             Assert-Equal -Expected 0 -Actual (& $script:TransportModule { $script:DefaultCharDelayMs }) -Because 'zero disables per-character pacing'

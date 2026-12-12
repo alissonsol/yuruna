@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a07001-0b1b-e8af-74b4-0c25e481f7c5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -108,6 +108,75 @@
         }
         '⁩; לא ייכלל CA בזרע עד שיתוקן או יוסר.'
     )
+    'runner.cache_probe_accepted' = @(
+        'שירות פרוקסי המטמון בכתובת '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' התקבל (כל הבדיקות עברו).'
+    )
+    'runner.cache_probe_accepted_http' = @(
+        'שירות פרוקסי המטמון בכתובת '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' התקבל (פרוקסי HTTP זמין ביציאה '
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '. אזהרות וכשלים בבדיקות שאינן חיוניות מופיעים למעלה).'
+    )
+    'runner.cache_probe_invalid_address' = @(
+        'שירות פרוקסי המטמון '''
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' (מקור: '
+        @{
+            'arg' = 'source'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '): נדחה כי זו אינה כתובת IPv4 או IPv6 תקינה.'
+    )
+    'runner.cache_probe_unreachable' = @(
+        'שירות פרוקסי המטמון בכתובת '
+        @{
+            'arg' = 'address'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' נדחה כי פרוקסי HTTP ביציאה '
+        @{
+            'arg' = 'port'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' אינו זמין.'
+    )
+    'runner.cache_zot_self_test_pending' = @(
+        '  [WARN] בדיקת סנכרון עצמית של zot: לא התקבלה תוצאה בתוך '
+        @{
+            'arg' = 'minutes'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        " דקות. ייתכן ש-cloud-init עדיין`n    פועל. "
+        @{
+            'arg' = 'healthUrl'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        " יציג את התוצאה לאחר התקנת zot, והסקריפט`n    test/Test-CachingProxyService.ps1 יבדוק אותה מהמארח הזה."
+    )
     'runner.capability_gate_host_command_missing' = '  הרצפים מריצים פקודות מארח שאינן קיימות במארח זה:'
     'runner.capability_gate_host_command_remedy' = '  התקינו במארח זה את הפקודות החסרות, או הסירו את השלבים שמריצים אותן מקובצי YAML של רצפי המחזור.'
     'runner.capability_gate_host_command_step' = @(
@@ -152,6 +221,124 @@
             'trust' = 'internal'
         }
     )
+    'runner.config_corrupt_restore' = @(
+        'לא ניתן לקרוא את '
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. בדקו את הגרסאות הקודמות ב־'
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' והפעילו Restore-YurunaConfigDocument עם הגרסה שתרצו לשחזר.'
+    )
+    'runner.config_dangling_secret_warning' = @(
+        'ההגדרה '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' מפנה לרשומה '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' שאינה בכספת. במארח, הפעילו את Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' והגדירו את '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' לערך vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '.'
+    )
+    'runner.config_document_value_replaced' = @(
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' -> '
+        @{
+            'arg' = 'current'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' (נכתב על ידי '
+        @{
+            'arg' = 'writer'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ', גרסה קודמת: '
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ')'
+    )
+    'runner.config_document_value_replaced_no_history' = @(
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' -> '
+        @{
+            'arg' = 'current'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' (נכתב על ידי '
+        @{
+            'arg' = 'writer'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        ')'
+    )
     'runner.config_gate_attempt_failed' = @(
         'ניסיון ההרצה הסתיים עם הקוד '
         @{
@@ -160,6 +347,33 @@
             'trust' = 'internal'
         }
         ' משום שאימות התצורה נכשל. לא התחיל מחזור בדיקה חדש. יש לתקן את התצורה לפני ניסיון נוסף.'
+    )
+    'runner.config_invalid_secret_warning' = @(
+        'ההגדרה '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' כוללת הפניה לא תקינה לכספת. במארח, הפעילו את Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' ואז הגדירו את '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' לערך vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '.'
     )
     'runner.config_last_good_used' = @(
         'לא ניתן לפענח את '
@@ -176,13 +390,32 @@
         }
         '); המריץ ממשיך להחליט לפי התצורה האחרונה שפוענחה עד שהקובץ יתוקן.'
     )
-    'runner.config_naming_backup' = @(
-        'גיבוי התצורה אל '
+    'runner.config_literal_secret_warning' = @(
+        'ההגדרה '
         @{
-            'arg' = 'backupPath'
-            'type' = 'detail'
-            'trust' = 'external'
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
         }
+        ' שומרת ערך סודי ישירות. במארח, הפעילו את Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' ואז הגדירו את '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' לערך vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '.'
     )
     'runner.config_naming_change' = @(
         @{
@@ -222,6 +455,21 @@
         }
         ')'
     )
+    'runner.config_owner_only_warning' = @(
+        'ההרשאות של '
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' אינן מוגבלות לבעלים בלבד. הפעילו את '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
     'runner.config_port_firewall_unconfirmed' = @(
         'שירות התצורה לא הצליח לאשר שתעבורת TCP נכנסת ביציאה :'
         @{
@@ -236,8 +484,46 @@
             'trust' = 'external'
         }
     )
+    'runner.config_reconciliation_dropped' = @(
+        'התבנית הסירה הגדרות שאינן מזוהות ('
+        @{
+            'arg' = 'keys'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '). הגרסה הקודמת נמצאת ב־'
+        @{
+            'arg' = 'previousPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. שחזרו אותה באמצעות Restore-YurunaConfigDocument.'
+    )
+    'runner.config_reconciliation_seeded' = @(
+        'התצורה הנוכחית נוצרה ב־'
+        @{
+            'arg' = 'path'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'runner.config_secret_lookup_warning' = @(
+        'לא ניתן לאתר את רשומת הכספת עבור '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        '. בדקו את ספק האימות ואת הגישה לכספת.'
+    )
     'runner.config_value_replaced' = @(
-        'test.config.yml: '
+        @{
+            'arg' = 'document'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
         @{
             'arg' = 'path'
             'type' = 'identifier'
@@ -1762,21 +2048,6 @@
         }
         ') אינה זמינה לאחר טעינת קבוצת מודולי התיקון; הביצוע מסורב.'
     )
-    'runner.host_repair_config_ambiguous' = @(
-        '⁦Invoke-HostRepair⁩: קיימות '
-        @{
-            'arg' = 'count'
-            'type' = 'integer'
-            'trust' = 'internal'
-        }
-        ' תמונות מצב של תצורה ב־'
-        @{
-            'arg' = 'runtimeDir'
-            'type' = 'detail'
-            'trust' = 'internal'
-        }
-        ' המציינות קובצי מקור שונים; העבירו ⁦-ConfigPath⁩ כדי לבחור אחד.'
-    )
     'runner.host_repair_config_conflict' = @(
         '⁦Invoke-HostRepair⁩: הערך ⁦-ConfigPath⁩ '
         @{
@@ -2233,7 +2504,7 @@
     'runner.host_repair_rung_reason_gui_launch_unqualified' = 'הפעלת UTM דורשת בדיקה שאינו פועל תחת אותו משתמש ודרך הפעלה בממשק גרפי, שטרם אומתו במארח macOS אמיתי'
     'runner.host_repair_rung_reason_lock_unqualified' = 'טרם הוכח בפלטפורמה זו שנעילת התיקון מונעת הרצה מקבילה'
     'runner.host_repair_rung_reason_modular_daemon_recipe_missing' = 'נדרש נוהל מאומת עבור שירותי הרקע המודולריים של libvirt'
-    'runner.host_repair_rung_reason_no_reboot_supervision' = 'אין מנגנון מאומת לפיקוח על המריץ ועל status-service לאורך אתחול מחדש של המארח'
+    'runner.host_repair_rung_reason_no_reboot_supervision' = 'אין מנגנון מאומת לפיקוח על המריץ ועל host-service לאורך אתחול מחדש של המארח'
     'runner.host_repair_rung_reason_not_implemented' = 'בעותק העבודה הזה אין רכיב ביצוע עבור שלב תיקון זה'
     'runner.host_repair_rung_reason_package_recovery_unqualified' = 'נדרשים מנגנון אתחול חתום ועצמאי ונוהל בדוק לשחזור חבילות'
     'runner.host_repair_rung_reason_provider_recipe_missing' = 'נדרש נוהל נפרד לשחזור הספק שנבדק במארח נתמך'
@@ -3626,7 +3897,7 @@
         }
     )
     'runner.operator_00b29d459cc0c2c0' = '(לא זוהה טקסט)'
-    'runner.operator_00c73542efa24411' = 'הפעילו את status service וודאו שהקובץ runtime⁦/hostaddress.changes.ndjson⁩ מופיע; ראו docs⁦/network.md⁩, ''יציבות כתובת המארח''.'
+    'runner.operator_00c73542efa24411' = 'הפעילו את host service וודאו שהקובץ runtime⁦/hostaddress.changes.ndjson⁩ מופיע; ראו docs⁦/network.md⁩, ''יציבות כתובת המארח''.'
     'runner.operator_00d3aca89d9237fa' = @(
         'שירות מתווך עם מטמון: '
         @{
@@ -3756,9 +4027,9 @@
     )
     'runner.operator_023108e4be9f3912' = 'מוגש ממחשב זה באמצעות SMB. הוא יוצר חשבונות מקומיים במערכת ההפעלה,'
     'runner.operator_025b1d211de4d9b7' = @(
-        'כלל Block לתעבורת TCP נכנסת ביציאת שירות הסטטוס '
+        'כלל Block לתעבורת TCP נכנסת ביציאת host service '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -3942,7 +4213,7 @@
         ''' אינו נפתר מקומית ומארח הייחוס לא הצליח לספק כתובת; הוסיפו אותו לקובץ hosts באופן ידני (automation⁦/Set-HostAlias.ps1⁩).'
     )
     'runner.operator_0585c7357ad852f5' = @(
-        'המקטע ''statusService'' קיים (enabled='
+        'המקטע ''hostService'' קיים (enabled='
         @{
             'arg' = 'enabled'
             'type' = 'detail'
@@ -4161,15 +4432,6 @@
         }
     )
     'runner.operator_0a36a817624fdfc8' = 'YAML תקין ופוענח בהצלחה.'
-    'runner.operator_0a49d84adf649a98' = @(
-        'לקוח SMB מדווח על '
-        @{
-            'arg' = 'result'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ' מזהים פתוחים לגישה אליו'
-    )
     'runner.operator_0a588e19ce2a651f' = @(
         '  networkUser (חשבון NAS לאחסון בלבד)'
         @{
@@ -4258,7 +4520,7 @@
         }
         ' אינו מגיש את התצורה שלו דרך :'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -4268,7 +4530,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). הפעילו שם את status service באמצעות (pwsh test⁦/service/Start-StatusService.ps1⁩) והריצו שוב.'
+        '). הפעילו שם את host service באמצעות (pwsh test⁦/service/Start-HostService.ps1⁩) והריצו שוב.'
     )
     'runner.operator_0b7720e595aaa54f' = @(
         'לא ניתן לטעון מחדש את התצורה לאחר git pull, התצורה הקודמת נשארת בשימוש: '
@@ -4337,7 +4599,7 @@
         ' שיתופים לא עוגנו'
     )
     'runner.operator_0c4975f10de7b90a' = @(
-        'Status service כבר פועל עם SHA הנוכחי של המסגרת (PID '
+        'Host service כבר פועל עם SHA הנוכחי של המסגרת (PID '
         @{
             'arg' = 'oldPid'
             'type' = 'detail'
@@ -4705,7 +4967,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_103bc82ee070925d' = '  2. הגדירו את networkStorage.* בקובץ test⁦/test.config.yml⁩ בכל מארח.'
+    'runner.operator_103bc82ee070925d' = '  2. הגדירו את networkStorage.* בקובץ ⁦config/current/test.config.yml⁩ בכל מארח.'
     'runner.operator_104c124e03bd7afc' = @(
         '  טקסט OCR של הכשל נשמר: .⁦/status/log/⁩'
         @{
@@ -4890,7 +5152,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' ההרצה הושהתה (בקשת status-service). המתנה לחידוש...'
+        ' ההרצה הושהתה (בקשת host-service). המתנה לחידוש...'
     )
     'runner.operator_11a27b5d651f84e3' = 'יצירה מחדש מוחקת את החשבון ואת כל התוכן בתיקיית הבית שלו. דבר מהחשבון הישן אינו נשמר.'
     'runner.operator_11a9174eaa2fbdfe' = @(
@@ -5077,7 +5339,7 @@
         ')'
     )
     'runner.operator_1365c99cb0e8efff' = 'פתחו את ⁦test.config.yml⁩ ותקנו את שגיאת התחביר שלעיל.'
-    'runner.operator_13739a97fa0dd2d6' = 'networkStorage: להתקין עכשיו את קובץ ההגדרות הנוסף של sudo ללא סיסמה כדי שהעיגון יפעל (sudo יבקש את הסיסמה פעם אחת)? [y⁦/N⁩]'
+    'runner.operator_13739a97fa0dd2d6' = 'networkStorage: להתקין עכשיו את קובץ ההגדרות הנוסף של sudo ללא סיסמה כדי שהעיגון יפעל (sudo יבקש את הסיסמה פעם אחת)?'
     'runner.operator_137d30041e9fa016' = @(
         '  זוהתה בעיית קישוריות רשת: '
         @{
@@ -5532,7 +5794,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_18c33024888b3413' = '    לשינוי, סנכרנו ממארח ייחוס (pwsh test⁦/lab/Sync-HostConfiguration.ps1⁩ ⁦-ReferenceHost⁩ ⁦<host>⁩) או ערכו את test⁦/test.config.yml.⁩'
+    'runner.operator_18c33024888b3413' = '    לשינוי, סנכרנו ממארח ייחוס (pwsh test⁦/lab/Sync-HostConfiguration.ps1⁩ ⁦-ReferenceHost⁩ ⁦<host>⁩) או ערכו את ⁦config/current/test.config.yml.⁩'
     'runner.operator_18e115dd3f5303d5' = @(
         'לא ניתן לשחרר את העיגון ב־'
         @{
@@ -5610,7 +5872,7 @@
     )
     'runner.operator_1a6b347dfa6f5220' = ' הזמן הקצוב לשלבי waitForText המבוססים על תמונה ו־OCR יפוג.'
     'runner.operator_1a88a78acf018f09' = ' או ידנית:'
-    'runner.operator_1ab8b41c49078fda' = 'עצרו באמצעות: .\service\⁦Stop-StatusService.ps1⁩'
+    'runner.operator_1ab8b41c49078fda' = 'עצרו באמצעות: .\service\⁦Stop-HostService.ps1⁩'
     'runner.operator_1ad8e252ab885e3a' = 'קוד סגור                       קוד פתוח (Apache ⁦2.0⁩)'
     'runner.operator_1afcd931f67634e9' = @(
         'שרת ה־Proxy בכתובת '
@@ -5687,7 +5949,7 @@
         }
     )
     'runner.operator_1c454b2f57b2a09f' = @(
-        'projectUrl הוא כתובת file:⁦//⁩ -- רק המארח יכול לפענח אותה. אורחים שמגיעים למסלול החלופי של ארכיון tar (status service מחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩) ינסו להריץ ''git clone '
+        'projectUrl הוא כתובת file:⁦//⁩ -- רק המארח יכול לפענח אותה. אורחים שמגיעים למסלול החלופי של ארכיון tar (host service מחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩) ינסו להריץ ''git clone '
         @{
             'arg' = 'projectUrlConfigured'
             'type' = 'detail'
@@ -5820,7 +6082,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] הניסיון החוזר להבטיח את פעולת status-service לאחר כשל פנימי נכשל: '
+        '] הניסיון החוזר להבטיח את פעולת host-service לאחר כשל פנימי נכשל: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -6139,7 +6401,7 @@
         }
     )
     'runner.operator_22a9eb2cecee6010' = @(
-        'Status service הופעל (PID '
+        'Host service הופעל (PID '
         @{
             'arg' = 'serverPid'
             'type' = 'detail'
@@ -6264,7 +6526,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_24aa5f00a8cd0037' = 'אין פיקוח אוטומטי מאומת על המריץ⁦/status-service⁩ לאורך אתחול המארח'
+    'runner.operator_24aa5f00a8cd0037' = 'אין פיקוח אוטומטי מאומת על המריץ⁦/host-service⁩ לאורך אתחול המארח'
     'runner.operator_24ae709675586267' = @(
         '⁦runner.pid⁩ מיושן: PID '
         @{
@@ -6807,7 +7069,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' בהשהיה (בקשת status-service); בהמתנה לחידוש הפעולה.'
+        ' בהשהיה (בקשת host-service); בהמתנה לחידוש הפעולה.'
     )
     'runner.operator_2ac10b82cfb7f59d' = @(
         'לא ניתן לרשום את '''
@@ -7070,15 +7332,6 @@
         '); הפעולה נמשכת ללא הבטחה למכונה וירטואלית יחידה.'
     )
     'runner.operator_2cfe3faa9f28b57b' = '    לא צפוי: הטיפוס נטען אך יצירת המנוע החזירה null.'
-    'runner.operator_2d081dc4f844e0a1' = @(
-        'מאגר אחסון networkStorage: תיקיית היעד החסרה '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' נוצרה בשיתוף.'
-    )
     'runner.operator_2d0a11d52e180ee9' = @(
         'שליחת טקסט באמצעות VNC נכשלה: '
         @{
@@ -7441,7 +7694,6 @@
         }
         ' עדיין אינו רשום. אם תוכנית ההתקנה סיימה בעצמה לאחר מכן, הבדיקה הבאה תמצא אותו.'
     )
-    'runner.operator_3253a16415bb3bf0' = 'פרסמו תמונת מצב של ⁦test.config.yml⁩'
     'runner.operator_3263486b5384197b' = '⁦UTM.app⁩ נסגר עם סגירת החלון האחרון שלו (⁦com.utmapp.UTM⁩ KeepRunningAfterLastWindowClosed אינו מוגדר ל-1); סגירת חלון של מכונה וירטואלית תשהה את כל המכונות הווירטואליות הפועלות.'
     'runner.operator_3282d26b2446f352' = 'sshpass אינו נמצא בתוך PATH'
     'runner.operator_32de3de6b68e1ac1' = @(
@@ -7529,13 +7781,13 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '; ערכי '
+        '. הערכים המקומיים של '
         @{
             'arg' = 'tier'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' המקומיים נמחקים (הקובץ הקודם נשמר בתוך .backup).'
+        ' יימחקו. הגרסה הקודמת תישמר בהיסטוריית התצורה.'
     )
     'runner.operator_33f3e8bbf91dae40' = @(
         'מצב קפדני של ⁦users.yml⁩: כל שם משתמש לוגי שרצף מפנה אליו מוצהר (נסרקו: '
@@ -7923,7 +8175,7 @@
         }
         ' -- העברה לארכיון המאגר מושבתת (אופציונלית). מלאו את כל שלושת הערכים כדי להעביר מחזורים שהסתיימו לארכיון בשיתוף.'
     )
-    'runner.operator_38846d9c2742bec3' = '⁦secrets.resend⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מקטע זה הועבר אל test⁦/status/extension/notification/transports.yml⁩ (⁦transports.resend⁩). העבירו אותו ידנית לפני המחזור הבא.'
+    'runner.operator_38846d9c2742bec3' = '⁦secrets.resend⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מקטע זה הועבר אל ⁦config/current/transports.yml⁩ (⁦transports.resend⁩). העבירו אותו ידנית לפני המחזור הבא.'
     'runner.operator_3897cb6768db5aa5' = @(
         'הסיסמה המוגדרת עבור '''
         @{
@@ -8234,8 +8486,8 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_3d611df3f14a3a66' = 'status service מגיב בכתובת הלולאה החוזרת אך לא באף אחת מהכתובות שנמסרות לאורח, ולכן האחזור של האורח ייכשל'
-    'runner.operator_3d774626ea2cc3a3' = '     להוראות עיינו ב-test⁦/extension/authentication/users.yml.template⁩'
+    'runner.operator_3d611df3f14a3a66' = 'שירות Syzygy מגיב בכתובת הלולאה החוזרת אך לא באף אחת מהכתובות שנמסרות לאורח, ולכן האחזור של האורח ייכשל'
+    'runner.operator_3d774626ea2cc3a3' = '     להוראות עיינו ב-⁦config/template/users.yml.template⁩'
     'runner.operator_3d948aab566ac2da' = '  ⁦-WhatIf⁩: לא בוצע שום שינוי'
     'runner.operator_3d971e217f190072' = 'מחקו את חשבון האחסון המקומי'
     'runner.operator_3e005e070aefee8b' = @(
@@ -8660,20 +8912,6 @@
         }
         '⁦/dhcp.capture.txt⁩'
     )
-    'runner.operator_42325e069d98407d' = @(
-        '[מחזור חיצוני '
-        @{
-            'arg' = 'cycle'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '] שגיאה ביצירת תהליך לצרוך עד תום את poolStorage (אינה גורמת להפסקה): '
-        @{
-            'arg' = 'message'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-    )
     'runner.operator_429270c31c75cd44' = @(
         @{
             'arg' = 'storageGap'
@@ -8906,7 +9144,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ', ולכן לא ניתן לאחזר פרטי גישה. רשמו את המארח הזה באמצעות אסימון המעבדה שבלוח הבקרה (pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceStatusService⁩) והפעילו שוב את הסנכרון הזה.'
+        ', ולכן לא ניתן לאחזר פרטי גישה. רשמו את המארח הזה באמצעות אסימון המעבדה שבלוח הבקרה (pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceHostService⁩) והפעילו שוב את הסנכרון הזה.'
     )
     'runner.operator_45ff11c036d9f937' = @(
         'קריאת השינוי נכשלה: '
@@ -9026,7 +9264,7 @@
     'runner.operator_46e3cbe0614b1d51' = 'הגדרת poolStorage: אסור ש-networkPath⁦/networkUser⁩ יכילו גרש יחיד (הוא ישבש את נתוני האתחול של האורח). דבר לא נכתב.'
     'runner.operator_46f30de3d812ddd8' = 'הגדרות המערכת > פרטיות ואבטחה > אוטומציה'
     'runner.operator_47371277eaeea492' = @(
-        'לא ניתן להתחיל בהפעלה מחדש של שירות המצב: '
+        'לא ניתן להתחיל בהפעלה מחדש של שירות המארח: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -9457,14 +9695,14 @@
         ' -- הערכים הקודמים נשמרים.'
     )
     'runner.operator_4c14858ef689505d' = @(
-        'status service מגיש את עותק העבודה הזה בכתובת '
+        'שירות Syzygy מגיש את עותק העבודה הזה בכתובת '
         @{
             'arg' = 'join'
             'type' = 'detail'
             'trust' = 'external'
         }
     )
-    'runner.operator_4c43a7e1778e8b3d' = 'מארח זה אינו מפעיל status service, ולכן לאורח אין מקור שממנו יוכל לאחזר את עותק העבודה הזה'
+    'runner.operator_4c43a7e1778e8b3d' = 'מארח זה אינו מפעיל שירות Syzygy, ולכן למכונת השירות הווירטואלית אין מקור שממנו יוכל לאחזר את עותק העבודה הזה'
     'runner.operator_4c506c1c34e3d41a' = @(
         'שם המכונה הווירטואלית שונה באמצע השרשרת: '''
         @{
@@ -9743,7 +9981,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] status service: מתבצעת הפעלה מחדש כדי שהתהליך הפעיל יקרא שוב את ⁦users.yml⁩ כעת (עד '
+        '] host service: מתבצעת הפעלה מחדש כדי שהתהליך הפעיל יקרא שוב את ⁦users.yml⁩ כעת (עד '
         @{
             'arg' = 'bounceTimeoutSeconds'
             'type' = 'detail'
@@ -9796,7 +10034,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''? [y⁦/N⁩]'
+        '''?'
     )
     'runner.operator_50198f42d649113b' = 'הועתקו דגימות בהיקף מוגבל שנכתבו לאחסון; בדקו את תוצאות היכולת והדוגם לאיתור ראיות חסרות.'
     'runner.operator_501c6379ea2aace7' = @(
@@ -10499,7 +10737,7 @@
         '. ניסיון חוזר במחזור הבא.'
     )
     'runner.operator_58f8689005f6559c' = '⁦test.config.yml⁩: מחילים שכבת תבנית כדי לקלוט שינויי סכמה.'
-    'runner.operator_591e6636a34d644a' = '⁦notification.toEmailAddress⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מפתח זה הועבר אל test⁦/status/extension/notification/transports.yml⁩ (רשימת subscribers). העבירו אותו ידנית לפני המחזור הבא.'
+    'runner.operator_591e6636a34d644a' = '⁦notification.toEmailAddress⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מפתח זה הועבר אל ⁦config/current/transports.yml⁩ (רשימת subscribers). העבירו אותו ידנית לפני המחזור הבא.'
     'runner.operator_59212ab250829cab' = @(
         'לא ניתן היה לעגן את '
         @{
@@ -10746,7 +10984,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '] status service: הופעל מחדש.'
+        '] host service: הופעל מחדש.'
     )
     'runner.operator_5b9a482c08413c57' = ' עם סגירת החלון האחרון שלו שומר את המצב של כל VM שעדיין פועל, ולכן'
     'runner.operator_5ba9084b1d879b87' = '  האחסון שמחשב זה מספק: אין; הוא כבר מעגן את האחסון שלו ממקום אחר.'
@@ -11207,7 +11445,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' אינו שייך ל-status service (התהליך התחיל לאחר קובץ PID -- המזהה הוקצה מחדש לתהליך לא קשור); התהליך ימשיך לפעול וקובץ PID המיושן ינוקה.'
+        ' אינו שייך ל-host service (התהליך התחיל לאחר קובץ PID -- המזהה הוקצה מחדש לתהליך לא קשור); התהליך ימשיך לפעול וקובץ PID המיושן ינוקה.'
     )
     'runner.operator_6068a5ddfdf6d6e5' = 'זהו הכלי המתאים רק כשהאחסון מקומי -- מעבדה על'
     'runner.operator_6082b9fff23115bc' = @(
@@ -11688,7 +11926,7 @@
         }
         '. הרצה בפועל תשתמש שוב בסיסמה שכספת האימות'
     )
-    'runner.operator_65f8d9dea572a6b6' = 'למארח הזה אין היסטוריית כתובות אף שה-status service שלו הופעל בעבר (runtime⁦/hostaddress.changes.ndjson⁩ מעולם לא נכתב), ולכן לא ניתן לבדוק אם כתובת הרשת שלו נשמרת או משתנה לאורך זמן.'
+    'runner.operator_65f8d9dea572a6b6' = 'למארח הזה אין היסטוריית כתובות אף שה-host service שלו הופעל בעבר (runtime⁦/hostaddress.changes.ndjson⁩ מעולם לא נכתב), ולכן לא ניתן לבדוק אם כתובת הרשת שלו נשמרת או משתנה לאורך זמן.'
     'runner.operator_6603f9463ffd92bc' = @(
         'שלמות האחזור וההפעלה: '''
         @{
@@ -12062,7 +12300,7 @@
         }
         '); המחזור מתבצע כמארח יחיד.'
     )
-    'runner.operator_6a63d02d5ebb8e7d' = 'לא ניתן להפעיל מחדש את status service (⁦Start-StatusService.ps1⁩ או קובץ ההפעלה pwsh לא נמצאו); האסימון נשמר וייכנס לתוקף במחזור הבא.'
+    'runner.operator_6a63d02d5ebb8e7d' = 'לא ניתן להפעיל מחדש את host service (⁦Start-HostService.ps1⁩ או קובץ ההפעלה pwsh לא נמצאו); האסימון נשמר וייכנס לתוקף במחזור הבא.'
     'runner.operator_6a6ff8c7e20e3fa6' = @(
         '⁦UTM.app⁩ נשאר פעיל לאחר סגירת החלון האחרון שלו ('
         @{
@@ -12291,7 +12529,7 @@
     'runner.operator_6db2729f4ace52e7' = 'במקום ניתוח YAML. יצירת החשבון אינה מושפעת.'
     'runner.operator_6db5fc69aee3d930' = 'בדקו שכתובת האורח מוגבלת לפי זהותו'
     'runner.operator_6dd5e87a83027f91' = 'אין לשירות שורת פקודה שניתן לקרוא'
-    'runner.operator_6e0d6c63257a47af' = '⁦Invoke-RemoteDiagnosticsConsole⁩: לא ניתן היה לקבוע את כתובת URL של status-service במארח; מסלול המסוף יידלג.'
+    'runner.operator_6e0d6c63257a47af' = '⁦Invoke-RemoteDiagnosticsConsole⁩: לא ניתן היה לקבוע את כתובת URL של host-service במארח; מסלול המסוף יידלג.'
     'runner.operator_6e36ede919616409' = @(
         'YURUNA_AGGREGATOR_READY_TIMEOUT_SECONDS ('''
         @{
@@ -12980,7 +13218,7 @@
         }
         ''' בעצמה ופעולת העיגון שלה תיכשל עם cifs_mount -111. עיינו בקובץ docs⁦/pool-storage.md.⁩'
     )
-    'runner.operator_7769fd67a358d3fe' = '''statusService'' לא הוגדר -- שרת HTTP לדיווח מצב יושבת.'
+    'runner.operator_7769fd67a358d3fe' = '''hostService'' לא הוגדר -- שרת HTTP לדיווח מצב יושבת.'
     'runner.operator_7782e9a6cf3f4795' = @(
         'דחיפה למאגר: sent='
         @{
@@ -13150,7 +13388,7 @@
         ' -- ייתכן שהוא עדיין פעיל. הפעולה נדחית ללא ⁦-Force⁩.'
     )
     'runner.operator_79a383bb842b92af' = @(
-        'לא ניתן לפרסם את הסמן של status service: '
+        'לא ניתן לפרסם את הסמן של host service: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -13276,7 +13514,7 @@
         }
     )
     'runner.operator_7ae10c2dbfdfdadd' = 'מטמון הקביעות של lab-health'
-    'runner.operator_7b1819b1b69bac30' = "התראות המאגר אינן מוגדרות במארח זה.`nאם זהו המארח שמפעיל את caching-proxy-service + לוחות הבקרה, הוא ממנה את עצמו`nלשולח התראות המאגר -- אך רק לאחר הגדרת ערוץ השליחה. הוסיפו מנוי ⁦pool.alert⁩ אל`ntest⁦/status/extension/notification/transports.yml⁩, לדוגמה:`n`n  subscribers:`n    ⁦pool.alert⁩:`n      - transport: email`n        address: you@⁦example.com⁩`n`nעד אז, התראות DEGRADED של המאגר יישארו גלויות בלוח הבקרה אך לא יישלחו."
+    'runner.operator_7b1819b1b69bac30' = "התראות המאגר אינן מוגדרות במארח זה.`nאם זהו המארח שמפעיל את caching-proxy-service + לוחות הבקרה, הוא ממנה את עצמו`nלשולח התראות המאגר -- אך רק לאחר הגדרת ערוץ השליחה. הוסיפו מנוי ⁦pool.alert⁩ אל`n⁦config/current/transports.yml⁩, לדוגמה:`n`n  subscribers:`n    ⁦pool.alert⁩:`n      - transport: email`n        address: you@⁦example.com⁩`n`nעד אז, התראות DEGRADED של המאגר יישארו גלויות בלוח הבקרה אך לא יישלחו."
     'runner.operator_7b20400706381dc6' = @(
         'הגדירו זאת ידנית באמצעות:  sudo pwpolicy -u '
         @{
@@ -13459,7 +13697,7 @@
         ' לא נמצא. התקינו UTM: brew install --cask utm (או ⁦https://mac.getutm.app⁩).'
     )
     'runner.operator_7d154137c3c42ce0' = @(
-        'ה-status service הקיים נעצר (PID '
+        'ה-host service הקיים נעצר (PID '
         @{
             'arg' = 'oldPid'
             'type' = 'detail'
@@ -13493,7 +13731,7 @@
         '. רשומות NAS הוסרו; החברויות לא שונו.'
     )
     'runner.operator_7d74f75db443e9e2' = @(
-        'ההפעלה מחדש של שירות המצב עדיין פועלת לאחר '
+        'ההפעלה מחדש של שירות המארח עדיין פועלת לאחר '
         @{
             'arg' = 'bounceTimeoutSeconds'
             'type' = 'detail'
@@ -13701,7 +13939,7 @@
         ''''
     )
     'runner.operator_7f5c0d3fa4f8cdf8' = @(
-        'ההפעלה מחדש של שירות המצב הסתיימה בקוד '
+        'ההפעלה מחדש של שירות המארח הסתיימה בקוד '
         @{
             'arg' = 'exitCode'
             'type' = 'detail'
@@ -13734,19 +13972,18 @@
     )
     'runner.operator_7f7b869a3ba22e7a' = 'אין CLI, רק WinRT API              CLI פשוט (tesseract img out)'
     'runner.operator_7fa12fa1ab73deb3' = @(
-        "⁦test.config.yml⁩: הסכמה השתנתה וחלק מהשדות הקודמים אינם מתאימים לה עוד.`n  - הקובץ הקודם גובה אל: "
+        'המחזור נעצר כי ⁦test.config.yml⁩ הכיל הגדרות שהתבנית כבר אינה מזהה. הגרסה הקודמת נמצאת ב־'
         @{
             'arg' = 'backupPath'
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`n  - כל שדה שעדיין מתאים לסכמה החדשה הועבר אוטומטית אל`n    ⁦test.config.yml⁩ החדש.`n  - הערכים הקודמים הבאים לא התאימו ולא הועברו -- העתיקו אותם`n    ידנית מתוך .backup אם הם עדיין נחוצים, ואז הפעילו מחדש:`n"
+        ". שחזרו ערכים מהקובץ או השתמשו ב־Restore-YurunaConfigDocument כדי לשחזר אותו לפני הפעלה מחדש.`n"
         @{
             'arg' = 'list'
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`nההרצה נעצרת כדי לאפשר בדיקה. לאחר הפעלה מחדש היא תמשיך כרגיל."
     )
     'runner.operator_7fa56a2704d96ae2' = '⁦/dev/kvm⁩ חסר -- ⁦kvm.ko⁩ לא נטען או VT-x⁦/SVM⁩ מושבת בקושחה. הפעילו וירטואליזציה בחומרה בהגדרות BIOS⁦/UEFI⁩ וטענו את מודול הליבה kvm.'
     'runner.operator_7fbc520be847a724' = @(
@@ -13776,7 +14013,7 @@
         }
     )
     'runner.operator_8028cfa409a3186a' = @(
-        'זיהוי סוג המארח נכשל (המשך עם status service דרך HTTP): '
+        'זיהוי סוג המארח נכשל (המשך עם host service דרך HTTP): '
         @{
             'arg' = 'value'
             'type' = 'detail'
@@ -14374,7 +14611,7 @@
         }
         ':'
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -14625,15 +14862,6 @@
         }
         ')'
     )
-    'runner.operator_8c146a9b7bdc38e4' = @(
-        'מאגר אחסון networkStorage: תיקיית היעד '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' כבר קיימת בשיתוף.'
-    )
     'runner.operator_8c18f9a4318c42b8' = 'הסירו את מניפסט המאגר המיושן'
     'runner.operator_8c2c47a19b55bb3d' = @(
         '[מחזור חיצוני '
@@ -14674,7 +14902,7 @@
         }
         '); דבר לא נשמר.'
     )
-    'runner.operator_8c80c4ba4e9cd7af' = 'נמצאו כללי חסימת TCP פעילים שעשויים לגבור על כלל ההתרה של status-service:'
+    'runner.operator_8c80c4ba4e9cd7af' = 'נמצאו כללי חסימת TCP פעילים שעשויים לגבור על כלל ההתרה של host-service:'
     'runner.operator_8c9ce555fb00a163' = 'דורש ⁦powershell.exe⁩ (⁦5.1⁩)       פועל ישירות מתוך pwsh'
     'runner.operator_8d1586470c60f1fb' = 'עיינו בקודי ההחזרה של Msvm_Keyboard'
     'runner.operator_8d497fa5c51c5694' = @(
@@ -14764,7 +14992,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '), שאינו מארח PowerShell -- המערכת מסרבת לעצור אותו. עצרו אותו בעצמכם או שנו את ⁦statusService.port⁩.'
+        '), שאינו מארח PowerShell -- המערכת מסרבת לעצור אותו. עצרו אותו בעצמכם או שנו את ⁦hostService.port⁩.'
     )
     'runner.operator_8d9e40dd307d47d9' = @(
         'פעולת המארח '''
@@ -15891,7 +16119,7 @@
         ''''
     )
     'runner.operator_9a69333b784c7f9d' = '     אפשרות נוספת היא להריץ שוב: תוצע מחיקה של'
-    'runner.operator_9a76ef7358172f67' = '⁦test.config.yml⁩ מכיל הגדרות התראות ישנות (⁦secrets.resend⁩ / ⁦notification.toEmailAddress⁩) שהועברו אל test⁦/status/extension/notification/transports.yml.⁩ העתיקו את test⁦/extension/notification/transports.yml.template⁩ אל test⁦/status/extension/notification/transports.yml⁩ ומלאו ⁦transports.resend⁩ + subscribers לפני המחזור הבא, אחרת ההתראות לא יפעלו ללא כל הודעה.'
+    'runner.operator_9a76ef7358172f67' = '⁦test.config.yml⁩ מכיל הגדרות התראות ישנות (⁦secrets.resend⁩ / ⁦notification.toEmailAddress⁩) שהועברו אל ⁦config/current/transports.yml.⁩ העתיקו את ⁦config/template/transports.yml.template⁩ אל ⁦config/current/transports.yml⁩ ומלאו ⁦transports.resend⁩ + subscribers לפני המחזור הבא, אחרת ההתראות לא יפעלו ללא כל הודעה.'
     'runner.operator_9a7da697fb6cf571' = '  מופע נוסף של ⁦Start-TestRunner⁩ פועל'
     'runner.operator_9a858ae5d0aa2217' = 'secrets: צומת secrets של מארח הייחוס לא הועתק (פרטי הזדהות לעולם אינם עוברים בין מארחים באמצעות סנכרון התצורה).'
     'runner.operator_9a906edf3669e30d' = @(
@@ -17082,7 +17310,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' כבר אינו מתורגם לכתובת) עלול לחסום עיגוני NAS. לבטל את העיגון כעת? [y⁦/N⁩]'
+        ''' כבר אינו מתורגם לכתובת) עלול לחסום עיגוני NAS. לבטל את העיגון כעת?'
     )
     'runner.operator_a9b463e8eefbc554' = @(
         '  '
@@ -17206,13 +17434,13 @@
         '] נוצר ⁦last_failure.json⁩ (failureClass=wait_timeout) עבור הסיום הכפוי שביצע מנגנון הפיקוח, כדי לאפשר לתיקון האוטומטי לנסות שוב.'
     )
     'runner.operator_ac5925b7ec6e9ced' = @(
-        '⁦Sync-HostConfiguration⁩ הסתיים עם קוד '
+        '⁦Sync-HostConfiguration⁩ הסתיים עם הקוד '
         @{
             'arg' = 'syncExit'
             'type' = 'detail'
             'trust' = 'external'
         }
-        '; ההמרה נעצרה לפני הוצאה כלשהי משימוש. השירותים העצמאיים של המארח עדיין קיימים, ואם הסנכרון כתב תצורה, הגיבוי שלה נמצא ב-test⁦/test.config.yml.backup.⁩'
+        '. ההמרה נעצרה לפני השבתת השירותים העצמאיים. אם הסנכרון כתב תצורה, הגרסה הקודמת נמצאת בהיסטוריית התצורה.'
     )
     'runner.operator_ac92ad6675163216' = @(
         'לא נמצאו תצורה או תבנית. תצורה: '
@@ -17607,7 +17835,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        " מאחזר את התשתית מתוך status service של המארח הזה,`nוכשהאחזור נכשל, משכפל ללא הודעה את העותק הציבורי במקום זאת:`n    ⁦https://github.com/alissonsol/yuruna⁩`nהעותק הזה הוא תמונת מצב של מהדורה, ולכן תהליך הרקע יקומפל מקוד ישן יותר`nמזה שבעותק העבודה הזה ("
+        " מאחזר את התשתית מתוך שירות Syzygy של המארח הזה,`nוכשהאחזור נכשל, משכפל ללא הודעה את העותק הציבורי במקום זאת:`n    ⁦https://github.com/alissonsol/yuruna⁩`nהעותק הזה הוא תמונת מצב של מהדורה, ולכן תהליך הרקע יקומפל מקוד ישן יותר`nמזה שבעותק העבודה הזה ("
         @{
             'arg' = 'stamp'
             'type' = 'detail'
@@ -17913,7 +18141,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' כדי לאפשר ל-status service להיקשר אליה.'
+        ' כדי לאפשר ל-host service להיקשר אליה.'
     )
     'runner.operator_b503328ba3bb90e8' = 'התחילו קובץ יומן מקונן'
     'runner.operator_b50547961ef89534' = 'המערכת אינה Windows -- לא ניתן להעריך כאן את מצב רשת האורחים של Hyper-V.'
@@ -18202,7 +18430,7 @@
         ''' לחידוש מהמצב הקיים לא נמצא ברשימת עומסי העבודה'
     )
     'runner.operator_b8f7937cfa63542e' = 'ההחלפה מושבתת ברכיב הצבירה הזה: הרוטציה כבויה, או שלשרת המתווך אין מפתח אימות פנימי לחלוקה.'
-    'runner.operator_b911fd964c58192d' = 'שעון המארח: לסנכרן אותו מחדש מול NTP כעת (נדרשות הרשאות Administrator / sudo)? [y⁦/N⁩]'
+    'runner.operator_b911fd964c58192d' = 'שעון המארח: לסנכרן אותו מחדש מול NTP כעת (נדרשות הרשאות Administrator / sudo)?'
     'runner.operator_b9316184e6e485e7' = @(
         'לא נמצאו תיקיות רצפים תחת '
         @{
@@ -18480,7 +18708,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_bce901e7a9cde02e' = '     ⁦networkStorage.moveLogsToPoolStorage⁩: true בקובץ test⁦/test.config.yml⁩'
+    'runner.operator_bce901e7a9cde02e' = '     ⁦networkStorage.moveLogsToPoolStorage⁩: true בקובץ ⁦config/current/test.config.yml⁩'
     'runner.operator_bd2bb274eb562e76' = @(
         'התבנית לא נמצאה: '
         @{
@@ -18537,7 +18765,7 @@
     'runner.operator_bdf3488a7845a3ea' = @(
         'אם לקוחות מרוחקים עדיין מקבלים ''תם הזמן הקצוב לחיבור'' ביציאה '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -19024,7 +19252,7 @@
     )
     'runner.operator_c4bfe6c236bd294c' = 'בטלו את פרסום נקודת השיתוף של SMB ב-macOS (התיקייה נשמרת)'
     'runner.operator_c4c48bd5e5d1638b' = 'קנה מידה של התצוגה (OCR)'
-    'runner.operator_c4e3ca9f69e0f402' = 'תיקון: ודאו שה-status service של מארח זה מספק את ⁦/yuruna-archive.tar.gz⁩ בכתובת שה-'
+    'runner.operator_c4e3ca9f69e0f402' = 'תיקון: ודאו שה-host service של מארח זה מספק את ⁦/yuruna-archive.tar.gz⁩ בכתובת שה-'
     'runner.operator_c507d87ba69cca7d' = @(
         '  '
         @{
@@ -19543,7 +19771,7 @@
             'trust' = 'external'
         }
     )
-    'runner.operator_ca0c975d4a14592a' = "לא ידועה כתובת של שירות מתווך מטמון במארח זה, ולכן אין יעד לדחיפה.`nכל אחת מהאפשרויות הבאות מספקת לסקריפט יעד:`n  * העבירו אותה ישירות:  pwsh test⁦/pool/Sync-PoolDashboardOnProxy.ps1⁩ ⁦-ProxyAddress⁩ ⁦<ip>⁩`n  * הגדירו את ⁦vmStart.cachingProxyIp⁩ בקובץ test⁦/test.config.yml⁩ (באופן קבוע), או`n  * ייצאו את YURUNA_CACHING_PROXY_SERVICE_IP=⁦<ip>⁩ עבור הפעלה זו, או`n  * הקימו כאן מתווך באמצעות test⁦/service/Start-CachingProxyServiceVM.ps1.⁩"
+    'runner.operator_ca0c975d4a14592a' = "לא ידועה כתובת של שירות מתווך מטמון במארח זה, ולכן אין יעד לדחיפה.`nכל אחת מהאפשרויות הבאות מספקת לסקריפט יעד:`n  * העבירו אותה ישירות:  pwsh test⁦/pool/Sync-PoolDashboardOnProxy.ps1⁩ ⁦-ProxyAddress⁩ ⁦<ip>⁩`n  * הגדירו את ⁦vmStart.cachingProxyIp⁩ בקובץ ⁦config/current/test.config.yml⁩ (באופן קבוע), או`n  * ייצאו את YURUNA_CACHING_PROXY_SERVICE_IP=⁦<ip>⁩ עבור הפעלה זו, או`n  * הקימו כאן מתווך באמצעות test⁦/service/Start-CachingProxyServiceVM.ps1.⁩"
     'runner.operator_ca23e4cc60d56e37' = @(
         '  סוג מארח: '
         @{
@@ -20689,7 +20917,7 @@
     )
     'runner.operator_d93099009c5a7d59' = '      recoverFromSnapshot: שדה החובה ''id'' חסר.'
     'runner.operator_d938ab5118c5d2c1' = @(
-        'התהליך של Status service הופעל, אך יציאה '
+        'התהליך של Host service הופעל, אך יציאה '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -20697,7 +20925,7 @@
         }
         ' אינה מגיבה לאחר '
         @{
-            'arg' = 'statusServiceReadyTimeoutSeconds'
+            'arg' = 'hostServiceReadyTimeoutSeconds'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -20741,7 +20969,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' שונה מהגרסה שבנקודת HEAD, ולכן חלופת GitHub אינה יכולה להתאים לערך הגיבוב שלו. אין בכך בעיה כל עוד status service של המארח נגיש (האורח מאחזר את עץ העבודה); אם אינו נגיש, בצעו קיבוע ודחיפה -- או הפעילו מחדש את status service.'
+        ''' שונה מהגרסה שבנקודת HEAD, ולכן חלופת GitHub אינה יכולה להתאים לערך הגיבוב שלו. אין בכך בעיה כל עוד host service של המארח נגיש (האורח מאחזר את עץ העבודה); אם אינו נגיש, בצעו קיבוע ודחיפה -- או הפעילו מחדש את host service.'
     )
     'runner.operator_d9c25172b9533b74' = @(
         'אתחלו מחזור ביצועים '
@@ -21104,7 +21332,7 @@
     )
     'runner.operator_dea2daf647b24f47' = 'כבר פועל'
     'runner.operator_deb5472371b9e101' = '[2] מתבצע ניסיון להפעיל את ⁦Add-Type⁩ עם הפניה אל WinRT מתוך pwsh...'
-    'runner.operator_debb68d8c02481c1' = 'עדיין אין היסטוריית כתובות לבדיקה: היא נרשמת על ידי status service של המארח הזה, שמעולם לא הופעל כאן. המחזור הראשון מפעיל אותו אוטומטית כאשר ⁦statusService.enabled⁩ נשאר בערך ברירת המחדל -- אין צורך בפעולה כעת. מארח שמופעל במכוון כאשר status service מושבת נשאר ללא מדידה עקב בחירה זו.'
+    'runner.operator_debb68d8c02481c1' = 'עדיין אין היסטוריית כתובות לבדיקה: היא נרשמת על ידי host service של המארח הזה, שמעולם לא הופעל כאן. המחזור הראשון מפעיל אותו אוטומטית כאשר ⁦hostService.enabled⁩ נשאר בערך ברירת המחדל -- אין צורך בפעולה כעת. מארח שמופעל במכוון כאשר host service מושבת נשאר ללא מדידה עקב בחירה זו.'
     'runner.operator_decd1af5026954d6' = @(
         'בהמתנה לשירות pool-aggregator ב-'
         @{
@@ -21202,7 +21430,7 @@
     )
     'runner.operator_df9915184f95ea4a' = 'App Nap מסיר את החלון של UTM מרשימת הלכידה בזמן שהמכונה הווירטואלית ממשיכה לפעול, מה שמוצג כ''חלון UTM לא נמצא''. כאשר UTM נסגר עם סגירת החלון האחרון שלו, הוא שומר את המצב של כל מכונה וירטואלית שעדיין פועלת, ולכן מכונות השירות הווירטואליות חוזרות במצב מושהה במקום לפעול.'
     'runner.operator_dfa46994723032d8' = @(
-        'status service אינו מגיש את ⁦/yuruna-archive.tar.gz⁩ ב-:'
+        'שירות Syzygy אינו מגיש את ⁦/yuruna-archive.tar.gz⁩ ב-:'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -21668,7 +21896,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' נכשל והשאיר תיקיית יעד ריקה. Status service יחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩ והאורחים יעברו לשכפול עצמאי מאותה כתובת URL. מחקו את התיקייה הזו ותקנו את ⁦repositories.projectUrl⁩ לפני הרצה חוזרת.'
+        ''' נכשל והשאיר תיקיית יעד ריקה. Host service יחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩ והאורחים יעברו לשכפול עצמאי מאותה כתובת URL. מחקו את התיקייה הזו ותקנו את ⁦repositories.projectUrl⁩ לפני הרצה חוזרת.'
     )
     'runner.operator_e375cb38fde2d093' = 'הגדירו ל-0 (לעולם לא) באמצעות sudo pmset'
     'runner.operator_e378492dce49f390' = '⁦vault.yml⁩ אינו קיים (כצפוי; נוצר בתחילת המחזור).'
@@ -22717,21 +22945,6 @@
         ''')'
     )
     'runner.operator_f120f95a3c42b9cd' = 'מצב לא תקין -- המזהה אינו מפנה למקלדת פעילה: הוא שייך לאתחול קודם (הזיהוי מחדש בהמשך מתקן זאת), או שעדיין לא התחבר מנהל התקן של האורח לערוץ המקלדת הסינתטית (מערכת הפעלה אורחת ללא מנהלי התקנים של Hyper-V VMBus לעולם לא תתחבר אליו)'
-    'runner.operator_f16b33065df96aff' = @(
-        'מאגר אחסון networkStorage: לא ניתן היה להבטיח שתיקיית היעד '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' קיימת -- '
-        @{
-            'arg' = 'error'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        '. ⁦Start-StashServiceVM⁩ ישמור נתונים זמנית באופן מקומי עד לתיקון הבעיה.'
-    )
     'runner.operator_f1955d86617ebb46' = @(
         @{
             'arg' = 'title'
@@ -22802,7 +23015,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' (⁦repositories.frameworkUrl⁩ / git remote / HEAD). אם status service של המארח אינו נגיש, לאורח אין חלופה והוא יסרב לנחש מאגר אחר.'
+        ''' (⁦repositories.frameworkUrl⁩ / git remote / HEAD). אם host service של המארח אינו נגיש, לאורח אין חלופה והוא יסרב לנחש מאגר אחר.'
     )
     'runner.operator_f2261fdec6afa6d4' = @(
         'מרשם המאגרים: '
@@ -22827,21 +23040,6 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-    )
-    'runner.operator_f269de2ad6ee350e' = @(
-        'מאגר אחסון networkStorage: בוצע עיגון של localPath ('''
-        @{
-            'arg' = 'localPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' -> '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''').'
     )
     'runner.operator_f2af1f9ca992cb75' = 'הגדרת poolStorage: כל השדות networkPath, networkUser ו-localPath נדרשים. דבר לא נכתב.'
     'runner.operator_f2d3d5d8ac080630' = 'מתוך pwsh כדי להפעיל זיהוי תווים אופטי. אין דרך המבוססת רק על pwsh ואין חבילת NuGet'
@@ -22907,27 +23105,6 @@
             'trust' = 'external'
         }
         '); ייתכן שבאורח עדיין יש שורה חלקית שאליה יתווסף הטקסט של השלב הבא.'
-    )
-    'runner.operator_f333ab0d208b4279' = @(
-        'מאגר אחסון networkStorage: תיקיית היעד קיימת אך העיגון של '''
-        @{
-            'arg' = 'localPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' -> '''
-        @{
-            'arg' = 'networkPath'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' עדיין נכשל -- בדקו את הסיסמה של '''
-        @{
-            'arg' = 'networkUser'
-            'type' = 'detail'
-            'trust' = 'external'
-        }
-        ''' ושאין מיפוי אחר המחובר לאותו NAS עם פרטי הזדהות סותרים. ⁦Start-StashServiceVM⁩ ישמור נתונים זמנית באופן מקומי עד לתיקון הבעיה.'
     )
     'runner.operator_f33c4bb2dd309411' = @(
         'רישום השירות '
@@ -23890,7 +24067,7 @@
         }
         ').'
     )
-    'runner.operator_ff5d44dc6a9f0d66' = 'משדר כתובת המארח: status service אינו פעיל עוד; מתבצעת יציאה.'
+    'runner.operator_ff5d44dc6a9f0d66' = 'משדר כתובת המארח: host service אינו פעיל עוד; מתבצעת יציאה.'
     'runner.operator_ff5eb5c0bc8d9c68' = @(
         '  סיום המחזור בחירום נכשל: '
         @{
@@ -24205,6 +24382,164 @@
         ' חייב להיות כתובת URL לא ריקה, ללא רווחים או תווי בקרה, ואסור שתתחיל ב-''-''.'
     )
     'runner.pool_status_repositories_none' = '  מאגרי קוד: (אין)'
+    'runner.pool_storage_copy_budget_reached' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] העתקת poolStorage נעצרה במגבלת הזמן של '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' שניות, ו-'
+        @{
+            'arg' = 'pending'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' מחזורים עדיין ממתינים להעתקה; המחזור הבא יעתיק אותם.'
+    )
+    'runner.pool_storage_copy_error' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] שגיאה בהעתקת poolStorage (לא קריטית): '
+        @{
+            'arg' = 'message'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_copy_no_host_id' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] מצב העתקה: למארח הזה אין מזהה שניתן לפענח (runtime/host.uuid); דבר לא הועתק.'
+    )
+    'runner.pool_storage_copy_reported' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] העתקת poolStorage דיווחה: '
+        @{
+            'arg' = 'error'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_copy_unavailable' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] מצב העתקה מוגדר, אך לא ניתן היה לטעון את ערכת המודולים של poolStorage; דבר לא הועתק, והמחזור הבא ינסה שוב.'
+    )
+    'runner.pool_storage_cycle_mount_failed' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] שיתוף המאגר '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' לא הורכב ב-'
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ': '
+        @{
+            'arg' = 'error'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '. המחזור רץ בלעדיו.'
+    )
+    'runner.pool_storage_mount_lock_busy' = @(
+        'הרכבת אחסון המאגר ב-'''
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ''' לא נוסתה: תהליך אחר במארח הזה הרכיב או שחרר אותה במשך '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' שניות.'
+    )
+    'runner.pool_storage_release_action' = @(
+        'שחררו את שיתוף SMB '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
+    'runner.pool_storage_share_released' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] השיתוף '
+        @{
+            'arg' = 'networkPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ב-'
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' שוחרר.'
+    )
+    'runner.pool_storage_share_still_mounted' = @(
+        '[מחזור חיצוני '
+        @{
+            'arg' = 'cycle'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '] השיתוף ב-'
+        @{
+            'arg' = 'localPath'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' עדיין מורכב, ולכן המארח הזה עשוי להחזיק את תיקיות המעבדה פתוחות בשרת: '
+        @{
+            'arg' = 'detail'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+    )
     'runner.pool_storage_sudo_rule_stale' = ' (sudo סירב לעיגון, ולכן לא נוצר קשר עם ה-NAS: ה-drop-in המותקן ב-/etc/sudoers.d אינו מציין את הפקודה המדויקת של עיגון זה, משום שהשיתוף או נקודת העיגון השתנו לאחר שנכתב, או שזו ההרשאה הרחבה של גרסה קודמת -- הרץ את test/Test-Config.ps1 או את Sync-HostConfiguration מהפעלה אינטראקטיבית כדי להתקין את הכלל הנוכחי)'
     'runner.pool_storage_sudoers_word_unsupported' = @(
         'לא ניתן לכתוב את נתיב האחסון '''
@@ -24370,7 +24705,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '⁩, את אותו ⁦tokenTag⁩ שמופיע בתשובה של המארח הבונה עצמו, וערך ⁦utcNow⁩ קרוב לשעון שלו; תקנו את מה שאינו תואם, ואז הפעילו מחדש את ה-status service של המארח באמצעות ⁦pwsh test/service/Start-StatusService.ps1 -Restart⁩.'
+        '⁩, את אותו ⁦tokenTag⁩ שמופיע בתשובה של המארח הבונה עצמו, וערך ⁦utcNow⁩ קרוב לשעון שלו; תקנו את מה שאינו תואם, ואז הפעילו מחדש את ה-host service של המארח באמצעות ⁦pwsh test/service/Start-HostService.ps1 -Restart⁩.'
     )
     'runner.proxy_ca_enrollment_enrolled' = @(
         @{
@@ -24378,22 +24713,22 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ': האמון ב־CA של ה-proxy נרשם; ⁦CA sha256='
+        ' רשם את האמון ב־CA של ה־proxy (⁦CA sha256='
         @{
             'arg' = 'caSha256'
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '⁩; מפתח חתימה='
+        '⁩, מפתח חתימה='
         @{
             'arg' = 'keyId'
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        '; המארח שמר את הקובץ הקודם בשם ⁦test.config.yml.backup⁩.'
+        '). המארח שמר את הגרסה הקודמת בהיסטוריית התצורה.'
     )
     'runner.proxy_ca_enrollment_identity_mismatch' = @(
-        'ה-status service של המארח הזה מחזיר את מזהה המארח '
+        'ה-host service של המארח הזה מחזיר את מזהה המארח '
         @{
             'arg' = 'reportedHostId'
             'type' = 'identifier'
@@ -24405,7 +24740,7 @@
             'type' = 'identifier'
             'trust' = 'external'
         }
-        ': השורה במלאי המאגר אינה עדכנית, או שהשירות עדיין מחזיק בזהות ישנה. הפעילו אותו מחדש במארח הזה באמצעות ⁦pwsh test/service/Start-StatusService.ps1 -Restart⁩.'
+        ': השורה במלאי המאגר אינה עדכנית, או שהשירות עדיין מחזיק בזהות ישנה. הפעילו אותו מחדש במארח הזה באמצעות ⁦pwsh test/service/Start-HostService.ps1 -Restart⁩.'
     )
     'runner.proxy_ca_enrollment_key_mismatch' = @(
         'המארח הזה אינו מחזיק במפתח האימות הפנימי של המארח שבנה את ה-proxy הזה. במארח הזה הריצו ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService '
@@ -24414,7 +24749,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' -BounceStatusService⁩, כאשר ⁦<code>⁩ הוא אסימון המעבדה הנוכחי בלוח הבקרה של מארחי Yuruna ב-proxy הזה.'
+        ' -BounceHostService⁩, כאשר ⁦<code>⁩ הוא אסימון המעבדה הנוכחי בלוח הבקרה של מארחי Yuruna ב-proxy הזה.'
     )
     'runner.proxy_ca_enrollment_not_requested' = @(
         @{
@@ -24496,16 +24831,16 @@
             'type' = 'detail'
             'trust' = 'internal'
         }
-        ']⁩ (התבקש בכתובת '
+        ']⁩ (הבקשה נשלחה לכתובת '
         @{
             'arg' = 'baseUrl'
             'type' = 'identifier'
             'trust' = 'external'
         }
-        '; כשהמארח מקבל את השינוי, הוא שומר את הקובץ הקודם בשם ⁦test.config.yml.backup⁩)'
+        '. לאחר אישורה המארח שומר את הגרסה הקודמת בהיסטוריית התצורה)'
     )
     'runner.proxy_ca_enrollment_retry' = 'לאחר מכן הריצו שוב, במארח שבנה את ה-proxy הזה, את ההפעלה שבנתה אותו: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל proxy אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה, והשמיטו את ⁦-RepairPoolCaTrust:$false⁩); היא בונה מחדש את ה-proxy ושומרת את המפתחות שכבר נרשמו.'
-    'runner.proxy_ca_enrollment_service_check' = 'ודאו שה-status service של המארח עונה בכתובת הזו (⁦pwsh test/service/Start-StatusService.ps1⁩ מפעיל אותו שם), וקראו את ⁦test/status/runtime/server.err⁩ במארח הזה כדי לברר את הסיבה.'
+    'runner.proxy_ca_enrollment_service_check' = 'ודאו שה-host service של המארח עונה בכתובת הזו (⁦pwsh test/service/Start-HostService.ps1⁩ מפעיל אותו שם), וקראו את ⁦test/status/runtime/server.err⁩ במארח הזה כדי לברר את הסיבה.'
     'runner.proxy_ca_enrollment_unconfirmed' = @(
         @{
             'arg' = 'hostId'
@@ -24898,7 +25233,7 @@
         '). דבר לא השתנה; המריץ ממתין לסיומה.'
     )
     'runner.runner_gate_status_ensure_failed' = @(
-        'Start-TestRunner: לא ניתן היה להפעיל את status-service בזמן שהשער חוסם: '
+        'Start-TestRunner: לא ניתן היה להפעיל את host-service בזמן שהשער חוסם: '
         @{
             'arg' = 'message'
             'type' = 'detail'
@@ -24924,7 +25259,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ') ותהליך העבודה שלה אינו פועל עוד; מבטיחים מחדש את status-service כדי שלוח המחוונים שלו יוכל להציג ולחדש את הבקשה שטרם נפתרה.'
+        ') ותהליך העבודה שלה אינו פועל עוד; מבטיחים מחדש את host-service כדי שלוח המחוונים שלו יוכל להציג ולחדש את הבקשה שטרם נפתרה.'
     )
     'runner.runner_gate_status_ensure_skipped' = @(
         '[מחזור חיצוני '
@@ -24933,7 +25268,7 @@
             'type' = 'integer'
             'trust' = 'internal'
         }
-        '] הבטחת הפעילות מחדש של status-service דולגה: פעולת מארח חוסמת מארח זה.'
+        '] הבטחת הפעילות מחדש של host-service דולגה: פעולת מארח חוסמת מארח זה.'
     )
     'runner.runner_gate_status_ensured' = @(
         'Start-TestRunner: לפעולת המארח '
@@ -24942,7 +25277,7 @@
             'type' = 'identifier'
             'trust' = 'internal'
         }
-        ' אין תהליך עבודה פעיל; status-service הופעל ביציאה '
+        ' אין תהליך עבודה פעיל; host-service הופעל ביציאה '
         @{
             'arg' = 'port'
             'type' = 'integer'
@@ -25947,7 +26282,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -- מארח זה לא יודיע למדריך המאגר על שינוי כתובת עד להפעלה הבאה של status-service. פרטים: '
+        ' -- מארח זה לא יודיע למדריך המאגר על שינוי כתובת עד להפעלה הבאה של host-service. פרטים: '
         @{
             'arg' = 'logPath'
             'type' = 'detail'
@@ -25977,7 +26312,7 @@
         '/status/⁩ יחרגו מזמן ההמתנה הקצוב.'
     )
     'runner.status_listener_busy' = @(
-        'שירות המצב (⁦PID⁩ '
+        'שירות המארח (⁦PID⁩ '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26004,7 +26339,7 @@
         ' שניות; הוא נשאר פועל.'
     )
     'runner.status_listener_lease_verdict' = @(
-        'שירות המצב (⁦PID⁩ '
+        'שירות המארח (⁦PID⁩ '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26031,7 +26366,7 @@
         ' שניות).'
     )
     'runner.status_listener_replace_in_cycle' = @(
-        'משדר כתובת המארח: שירות המצב (⁦PID⁩ '
+        'משדר כתובת המארח: שירות המארח (⁦PID⁩ '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26064,7 +26399,7 @@
         '.'
     )
     'runner.status_listener_replaced' = @(
-        '⁦Start-StatusService⁩: עוצר את שירות המצב התקוע (⁦PID⁩ '
+        '⁦Start-HostService⁩: עוצר את שירות המארח התקוע (⁦PID⁩ '
         @{
             'arg' = 'processId'
             'type' = 'identifier'
@@ -26091,7 +26426,7 @@
         ''') ומפעיל שירות חדש.'
     )
     'runner.status_non_destructive_existing_ready' = @(
-        'Status service עם מזהה תהליך '
+        'Host service עם מזהה תהליך '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26106,7 +26441,7 @@
         '; ההפעלה הלא הרסנית השאירה אותו פועל.'
     )
     'runner.status_non_destructive_not_ready' = @(
-        'status service הופעל עם מזהה תהליך '
+        'host service הופעל עם מזהה תהליך '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26121,7 +26456,7 @@
         ' שניות; הוא הושאר פועל.'
     )
     'runner.status_non_destructive_partial' = @(
-        'ההפעלה הלא הרסנית של status service ביציאה '
+        'ההפעלה הלא הרסנית של host service ביציאה '
         @{
             'arg' = 'port'
             'type' = 'integer'
@@ -26142,7 +26477,7 @@
         ').'
     )
     'runner.status_non_destructive_refused' = @(
-        '⁦Start-StatusService.ps1⁩ ⁦-NonDestructive⁩ סירב לפעול: '
+        '⁦Start-HostService.ps1⁩ ⁦-NonDestructive⁩ סירב לפעול: '
         @{
             'arg' = 'reason'
             'type' = 'identifier'
@@ -26160,7 +26495,7 @@
         '.'
     )
     'runner.status_non_destructive_started' = @(
-        'Status service הופעל עם מזהה תהליך '
+        'Host service הופעל עם מזהה תהליך '
         @{
             'arg' = 'processId'
             'type' = 'integer'
@@ -26175,7 +26510,7 @@
         ' (הפעלה לא הרסנית).'
     )
     'runner.status_restart_changed_head' = @(
-        'מתבצעת הפעלה מחדש של status service (מזהה תהליך '
+        'מתבצעת הפעלה מחדש של host service (מזהה תהליך '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26196,7 +26531,7 @@
         ').'
     )
     'runner.status_restart_missing_pin' = @(
-        'מתבצעת הפעלה מחדש של status service (מזהה תהליך '
+        'מתבצעת הפעלה מחדש של host service (מזהה תהליך '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26205,7 +26540,7 @@
         '): אין ערך SHA שמור.'
     )
     'runner.status_restart_unknown_head' = @(
-        'מתבצעת הפעלה מחדש של status service (מזהה תהליך '
+        'מתבצעת הפעלה מחדש של host service (מזהה תהליך '
         @{
             'arg' = 'processId'
             'type' = 'detail'
@@ -26596,6 +26931,89 @@
         }
         '. צעד משפט מקבל את ''step'' כטקסט, ובאופן אופציונלי את ''on'' (screen או page), את ''timeoutSeconds'' (מספר שלם של 1 ומעלה), את ''description'' ויחד איתו את ''descriptionLocalized''.'
     )
+    'runner.syzygy_github_token_dangling' = @(
+        'אסימון GitHub למאגרי הבדיקות: הרשומה '''
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ''' אינה קיימת בכספת. '
+        @{
+            'arg' = 'instructions'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+    )
+    'runner.syzygy_github_token_invalid' = @(
+        'אסימון GitHub למאגרי הבדיקות: הפניה לא תקינה לכספת. '
+        @{
+            'arg' = 'instructions'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+    )
+    'runner.syzygy_github_token_replaced' = @(
+        'ההגדרה repositories.ghToken: <set> -> <set> (הערך הקודם נשמר ברשומת הכספת '''
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ''').'
+    )
+    'runner.syzygy_github_token_set_help' = @(
+        'במארח, הפעילו את Set-Password -Username '
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' והגדירו את repositories.ghToken לערך vault:'
+        @{
+            'arg' = 'entry'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' בנתיב '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '.'
+    )
+    'runner.syzygy_service_not_ready' = @(
+        'תהליך שירות Syzygy הופעל, אך היציאה '
+        @{
+            'arg' = 'port'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' אינה מגיבה לאחר '
+        @{
+            'arg' = 'seconds'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' שניות. מארחים אינם יכולים להצטרף למעבדה ואי אפשר לבנות את מכונות השירות הווירטואליות עד שהוא יגיב.'
+    )
+    'runner.syzygy_service_started' = @(
+        'שירות Syzygy הופעל (PID '
+        @{
+            'arg' = 'serverPid'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ', יציאה '
+        @{
+            'arg' = 'port'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ').'
+    )
+    'runner.syzygy_service_stop_hint' = 'עצרו באמצעות: .\service\⁦Stop-SyzygyService.ps1⁩'
     'runner.tapon_argument_invalid' = @(
         'לא ניתן להריץ את tapOn: '
         @{

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f97555-078b-4a8e-8eef-1fac4bd333c4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -26,10 +26,8 @@
     `autoRemediation` block. Operator values are preserved; only names, units and
     nesting change.
 
-    The previous file is kept alongside as `<config>.pre-renaming`. That name is
-    deliberately not `.backup` -- the runner's own template reconciliation writes
-    `test.config.yml.backup`, and a migration must not overwrite the artifact an
-    operator may still need from a reset.
+    The previous managed copy is kept under config/previous/test.config.yml/.
+    An operator-selected path keeps previous copies beside it in <path>.previous/.
 
     Re-running is safe: a config that carries no retired key is reported as
     already converted and left untouched (nothing is written, no backup is
@@ -38,7 +36,7 @@
     populated values stop before any file changes. Existing migration backups
     are preserved with an additional unique backup for each changed input.
 .PARAMETER ConfigPath
-    test.config.yml to convert. Default: test/test.config.yml next to this repo.
+    test.config.yml to convert. Default: config/current/test.config.yml in this checkout.
 .PARAMETER WhatIf
     Report what would change without writing.
 .EXAMPLE
@@ -55,7 +53,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-if (-not $ConfigPath) { $ConfigPath = Join-Path $RepoRoot 'test/test.config.yml' }
+Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+$ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
 
 if (-not (Test-Path -LiteralPath $ConfigPath)) {
     Write-Error "Config not found: $ConfigPath"
@@ -75,16 +74,13 @@ if (-not (Get-Module -ListAvailable powershell-yaml)) {
 }
 Import-Module powershell-yaml -DisableNameChecking
 
-# The read, the conversion and the write hold the config's write lock, so a
-# runner or the status page's editor writing at the same time cannot have its
-# change dropped by this rewrite, and the bytes being replaced go to the
-# config's journal under the writer name config-naming, beside the
-# .pre-renaming copy. The block returns the exit code instead of exiting, so
-# the lock is released by the same path on every outcome.
+# Hold the same lock across read, conversion, and write so a concurrent edit
+# can neither be replaced silently nor escape the retained previous version.
 $cmdlet = $PSCmdlet
-$exitCode = Use-TestConfigLock -Path $ConfigPath -Action {
-    $rawText = Get-Content -Raw -LiteralPath $ConfigPath
-    $config = ConvertFrom-Yaml -Yaml $rawText -Ordered
+$exitCode = Use-YurunaConfigLock -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -RequireLock -Action {
+    $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath -NoCache
+    $rawText = $document.Text
+    $config = $document.Content
     $migration = ConvertTo-ConfigNamingMigration -Config $config -ObsoleteEntry (Get-ObsoleteConfigEntry -Text $rawText)
     if ($migration.Changes.Count -eq 0) {
         Write-Information "$ConfigPath already uses the current key names -- nothing to convert." -InformationAction Continue
@@ -108,13 +104,16 @@ $exitCode = Use-TestConfigLock -Path $ConfigPath -Action {
         return 0
     }
 
-    $backup = New-ConfigNamingBackup -ConfigPath $ConfigPath -Change @($migration.Changes) -Confirm:$false
-    $null = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer 'config-naming' -NewContent $newYaml
-    if (-not (Write-YurunaStateFile -Path $ConfigPath -Content $newYaml -Confirm:$false)) {
+    try {
+        $write = Set-YurunaConfigDocument -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath `
+            -Text $newYaml -Writer 'config-naming' -ExpectedRevision $document.Revision `
+            -ReportMigration $migration.Changes -Confirm:$false
+    } catch {
+        if ($_.Exception.Message -notlike 'config-write-failed:*') { throw }
         Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.config_naming_save_failed' -Arguments @{ configPath = $ConfigPath })
         return 1
     }
-    Write-Information "Wrote $ConfigPath (previous file kept as $backup)." -InformationAction Continue
+    Write-Information "Wrote $ConfigPath (previous file kept as $($write.PreviousPath))." -InformationAction Continue
     return 0
 }
 exit $exitCode

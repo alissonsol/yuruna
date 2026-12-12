@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42dc6e9c-5264-4b7f-9cb1-cbc552391717
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Pester coverage for Test.ConfigSync.psm1 (test.config.yml <-> template
-    reconciliation), including Update-TestConfigFromTemplate's merge, deprecated-
+    reconciliation), including the documented template merge, deprecated-
     key drop, stale-key removal, and structure-departure backup.
 .DESCRIPTION
     Throw-based assertions so the file runs under Pester 5+. Run: Invoke-Pester -Path test/modules/Test.ConfigSync.Tests.ps1
@@ -71,6 +71,19 @@ function New-TempDir {
         Justification = 'Test helper: creates a throwaway temp directory the calling It block deletes in its finally.')]
     [CmdletBinding()] [OutputType([string])] param()
     return New-YurunaTestTempDir -Prefix 'yrn-cfgsync'
+}
+
+function Invoke-ReconciliationFixture {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$ConfigPath, [string]$TemplatePath, [string]$Writer = 'template-overlay')
+
+    $root = Split-Path -Parent $ConfigPath
+    $target = Get-YurunaConfigPath -Id test-config -RepoRoot $root -Template
+    if ($PSCmdlet.ShouldProcess($target, 'Install fixture template')) {
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $target))
+        [IO.File]::Copy($TemplatePath, $target, $true)
+    }
+    Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $root -Writer $Writer -Confirm:$false
 }
 
 }
@@ -140,61 +153,56 @@ Describe 'ConvertTo-SortedConfig' {
     }
 }
 
-Describe 'Sync-TestConfigToTemplate' {
-    It 'adds missing fields, drops the renamed-section orphan, sorts, and backs up the dropped value' {
+Describe 'Document-level validation reconciliation' {
+    It 'adds missing fields in template order, drops the renamed-section orphan, and retains the previous version' {
         $d = New-TempDir
         try {
-            # The template's networkStorage.* block replaces the retired top-level poolStorage block.
-            # and is deliberately authored out of alphabetical order.
+            # Keep the authored order of the template as its settings are substituted.
             $tmpl = Join-Path $d 'template.yml'
             Set-Content $tmpl "networkStorage:`n  poolStorageLocalPath: ''`n  poolStorageNetworkPath: ''`nlogLevel: Information`n"
             $cfg = Join-Path $d 'test.config.yml'
             Set-Content $cfg "logLevel: Information`npoolStorage:`n  localPath: 'y:'`n"
-            $res = Sync-TestConfigToTemplate -Template (Get-Content -Raw $tmpl | ConvertFrom-Yaml -Ordered) `
-                                             -Current  (Get-Content -Raw $cfg  | ConvertFrom-Yaml -Ordered) `
-                                             -ConfigPath $cfg
+            $res = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             Assert-True $res.Wrote 'file rewritten'
             Assert-True ($res.Added -contains 'networkStorage.poolStorageLocalPath') 'new schema field reported as added'
             Assert-True ($res.Removed -contains 'poolStorage.localPath') 'renamed-section old key reported as removed'
-            Assert-True (Test-Path "$cfg.backup") 'populated dropped key triggers a backup'
-            Assert-Equal -Expected "$cfg.backup" -Actual $res.BackupPath -Because 'backup path reported'
+            Assert-True (Test-Path -LiteralPath $res.PreviousPath) 'the previous version is retained and reported'
+            (Split-Path -Parent $res.PreviousPath) | Should -BeExactly "$cfg.previous"
 
             $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             Assert-True ($onDisk.Contains('networkStorage')) 'new node written'
             Assert-True (-not $onDisk.Contains('poolStorage')) 'orphan node REMOVED from the file'
-            Assert-Equal -Expected 'logLevel, networkStorage' -Actual (($onDisk.Keys) -join ', ') -Because 'top-level keys written in alphabetical order'
-            $bak = Get-Content -Raw "$cfg.backup" | ConvertFrom-Yaml -Ordered
-            Assert-Equal -Expected 'y:' -Actual $bak.poolStorage.localPath -Because 'removed value recoverable from .backup'
+            Assert-Equal -Expected 'networkStorage, logLevel' -Actual (($onDisk.Keys) -join ', ') -Because 'top-level keys retain documented template order'
+            $bak = Get-Content -Raw -LiteralPath $res.PreviousPath | ConvertFrom-Yaml -Ordered
+            Assert-Equal -Expected 'y:' -Actual $bak.poolStorage.localPath -Because 'removed value recoverable from the previous version'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    It 'adds a missing field with NO backup when nothing populated is dropped' {
+    It 'keeps the original bytes when adding a missing field' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'
             Set-Content $tmpl "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: ''`n  poolStorageNetworkPath: ''`n"
             $cfg = Join-Path $d 'test.config.yml'
             Set-Content $cfg "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: 'y:'`n"
-            $res = Sync-TestConfigToTemplate -Template (Get-Content -Raw $tmpl | ConvertFrom-Yaml -Ordered) `
-                                             -Current  (Get-Content -Raw $cfg  | ConvertFrom-Yaml -Ordered) `
-                                             -ConfigPath $cfg
+            $res = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             Assert-True $res.Wrote 'file rewritten (field added)'
             Assert-True ($res.Added -contains 'networkStorage.poolStorageNetworkPath') 'missing field added'
             Assert-Equal -Expected 0 -Actual $res.Removed.Count -Because 'nothing populated dropped'
-            Assert-True (-not (Test-Path "$cfg.backup")) 'pure add/sort writes NO backup'
-            Assert-Equal -Expected $null -Actual $res.BackupPath -Because 'no backup path when nothing dropped'
+            [IO.File]::ReadAllText($res.PreviousPath) | Should -Match "poolStorageLocalPath: 'y:'"
+            Test-Path -LiteralPath "$cfg.backup" | Should -BeFalse
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    It 'is a no-op when the file is already canonical (sorted, every field, no orphan)' {
+    It 'is a no-op when the file already matches the documented form' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'
             Set-Content $tmpl "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: ''`n"
             $cfg = Join-Path $d 'test.config.yml'
-            Set-Content $cfg "logLevel: Information`nnetworkStorage:`n  poolStorageLocalPath: 'y:'`n"
+            $data = [ordered]@{ logLevel = 'Information'; networkStorage = @{ poolStorageLocalPath = 'y:' } }
+            $rendered = ConvertTo-DocumentedConfigYaml -TemplateText ([IO.File]::ReadAllText($tmpl)) -Config $data
+            [IO.File]::WriteAllText($cfg, $rendered)
             $before = Get-Item -LiteralPath $cfg
-            $res = Sync-TestConfigToTemplate -Template (Get-Content -Raw $tmpl | ConvertFrom-Yaml -Ordered) `
-                                             -Current  (Get-Content -Raw $cfg  | ConvertFrom-Yaml -Ordered) `
-                                             -ConfigPath $cfg
+            $res = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             Assert-True (-not $res.Wrote) 'no rewrite when already canonical'
             Assert-Equal -Expected 0 -Actual $res.Added.Count -Because 'nothing added'
             Assert-Equal -Expected 0 -Actual $res.Removed.Count -Because 'nothing removed'
@@ -208,12 +216,10 @@ Describe 'Sync-TestConfigToTemplate' {
             Set-Content $tmpl "logLevel: Information`n"
             $cfg = Join-Path $d 'test.config.yml'
             Set-Content $cfg "logLevel: Information`nsecrets:`n  apiKey: SHHH`n"
-            $res = Sync-TestConfigToTemplate -Template (Get-Content -Raw $tmpl | ConvertFrom-Yaml -Ordered) `
-                                             -Current  (Get-Content -Raw $cfg  | ConvertFrom-Yaml -Ordered) `
-                                             -ConfigPath $cfg
+            $res = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             Assert-True (-not ($res.Removed -contains 'secrets.apiKey')) 'secrets never reported as removed'
-            Assert-True ($res.Config.Contains('secrets')) 'secrets node preserved in the result'
-            Assert-Equal -Expected 'SHHH' -Actual $res.Config.secrets.apiKey -Because 'secret value untouched'
+            Assert-True ($res.Content.Contains('secrets')) 'secrets node preserved in the result'
+            Assert-Equal -Expected 'SHHH' -Actual $res.Content.secrets.apiKey -Because 'secret value untouched'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -261,7 +267,7 @@ Describe 'Hide-SecretsInConfig' {
 Describe 'A test.config.yml that holds no mapping' {
     BeforeAll {
         $script:NoMapTemplate = Join-Path (New-TempDir) 'template.yml'
-        Set-Content -LiteralPath $script:NoMapTemplate -Value "repositories:`n  projectUrl: ''`nstatusService:`n  port: 8080`n"
+        Set-Content -LiteralPath $script:NoMapTemplate -Value "repositories:`n  projectUrl: ''`nhostService:`n  port: 8080`n"
     }
     It 'refuses <Case> before writing anything, and keeps the backup' -TestCases @(
         @{ Case = 'an empty file'; Text = '' }
@@ -273,21 +279,17 @@ Describe 'A test.config.yml that holds no mapping' {
         $dir = New-TempDir
         $configPath = Join-Path $dir 'test.config.yml'
         [IO.File]::WriteAllText($configPath, $Text)
-        $backup = "$configPath.backup"
+        $versions = "$configPath.previous"
+        $null = [IO.Directory]::CreateDirectory($versions)
+        $backup = Join-Path $versions '20260101T000000000Z-fixture.yml'
         [IO.File]::WriteAllText($backup, "repositories:`n  projectUrl: 'file:///operator/project'`n")
-        { Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:NoMapTemplate -Confirm:$false } | Should -Throw '*config-corrupt*'
-        [IO.File]::ReadAllText($configPath) | Should -BeExactly $Text
-        [IO.File]::ReadAllText($backup) | Should -Match ([regex]::Escape('file:///operator/project'))
-        $template = Get-Content -Raw -LiteralPath $script:NoMapTemplate | ConvertFrom-Yaml -Ordered
-        $parsed = ConvertFrom-Yaml -Yaml $Text -Ordered
-        if ($null -eq $parsed) {
-            # A file that parses to nothing cannot bind the mandatory -Current; the binder refuses first.
-            { Sync-TestConfigToTemplate -Template $template -Current $parsed -ConfigPath $configPath -TemplatePath $script:NoMapTemplate -Confirm:$false } | Should -Throw
-        } else {
-            { Sync-TestConfigToTemplate -Template $template -Current $parsed -ConfigPath $configPath -TemplatePath $script:NoMapTemplate -Confirm:$false } | Should -Throw '*config-corrupt*'
+        foreach ($writer in 'template-overlay', 'validator') {
+            { Invoke-ReconciliationFixture -ConfigPath $configPath -TemplatePath $script:NoMapTemplate -Writer $writer } |
+                Should -Throw '*config-corrupt*'
+            [IO.File]::ReadAllText($configPath) | Should -BeExactly $Text
+            [IO.File]::ReadAllText($backup) | Should -Match ([regex]::Escape('file:///operator/project'))
+            @(Get-ChildItem -LiteralPath $versions -File).Count | Should -Be 1
         }
-        [IO.File]::ReadAllText($configPath) | Should -BeExactly $Text
-        [IO.File]::ReadAllText($backup) | Should -Match ([regex]::Escape('file:///operator/project'))
     }
 }
 
@@ -298,7 +300,7 @@ Describe 'A test.config.yml that holds no mapping' {
 # that spelling: '""' reads back as a string that casts to 0 or false.
 Describe 'Documented knobs survive the reconcile' {
     BeforeAll {
-        $script:ShippedTemplate = Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath 'test.config.yml.template'
+        $script:ShippedTemplate = Get-YurunaConfigPath -Id test-config -Template
         $script:KnobCase = @(
             @{ Path = 'vmCommunication.settleMs'; Operator = 40; Default = 200 }
             @{ Path = 'vmCommunication.batchedTextSend'; Operator = $false; Default = $null }
@@ -328,7 +330,7 @@ Describe 'Documented knobs survive the reconcile' {
     }
     It 'keeps the operator value of every documented knob at cycle start' {
         $configPath = New-KnobSeed -WithOperatorValue
-        $null = Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false 6>$null
+        $null = Invoke-ReconciliationFixture -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false 6>$null
         foreach ($case in $script:KnobCase) {
             $knob = Get-KnobOnDisk -ConfigPath $configPath -Path $case.Path
             $knob.Present | Should -BeTrue -Because "$($case.Path) is a documented knob"
@@ -339,9 +341,7 @@ Describe 'Documented knobs survive the reconcile' {
     }
     It 'keeps the operator value of every documented knob in Test-Config' {
         $configPath = New-KnobSeed -WithOperatorValue
-        $template = Get-Content -Raw -LiteralPath $script:ShippedTemplate | ConvertFrom-Yaml -Ordered
-        $current = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Yaml -Ordered
-        $null = Sync-TestConfigToTemplate -Template $template -Current $current -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false
+        $null = Invoke-ReconciliationFixture -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Writer validator
         foreach ($case in $script:KnobCase) {
             $knob = Get-KnobOnDisk -ConfigPath $configPath -Path $case.Path
             $knob.Present | Should -BeTrue -Because "$($case.Path) is a documented knob"
@@ -351,7 +351,7 @@ Describe 'Documented knobs survive the reconcile' {
     }
     It 'fills an absent knob with its default, keeps null as null, and rewrites nothing on the next pass' {
         $configPath = New-KnobSeed
-        $null = Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false 6>$null
+        $null = Invoke-ReconciliationFixture -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false 6>$null
         foreach ($case in $script:KnobCase) {
             $knob = Get-KnobOnDisk -ConfigPath $configPath -Path $case.Path
             $knob.Present | Should -BeTrue -Because "$($case.Path) is added from the template"
@@ -365,7 +365,7 @@ Describe 'Documented knobs survive the reconcile' {
         $text = [IO.File]::ReadAllText($configPath)
         $text | Should -Match '(?m)^  enabled: null$'
         $text | Should -Match '(?m)^  batchedTextSend: null$'
-        $null = Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false 6>$null
+        $null = Invoke-ReconciliationFixture -ConfigPath $configPath -TemplatePath $script:ShippedTemplate -Confirm:$false 6>$null
         [IO.File]::ReadAllText($configPath) | Should -BeExactly $text
     }
     It 'renders a null template leaf as null and an operator value in its place' {
@@ -383,16 +383,17 @@ Describe 'Documented knobs survive the reconcile' {
     }
 }
 
-Describe 'Update-TestConfigFromTemplate' {
+Describe 'Document-level cycle-start reconciliation' {
     It 'bootstraps a missing config by copying the template' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
-            $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl
+            $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
             Assert-True (Test-Path $cfg) 'config created from template'
-            Assert-True ($r -is [System.Collections.IDictionary]) 'returns dictionary'
-            Assert-Equal -Expected 120 -Actual $r.vmStart.startTimeoutSeconds -Because 'template value present'
+            $r.Seeded | Should -BeTrue
+            $r.Content | Should -BeOfType ([System.Collections.IDictionary])
+            Assert-Equal -Expected 120 -Actual $r.Content.vmStart.startTimeoutSeconds -Because 'template value present'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'overlays new template keys onto an existing config and rewrites on diff' {
@@ -403,9 +404,9 @@ Describe 'Update-TestConfigFromTemplate' {
             # Config matches the nested SHAPE but is missing vmImage.refreshSeconds and
             # carries an operator override for startTimeoutSeconds.
             Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage: {}`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`n"
-            $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl
-            Assert-Equal -Expected 300 -Actual $r.vmStart.startTimeoutSeconds -Because 'operator override preserved'
-            Assert-Equal -Expected 24  -Actual $r.vmImage.refreshSeconds -Because 'missing template key filled'
+            $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            Assert-Equal -Expected 300 -Actual $r.Content.vmStart.startTimeoutSeconds -Because 'operator override preserved'
+            Assert-Equal -Expected 24  -Actual $r.Content.vmImage.refreshSeconds -Because 'missing template key filled'
             $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             Assert-Equal -Expected 24 -Actual $onDisk.vmImage.refreshSeconds -Because 'rewrite persisted the merge'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
@@ -416,8 +417,8 @@ Describe 'Update-TestConfigFromTemplate' {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
             Set-Content $cfg "hostSshServer: legacy`nvmStart:`n  startTimeoutSeconds: 120`n  bootDelaySeconds: 15`nvmImage:`n  refreshSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`n"
-            $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl
-            Assert-True (-not $r.Contains('hostSshServer')) 'deprecated key dropped'
+            $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            Assert-True (-not $r.Content.Contains('hostSshServer')) 'deprecated key dropped'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'merges out a stale keystrokeMechanism the template no longer declares' {
@@ -433,26 +434,24 @@ Describe 'Update-TestConfigFromTemplate' {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $tmplText
             $cfg  = Join-Path $d 'stale.yml'
             Set-Content $cfg ($tmplText -replace 'pollSeconds: 5', "pollSeconds: 9`n  keystrokeMechanism: hypervisor")
-            $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl
-            Assert-True (-not $r.vmCommunication.Contains('keystrokeMechanism')) 'stale key dropped by the template overlay'
-            Assert-Equal -Expected 9 -Actual $r.vmCommunication.pollSeconds -Because 'sibling operator value under the same node preserved'
+            $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            Assert-True (-not $r.Content.vmCommunication.Contains('keystrokeMechanism')) 'stale key dropped by the template overlay'
+            Assert-Equal -Expected 9 -Actual $r.Content.vmCommunication.pollSeconds -Because 'sibling operator value under the same node preserved'
             $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             Assert-True (-not $onDisk.vmCommunication.Contains('keystrokeMechanism')) 'rewrite persisted the drop'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    It 'backs up and exits non-zero when the on-disk config departs from the nested shape' {
+    It 'returns the dropped keys and retains the previous version when converting an older shape' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
             Set-Content $cfg "vmBootDelaySeconds: 15`nframeworkRepoUrl: https://legacy`n"   # flat (pre-nesting) layout
-            # Runs in a child pwsh because the structure-departure path calls exit
-            # (a flat layout has no fields that map to the nested schema).
-            $childScript = "Import-Module '$here\Test.Prelude.psm1' -Global -Force -DisableNameChecking; Import-Module powershell-yaml -Global -Force; Import-Module '$here\Test.ConfigSync.psm1' -Global -Force -DisableNameChecking; Update-TestConfigFromTemplate -ConfigPath '$cfg' -TemplatePath '$tmpl' -WarningAction SilentlyContinue | Out-Null"
-            $sf = Join-Path $d 'child.ps1'; Set-Content $sf $childScript
-            & pwsh -NoProfile -NonInteractive -File $sf 2>&1 | Out-Null
-            Assert-True ($LASTEXITCODE -ne 0) "structure-departure exits non-zero (was $LASTEXITCODE)"
-            Assert-True (Test-Path "$cfg.backup") 'previous config backed up to .backup'
+            $before = [IO.File]::ReadAllText($cfg)
+            $result = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            $result.Wrote | Should -BeTrue
+            $result.Removed | Should -Be @('frameworkRepoUrl', 'vmBootDelaySeconds')
+            [IO.File]::ReadAllText($result.PreviousPath) | Should -BeExactly $before
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'carries every matching value forward and continues when the schema only adds a node' {
@@ -464,35 +463,33 @@ Describe 'Update-TestConfigFromTemplate' {
             $cfg = Join-Path $d 'test.config.yml'
             # Shape-valid for the OLD schema (no 'pool'), with operator overrides.
             Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage:`n  refreshSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://operator/fork`n"
-            $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue
-            Assert-True ($r -is [System.Collections.IDictionary]) 'returns merged config (did not exit)'
-            Assert-Equal -Expected 300 -Actual $r.vmStart.startTimeoutSeconds -Because 'operator override carried forward'
-            Assert-Equal -Expected 'https://operator/fork' -Actual $r.repositories.frameworkUrl -Because 'operator url carried forward'
-            Assert-True ($r.Contains('pool')) 'new template node added'
-            Assert-True (Test-Path "$cfg.backup") 'previous file backed up'
+            $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue
+            $r.Content | Should -BeOfType ([System.Collections.IDictionary])
+            $r.Removed.Count | Should -Be 0
+            Assert-Equal -Expected 300 -Actual $r.Content.vmStart.startTimeoutSeconds -Because 'operator override carried forward'
+            Assert-Equal -Expected 'https://operator/fork' -Actual $r.Content.repositories.frameworkUrl -Because 'operator url carried forward'
+            Assert-True ($r.Content.Contains('pool')) 'new template node added'
+            Test-Path -LiteralPath $r.PreviousPath | Should -BeTrue
             $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             Assert-Equal -Expected 300 -Actual $onDisk.vmStart.startTimeoutSeconds -Because 'carried value persisted to disk'
             Assert-True ($onDisk.Contains('pool')) 'new node persisted to disk'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    It 'carries matching values forward into the new file even when it must stop for an unmappable field' {
+    It 'carries matching values forward and returns unmappable fields for review' {
         $d = New-TempDir
         try {
             $tmpl = Join-Path $d 'template.yml'; Set-Content $tmpl $script:MinimalTemplate
             $cfg  = Join-Path $d 'test.config.yml'
             # Shape-valid nested fields (carryable) + an orphan top-level key with a value (unmappable).
             Set-Content $cfg "vmStart:`n  startTimeoutSeconds: 300`n  bootDelaySeconds: 15`nvmImage:`n  refreshSeconds: 24`nvmCommunication:`n  keystrokeMechanism: GUI`ntestCycle:`n  stopOnFailure: false`n  cycleDelaySeconds: 30`nrepositories:`n  frameworkUrl: https://example/framework`nlegacyOrphan: keepme`n"
-            # Child pwsh: the unmappable orphan makes it stop for operator review.
-            $childScript = "Import-Module '$here\Test.Prelude.psm1' -Global -Force -DisableNameChecking; Import-Module powershell-yaml -Global -Force; Import-Module '$here\Test.ConfigSync.psm1' -Global -Force -DisableNameChecking; Update-TestConfigFromTemplate -ConfigPath '$cfg' -TemplatePath '$tmpl' -WarningAction SilentlyContinue -InformationAction SilentlyContinue | Out-Null"
-            $sf = Join-Path $d 'child.ps1'; Set-Content $sf $childScript
-            & pwsh -NoProfile -NonInteractive -File $sf 2>&1 | Out-Null
-            Assert-True ($LASTEXITCODE -ne 0) "unmappable field stops the run (was $LASTEXITCODE)"
-            Assert-True (Test-Path "$cfg.backup") 'previous config backed up'
+            $result = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            $result.Removed | Should -Contain 'legacyOrphan'
+            Test-Path -LiteralPath $result.PreviousPath | Should -BeTrue
             $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             Assert-Equal -Expected 300 -Actual $onDisk.vmStart.startTimeoutSeconds -Because 'matching value carried forward into the new file'
             Assert-True (-not $onDisk.Contains('legacyOrphan')) 'unmappable orphan dropped from the new file'
-            $bak = Get-Content -Raw "$cfg.backup" | ConvertFrom-Yaml -Ordered
-            Assert-Equal -Expected 'keepme' -Actual $bak.legacyOrphan -Because 'orphan value recoverable from the .backup'
+            $bak = Get-Content -Raw -LiteralPath $result.PreviousPath | ConvertFrom-Yaml -Ordered
+            Assert-Equal -Expected 'keepme' -Actual $bak.legacyOrphan -Because 'orphan value recoverable from the previous version'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -542,9 +539,9 @@ Describe 'operator values survive the template overlay' {
             Set-Content $cfg ($script:OverlayTemplate -replace [regex]::Escape($script:DefaultProjectUrl), $script:OperatorProjectUrl)
             foreach ($pass in 1..2) {
                 $warnings = $null
-                $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue `
+                $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue `
                     -WarningAction SilentlyContinue -WarningVariable warnings
-                Assert-Equal -Expected $script:OperatorProjectUrl -Actual $r.repositories.projectUrl -Because "pass ${pass}: merged value is the operator's"
+                Assert-Equal -Expected $script:OperatorProjectUrl -Actual $r.Content.repositories.projectUrl -Because "pass ${pass}: merged value is the operator's"
                 $onDisk = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
                 Assert-Equal -Expected $script:OperatorProjectUrl -Actual $onDisk.repositories.projectUrl -Because "pass ${pass}: on-disk value is the operator's"
                 Assert-Equal -Expected 0 -Actual @($warnings | Where-Object { "$_" -match 'projectUrl' }).Count -Because "pass ${pass}: nothing was replaced, so nothing is reported"
@@ -561,9 +558,9 @@ Describe 'operator values survive the template overlay' {
             # operator's value is lost and only the new value remains on disk.
             Mock ConvertTo-MergedHashtable -ModuleName Test.ConfigSync { param($Template) $Template }
             $warnings = $null
-            $r = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue `
+            $r = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -InformationAction SilentlyContinue `
                 -WarningAction SilentlyContinue -WarningVariable warnings
-            Assert-Equal -Expected $script:DefaultProjectUrl -Actual $r.repositories.projectUrl -Because 'the mocked merge replaced the value'
+            Assert-Equal -Expected $script:DefaultProjectUrl -Actual $r.Content.repositories.projectUrl -Because 'the mocked merge replaced the value'
             $reported = @($warnings | Where-Object { "$_" -match 'repositories\.projectUrl' })
             Assert-Equal -Expected 1 -Actual $reported.Count -Because 'one line per replaced leaf'
             Assert-Match ("repositories\.projectUrl: {0} -> {1}" -f [regex]::Escape($script:OperatorProjectUrl), [regex]::Escape($script:DefaultProjectUrl)) `
@@ -647,7 +644,7 @@ Describe 'ConvertTo-DocumentedConfigYaml' {
         Assert-Equal -Expected 'true' -Actual (Get-ObsoleteConfigEntry -Text $out)['configService.isEnabled'] -Because 'a later run can carry it forward'
     }
     It 'is idempotent: rendering its own output reproduces it byte for byte' {
-        $tplPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSCommandPath)) 'test.config.yml.template'
+        $tplPath = Get-YurunaConfigPath -Id test-config -Template
         Assert-True (Test-Path -LiteralPath $tplPath) 'the shipped configuration template must exist'
             $tplText = Get-Content -Raw $tplPath
             $tpl     = ConvertFrom-Yaml $tplText -Ordered
@@ -667,28 +664,29 @@ Describe 'config preservation across documented reconciliation' {
             $tmpl = Join-Path $d 'template.yml'
             [IO.File]::WriteAllText($tmpl, "# Operator settings`nnode:`n  value: default`n  added: true`n")
             [IO.File]::WriteAllText($cfg, "node:`n  value: chosen`nsecrets:`n  apiKey: preserve-me`n")
-            $first = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl
-            Assert-Equal 'preserve-me' $first.secrets.apiKey
+            $first = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            Assert-Equal 'preserve-me' $first.Content.secrets.apiKey
             $text = [IO.File]::ReadAllText($cfg)
             Assert-Match '# Operator settings' $text
             $obsolete = [ordered]@{ 'old.setting' = 'keep-value' }
-            $parked = ConvertTo-DocumentedConfigYaml -TemplateText ([IO.File]::ReadAllText($tmpl)) -Config $first -ObsoleteEntry $obsolete
+            $parked = ConvertTo-DocumentedConfigYaml -TemplateText ([IO.File]::ReadAllText($tmpl)) -Config $first.Content -ObsoleteEntry $obsolete
             [IO.File]::WriteAllText($cfg, $parked)
             $stamp = (Get-Item $cfg).LastWriteTimeUtc
-            $second = Update-TestConfigFromTemplate -ConfigPath $cfg -TemplatePath $tmpl
-            Assert-Equal 'preserve-me' $second.secrets.apiKey
+            $second = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl
+            Assert-Equal 'preserve-me' $second.Content.secrets.apiKey
             Assert-Equal $parked ([IO.File]::ReadAllText($cfg))
             Assert-Equal $stamp (Get-Item $cfg).LastWriteTimeUtc 'unchanged documented content is not rewritten'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
-    It 'compares dictionaries independent of order and preserves case-sensitive changes' {
-        $a = [ordered]@{ z = 'Mixed'; a = 1 }
-        $b = [ordered]@{ a = 1; z = 'Mixed' }
-        $same = & (Get-Module Test.ConfigSync) { param($left,$right) Test-ConfigDiffersOutsideSecretNode $left $right } $a $b
-        Assert-False $same
-        $b.z = 'mixed'
-        $different = & (Get-Module Test.ConfigSync) { param($left,$right) Test-ConfigDiffersOutsideSecretNode $left $right } $a $b
-        Assert-True $different
+    It 'compares values independent of mapping order and detects case-sensitive changes' {
+        $a = [ordered]@{ first = 'Alpha'; second = 'Beta' }
+        $b = [ordered]@{ second = 'Beta'; first = 'Alpha' }
+        @(Get-ConfigLeafChange -Current $a -Merged $b).Count | Should -Be 0
+        $b.first = 'alpha'
+        $changed = @(Get-ConfigLeafChange -Current $a -Merged $b)
+        $changed.Count | Should -Be 1
+        $changed[0].Previous | Should -BeExactly 'Alpha'
+        $changed[0].Current | Should -BeExactly 'alpha'
     }
     It 'redacts credential leaves inside dictionaries and arrays without changing ordinary settings' {
         $cfg = [ordered]@{ repositories = @{ ghToken = 'private-token'; frameworkUrl = 'https://example.test/repo' }; nested = @(@{ password = 'private-password'; apiKey = 'private-key' }); secrets = @{ secret = 'private-secret' } }
@@ -702,17 +700,9 @@ Describe 'config preservation across documented reconciliation' {
 
 Describe 'registered configuration naming upgrades before local reconciliation' {
     BeforeAll {
-        $script:MigrationTemplatePath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSCommandPath)) 'test.config.yml.template'
+        $script:MigrationTemplatePath = Get-YurunaConfigPath -Id test-config -Template
         $script:PoolMigrationUrl = 'https://Example.invalid/Custom/pool-intent.git?branch=KeepCase'
-        function Invoke-LocalMigrationReconcile {
-            param([string]$EntryPoint, [string]$ConfigPath, [string]$TemplatePath)
-            if ($EntryPoint -eq 'runner') {
-                return Update-TestConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $TemplatePath -Confirm:$false
-            }
-            return (Sync-TestConfigToTemplate -Template (Get-Content -Raw $TemplatePath | ConvertFrom-Yaml -Ordered) `
-                -Current (Get-Content -Raw $ConfigPath | ConvertFrom-Yaml -Ordered) `
-                -ConfigPath $ConfigPath -TemplatePath $TemplatePath -Confirm:$false).Config
-        }
+
     }
 
     It '<EntryPoint> upgrades a populated previous template without dropping its pool URL' -TestCases @(
@@ -728,29 +718,29 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             $previous.pool.enabled = $true
             $previous.pool.intentGitUrl = $script:PoolMigrationUrl
             $previous.pool.localClonePath = '/mnt/operator/pool-checkout'
-            $previous.statusService.port = 8181
+            $previous.hostService.port = 8181
             $previous.secrets = [ordered]@{ apiKey = 'keep-this-secret' }
             $inputText = ConvertTo-DocumentedConfigYaml -TemplateText $oldTemplateText -Config $previous
             [IO.File]::WriteAllText($cfg, $inputText)
 
-            $result = Invoke-LocalMigrationReconcile -EntryPoint $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath
-            $result.pool.enabled | Should -BeTrue
-            $result.pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
-            $result.pool.localClonePath | Should -Be '/mnt/operator/pool-checkout'
-            $result.statusService.port | Should -Be 8181
-            $result.secrets.apiKey | Should -Be 'keep-this-secret'
+            $result = Invoke-ReconciliationFixture -Writer $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath
+            $result.Content.pool.enabled | Should -BeTrue
+            $result.Content.pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
+            $result.Content.pool.localClonePath | Should -Be '/mnt/operator/pool-checkout'
+            $result.Content.hostService.port | Should -Be 8181
+            $result.Content.secrets.apiKey | Should -Be 'keep-this-secret'
             $landed = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
             $landed.pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
             $landed.pool.Contains('intentGitUrl') | Should -BeFalse
             (Get-ObsoleteConfigEntry -Text ([IO.File]::ReadAllText($cfg))).Contains('pool.intentGitUrl') | Should -BeFalse
-            [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -BeExactly $inputText
+            [IO.File]::ReadAllText($result.PreviousPath) | Should -BeExactly $inputText
 
             $firstText = [IO.File]::ReadAllText($cfg)
             $firstStamp = (Get-Item $cfg).LastWriteTimeUtc
-            [void](Invoke-LocalMigrationReconcile -EntryPoint $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath)
+            [void](Invoke-ReconciliationFixture -Writer $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath)
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $firstText
             (Get-Item $cfg).LastWriteTimeUtc | Should -Be $firstStamp
-            @(Get-ChildItem $d -Filter '*.pre-renaming*').Count | Should -Be 1
+            @(Get-ChildItem -LiteralPath "$cfg.previous" -File).Count | Should -Be 1
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
 
@@ -774,20 +764,18 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             [IO.File]::WriteAllText("$cfg.pre-renaming", 'earlier migration evidence')
             [IO.File]::WriteAllText("$cfg.backup", 'earlier reconciliation evidence')
 
-            [void](Invoke-LocalMigrationReconcile -EntryPoint $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath)
+            $result = Invoke-ReconciliationFixture -Writer $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath
             (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered).pool.configurationGitUrl | Should -BeExactly $script:PoolMigrationUrl
             $parked = Get-ObsoleteConfigEntry -Text ([IO.File]::ReadAllText($cfg))
             $parked.Contains('pool.intentGitUrl') | Should -BeFalse
             $parked['unregistered.savedPath'] | Should -Be "'/mnt/operator/Keep Me'"
             [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -Be 'earlier migration evidence'
             [IO.File]::ReadAllText("$cfg.backup") | Should -Be 'earlier reconciliation evidence'
-            $newBackup = @(Get-ChildItem $d | Where-Object { $_.Name -match '\.pre-renaming\.[a-f0-9]{32}$' })
-            $newBackup.Count | Should -Be 1
-            [IO.File]::ReadAllText($newBackup[0].FullName) | Should -BeExactly $inputText
+            [IO.File]::ReadAllText($result.PreviousPath) | Should -BeExactly $inputText
 
             $firstText = [IO.File]::ReadAllText($cfg)
             $firstStamp = (Get-Item $cfg).LastWriteTimeUtc
-            [void](Invoke-LocalMigrationReconcile -EntryPoint $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath)
+            [void](Invoke-ReconciliationFixture -Writer $EntryPoint -ConfigPath $cfg -TemplatePath $script:MigrationTemplatePath)
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $firstText
             (Get-Item $cfg).LastWriteTimeUtc | Should -Be $firstStamp
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
@@ -808,10 +796,9 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             else { $inputText += "# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/other.git`n" }
             [IO.File]::WriteAllText($cfg, $inputText)
             $mode = $EntryPoint
-            { Invoke-LocalMigrationReconcile -EntryPoint $mode -ConfigPath $cfg -TemplatePath $tmpl } | Should -Throw '*conflict*'
+            { Invoke-ReconciliationFixture -Writer $mode -ConfigPath $cfg -TemplatePath $tmpl } | Should -Throw '*conflict*'
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $inputText
-            @(Get-ChildItem $d -Filter '*.pre-renaming*').Count | Should -Be 0
-            Test-Path "$cfg.backup" | Should -BeFalse
+            Test-Path -LiteralPath "$cfg.previous" | Should -BeFalse
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
 
@@ -835,31 +822,32 @@ Describe 'registered configuration naming upgrades before local reconciliation' 
             $inputText = "pool:`n  enabled: true`n  configurationGitUrl: ''`n# --- Obsolete keys ---`n#   pool.intentGitUrl: https://example.invalid/pool-intent.git`n"
             [IO.File]::WriteAllText($cfg, $inputText)
             $current = ConvertFrom-Yaml -Yaml $inputText -Ordered
-            Mock Write-YurunaStateFile -ModuleName Test.ConfigSync { return $false }
-            { Sync-TestConfigToTemplate -Template (ConvertFrom-Yaml -Yaml $templateText -Ordered) -Current $current `
-                -ConfigPath $cfg -TemplatePath $tmpl -Confirm:$false } | Should -Throw '*Could not save*'
+            Mock Write-YurunaStateFile -ModuleName Yuruna.Configuration { return $false }
+            { Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator } | Should -Throw '*config-write-failed*'
             $current.pool.configurationGitUrl | Should -BeExactly ''
             [IO.File]::ReadAllText($cfg) | Should -BeExactly $inputText
-            [IO.File]::ReadAllText("$cfg.pre-renaming") | Should -BeExactly $inputText
+            $history = @(Get-ChildItem -LiteralPath "$cfg.previous" -File)
+            $history.Count | Should -Be 1
+            [IO.File]::ReadAllText($history[0].FullName) | Should -BeExactly $inputText
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
 
-    It 'also migrates validator reconciliation without a template text path' {
+    It 'converges after restoring a previously named key from a minimal template' {
         $d = New-TempDir
         try {
             $cfg = Join-Path $d 'test.config.yml'
             [IO.File]::WriteAllText($cfg, "pool:`n  intentGitUrl: https://example.invalid/pool-intent.git`n")
-            $template = [ordered]@{ pool = [ordered]@{ configurationGitUrl = '' } }
+            $tmpl = Join-Path $d 'template.yml'
+            [IO.File]::WriteAllText($tmpl, "pool:`n  configurationGitUrl: ''`n")
             $current = Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered
-            $result = Sync-TestConfigToTemplate -Template $template -Current $current -ConfigPath $cfg -Confirm:$false
+            $result = Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator
             $result.Wrote | Should -BeTrue
             $result.Migrated.Count | Should -Be 1
             $result.Removed.Count | Should -Be 0
             $result.Added.Count | Should -Be 0
             (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered).pool.configurationGitUrl | Should -Be 'https://example.invalid/pool-intent.git'
             $current.pool.intentGitUrl | Should -Be 'https://example.invalid/pool-intent.git'
-            (Sync-TestConfigToTemplate -Template $template -Current (Get-Content -Raw $cfg | ConvertFrom-Yaml -Ordered) `
-                -ConfigPath $cfg -Confirm:$false).Wrote | Should -BeFalse
+            (Invoke-ReconciliationFixture -ConfigPath $cfg -TemplatePath $tmpl -Writer validator).Wrote | Should -BeFalse
         } finally { Remove-Item -LiteralPath $d -Recurse -Force }
     }
 }

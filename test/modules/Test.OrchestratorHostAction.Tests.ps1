@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c7e1a9-5b3d-4f0e-9a6c-2d8f1b7e4a53
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -326,9 +326,8 @@ Describe 'Orchestration cycle repository provenance' {
         Assert-Equal 1 $actual.log.Count
     }
 
-    # An orchestration cycle reset the status document with plain {sha, repoUrl}
-    # entries, so a host whose plan is an orchestration never showed which
-    # source (mirror or origin) its revisions came from.
+    # An orchestration owns its status document. Preserve the source of each
+    # supplied commit so operators can distinguish the mirror from the origin.
     It 'publishes the source provenance of the commits the runner hands an owner cycle' {
         $commits = @(
             [ordered]@{ sha = $script:FrameworkSha; repoUrl = 'https://github.com/example/framework'; source = 'mirror'; verification = 'mirror-stale'; fallbackReason = 'origin-transport-failed' }

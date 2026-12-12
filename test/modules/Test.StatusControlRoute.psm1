@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4296b755-95ac-439b-8cc9-62f9188e5c59
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna status service route host-operation body-reader worker
+.TAGS yuruna host service route host-operation body-reader worker
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -122,17 +122,17 @@ $script:StatusLeaseIdleStaleSeconds = 90
 # wedged; long enough for a large cycle archive to be packed and streamed.
 $script:StatusLeaseBusyCeilingSeconds = 600
 
-function New-StatusServiceLease {
+function New-HostServiceLease {
     <#
     .SYNOPSIS
-        The in-memory lease a listener keeps and Update-StatusServiceLease writes.
+        The in-memory lease a listener keeps and Update-HostServiceLease writes.
     .PARAMETER Path
         The lease file (<runtime>/server.lease.json).
     .PARAMETER ProcessId
         The listener process; this one by default.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Builds an in-memory record only; Update-StatusServiceLease writes the file.')]
+        Justification = 'Builds an in-memory record only; Update-HostServiceLease writes the file.')]
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$Path, [int]$ProcessId = $PID)
@@ -142,7 +142,7 @@ function New-StatusServiceLease {
         WrittenTick = [long]0; Served = [long]0; WriteFailed = $false }
 }
 
-function Update-StatusServiceLease {
+function Update-HostServiceLease {
     <#
     .SYNOPSIS
         Record that the listener is idle or has started a request, writing the
@@ -156,7 +156,7 @@ function Update-StatusServiceLease {
         seconds, or to renew an idle lease every ten. That keeps the writes to
         a few per second under load and one every ten seconds at rest.
     .PARAMETER Lease
-        The New-StatusServiceLease record; updated in place.
+        The New-HostServiceLease record; updated in place.
     .PARAMETER State
         idle or busy.
     .PARAMETER Route
@@ -204,12 +204,12 @@ function Update-StatusServiceLease {
         return $true
     } catch {
         $Lease.WriteFailed = $true
-        Write-Verbose "Update-StatusServiceLease: $($_.Exception.Message)"
+        Write-Verbose "Update-HostServiceLease: $($_.Exception.Message)"
         return $false
     }
 }
 
-function Get-StatusServiceLeaseVerdict {
+function Get-HostServiceLeaseVerdict {
     <#
     .SYNOPSIS
         Whether the listener named by server.pid is alive, busy with one
@@ -306,7 +306,7 @@ function Invoke-StatusListenerWatch {
     $serverPid = 0
     try { [void][int]::TryParse(([IO.File]::ReadAllText((Join-Path $RuntimeDir 'server.pid'))).Trim(), [ref]$serverPid) } catch { $serverPid = 0 }
     if ($serverPid -le 0) { $State.WedgedPasses = 0; return 'no-listener' }
-    $lease = Get-StatusServiceLeaseVerdict -Path (Join-Path $RuntimeDir 'server.lease.json') -ProcessId $serverPid -NowTick $NowTick
+    $lease = Get-HostServiceLeaseVerdict -Path (Join-Path $RuntimeDir 'server.lease.json') -ProcessId $serverPid -NowTick $NowTick
     if ($lease.Verdict -cne 'wedged') { $State.WedgedPasses = 0; return 'ok' }
     $State.WedgedPasses = [int]$State.WedgedPasses + 1
     if ($State.WedgedPasses -lt 2) { return 'wedged-pending' }
@@ -342,7 +342,13 @@ function Get-StatusControlRouteGuard {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([AllowEmptyString()][string]$Path, [AllowEmptyString()][string]$Method)
-    if (-not $Path -or -not $script:StatusControlRouteGuard.Contains($Path)) { return $null }
+    if (-not $Path) { return $null }
+    if ($Path -ieq 'control/config' -or $Path.StartsWith('control/config/', [StringComparison]::OrdinalIgnoreCase)) {
+        $openRead = $Path -ceq 'control/config/test-config' -and $Method -in 'GET', 'HEAD'
+        $guard = if ($openRead) { 'Write' } else { 'Always' }
+        return [pscustomobject]@{ Path = $Path; Guard = $guard; ProofScope = [string[]]@(); RequiresHeader = -not $openRead }
+    }
+    if (-not $script:StatusControlRouteGuard.Contains($Path)) { return $null }
     $row = $script:StatusControlRouteGuard[$Path]
     $requiresHeader = ($row.Guard -ceq 'Always') -or ($Method -in @('POST', 'PUT'))
     return [pscustomobject]@{ Path = $Path; Guard = [string]$row.Guard; ProofScope = [string[]]@($row.ProofScope); RequiresHeader = [bool]$requiresHeader }
@@ -1668,7 +1674,7 @@ function Test-StatusPathOutsideServedRoot {
 function Get-StatusServerOwnership {
     <#
     .SYNOPSIS
-        Who owns the status service a pidfile names: this service, someone
+        Who owns the host service a pidfile names: this service, someone
         else, nobody, or unknown.
     .DESCRIPTION
         The non-destructive start acts on this and never on a looser signal. The
@@ -1860,7 +1866,7 @@ function Get-StartCycleRunnerArgument {
         on the defaults when an operator starts a cycle from the page, and a
         different configuration is a different lab. Only the options the
         operator bound explicitly are forwarded, in a fixed order: ConfigPath,
-        NoGitPull, NoStatusService, NoConfigGate, CycleDelaySeconds and
+        NoGitPull, NoHostService, NoConfigGate, CycleDelaySeconds and
         logLevel. A value that is not a plain scalar, or a string carrying a
         line break, stops the conversion and nothing is emitted; the caller
         then validates the vector against the runner script itself.
@@ -1877,12 +1883,12 @@ function Get-StartCycleRunnerArgument {
     $bound = @(Get-StatusRouteField -Record $Record -Name 'explicitlyBound' | ForEach-Object { [string]$_ })
     if ($null -eq $parameters) { return }
     $tokens = [System.Collections.Generic.List[string]]::new()
-    foreach ($name in @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')) {
+    foreach ($name in @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')) {
         if ($bound -notcontains $name) { continue }
         $value = Get-StatusRouteField -Record $parameters -Name $name
         if ($null -eq $value) { continue }
         switch ($name) {
-            { $_ -in @('NoGitPull', 'NoStatusService', 'NoConfigGate') } {
+            { $_ -in @('NoGitPull', 'NoHostService', 'NoConfigGate') } {
                 if ($value -is [bool] -or $value -is [System.Management.Automation.SwitchParameter]) {
                     if ([bool]$value) { $tokens.Add("-$name") }
                     continue
@@ -2035,5 +2041,5 @@ Export-ModuleMember -Function New-StatusBoundedBodyRead, Update-StatusBoundedBod
     Get-HostDiagnosticRouteState, Read-StatusWorkerState, New-StatusOperationId, Get-StatusRuntimeKey,
     Test-StatusPathOutsideServedRoot, Get-StatusServerOwnership, Test-StatusRouteCommandSet,
     Get-StartCycleRunnerDecision, Get-StartCycleRunnerArgument, Save-StatusLaunchOutcome, Get-StatusWorkerTranscriptStem,
-    Get-StartCycleRefusalReason, Get-StatusControlRouteGuard, New-StatusServiceLease, Update-StatusServiceLease, Get-StatusServiceLeaseVerdict, Invoke-StatusListenerWatch,
+    Get-StartCycleRefusalReason, Get-StatusControlRouteGuard, New-HostServiceLease, Update-HostServiceLease, Get-HostServiceLeaseVerdict, Invoke-StatusListenerWatch,
     ConvertFrom-HostUpdateRequestBody, Test-HostUpdateLoopbackCaller, Get-HostUpdateControlSummary, Get-HostUpdateAdmissionReply

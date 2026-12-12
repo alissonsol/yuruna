@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c186c8-2569-4926-a391-ec512ef52ef8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -132,7 +132,7 @@ function Write-SeedDegradation {
     .DESCRIPTION
         Some values are baked empty instead of refusing the build, because the
         guest still serves without them. A build that then reported plain
-        success would hide a guest that never reaches the host's status
+        success would hide a guest that never reaches the host's host
         service or never joins the pool dashboard, so each one is reported.
         The line is a protocol token for Invoke-YurunaServiceVmBuild, which
         collects the names into the Start's outcome; it is not prose.

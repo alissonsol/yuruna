@@ -13,7 +13,7 @@ From a fresh **Terminal**:
 ```
 
 Installs Xcode Command Line Tools, Homebrew, `git`, `pwsh`, `tesseract`, `tmux`, and UTM;
-clones the repo to `~/git/yuruna`; seeds `test/test.config.yml`.
+clones the repo to `~/git/yuruna`; seeds `config/current/test.config.yml`.
 Idempotent; prompts for your macOS password once. Disabling display
 sleep and screen-saver lock for unattended runs is a separate opt-in
 step -- run [`Enable-TestAutomation.ps1`](Enable-TestAutomation.ps1)
@@ -179,7 +179,7 @@ ports to it.
   to `Test-CachingProxyServiceAvailable` and injects e.g.
   `http://192.168.7.150:3128` into the autoinstall seed ISO.
 - **Remote LAN hosts** set `vmStart.cachingProxyIp: <cache-lan-ip>` in
-  their `test/test.config.yml` (probed first at cycle start) -- or
+  their `config/current/test.config.yml` (probed first at cycle start) -- or
   `YURUNA_CACHING_PROXY_SERVICE_IP=<cache-lan-ip>` before `Start-TestRunner.ps1`
   on hosts whose config key is empty; a populated, reachable config
   value outranks the env var. The cache's LAN IP is printed in the
@@ -210,6 +210,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420e9e53-94d9-42df-aca1-6b21310676a8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,7 @@
 # See https://yuruna.link/4213a0b3-0091
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.RunnerHeartbeat.psm1') -DisableNameChecking
 $script:LabHealthRecordFileName = 'lab-health.json'
 $script:LabHoldFlagFileName     = 'control.lab-hold'
@@ -124,7 +125,7 @@ function Resolve-LabHealthConfigDocument {
         engine's gate but not the orchestrator's would hold anyway and read as
         the knob not working.
 
-        Read-TestConfig is mtime+hash cached, so the repeat reads this makes at
+        The configuration module caches parsed revisions, so the repeat reads this makes at
         every step boundary re-parse nothing.
     .OUTPUTS
         [System.Collections.IDictionary] or $null.
@@ -133,15 +134,7 @@ function Resolve-LabHealthConfigDocument {
     [OutputType([System.Collections.IDictionary])]
     param()
     try {
-        $configPath = $env:YURUNA_CONFIG_PATH
-        if ([string]::IsNullOrWhiteSpace($configPath)) {
-            $configPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml'
-        }
-        if (-not (Test-Path -LiteralPath $configPath)) { return $null }
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-            Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force -DisableNameChecking -Verbose:$false
-        }
-        return (Read-TestConfig -Path $configPath)
+        return (Get-YurunaConfigContent -Id test-config -RepoRoot (Join-Path $PSScriptRoot '../..'))
     } catch {
         Write-Verbose "Resolve-LabHealthConfigDocument: $($_.Exception.Message)"
         return $null

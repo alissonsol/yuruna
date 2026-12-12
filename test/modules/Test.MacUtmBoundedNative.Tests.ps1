@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42baeedc-3176-482c-b82b-04bd087fb651
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -139,12 +139,13 @@ Describe 'Native calls in the macOS driver are bounded (source)' {
         Assert-Equal 1 $fn.Count -Because "$Function is defined once"
         $bare = @($fn[0].FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true) | Where-Object {
             $forbidden -contains "$($_.CommandElements[0].Extent.Text)".Trim("'", '"') })
-        # The one sanctioned prompt: `sudo -v`, reached only after `sudo -n -v`
-        # failed and Test-YurunaCanPrompt confirmed someone can answer it.
+        # The one sanctioned prompt: Request-YurunaSudoAuthorization, reached only
+        # after `sudo -n -v` failed and Test-YurunaCanPrompt confirmed someone can
+        # answer it.
         if ($Function -eq 'Invoke-MacElevationIfNeeded') {
-            $bare = @($bare | Where-Object { $_.Extent.Text -notmatch '^&?\s*sudo -v$' })
             $text = $fn[0].Extent.Text
-            Assert-True ($text.IndexOf('Test-YurunaCanPrompt') -ge 0 -and $text.IndexOf('Test-YurunaCanPrompt') -lt $text.IndexOf('& sudo -v')) 'the prompt is gated'
+            $gate = $text.IndexOf('Test-YurunaCanPrompt')
+            Assert-True ($gate -ge 0 -and $gate -lt $text.IndexOf('Request-YurunaSudoAuthorization')) 'the prompt is gated'
         }
         Assert-Equal 0 $bare.Count -Because (($bare | ForEach-Object { $_.Extent.Text }) -join ' | ')
     }

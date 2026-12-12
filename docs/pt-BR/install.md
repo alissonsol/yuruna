@@ -46,8 +46,8 @@ a atualizou, e `unknown` para uma consulta que não respondeu. As verificações
 de mínimo omitem ferramentas que o instalador não pode atualizar. No Windows,
 isso inclui o curl integrado, gerenciado pelo Windows Update; uma execução sob
 o pwsh entrega a atualização do PowerShell a um processo do Windows PowerShell
-que a executa depois que o instalador termina, pois o MSI encerraria o
-instalador em execução. A plataforma AMD no Ubuntu preserva o Python do
+que a executa depois que o instalador termina e verifica a versão em uso.
+A plataforma AMD no Ubuntu preserva o Python do
 sistema, vinculado à ABI. O macOS corrige a
 precedência no PATH e as cópias do Homebrew em duas passagens antes de relatar
 pendências. Veja a [política do Ubuntu](https://yuruna.link/429fb30b-0035) e a
@@ -247,14 +247,14 @@ por UAC, bootstrap PS5->PS7) não perguntem de novo.
 ### Pare os processos do Yuruna em execução antes de atualizar
 
 As reexecuções do instalador precisam poder atualizar no lugar os pacotes
-instalados e o repositório. Uma execução de testes ou um serviço de status
-do Yuruna ativo brigaria com a atualização pela árvore de trabalho e pela
-porta 8080. O instalador força a parada do executor externo, do pwsh
-interno de cada ciclo, do servidor HTTP de status desacoplado com seu
-beacon de endereço do host e do serviço de configuração, e então
-ESPERA que eles saiam antes que a atualização do repositório renomeie o
-checkout para o lado -- a renomeação falha enquanto qualquer um deles ainda
-mantiver um handle dentro da árvore.
+instalados e o repositório. Uma execução de testes ou um serviço do Yuruna
+ainda ativo pode manter arquivos abertos na árvore de trabalho ou ocupar uma
+porta de serviço. O instalador força a parada do executor externo, do `pwsh`
+interno de cada ciclo, do servidor HTTP de status desacoplado com seu beacon
+de endereço do host, do serviço Syzygy e do serviço de configuração. Ele
+aguarda o encerramento desses processos antes que a atualização do repositório
+renomeie o checkout. A renomeação falha enquanto algum deles ainda mantiver
+um handle dentro da árvore.
 
 Os alvos são coletados de três canais, unidos para que um serviço seja
 capturado mesmo quando um dos canais o perde:
@@ -269,16 +269,18 @@ capturado mesmo quando um dos canais o perde:
    PID não.
 2. Correspondência de padrão na linha de comando -- captura um executor
    ad-hoc iniciado fora do diretório de runtime gerenciado, cuja
-   localização do arquivo de PID não pode ser prevista. Os padrões:
+   localização do arquivo de PID não pode ser prevista. Os padrões são
    `Start-TestRunner.ps1`, `Invoke-TestRunnerInnerLoop.ps1`,
-   `Debug-TestSequence.ps1`, `Start-StatusService.ps1`, mais o nome de
-   script gerado do servidor desacoplado, `.status-service.ps1`, que NÃO
-   contém "Start-StatusService.ps1", e depois `Invoke-HostAddressBeacon.ps1`
-   e `Start-ConfigService.ps1`, que não escrevem nenhum arquivo de PID que o
-   instalador leia.
-3. O dono que está escutando na porta de status (a porta configurada mais
-   o padrão 8080), para que a porta 8080 seja liberada mesmo se o serviço
-   de status tiver sido iniciado de outra maneira.
+   `Debug-TestSequence.ps1`, `Start-HostService.ps1`, `.host-service.ps1`,
+   `Start-SyzygyService.ps1`, `.syzygy-service.ps1`,
+   `Invoke-HostAddressBeacon.ps1` e `Start-ConfigService.ps1`. Os scripts
+   gerados `.host-service.ps1` e `.syzygy-service.ps1` têm padrões próprios
+   para que o instalador encontre as instâncias desacopladas. O beacon e o
+   serviço de configuração não escrevem arquivos de PID que o instalador leia.
+3. Os processos à escuta na porta configurada do serviço do hospedeiro,
+   na porta padrão `8080` do serviço do hospedeiro e na porta padrão `8081`
+   do serviço Syzygy. A verificação também encontra serviços iniciados fora
+   do executor.
 
 A espera cobre apenas os PIDs efetivamente parados, não todos os
 candidatos. Um candidato que já havia sumido, ou que a validação de
@@ -306,7 +308,7 @@ Os PIDs candidatos são deduplicados, o próprio PID do instalador é
 descartado, e cada sobrevivente tem sua identidade validada antes que algo
 seja encerrado: apenas PIDs cujo executável é um interpretador PowerShell
 (`pwsh` / `powershell`) são parados, porque todo alvo real -- o executor
-externo, o executor interno de cada ciclo, o serviço de status desacoplado
+externo, o executor interno de cada ciclo, o serviço do hospedeiro desacoplado
 -- é um processo PowerShell.
 
 Duas maneiras pelas quais um PID inocente chega à lista de candidatos:
@@ -341,7 +343,7 @@ ainda pertencer ao seu dono: o processo executa um dos scripts do canal 2,
 ou foi iniciado, com diferença de até dois segundos, no instante que o
 registro `.start` ao lado do arquivo de PID indica (`runner.start` do
 executor externo, `inner.start` do laço interno, ambos em ISO-8601 UTC).
-O `server.pid` não tem registro de início, então o serviço de status é
+O `server.pid` não tem registro de início, então o serviço do hospedeiro é
 reconhecido apenas pela linha de comando. O Windows lê a linha de comando de uma única
 listagem de `Win32_Process`, que também atende o canal 2, e o instante de
 início de `Get-Process`; os instaladores bash leem `ps -o args=` e
@@ -478,8 +480,9 @@ move o checkout existente para o lado como um `<dir>.backup.<stamp>` com
 data e hora e reclona do zero, em vez de deixar um estado meio atualizado.
 O bloco de resumo final exibe o caminho do backup em destaque para que o
 operador possa salvar edições locais antes de apagá-lo. Assim que o novo
-clone está no lugar, o estado de runtime de `test/status` é movido do backup
-para ele (veja abaixo), então o histórico de ciclos sobrevive a esse caminho.
+clone está no lugar, o instalador move para ele o estado de execução, os
+arquivos ativos de configuração e do cofre e suas versões anteriores
+(veja abaixo).
 
 <a id="429fb30b-0011"></a>
 
@@ -490,7 +493,7 @@ tipo de texto que um convidado Linux lê -- `*.sh`, `*.yml`, `user-data`,
 `meta-data`, etc. Adicionar o `.gitattributes` NÃO reescreve os arquivos
 que já estão na árvore de trabalho: sem esta etapa, um desenvolvedor que
 clonou com `core.autocrlf=true` continua com o `fetch-and-execute.sh` em
-disco como CRLF, o serviço de status do hospedeiro serve esses bytes fielmente ao
+disco como CRLF, o serviço do hospedeiro serve esses bytes fielmente ao
 convidado, e o bash do convidado engasga com `$'\r': command not found` na
 linha 2. O instalador força uma reconstrução única da árvore de trabalho a
 partir do índice, para que cada arquivo pegue as regras de `eol=`.
@@ -538,19 +541,19 @@ movido é relatado como problema da instalação e continua no backup. Um
 clone que não termina devolve o checkout movido ao lugar, com o estado
 dentro.
 
-Todo o estado de runtime do harness fica sob `test/status/<sub>/`:
-`runtime/`, `perf/`, `log/`,
-`extension/`, `captures/`, `ssh/`. Um novo clone leva todos os
-subdiretórios, para que o histórico de ciclos, o JSONL de perf, o estado do
-cofre, as capturas de treinamento/sequência e o par de chaves SSH gerado
-sobrevivam todos a ele.
+Um novo clone leva os subdiretórios de execução sob `test/status/`,
+incluindo o histórico de ciclos, os registros de desempenho, as capturas
+e as chaves SSH geradas. Também leva `config/current/`, `config/previous/`,
+`vault/current/` e `vault/previous/`. Esses diretórios contêm as
+configurações ativas, as credenciais do hospedeiro e suas versões
+anteriores. Veja [arquivos de configuração e cofre](../../config/README.md).
 
 <a id="429fb30b-0013"></a>
 
 ### A redefinição para a linha de base remove as VMs test-*
 
 Uma instalação é uma operação de retorno à linha de base. Os processos do
-serviço de status + executor são encerrados antes (`stop_yuruna_processes` /
+serviço do hospedeiro + executor são encerrados antes (`stop_yuruna_processes` /
 `Stop-YurunaProcess`); suas VMs não. O `test/Remove-TestVMFiles.ps1`
 enumera as VMs que correspondem ao prefixo `test-` e para + remove cada uma.
 A VM `yuruna-caching-proxy-service` NÃO corresponde a esse prefixo e é
@@ -581,7 +584,7 @@ varredura atrás dele através de
 | Artefato | Como ele engana |
 |---|---|
 | Arquivos sob `test/status` pertencentes ao root | Os diretórios continuam graváveis pelo operador, então criar um arquivo NOVO ainda funciona e só a sobrescrita de um existente falha -- aparecendo como um erro de permissão vindo do código que por acaso o tocou primeiro, nomeando um arquivo json de runtime em vez da execução com sudo que o criou. |
-| Um serviço de status ou de configuração ainda escutando como root | Seu socket é invisível para um `lsof` sem privilégios, então a porta é lida como "livre mas impossível de reservar" e toda subida posterior recusa em uma porta que nada parece segurar. |
+| Um serviço do hospedeiro ou de configuração ainda escutando como root | Seu socket é invisível para um `lsof` sem privilégios, então a porta é lida como "livre mas impossível de reservar" e toda subida posterior recusa em uma porta que nada parece segurar. |
 | Imagens base e bundles de VM sob o home do root | O hipervisor roda como o operador e não consegue alcançá-los, então são puro desperdício -- dezenas de GB dele. |
 | Montagens SMB dos compartilhamentos de grupo/stash sob o home do root | No macOS, uma segunda montagem de um compartilhamento que o kernel já mantém é recusada com "File exists", o que o caminho de montagem reporta como falha de credenciais. |
 
@@ -641,8 +644,8 @@ clone manual.
 ### Instalação do Pester
 
 Os instaladores de hospedeiro executam [`tools/Install-TestModule.ps1`](../../tools/Install-TestModule.ps1),
-que instala o Pester **6.x** mais recente no escopo CurrentUser; 6.2.0 é a
-versão documentada. O executor das suítes carrega essa linha (veja
+que instala o Pester **6.x** mais recente no escopo CurrentUser. O executor das
+suítes carrega essa linha (veja
 [Executar as suítes](../test-harness.md#running-the-suites)), e o passo de testes do
 pre-commit a exige no hospedeiro.
 
@@ -651,17 +654,17 @@ selecionado: `tools/Invoke-TestSuite.ps1` e `tools/_InvokeOneSuite.ps1` importam
 o 6.x mais recente pelo caminho resolvido. Um `Invoke-Pester` sem qualificação carrega a
 cópia instalada mais recente, seja qual for a linha, então execute as suítes pelo executor.
 
-O PSScriptAnalyzer é instalado junto com eles quando está ausente, na versão
-fixada e após a mesma verificação de SHA-512 com o hash publicado pela galeria;
-uma cópia já instalada mantém sua versão. Uma falha chega ao resumo final
-do instalador, e o instalador segue em frente.
+O instalador adiciona a versão fixada do PSScriptAnalyzer quando o módulo está
+ausente ou é mais antigo que essa versão. Ele verifica o SHA-512 publicado pela
+galeria e mantém as cópias instaladas. Uma falha aparece no resumo final do
+instalador.
 
 Um commit que prepara um arquivo de teste é recusado em um hospedeiro que tem `pwsh` mas
-não tem Pester 6.x. A recusa nomeia o comando que instala a versão documentada
-manualmente:
+não tem Pester 6.x. Para instalar manualmente a versão mais recente da linha 6.x,
+execute
 
 ```
-Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -SkipPublisherCheck
+Install-Module Pester -MinimumVersion 6.0.0 -MaximumVersion 6.999.999 -Scope CurrentUser -SkipPublisherCheck
 ```
 
 ---
@@ -735,8 +738,8 @@ o temporário recente de uma execução concorrente.
 ### Autoelevação e bootstrap de PS5 -> PS7
 
 Todo script do Yuruna que precisa de elevação diz isso logo no início, em
-vez de surpreender o usuário no meio do caminho. Depois de um portão de
-preflight `Test-SystemRequirement`, o script se autoeleva via
+vez de surpreender o usuário no meio do caminho. Depois da verificação
+prévia `Test-SystemRequirement`, o script se autoeleva via
 `Start-Process -Verb RunAs` se ainda não estiver rodando como
 Administrador. A reexecução preserva o shell do qual o usuário partiu --
 `powershell.exe` no PS 5.1, `pwsh.exe` no PS 7+ -- para que uma sessão
@@ -767,21 +770,23 @@ bootstrap do PS7 precisa permanecer compatível com PS 5.1 (sem `?.` / `??`
 de antemão, e mesmo um único token exclusivo do PS 7 impediria o arquivo
 de carregar no 5.1 antes que esta verificação pudesse rodar.
 
-Uma execução sob o pwsh não consegue atualizar o pwsh em que roda: o MSI
-do PowerShell instalado pelo winget fecha todo processo que mantém
-arquivos do pwsh abertos, inclusive o instalador. Quando o `winget list`
-mostra um `Microsoft.PowerShell` mais novo, a execução deixa a atualização
-para um processo oculto do Windows PowerShell. O script dele fica em uma
-pasta nova sob `%ProgramData%\yuruna` em que só Administradores e SYSTEM
-podem gravar, pelo mesmo motivo por que o estágio elevado roda de uma
-delas. Esse processo espera até duas horas o instalador terminar, executa
-`winget upgrade --id Microsoft.PowerShell` e grava cada passo, terminando
-com uma linha `RESULT:`, em `<log da instalação>.pwsh-upgrade.log`, ao lado
-do log da instalação; as últimas linhas da execução indicam esse arquivo,
-e a execução seguinte mostra a linha `RESULT:` dele. O mesmo MSI fecharia
-a janela do pwsh que o instalador abre para os próximos passos, então essa
-janela abre quando a atualização termina, e qualquer outra janela do pwsh
-aberta fecha durante ela.
+Um `pwsh` ativo pode impedir a ativação do pacote ou ser encerrado durante a
+substituição. Quando o WinGet oferece um `Microsoft.PowerShell` mais recente,
+um processo oculto do Windows PowerShell espera até duas horas o instalador
+terminar, executa `winget upgrade --id Microsoft.PowerShell` e verifica a
+versão que o `pwsh` executa. O script fica em uma pasta nova sob
+`%ProgramData%\yuruna` em que só Administradores e SYSTEM podem gravar. Ele
+grava a linha final `RESULT:` em `<install log>.pwsh-upgrade.log`, que
+a execução seguinte lê. A janela para os próximos passos abre depois da
+tentativa de atualização.
+
+O WinGet fornece o PowerShell 7.7 e posteriores como MSIX. Se o
+provisionamento falhar ou uma cópia mais antiga continuar à frente no PATH,
+o instalador relata o problema e indica os passos de recuperação do MSIX para
+a máquina. No ADK do Windows, o WinGet usa um único ID de pacote para
+diferentes linhas de manutenção. O instalador seleciona a correção mais
+recente da linha 26100 para uso geral e mantém instalações da linha 28000
+na respectiva linha de manutenção.
 
 Return (não exit) é usado em todo ponto de reexecução. Um `exit` no nível
 superior do script encerra o processo PowerShell hospedeiro, o que fecharia
@@ -809,6 +814,13 @@ elevação e onde ele coloca os arquivos. Com
 `-AllUsers`, o Git e o GitHub CLI são instalados com `--scope machine`;
 sem um escopo o winget escolhe um, e os dois publicam um instalador de
 escopo de usuário.
+
+O WinGet fornece os pacotes atuais do Tesseract com o identificador
+`tesseract-ocr.tesseract`. O instalador preserva instalações antigas que
+o WinGet não consegue associar a esse pacote. Ele avisa quando não consegue
+verificar a versão ativa ou quando ela não inclui as correções da
+[versão 5.5.5](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5).
+A versão disponível no WinGet pode ser anterior a essa atualização de segurança.
 
 Uma execução assistida sem `-AllUsers` primeiro pergunta se algo que ela
 faz precisa de um token de Administrador: o winget lista o PowerShell 7, o
@@ -1082,6 +1094,10 @@ fórmula é o único build que o instalador adiciona. Uma cópia do `.pkg`
 continua instalada, e a região de pisos de versão abaixo faz da cópia mais
 nova aquela que o `pwsh` executa.
 
+O instalador também mantém atualizadas a fórmula `python` do Homebrew e a
+fórmula `node@24`. O Node 24 corresponde à linha LTS usada pelas cargas de
+trabalho dos convidados e fornece `npm` no mesmo pacote.
+
 Uma fórmula que o instalador adiciona só para atingir um piso (o `curl`,
 quando o do sistema está abaixo dele) é atualizada em toda execução
 seguinte como as outras, pelo `brew_upgrade_if_installed`; ela nunca é
@@ -1112,7 +1128,8 @@ nenhuma delas é visível no que o `brew upgrade` imprime:
   `$(brew --prefix curl)` e deliberadamente não o linka, então o nome
   continua resolvendo para a cópia da Apple -- que nunca avança além do que
   veio com o SO. O `brew install curl` sozinho não muda nada do que o
-  `curl --version` diz.
+  `curl --version` diz. O keg `node@24` também precisa de links funcionais para
+  `node` e `npm` quando as versões encontradas estão ausentes ou abaixo do piso.
 - **uma ferramenta instalada duas vezes.** O build do PowerShell da
   Microsoft (o `.pkg`) e a fórmula do Homebrew avançam de forma
   independente, e o `pwsh` resolve para o diretório que vier primeiro no
@@ -1139,6 +1156,8 @@ executou `brew shellenv` até ser substituído ali. Por isso a promoção
 também confere o próprio link e o refaz quando ele responde uma versão mais
 antiga que a da cópia mais nova, mesmo quando este shell já resolve a mais
 nova.
+O Tesseract usa a mesma verificação do link em toda execução, para que o
+executor encontre a cópia do Homebrew depois que o pacote for atualizado.
 
 A segunda passada tenta de novo o que a primeira deixou abaixo, como uma
 atualização que falhou uma vez. AES-GCM é uma propriedade do runtime, e não
@@ -1181,8 +1200,10 @@ em vez de tentar automatizar.
 
 ### Anúncio do sudo + keepalive
 
-Todo script do Yuruna que precisa de elevação diz isso logo no início. Antes
-de pedir, o instalador lista as etapas para as quais precisa de root: sempre
+Todo script do Yuruna que precisa de elevação diz isso logo no início. O
+anúncio e o próprio pedido de senha do sudo aparecem em amarelo, e o pedido
+diz por que o root é necessário e que espera a senha de login da conta nesta
+máquina. Antes de pedir, o instalador lista as etapas para as quais precisa de root: sempre
 as configurações do hospedeiro (o `host/macos.utm/Enable-TestAutomation.ps1`
 precisa de root para as configurações sem as quais um ciclo não começa, e
 só executá-lo diz se alguma está pendente), e o Homebrew, o UTM ou o link do
@@ -1209,6 +1230,13 @@ O `|| true` no keepalive é essencial: sob `set -e` (topo do arquivo), uma
 falha transitória de `sudo -n true` -- por exemplo, uma breve disputa pelo
 lock do timestamp enquanto o pós-instalador do brew/cask roda seu próprio
 sudo -- mataria o subshell.
+
+Os fluxos padrão do keepalive vão para `/dev/null`, o que também é
+essencial. Encerrar o keepalive termina seu subshell, mas não um `sleep 30`
+que o subshell já iniciou, e esse `sleep` manteria a saída do instalador
+aberta por até 30 segundos depois do fim da execução. Quem lê essa saída,
+como um log com `| tee` ou um fixture de teste, esperaria esse tempo pelo
+fim. O laço não imprime nada, então nenhuma saída se perde.
 
 Um único trap de `EXIT` (`yuruna_install_cleanup`) libera o keepalive do
 sudo E remove os caminhos temporários da execução em todo caminho de saída:
@@ -1254,7 +1282,7 @@ nesse momento, uma vez; um pedido recusado fica registrado como problema e a
 execução segue até o relatório final. A concessão está em vigor quando a
 listagem `sudo -n -k -l` da própria conta traz o comando da regra como
 `NOPASSWD`, com qualquer nome de bridge. Substituir um arquivo que contém
-outra regra imprime `yuruna-bridge-pin: <anterior> -> <nova>` e mantém o
+outra regra imprime `yuruna-bridge-pin: <previous> -> <new>` e mantém o
 arquivo anterior ao lado, com um nome que contém um ponto, que o `sudo` não
 lê.
 
@@ -1510,23 +1538,32 @@ versão mais nova que a instalada depois da execução -- o Candidate do apt, a
 release mais recente do GitHub para qualquer PowerShell que não seja um snap
 (um pacote que nenhuma fonte apt contém é o seu próprio Candidate), o snapd, as
 versões fixadas dos módulos e o kernel.org para o Git da plataforma AMD -- com
-o motivo pelo qual a execução não a atualizou. O `gh` e o
-Git da plataforma AMD só são instalados quando ausentes e no piso, então são
-relatados em vez de atualizados. Uma consulta que não responde aparece como
+o motivo pelo qual a execução não a atualizou. Quando o instalador tem acesso
+ao sudo, um `gh` gerenciado pelo apt pode ser atualizado para um Candidate
+mais recente e instalável. Um pacote retido ou uma cópia fora do apt continua
+com seu gerenciador atual. Uma consulta que não responde aparece como
 `unknown`, nunca como atual, e o relatório nunca faz a execução falhar. Um
 pacote instalado, que não seja o PowerShell, cuja única origem é o próprio
 registro do dpkg também aparece como
-`unknown (no configured apt source offers <pacote>)`, porque o apt não sabe
+`unknown (no configured apt source offers <package>)`, porque o apt não sabe
 dizer se existe algo mais novo. Um PowerShell abaixo do seu piso aparece
 como `unknown` quando a release mais recente do GitHub também é mais antiga
 que o piso, de modo que o relatório nunca chama de atual o que a
 verificação do piso chama de antigo, e um PowerShell que a execução não
 conseguiu avançar traz o motivo mesmo quando o GitHub não respondeu.
 
+O Ubuntu 24.04 e o 26.04 fornecem as correções do Tesseract descritas no
+[USN-9221-1](https://ubuntu.com/security/notices/USN-9221-1) por meio do
+Ubuntu Pro ESM Apps. As bibliotecas afetadas mantêm o número da versão
+exibido pelo Tesseract, por isso o instalador confere a revisão do apt
+quando encontra o pacote da distribuição.
+
 A plataforma AMD Ryzen AI Developer usa Debian trixie. Seu repositório base
 não alcança todos os mínimos baseados no Ubuntu. O instalador obtém curl e
-qemu-img de trixie-backports e compila o Git de uma versão verificada, sem
-substituir a biblioteca C base. O Python deve continuar sendo o interpretador
+qemu-img de trixie-backports e compila uma versão verificada do Git quando
+precisa instalá-lo a partir do código-fonte. O alvo dessa compilação é o Git
+2.56.1, e o reparo também atualiza a versão 2.53.0 que o instalador anterior
+compilou em `/usr/local/bin`. O Python deve continuar sendo o interpretador
 do sistema: os pacotes ROCm fixam sua ABI, e as ferramentas libvirt e de
 ambiente gráfico precisam dos módulos `libvirt` e `gi` instalados nele. A
 verificação final dessa plataforma omite o Python, pois o instalador não pode
@@ -1635,6 +1672,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42537e6e-eae7-4348-92a0-0f4b4ed492a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -286,7 +286,7 @@ Describe 'Wait-ForText records the hypervisor verdict and a blank console' {
                     ProcessorWindow = [pscustomobject]@{ Processors = @(
                         [pscustomobject]@{ Processor = '0'; NoInterruptsServicedSeconds = 0; NoInterruptsServicedSinceUtc = '' }
                         [pscustomobject]@{ Processor = '1'; NoInterruptsServicedSeconds = 0; NoInterruptsServicedSinceUtc = '' }) } }
-                # The guest recorder's upload as the status service leaves it,
+                # The guest recorder's upload as the host service leaves it,
                 # last written the given number of seconds ago.
                 function New-RecorderUpload {
                     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',

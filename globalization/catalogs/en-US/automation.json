@@ -3,6 +3,18 @@
   "domain": "automation",
   "locale": "en-US",
   "messages": {
+    "automation.config_github_token_unreadable": {
+      "message": "Could not resolve the GitHub token in {path}. The guest seed will carry no token.",
+      "description": "A guest seed warning when the GitHub token resolver fails. Report the path and omit credential data.",
+      "lifecycle": "active",
+      "placeholders": {
+        "path": {
+          "type": "identifier",
+          "trust": "external",
+          "example": "/opt/yuruna/config/current/test.config.yml"
+        }
+      }
+    },
     "automation.deploy_phase_reused": {
       "message": "The {phase} phase is skipped: it passed with these inputs before the {failedPhase} phase failed, and its outputs are still in place. Delete {ledgerPath} to run every phase again.",
       "description": "Write-Information in automation/Yuruna.DeployLedger.psm1 (Invoke-YurunaDeployPhase) when a retry reuses a deploy phase that passed. phase and failedPhase are the phase names resources, components or workloads, which stay in English; preserve the ledger path.",
@@ -980,7 +992,7 @@
     },
     "automation.operator_19cd199193631c68": {
       "message": "  Enter a number between 1 and {count}.",
-      "description": "Whole Write-SetupMessage message in install/setup.ps1; preserve command names, paths, codes, and argument boundaries.",
+      "description": "Shown after an answer that names no option, in install/setup.ps1's questionnaire and in every numbered question (Read-YurunaChoice); {count} is the number of options.",
       "lifecycle": "active",
       "placeholders": {
         "count": {
@@ -1381,7 +1393,7 @@
       }
     },
     "automation.operator_2cf639068f11200e": {
-      "message": "downloadAgentService.enabled: false in test/test.config.yml skips the download agent alone{daSize}",
+      "message": "downloadAgentService.enabled: false in config/current/test.config.yml skips the download agent alone{daSize}",
       "description": "Whole operator-report-list message in automation/Yuruna.Common.psm1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -1733,7 +1745,7 @@
       }
     },
     "automation.operator_3a9c0f6767b77dc5": {
-      "message": "YURUNA_STATUS_SERVICE_IP missing or empty in {hostEnvFile}",
+      "message": "YURUNA_HOST_SERVICE_IP missing or empty in {hostEnvFile}",
       "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -1750,7 +1762,7 @@
       "lifecycle": "active"
     },
     "automation.operator_3afa1715b4f04e1b": {
-      "message": "host.env: YURUNA_STATUS_SERVICE_IP={hostIp} YURUNA_STATUS_SERVICE_PORT={hostPort}",
+      "message": "host.env: YURUNA_HOST_SERVICE_IP={hostIp} YURUNA_HOST_SERVICE_PORT={hostPort}",
       "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2465,7 +2477,7 @@
       "lifecycle": "active"
     },
     "automation.operator_545f599c8329b23f": {
-      "message": "/etc/hosts maps yuruna-host to {mappedIp} but YURUNA_STATUS_SERVICE_IP is {hostIp} -- stale name->IP mapping; name-based URLs will hit the wrong host.",
+      "message": "/etc/hosts maps yuruna-host to {mappedIp} but YURUNA_HOST_SERVICE_IP is {hostIp} -- stale name->IP mapping; name-based URLs will hit the wrong host.",
       "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2511,7 +2523,7 @@
       }
     },
     "automation.operator_55a6da533049c54d": {
-      "message": "/livecheck JSON does not identify as yuruna-status-service (service='{service}')",
+      "message": "/livecheck JSON does not identify as yuruna-host-service (service='{service}')",
       "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -2986,7 +2998,7 @@
       "lifecycle": "active"
     },
     "automation.operator_657d36ac7fd4580a": {
-      "message": "Make sure the status service is running on the host first:",
+      "message": "Make sure the host service is running on the host first:",
       "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -3321,7 +3333,7 @@
       }
     },
     "automation.operator_74cd64678d9ced5d": {
-      "message": "host status service is not reachable. The supported fix is to rebuild",
+      "message": "host service is not reachable. The supported fix is to rebuild",
       "description": "Whole Write-Output message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active"
     },
@@ -3618,7 +3630,7 @@
       "lifecycle": "active"
     },
     "automation.operator_80503e4a3d349cc5": {
-      "message": "/etc/hosts maps yuruna-host to {mappedIp} (matches YURUNA_STATUS_SERVICE_IP).",
+      "message": "/etc/hosts maps yuruna-host to {mappedIp} (matches YURUNA_HOST_SERVICE_IP).",
       "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -3703,7 +3715,7 @@
       "lifecycle": "active"
     },
     "automation.operator_83e94a134a825b6e": {
-      "message": "YURUNA_STATUS_SERVICE_PORT missing or empty in {hostEnvFile}",
+      "message": "YURUNA_HOST_SERVICE_PORT missing or empty in {hostEnvFile}",
       "description": "Whole Write-Result message in automation/Test-YurunaHost.ps1; preserve command names, paths, codes, and argument boundaries.",
       "lifecycle": "active",
       "placeholders": {
@@ -7641,8 +7653,8 @@
       }
     },
     "automation.system_diagnostic_registry_zot_incompatible": {
-      "message": "REGISTRY: the cache's zot {version} refuses images the lab pulls: its sync self-test got HTTP {status} for {image}, which the upstream serves, and zot's log asks for http.compat {modes} ({refused} probe image(s) refused). A re-run does not help. Fixes that need no code change: on the cache, run sudo /usr/local/bin/zot-sync-selftest.py --heal; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in test/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: {healthUrl}",
-      "description": "Add-Problem message in automation/Get-SystemDiagnostic.ps1 when the cache's zot sync self-test found that its zot release refuses images the upstream registry serves, and zot's log named the http.compat mode it wants. {modes} is a comma-separated list of zot http.compat mode names such as docker2s2. Keep REGISTRY, HTTP, zot, http.compat, the mode names, the command, the configuration keys vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 and the path test/test.config.yml in English: the operator types them.",
+      "message": "REGISTRY: the cache's zot {version} refuses images the lab pulls: its sync self-test got HTTP {status} for {image}, which the upstream serves, and zot's log asks for http.compat {modes} ({refused} probe image(s) refused). A re-run does not help. Fixes that need no code change: on the cache, run sudo /usr/local/bin/zot-sync-selftest.py --heal; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in config/current/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: {healthUrl}",
+      "description": "Add-Problem message in automation/Get-SystemDiagnostic.ps1 when the cache's zot sync self-test found that its zot release refuses images the upstream registry serves, and zot's log named the http.compat mode it wants. {modes} is a comma-separated list of zot http.compat mode names such as docker2s2. Keep REGISTRY, HTTP, zot, http.compat, the mode names, the command, the configuration keys vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 and the path config/current/test.config.yml in English: the operator types them.",
       "lifecycle": "active",
       "placeholders": {
         "version": {
@@ -7678,8 +7690,8 @@
       }
     },
     "automation.system_diagnostic_registry_zot_incompatible_unexplained": {
-      "message": "REGISTRY: the cache's zot {version} refuses images the lab pulls: its sync self-test got HTTP {status} for {image}, which the upstream serves ({refused} probe image(s) refused). A re-run does not help. Fixes that need no code change: change /etc/zot/config.json on the cache as zot's log line on the health page says, restart zot and run sudo /usr/local/bin/zot-sync-selftest.py; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in test/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: {healthUrl}",
-      "description": "Add-Problem message in automation/Get-SystemDiagnostic.ps1 when the cache's zot sync self-test found that its zot release refuses images the upstream registry serves, and zot's log named no http.compat mode. Keep REGISTRY, HTTP, zot, the path /etc/zot/config.json, the command, the configuration keys vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 and the path test/test.config.yml in English: the operator types them.",
+      "message": "REGISTRY: the cache's zot {version} refuses images the lab pulls: its sync self-test got HTTP {status} for {image}, which the upstream serves ({refused} probe image(s) refused). A re-run does not help. Fixes that need no code change: change /etc/zot/config.json on the cache as zot's log line on the health page says, restart zot and run sudo /usr/local/bin/zot-sync-selftest.py; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in config/current/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: {healthUrl}",
+      "description": "Add-Problem message in automation/Get-SystemDiagnostic.ps1 when the cache's zot sync self-test found that its zot release refuses images the upstream registry serves, and zot's log named no http.compat mode. Keep REGISTRY, HTTP, zot, the path /etc/zot/config.json, the command, the configuration keys vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 and the path config/current/test.config.yml in English: the operator types them.",
       "lifecycle": "active",
       "placeholders": {
         "version": {
@@ -8018,6 +8030,55 @@
           "example": "/home/user/.yuruna/host-refresh/host-controller/host-controller.lock"
         }
       }
+    },
+    "automation.prompt_yes": {
+      "message": "Yes",
+      "description": "Label of option [1] in every yes/no question (Read-YurunaYesNo). The operator answers with the number, so the label is only read; keep it one short word.",
+      "lifecycle": "active"
+    },
+    "automation.prompt_no": {
+      "message": "No",
+      "description": "Label of option [2] in every yes/no question (Read-YurunaYesNo). The operator answers with the number, so the label is only read; keep it one short word.",
+      "lifecycle": "active"
+    },
+    "automation.prompt_default_option": {
+      "message": "{label} (default)",
+      "description": "An option label marked as the one Enter takes, in every numbered question; {label} is the option's own label.",
+      "lifecycle": "active",
+      "placeholders": {
+        "label": {
+          "type": "text",
+          "trust": "internal",
+          "example": "No"
+        }
+      }
+    },
+    "automation.prompt_choice": {
+      "message": "Choice",
+      "description": "Prompt for the number of the chosen option in every numbered question; the console shows ': ' after it.",
+      "lifecycle": "active"
+    },
+    "automation.prompt_destructive_confirm": {
+      "message": "Please confirm this destructive action typing {word}",
+      "description": "Asked after Yes to a question whose Yes deletes or stops something (Read-YurunaYesNo -Destructive). {word} is automation.prompt_destructive_word, the word the operator must type.",
+      "lifecycle": "active",
+      "placeholders": {
+        "word": {
+          "type": "token",
+          "trust": "internal",
+          "example": "CONFIRM"
+        }
+      }
+    },
+    "automation.prompt_destructive_confirmed": {
+      "message": "Confirmed. Proceeding; this can take a while.",
+      "description": "Shown right after the operator types the confirmation word for a destructive action (Read-YurunaYesNo -Destructive), so the silence while the action runs is not taken for a hang.",
+      "lifecycle": "active"
+    },
+    "automation.prompt_destructive_word": {
+      "message": "CONFIRM",
+      "description": "The word an operator types to confirm a destructive action, the same word every time. Translate it as one word typable on the locale's keyboard, in the case shown here: the answer must match it exactly.",
+      "lifecycle": "active"
     }
   }
 }

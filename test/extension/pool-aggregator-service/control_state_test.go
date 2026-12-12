@@ -152,7 +152,7 @@ func TestPollOnceControlStickiness(t *testing.T) {
 	now := time.Now().UTC()
 
 	// The control-status handler is swapped between phases to model a host being
-	// upgraded, downgraded, or going dark, without moving the status service. It
+	// upgraded, downgraded, or going dark, without moving the host service. It
 	// is read on the server's goroutine and written on the test's, so the mutex
 	// is what keeps `go test -race` honest.
 	var mu sync.Mutex
@@ -180,7 +180,7 @@ func TestPollOnceControlStickiness(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// Point the collector at the test server: it probes http://<ip>:<statusPort>,
+	// Point the collector at the test server: it probes http://<ip>:<hostServicePort>,
 	// so the seeded IP plus the server's port is what makes the host discoverable.
 	u, err := url.Parse(srv.URL)
 	if err != nil {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c5f69b-6d9e-428a-b35d-8794342a81a0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -348,6 +348,34 @@ function Invoke-GuestQuarantineGate {
     return @{ Skip = [bool]$d.Skip; Reason = [string]$d.Reason }
 }
 
+function Test-GuestQuarantineSkip {
+    <#
+    .SYNOPSIS
+        $true when Invoke-GuestQuarantineGate, given the same arguments, would
+        skip this guest. Read-only: spends no skip budget, releases nothing and
+        writes nothing.
+    .DESCRIPTION
+        Lets a stage that runs before the gate (the runner's image fetch) leave
+        alone a guest the gate is about to skip, while the gate itself stays the
+        one place that spends the budget and records the decision. Both read
+        the same file through the same decision, so they agree as long as
+        nothing writes the guest's entry in between.
+    .OUTPUTS
+        [bool]
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$RuntimeDir,
+        [Parameter(Mandatory)][string]$GuestKey,
+        [AllowNull()][string]$GitCommit,
+        [AllowNull()][string]$ProjectGitCommit
+    )
+    $state = Read-GuestQuarantineState -Path (Join-Path $RuntimeDir $script:GuestQuarantineFileName)
+    $d = Get-GuestQuarantineDecision -State $state -GuestKey $GuestKey -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit
+    return [bool]$d.Skip
+}
+
 function Register-GuestQuarantineOutcome {
     <#
     .SYNOPSIS
@@ -407,5 +435,5 @@ function Register-GuestQuarantineOutcome {
 Export-ModuleMember -Function `
     New-GuestQuarantineState, Get-GuestQuarantineDecision, Add-GuestQuarantineFailure, `
     Clear-GuestQuarantineEntry, New-GuestQuarantineEvent, Read-GuestQuarantineState, `
-    Save-GuestQuarantineState, Invoke-GuestQuarantineGate, Register-GuestQuarantineOutcome, `
+    Save-GuestQuarantineState, Invoke-GuestQuarantineGate, Test-GuestQuarantineSkip, Register-GuestQuarantineOutcome, `
     Get-GuestQuarantineHostScopedClass, Test-GuestQuarantineHostScopedClass

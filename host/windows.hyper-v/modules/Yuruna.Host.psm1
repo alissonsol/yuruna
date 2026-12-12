@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 425e6973-60a5-43b1-90b8-194b4331c1f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1687,7 +1687,7 @@ function Remove-HostProxy {
     param()
     if (-not $PSCmdlet.ShouldProcess((Format-YurunaOperatorMessage -Key 'host.operator_f95b24ace7630162'), (Format-YurunaOperatorMessage -Key 'host.operator_0b42b69cacf83715'))) { return $false }
     Remove-WindowsHostProxy
-    Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_06397ff6173863e8')
+    Write-Verbose (Format-YurunaOperatorMessage -Key 'host.operator_06397ff6173863e8')
     $backupPath = Get-HostProxyBackupPath
     if (Test-Path -LiteralPath $backupPath) {
         Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
@@ -1704,9 +1704,6 @@ function Get-HostProxyBackupPath {
     [CmdletBinding()]
     [OutputType([string])]
     param()
-    # Yuruna.Common.psm1's Get-HostProxyBackupPath is the authoritative
-    # implementation -- same path on every host. Module-qualified call
-    # avoids re-entering OUR function.
     return Yuruna.Common\Get-HostProxyBackupPath
 }
 

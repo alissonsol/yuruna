@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427bf883-f57a-449e-98af-a9cec3b9704c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,9 +52,10 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $here)
 $setupPs1 = Join-Path $repoRoot 'install/setup.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
-# The config write lock and journal the lifted writer takes; setup.ps1 imports
-# the same module in the step that calls it.
+# The lifted writer takes the same configuration lock and records the same
+# previous version as the setup entry point.
 Import-Module (Join-Path $here 'Test.ConfigSync.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 
 # The script's own definitions, dot-sourced into this session. Anything that
 # drifts in setup.ps1 drifts here on the next run, which is the point.
@@ -87,7 +88,7 @@ function New-SetupConfigFile {
         'repositories:'
         '  frameworkUrl: https://github.com/alissonsol/yuruna'
         "  projectUrl: $ProjectUrl"
-        'statusService:'
+        'hostService:'
         '  port: 8080'
     )
     return $path
@@ -316,15 +317,15 @@ Describe 'projectUrl in test.config.yml across setup runs' {
         try {
             $cfg = New-SetupConfigFile -Directory $d -ProjectUrl 'file:///Users/operator/git/amisad.dev'
             $report = $null
-            $r = Set-SetupProjectUrl -ConfigPath $cfg -ProjectUrl 'https://example/other-project' -FromAnswerFile -InformationVariable report
+            $r = Set-SetupProjectUrl -ConfigPath $cfg -ProjectUrl 'https://example/other-project' -FromAnswerFile -WarningVariable report -WarningAction SilentlyContinue
             Assert-Equal -Expected 'replaced' -Actual $r.Outcome -Because 'a value the operator supplied for this run wins'
             Assert-Equal -Expected 'file:///Users/operator/git/amisad.dev' -Actual $r.Previous -Because 'previous value returned'
             $after = @(Get-Content -LiteralPath $cfg)
             Assert-Equal -Expected '  projectUrl: https://example/other-project' -Actual $after[3] -Because 'the line was replaced in place'
             Assert-Equal -Expected '# Repositories under test; comments are most of this file''s documentation.' -Actual $after[0] -Because 'comments survive the edit'
-            $console = @($report | ForEach-Object { "$($_.MessageData)" } | Where-Object { $_ -like 'console: *' })
-            Assert-Equal -Expected 1 -Actual $console.Count -Because 'a replacement reaches the operator''s screen, not only the log'
-            Assert-Match '^console: projectUrl: file:///Users/operator/git/amisad\.dev -> https://example/other-project ' $console[0] 'the line names the value that was replaced, never only the new one'
+            $console = @($report | ForEach-Object Message)
+            Assert-Equal -Expected 1 -Actual $console.Count -Because 'a replacement reaches the operator console'
+            Assert-Match 'repositories\.projectUrl: file:///Users/operator/git/amisad\.dev -> https://example/other-project' $console[0] 'the line names both values'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'reports an answer-file replacement while the previous configuration is still on disk' {
@@ -334,7 +335,7 @@ Describe 'projectUrl in test.config.yml across setup runs' {
             $before = [IO.File]::ReadAllText($script:projectUrlReportPath)
             $script:projectUrlContentsAtReport = $null
             $script:projectUrlReplacementReport = $null
-            Mock Write-SetupMessage {
+            Mock Write-Warning -ModuleName Yuruna.Configuration {
                 param([string]$Message)
                 $script:projectUrlContentsAtReport = [IO.File]::ReadAllText($script:projectUrlReportPath)
                 $script:projectUrlReplacementReport = $Message
@@ -342,7 +343,7 @@ Describe 'projectUrl in test.config.yml across setup runs' {
             $r = Set-SetupProjectUrl -ConfigPath $script:projectUrlReportPath -ProjectUrl 'https://example/other-project' -FromAnswerFile
             Assert-Equal 'replaced' $r.Outcome 'the explicit answer replaces the operator value'
             Assert-StringEqual $before $script:projectUrlContentsAtReport 'the operator sees the replacement before the file changes'
-            Assert-Match '^projectUrl: file:///Users/operator/git/amisad\.dev -> https://example/other-project ' $script:projectUrlReplacementReport 'the report names both values'
+            Assert-Match 'repositories\.projectUrl: file:///Users/operator/git/amisad\.dev -> https://example/other-project ' $script:projectUrlReplacementReport 'the report names both values'
             Assert-True (([IO.File]::ReadAllText($script:projectUrlReportPath)) -match 'projectUrl: https://example/other-project') 'the replacement lands after the report'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -376,7 +377,7 @@ Describe 'projectUrl in test.config.yml across setup runs' {
             Assert-Throw { Set-SetupProjectUrl -ConfigPath $cfg -ProjectUrl 'https://example/p' -InformationAction SilentlyContinue } 'no projectUrl key found' 'a missing key is an error, not a silent no-op'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    It 'replaces the URL in the file as another process left it while waiting for the config lock, and journals what it replaces' {
+    It 'replaces the URL in the file as another process left it while waiting for the config lock, and versions what it replaces' {
         $d = New-YurunaTestTempDir -Prefix 'yrn-setup-url'
         try {
             $cfg = New-SetupConfigFile -Directory $d -ProjectUrl 'file:///Users/operator/git/amisad.dev'
@@ -394,9 +395,10 @@ Describe 'projectUrl in test.config.yml across setup runs' {
             $after = @(Get-Content -LiteralPath $cfg)
             Assert-Equal -Expected '  projectUrl: https://example/other-project' -Actual $after[3] -Because 'this writer''s change landed'
             Assert-Equal -Expected '  port: 8081' -Actual $after[5] -Because 'the other process''s edit survives'
-            $entries = @(Get-ChildItem -LiteralPath "$cfg.journal" -Filter '*-setup-project-url.backup' -File -ErrorAction SilentlyContinue)
-            Assert-Equal -Expected 1 -Actual $entries.Count -Because 'one journal entry under the writer''s name'
-            Assert-StringEqual -Expected $edited -Actual ([IO.File]::ReadAllText($entries[0].FullName)) -Because 'the entry holds the bytes read after the holder released the lock'
+            $entries = @(Get-YurunaConfigHistory -Id test-config -Path $cfg -RepoRoot $repoRoot |
+                    Where-Object Writer -CEQ 'setup-project-url')
+            Assert-Equal -Expected 1 -Actual $entries.Count -Because 'one previous version under the writer''s name'
+            Assert-StringEqual -Expected $edited -Actual ([IO.File]::ReadAllText($entries[0].Path)) -Because 'the entry holds the bytes read after the holder released the lock'
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -415,14 +417,27 @@ Describe 'the answer file a Syzygy worker run writes' {
         function Invoke-WorkerRegion {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '', Justification = 'Variables are the inputs read by the dot-sourced worker region.')]
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'RepoRoot is read by the dot-sourced worker region.')]
-            param([Parameter(Mandatory)][string]$RepoRoot, [string[]]$Failed = @())
+            param([Parameter(Mandatory)][string]$RepoRoot, [string[]]$Failed = @(), [bool]$EnableAutomation = $true)
             $out = [System.Collections.Generic.List[string]]::new()
             $WhatIfPreference = $false
             $isWorker = $true; $AnswerFile = ''; $setupType = 'worker'; $runTests = $true
             $syzygyAddress = 'http://192.0.2.42/'; $syzygyLab = 'workshop'; $retireLocalServices = $false
             $Script:Failed = $Failed
+            $Script:Warned = @()
             function Invoke-SetupStep { param([string]$Name, [switch]$Critical, [scriptblock]$Action) $null = $Name, $Critical; & $Action }
-            function Join-YurunaSyzygy { [pscustomobject]@{ PoolId = 'default'; Added = $false } }
+            function Join-YurunaSyzygy {
+                $out.Add('join')
+                [pscustomobject]@{ PoolId = 'default'; Added = $false }
+            }
+            function Invoke-SetupFinalCheck {
+                param([bool]$RunTests, [bool]$ExpectStorageConfigured)
+                if ($Script:Failed.Count -eq 0) { $out.Add("final-checks|${RunTests}|${ExpectStorageConfigured}") }
+                return ($RunTests -and $EnableAutomation)
+            }
+            function Write-SetupRunnerHandoff {
+                param([bool]$AutomationEnabled)
+                $out.Add("handoff|${AutomationEnabled}")
+            }
             function Format-YurunaOperatorMessage {
                 param([string]$Key, [hashtable]$Arguments = @{})
                 return ((@('MSG', $Key) + @($Arguments.Keys | Sort-Object | ForEach-Object { "$_=$($Arguments[$_])" })) -join '|')
@@ -440,24 +455,229 @@ Describe 'the answer file a Syzygy worker run writes' {
     It 'replaces the answer file an earlier run left with the answers this run used' {
         $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
         try {
-            $null = New-Item -ItemType Directory -Path (Join-Path $d 'install')
-            $answerOut = Join-Path $d 'install/setup.answers.worker.yml'
+            $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $d
+            $null = New-Item -ItemType Directory -Path (Split-Path -Parent $answerOut) -Force
             Set-Content -LiteralPath $answerOut -Value @('setup:', '  type: worker', 'syzygy:', '  address: http://192.0.2.1/')
             $out = Invoke-WorkerRegion -RepoRoot $d
             $written = Get-Content -Raw -LiteralPath $answerOut | ConvertFrom-Yaml
             Assert-StringEqual -Expected 'http://192.0.2.42/' -Actual $written.syzygy.address -Because 'the file holds this run''s address, not the earlier one'
             Assert-True ($out -contains "console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut") ($out -join "`n")
-            Assert-Equal -Expected 'report,console|MSG|automation.setup_worker_complete|poolId=default,console|MSG|automation.setup_worker_next_runner,exit|0' `
-                -Actual (($out | Select-Object -Skip 1) -join ',')
+            Assert-Equal `
+                -Expected "join,final-checks|True|True,console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut,report,console|MSG|automation.setup_worker_complete|poolId=default,handoff|True,exit|0" `
+                -Actual ($out -join ',')
+        } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
+    It 'records a declined automation choice for the next worker setup' {
+        $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
+        try {
+            $out = Invoke-WorkerRegion -RepoRoot $d -EnableAutomation:$false
+            $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $d
+            $written = Get-Content -Raw -LiteralPath $answerOut | ConvertFrom-Yaml
+            Assert-Equal -Expected $false -Actual $written.setup.runTests
+            Assert-True ($out -contains 'handoff|False') ($out -join "`n")
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     }
 
     It 'says the worker setup is unfinished and exits 1 when a step failed' {
         $d = New-YurunaTestTempDir -Prefix 'yrn-setup-worker'
         try {
-            $null = New-Item -ItemType Directory -Path (Join-Path $d 'install')
             $out = Invoke-WorkerRegion -RepoRoot $d -Failed @('Join the Syzygy lab at http://192.0.2.42/')
-            Assert-Equal -Expected 'report,warning|MSG|automation.setup_worker_unfinished,exit|1' -Actual (($out | Select-Object -Skip 1) -join ',')
+            $answerOut = Get-YurunaConfigPath -Id 'setup-answers:worker' -RepoRoot $d
+            Assert-Equal `
+                -Expected "join,console|MSG|automation.operator_a0ec8f6ea6d810ce|answerOut=$answerOut,report,warning|MSG|automation.setup_worker_unfinished,exit|1" `
+                -Actual ($out -join ',')
         } finally { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'setup reports Syzygy discovery to the operator' {
+    It 'shows progress before looking up the lab the operator entered' {
+        $lookup = $setupAst.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -eq 'Get-YurunaSyzygyLab'
+        }, $true)
+        $discovery = $lookup.Parent
+        while ($discovery -and $discovery -isnot [System.Management.Automation.Language.TryStatementAst]) {
+            $discovery = $discovery.Parent
+        }
+        if (-not $discovery) { throw 'Could not locate the Syzygy discovery step.' }
+
+        $events = [System.Collections.Generic.List[string]]::new()
+        function Write-SetupMessage { param([string]$Message) $events.Add($Message) }
+        function Import-SetupModule { param([string]$Path) $null = $Path }
+        function Get-YurunaSyzygyLab { param([string]$Address) $events.Add("discover|$Address") }
+        function Initialize-SetupElevation { param([string[]]$Reason, [switch]$QuestionsFollow) $null = $Reason, $QuestionsFollow; $false }
+        function Get-YurunaSyzygyConversionState { param([string]$RepoRoot, [string]$HostType) $null = $RepoRoot, $HostType }
+
+        $probe = [scriptblock]::Create('param($TestRoot, $syzygyAddress)' + "`n" + $discovery.Extent.Text)
+        & $probe (Join-Path $repoRoot 'test') 'http://192.0.2.42/'
+        Assert-Equal -Expected 'Retrieving configuration from the Syzygy lab...,discover|http://192.0.2.42/' `
+            -Actual ($events -join ',')
+    }
+}
+
+Describe 'the Syzygy worker completion flow' {
+    BeforeAll {
+        foreach ($name in @('Invoke-SetupHostConfiguration', 'Invoke-SetupConfigValidation',
+                'Invoke-SetupFinalCheck', 'Write-SetupRunnerHandoff')) {
+            $definition = Get-YurunaTestFunctionAst -Ast $setupAst -Name $name
+            if (-not $definition) { throw "$name is not defined in $setupPs1" }
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+
+        function Invoke-SetupCompletionFixture {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '',
+                Justification = 'The lifted setup functions read their inputs through the fixture scope.')]
+            param(
+                [bool]$Approve = $true,
+                [switch]$Unattended,
+                [switch]$Preview,
+                [switch]$FailedValidation,
+                [switch]$UnmetHostCondition,
+                [switch]$ElevatedChild,
+                [switch]$MissingTransports
+            )
+
+            $events = [System.Collections.Generic.List[string]]::new()
+            $fixtureApproval = $Approve
+            $fixtureValidationPassed = -not $FailedValidation
+            $fixtureHostSettingsExit = if ($UnmetHostCondition) { 2 } else { 0 }
+            $fixtureWarnings = @(if ($MissingTransports) { 'transports.yml missing -- this host sends no notifications.' })
+            $previousLocation = (Get-Location).Path
+            $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_NONINTERACTIVE'
+            $setupEnvironment = @{ NonInteractive = '0' }
+            $TestRoot = Join-Path $repoRoot 'test'
+            $ConfigPath = Join-Path $TestDrive 'test.config.yml'
+            $AnswerFile = if ($Unattended) { 'fixture-answers.yml' } else { '' }
+            $ReportRunnerReady = [bool]$ElevatedChild
+            $WhatIfPreference = [bool]$Preview
+            $Script:Unattended = [bool]$Unattended
+            $Script:Failed = [System.Collections.Generic.List[string]]::new()
+            $Script:Warned = [System.Collections.Generic.List[string]]::new()
+            $Script:LogFile = Join-Path $TestDrive 'setup.log'
+            $Script:RunnerReadyExitCode = 3
+
+            function Format-YurunaOperatorMessage { param([string]$Key) $Key }
+            function Read-Choice {
+                param([string]$Question, [hashtable[]]$Option, [bool]$Default, [string]$ConfigKey)
+                $null = $ConfigKey
+                $events.Add('prompt')
+                Assert-True ($Question -ne '') 'the prompt names the operation'
+                Assert-Equal -Expected '0' -Actual $env:YURUNA_NONINTERACTIVE
+                Assert-Equal -Expected $false -Actual $Default
+                Assert-Equal -Expected 'automation.prompt_yes,automation.prompt_no' -Actual ($Option.Label -join ',')
+                return $fixtureApproval
+            }
+            function Invoke-SetupStep {
+                param([string]$Name, [scriptblock]$Action)
+                if ($WhatIfPreference) {
+                    $events.Add("planned|$Name")
+                    return $false
+                }
+                try { & $Action; return $true } catch { $Script:Failed.Add($_.Exception.Message); return $false }
+            }
+            function Import-SetupModule { param([string]$Path) $null = $Path }
+            function ConvertTo-PlainLogText { param([string]$Text) $Text }
+            function Add-SkippedStep { param([string]$Description) $events.Add("skipped|$Description") }
+            function Get-SetupHostAutomationCondition { param([string[]]$OutputLine) $null = $OutputLine; 'Host controller is not ready' }
+            function Add-UnmetCondition { param([string]$Reason) $Script:Warned.Add($Reason) }
+            function Write-SetupLogLine { param([string]$Level, [string]$Message) $null = $Level, $Message }
+            function Write-SetupWarning { param([string]$Message) $events.Add("warning|$Message") }
+            function Write-SetupMessage { param([AllowEmptyString()][string]$Message) $events.Add("console|$Message") }
+            function Exit-Setup {
+                param([int]$Code)
+                $events.Add("exit|$Code")
+                throw 'fixture-exit-setup'
+            }
+            function Invoke-RepoScript {
+                param([string]$Path, [string[]]$Arguments, [switch]$TolerateFailure, [ref]$CapturedOutput)
+                $null = $TolerateFailure, $CapturedOutput
+                $events.Add("child|$([IO.Path]::GetFileName($Path))|$($Arguments -contains '-SkipPoolStorage')|$env:YURUNA_NONINTERACTIVE")
+                return $fixtureHostSettingsExit
+            }
+            function Invoke-ConfigGate {
+                param([string]$TestRoot, [string]$ConfigPath, [string]$CallerName, [switch]$ExpectStorageConfigured)
+                $null = $TestRoot, $ConfigPath, $CallerName
+                $events.Add("validate|$([bool]$ExpectStorageConfigured)|$env:YURUNA_NONINTERACTIVE")
+                return @{
+                    passed = $fixtureValidationPassed; skipped = $false; exitCode = [int](-not $fixtureValidationPassed)
+                    lines = @(); failureLines = @(); warningLines = $fixtureWarnings
+                }
+            }
+
+            try {
+                $env:YURUNA_NONINTERACTIVE = '1'
+                $enabled = Invoke-SetupFinalCheck -RunTests $true -ExpectStorageConfigured $true
+                try { Write-SetupRunnerHandoff -AutomationEnabled $enabled }
+                catch { if ("$_" -ne 'fixture-exit-setup') { throw } }
+                return [pscustomobject]@{
+                    Events = $events.ToArray(); Failures = $Script:Failed.ToArray(); Warnings = $Script:Warned.ToArray(); Enabled = $enabled
+                    Location = (Get-Location).Path; InitialLocation = $previousLocation; TestRoot = $TestRoot
+                }
+            } finally {
+                Restore-YurunaTestEnvironment -Saved $savedEnvironment
+                Set-Location -LiteralPath $previousLocation
+            }
+        }
+    }
+
+    It 'asks the operator, applies host settings, validates, and hands off from the test folder' {
+        $run = Invoke-SetupCompletionFixture
+        Assert-Equal -Expected $true -Actual $run.Enabled
+        Assert-Equal -Expected 'prompt,console|Enabling test automation...,child|Enable-TestAutomation.ps1|True|1,validate|True|1' `
+            -Actual (($run.Events | Select-Object -First 4) -join ',')
+        Assert-Equal -Expected $run.TestRoot -Actual $run.Location
+        Assert-True (($run.Events -join "`n") -match '(?m)^console\|.*pwsh -NoProfile -File \./Start-Runner\.ps1$') ($run.Events -join "`n")
+    }
+
+    It 'validates even when the operator declines and omits the runner handoff' {
+        $run = Invoke-SetupCompletionFixture -Approve:$false
+        Assert-Equal -Expected $false -Actual $run.Enabled
+        Assert-Equal -Expected 'prompt,skipped|Configure host settings (automation declined or disabled),validate|True|1' -Actual (($run.Events | Where-Object { $_ -notlike 'console|*' }) -join ',')
+        Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
+        Assert-True (($run.Events -join "`n") -notmatch 'Start-Runner\.ps1') 'the run must not advertise the runner'
+    }
+
+    It 'shows the missing transports warning once even when validation passes' {
+        $run = Invoke-SetupCompletionFixture -MissingTransports
+        Assert-Equal -Expected 1 -Actual @($run.Events | Where-Object { $_ -eq 'warning|transports.yml missing -- this host sends no notifications.' }).Count
+        Assert-Equal -Expected 0 -Actual $run.Failures.Count
+        Assert-Equal -Expected $run.TestRoot -Actual $run.Location
+    }
+
+    It 'leaves the operator in the original folder if validation fails' {
+        $run = Invoke-SetupCompletionFixture -FailedValidation
+        Assert-Equal -Expected 1 -Actual $run.Failures.Count
+        Assert-True ($run.Failures[0] -match 'Test-Config.*exit 1') $run.Failures[0]
+        Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
+        Assert-True (($run.Events -join "`n") -notmatch 'Start-Runner\.ps1') 'the run must not advertise the runner'
+    }
+
+    It 'withholds the handoff when automation reports an unmet host condition' {
+        $run = Invoke-SetupCompletionFixture -UnmetHostCondition
+        Assert-Equal -Expected 1 -Actual $run.Warnings.Count
+        Assert-Equal -Expected 'prompt,console|Enabling test automation...,child|Enable-TestAutomation.ps1|True|1,validate|True|1' -Actual ($run.Events -join ',')
+        Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
+    }
+
+    It 'honors unattended automation without a prompt or shell handoff' {
+        $run = Invoke-SetupCompletionFixture -Unattended
+        Assert-Equal -Expected 'child|Enable-TestAutomation.ps1|True|1,validate|True|1' -Actual (($run.Events | Where-Object { $_ -notlike 'console|*' }) -join ',')
+        Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
+    }
+
+    It 'signals the parent shell to make the runner handoff after elevated setup' {
+        $run = Invoke-SetupCompletionFixture -ElevatedChild
+        Assert-Equal -Expected 'prompt,console|Enabling test automation...,child|Enable-TestAutomation.ps1|True|1,validate|True|1,exit|3' -Actual ($run.Events -join ',')
+        Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
+    }
+
+    It 'plans both checks without running them or changing location in a preview' {
+        $run = Invoke-SetupCompletionFixture -Preview
+        Assert-Equal -Expected 2 -Actual @($run.Events | Where-Object { $_ -like 'planned|*' }).Count
+        Assert-Equal -Expected 0 -Actual @($run.Events | Where-Object { $_ -match '^(prompt|console\||child\||validate\|)' }).Count
+        Assert-Equal -Expected $run.InitialLocation -Actual $run.Location
     }
 }

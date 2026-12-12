@@ -641,9 +641,9 @@
       "message": "  גשר '{bridgeName}', כתובת שהוקצתה באמצעות DHCP: {value}"
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "034553857ebc04268093316ae35f3933f5c4fb356d8073f8ef918220a4f4f3da",
+      "sourceHash": "5166802ba89fdba86b6998960741b0d9e4eb86601fe3ef55ab9abf3f88a8ca4a",
       "origin": "machine",
-      "message": "מפתח אימות פנימי: בכספת של מארח זה לא היה מפתח, ולכן נוצר ונשמר מפתח חדש לכל המעבדה (vaultKey '{vaultKey}'). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן, ולכן הוא מופיע בתור '⁦onsite (token mismatch)⁩' בלוח הבקרה של מארחי Yuruna, קישורי המארח שלו מחזירים 403, ורישום CA של המאגר אצלו נשאר בהמתנה. כדי לרשום מחדש מארח כזה, הריצו בו: ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService⁩, עם הכתובת של השרת המתווך הזה ועם הקוד בן 6 התווים מהאריח 'אסימון מעבדה' בלוח הבקרה של מארחי Yuruna שלו. לאחר שתרשמו אותם מחדש, הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה כדי להשלים את רישום CA של המאגר אצלם: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
+      "message": "מפתח אימות פנימי: בכספת של מארח זה לא היה מפתח, ולכן נוצר ונשמר מפתח חדש לכל המעבדה (vaultKey '{vaultKey}'). כל מארח שנרשם מול שרת מתווך קודם עדיין מחזיק במפתח הישן, ולכן הוא מופיע בתור '⁦onsite (token mismatch)⁩' בלוח הבקרה של מארחי Yuruna, קישורי המארח שלו מחזירים 403, ורישום CA של המאגר אצלו נשאר בהמתנה. כדי לרשום מחדש מארח כזה, הריצו בו: ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService⁩, עם הכתובת של השרת המתווך הזה ועם הקוד בן 6 התווים מהאריח 'אסימון מעבדה' בלוח הבקרה של מארחי Yuruna שלו. לאחר שתרשמו אותם מחדש, הריצו במארח זה את ההפעלה שבנתה את השרת המתווך הזה כדי להשלים את רישום CA של המאגר אצלם: ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל שרת מתווך אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
     },
     "host.operator_20be2f035272a5ea": {
       "sourceHash": "24253cca0685c65478cfbc4bff7093a2fd6a35f4749e23b5177dc192fbec02a5",
@@ -790,8 +790,9 @@
       "message": "  שגיאה    : {detail}"
     },
     "host.operator_29aa1547e4e4c25c": {
-      "sourceHash": "971304b771cde0aafe57454cdfe5dc29efe807d03c972f83f9c4f1c853afcc92",
-      "message": "להתקין אותם כעת באמצעות apt-get? [y⁦/N⁩]"
+      "sourceHash": "20645c3b2b828ec8007174024500a7784f6a86cce3f8a1ef784eafdcd49816df",
+      "origin": "machine",
+      "message": "להתקין אותם כעת באמצעות apt-get?"
     },
     "host.operator_29c6b97f1b20760c": {
       "sourceHash": "076236f5249529939751f97c94ada5a3b3bdafb68c3051e853eedce3f8be9de6",
@@ -1022,8 +1023,9 @@
       "message": " מכונה וירטואלית אחת או יותר של UTM פועלות כעת:"
     },
     "host.operator_503158d3bf5fcbd6": {
-      "sourceHash": "c9478bd2444ae0f5b076fa632bc6e338d0f764e74dc126cf8e6a699cd69381fb",
-      "message": "מחקו את כלל status-service שהוסיף Yuruna"
+      "sourceHash": "c42ac00dc0b7159fdaa4497f70f8fcb0105b41d30c037c588962e52882a8d02c",
+      "origin": "machine",
+      "message": "מחקו את כלל host-service שהוסיף Yuruna"
     },
     "host.kvm_config_port_rule_delete": {
       "sourceHash": "20e8aa7e997c6819f5a1e10b952d15749ec47e3a67641991d4de27ccb1d72443",
@@ -1939,7 +1941,7 @@
     },
     "host.operator_5bd7d6a7c4fb4e88": {
       "sourceHash": "09042dddf2a68cac33703d3b217ba78a471cdd1d8a285039e00cf0e8257470f7",
-      "message": "  חומת אש של שירות המצב: {message}"
+      "message": "  חומת אש של שירות המארח: {message}"
     },
     "host.kvm_config_port_firewall": {
       "sourceHash": "f199338c13ac23b004d72128fe56eb9472639efe0d1e318dc36b5901194192a5",
@@ -2138,8 +2140,9 @@
       "message": "  קובץ     : {destPath}"
     },
     "host.operator_67b2df91dc3bcc59": {
-      "sourceHash": "d57c5ef14a5f75dffea337f4d65a3c08c67dd0892f37049cc5181a14bb1336eb",
-      "message": "כל הפריטים הרשומים יימחקו. הקלידו YES למחיקה, או כל דבר אחר לביטול"
+      "sourceHash": "eb7db87f661a275b8d9cf0801aa596f002389dcbf89a1b51a42e6ca367c2ea52",
+      "origin": "machine",
+      "message": "למחוק את כל הפריטים הרשומים?"
     },
     "host.operator_67dd1ec8d0469702": {
       "sourceHash": "b0013588e56a202171d88e6deb47763665669bb3d22d3bd7ad0bed19409710c8",
@@ -4175,8 +4178,8 @@
       "message": "הגדירו את שרת המתווך של המארח לכתובת {proxyUrl}"
     },
     "host.operator_88043c49f7b71195": {
-      "sourceHash": "b2b6c7a1627d9499b96906e1b44719dd286c5d1c13b16779a6085236fc8f2a39",
-      "message": "הריצו ufw allow {statusPort}⁦/tcp⁩"
+      "sourceHash": "c69d73833b2bf0713b41535d48ae19ef3c25360bb3b4e3f86f3061c8f1a233d2",
+      "message": "הריצו ufw allow {hostServicePort}⁦/tcp⁩"
     },
     "host.operator_891e818fe6ad2659": {
       "sourceHash": "55caf09b2df58413a3a69a99da8ea510cf62df49b8eb83b7961b07e29e7ee329",
@@ -4380,8 +4383,9 @@
       "message": "  בדיקת ARP פעילה בתת-הרשת של '{switchName}' (מכונת המטמון הווירטואלית קיבלה באמצעות DHCP כתובת IP ברשת המקומית שהמארח טרם ראה; KVP יתעדכן בהמשך)..."
     },
     "host.operator_3116a0bcc76026cb": {
-      "sourceHash": "a1b29b35a68671782403ad9a68e300999e6b42efe9dd0708e3ff93c0686bd0d1",
-      "message": "  שירות המתווך למטמון '{cachingProxyServiceUrl}' מוגדר, אך לא אותרה כתובת IP למטמון; האורח עולה ללא CA ויסתמך על מנגנון התיקון העצמי של CA בשירות status-service של המארח."
+      "sourceHash": "981c3ee9c3b1db37bd1d86b32be27b4ec8fbd97520e9332d72bb6a1474576a55",
+      "origin": "machine",
+      "message": "  שירות המתווך למטמון '{cachingProxyServiceUrl}' מוגדר, אך לא אותרה כתובת IP למטמון; האורח עולה ללא CA ויסתמך על מנגנון התיקון העצמי של CA בשירות host-service של המארח."
     },
     "host.operator_313ce3a59f817c8a": {
       "sourceHash": "0c663ac7f1ba92674f72c4b619e4aeae9dcfc83c692196fffbbf478ed780fff9",
@@ -4450,6 +4454,16 @@
     "host.operator_a9e197e13deba921": {
       "sourceHash": "80ca2646a4e78c1714ca6046d0fdab3dfd7f36938996562847f2bbcea261187f",
       "message": "     (או שמרו קובץ כלשהו בתבנית Win11*.iso במיקום {downloadDir})"
+    },
+    "host.windows_iso_agent_unavailable": {
+      "sourceHash": "6d4ae549a22a3b7dea30a780b05bad90f311f0d1072bfd9feaca32095e78736e",
+      "origin": "machine",
+      "message": "  סוכן ההורדות ב-⁦{agentBaseUrl}⁩ אינו יכול להוריד את קובץ ה-ISO של Windows 11: {reason}"
+    },
+    "host.windows_iso_agent_manual_folder": {
+      "sourceHash": "584c61e67bb2381e7cf8842dcc87e4baa51683ee38a28bc325eb06a6c967f29a",
+      "origin": "machine",
+      "message": "     (או שמרו את קובץ ה-ISO בתיקייה של סוכן ההורדות, כדי שכל המארחים יוכלו להשתמש בו: ⁦{folder}⁩)"
     },
     "host.operator_aeb932dd3434973c": {
       "sourceHash": "d1796662d9a92d338fd34bccf45940b1266160880de491f38a415128baebbd9a",
@@ -4620,8 +4634,9 @@
       "message": "vSwitch '{switchName}' הוא מסוג '{switchType}', ולא External. מוחזרת כתובת Default Switch, שנגישה רק מאורח שמחובר בפועל אל Default Switch."
     },
     "host.operator_f2bb24df290cd0c1": {
-      "sourceHash": "951eb896f3fe6205e5985acb99a0748c444d827fe3b82d0573ce55860e8c25d7",
-      "message": "  האורח עולה ללא רשות אישורים (CA); בעת העדכון הוא ישחזר אותה אוטומטית מתוך status service של המארח. השימוש במטמון HTTP דרך :3128 אינו מושפע."
+      "sourceHash": "39c6b1d7d10c6fa7808ba72c1264f0ceab367bbe40d48b2175016a1e5d5084f9",
+      "origin": "machine",
+      "message": "  האורח עולה ללא רשות אישורים (CA); בעת העדכון הוא ישחזר אותה אוטומטית מתוך host service של המארח. השימוש במטמון HTTP דרך :3128 אינו מושפע."
     },
     "host.operator_f403b438cea77392": {
       "sourceHash": "a2223cdfff2fc9b1e8dfad0e62a42c589f315da67d5d0e18f7563d40ec7cb761",

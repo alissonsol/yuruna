@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a4a080-e1cd-4a2a-98ba-ffdbe804c002
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,6 +22,7 @@
 # Rationale and banner format: https://yuruna.link/42d38664-000f
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostIO.psm1')         -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Test.OcrEngine.psm1')       -Global -Force
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1')  -Global -Force
@@ -51,13 +52,11 @@ function Get-CapabilityExtensionArea {
     <#
     .SYNOPSIS
         Snapshot of active extension names per area. Returns an ordered
-        hashtable; missing files / unparseable configs are folded into
-        an empty array for that area so the matrix never throws on a
-        partially-configured operator setup.
+        dictionary. An unreadable current copy gives an empty active list
+        for its area.
     .DESCRIPTION
-        Areas are discovered by directory presence under test/extension/
-        rather than hardcoded -- adding a new area automatically appears
-        in the matrix.
+        The matrix lists areas with both a code directory and a registered
+        manifest template.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -65,24 +64,17 @@ function Get-CapabilityExtensionArea {
     if (-not $RepoRoot) {
         $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     }
-    $extRoot = Join-Path $RepoRoot 'test/extension'
     $out = [ordered]@{}
-    if (-not (Test-Path -LiteralPath $extRoot)) { return $out }
-    foreach ($dir in (Get-ChildItem -LiteralPath $extRoot -Directory | Sort-Object Name)) {
-        $cfgPath = Join-Path $dir.FullName "$($dir.Name).config.yml"
+    foreach ($document in (Get-YurunaConfigDocumentList -Family extension -RepoRoot $RepoRoot)) {
+        $area = $document.Id.Substring('extension:'.Length)
         $active = @()
-        if (Test-Path -LiteralPath $cfgPath) {
-            try {
-                $cfg = Get-Content -Raw -LiteralPath $cfgPath -ErrorAction Stop |
-                    ConvertFrom-Yaml -Ordered -ErrorAction Stop
-                if ($cfg -is [System.Collections.IDictionary] -and $cfg.Contains('active') -and $cfg.active) {
-                    $active = @($cfg.active)
-                }
-            } catch {
-                Write-Verbose "Get-CapabilityExtensionArea: $($dir.Name) config unreadable: $($_.Exception.Message)"
-            }
+        try {
+            $cfg = Get-YurunaConfigContent -Id $document.Id -RepoRoot $RepoRoot -ThrowOnError
+            if ($cfg.active) { $active = @($cfg.active) }
+        } catch {
+            Write-Verbose "Get-CapabilityExtensionArea: $area config unreadable: $($_.Exception.Message)"
         }
-        $out[$dir.Name] = $active
+        $out[$area] = $active
     }
     return $out
 }
@@ -446,7 +438,7 @@ function Write-HostRegistrationRecord {
     <#
     .SYNOPSIS
         Externalize this host's identity + capabilities as
-        runtime/host.registration.json (served by the status service at
+        runtime/host.registration.json (served by the host service at
         /runtime/host.registration.json) for the multi-host pool-aggregator service /
         pool-planner. Best-effort; never throws -- telemetry must not fail a cycle.
     .DESCRIPTION
@@ -498,14 +490,12 @@ function Write-HostRegistrationRecord {
                 if ($ps -and ($null -ne $ps.gating)) { $gating = $ps.gating }
             }
         } catch { $null = $_ }
-        # statusPort: the real status-service port so the aggregator can deep-link
-        # without assuming 8080. Best-effort from statusService.port; null otherwise.
-        $statusPort = $null
+        # hostServicePort: the real host-service port so the aggregator can deep-link
+        # without assuming 8080. Best-effort from hostService.port; null otherwise.
+        $hostServicePort = $null
         try {
-            if ($env:YURUNA_CONFIG_PATH -and (Test-Path -LiteralPath $env:YURUNA_CONFIG_PATH) -and (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
-                $cfgDoc = Get-Content -Raw -LiteralPath $env:YURUNA_CONFIG_PATH | ConvertFrom-Yaml -Ordered
-                if ($cfgDoc -and $cfgDoc['statusService'] -and $cfgDoc['statusService']['port']) { $statusPort = [int]$cfgDoc['statusService']['port'] }
-            }
+            $cfgDoc = Get-YurunaConfigContent -Id test-config -RepoRoot $RepoRoot
+            if ($cfgDoc -and $cfgDoc['hostService'] -and $cfgDoc['hostService']['port']) { $hostServicePort = [int]$cfgDoc['hostService']['port'] }
         } catch { $null = $_ }
         # See https://yuruna.link/4213a0b3-002e
         $activeExtensions = @()
@@ -594,7 +584,7 @@ function Write-HostRegistrationRecord {
             network          = $network
             runId           = [string]$global:__YurunaRunId
             pid             = $PID
-            statusPort      = $statusPort
+            hostServicePort = $hostServicePort
             writtenAtUtc    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
             # Reserved for the Horizon B resilience gates (IP/capacity admission,
             # caching-proxy-service circuit breaker, disk headroom -- docs/opportunities.md)

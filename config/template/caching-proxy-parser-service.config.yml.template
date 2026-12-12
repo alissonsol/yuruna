@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+
+# Active provider for the caching-proxy-parser-service extension. Single-provider
+# area; the Go source in test/extension/caching-proxy-parser-service/ gets
+# fetched + built into the caching-proxy-service VM via that VM's cloud-init
+# user-data.
+active:
+  - default

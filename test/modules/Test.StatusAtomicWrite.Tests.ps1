@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420bd99b-9a43-48a6-9d05-9d19abdacd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,11 +18,11 @@
 
 <#
 .SYNOPSIS
-    Guards that the detached status service publishes every shared-state file with a
+    Guards that the detached host service publishes every shared-state file with a
     gap-free atomic replace, so a concurrent reader never catches a half-written or
     momentarily-absent file.
 .DESCRIPTION
-    The status service runtime (test/service/Invoke-StatusServiceRuntime.ps1) writes several
+    The host service runtime (test/service/Invoke-HostServiceRuntime.ps1) writes several
     read-by-others files (test.config.yml from the UI, perf checkpoints, status.json,
     streamed diagnostics). A write-.tmp-then-Move-Item -Force publish deletes the
     destination before renaming, so a reader that lands in the gap sees no file (or,
@@ -45,16 +45,16 @@
 
 BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
-$sss  = Join-Path (Split-Path -Parent $here) 'service/Invoke-StatusServiceRuntime.ps1'
+$sss  = Join-Path (Split-Path -Parent $here) 'service/Invoke-HostServiceRuntime.ps1'
 $script:txt  = Get-Content -Raw -LiteralPath $sss
 $script:startCycleWorker = Get-Content -Raw -LiteralPath (Join-Path $here 'Invoke-StartCycleWorker.ps1')
-$script:startService = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $here) 'service/Start-StatusService.ps1')
+$script:startService = Get-Content -Raw -LiteralPath (Join-Path (Split-Path -Parent $here) 'service/Start-HostService.ps1')
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 
 }
 
-Describe 'status-service shared-state writes are atomic and collision-free' {
+Describe 'host-service shared-state writes are atomic and collision-free' {
 
     It 'publishes shared state via [IO.File]::Move, never a non-atomic Move-Item' {
         # The only Move-Item allowed is the server-log rotation ($serverLogFile.old);
@@ -63,7 +63,8 @@ Describe 'status-service shared-state writes are atomic and collision-free' {
             Assert-True ($m.Value -match 'serverLogFile') "non-atomic Move-Item on shared state: $($m.Value.Trim())"
         }
         $atomic = [regex]::Matches($script:txt, '\[(?:System\.)?IO\.File\]::Move\(').Count
-        Assert-True ($atomic -ge 3) "expected >= 3 atomic [IO.File]::Move publishes (test-config, perf-ckpt, diagnostics); found $atomic"
+        Assert-True ($atomic -ge 2) "expected >= 2 atomic [IO.File]::Move publishes (perf-ckpt, diagnostics); found $atomic"
+        Assert-True ($script:txt -match 'Set-YurunaConfigDocument -Id test-config') 'the configuration provider keeps its own atomic file publish'
         # The pause routes stamp status.json through the locked field update,
         # whose writer is the same per-writer temp plus [IO.File]::Move replace.
         Assert-True ($script:txt -match 'Update-StatusDocumentField -StatusPath \$statusJsonFile') 'the pause routes must stamp status.json through Update-StatusDocumentField'
@@ -180,7 +181,7 @@ Describe 'status.json writers outside the listener hold the shared status-file l
 
     It 'publishes the start''s repoUrl rewrite through the locked field update, never a bare write' {
         $region = [regex]::Match($script:startService, '(?s)REGION: Ensure repoUrl is set in status\.json(.*?)# --- REGION:').Groups[1].Value
-        Assert-True ($region.Length -gt 0) 'the repoUrl region is locatable in Start-StatusService.ps1'
+        Assert-True ($region.Length -gt 0) 'the repoUrl region is locatable in Start-HostService.ps1'
         Assert-True ($region -match 'Update-StatusDocumentField -StatusPath \$StatusFile') 'the start must rewrite repoUrl through the locked Update-StatusDocumentField'
         foreach ($pattern in @('WriteAllText\(\$StatusFile', 'Set-Content', 'Out-File', 'Move-Item')) {
             Assert-True ($region -notmatch $pattern) "the start must not write status.json with $pattern"

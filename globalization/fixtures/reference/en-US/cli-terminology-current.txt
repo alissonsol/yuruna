@@ -1,5 +1,5 @@
 exit: 0
-Test-Terminology [he-IL]: 29 term(s), 4 protected ruling(s), 12 style rule(s).
-Test-Terminology [pt-BR]: 29 term(s), 4 protected ruling(s), 11 style rule(s).
-Test-Terminology [zh-CN]: 29 term(s), 4 protected ruling(s), 12 style rule(s).
-Test-Terminology: he-IL, pt-BR, zh-CN; 87 term(s), 12 protected ruling(s), 35 style rule(s).
+Test-Terminology [he-IL]: 29 term(s), 5 protected ruling(s), 12 style rule(s).
+Test-Terminology [pt-BR]: 29 term(s), 5 protected ruling(s), 11 style rule(s).
+Test-Terminology [zh-CN]: 29 term(s), 5 protected ruling(s), 12 style rule(s).
+Test-Terminology: he-IL, pt-BR, zh-CN; 87 term(s), 15 protected ruling(s), 35 style rule(s).

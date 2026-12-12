@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d985d1-8774-4cde-a9d4-deb5b4740d25
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -297,7 +297,7 @@ Describe 'Test.Status nested-cycle support' {
 }
 
 Describe 'status.json writers share one lock' {
-    # The runner's whole-document write and the field updates of the status
+    # The runner's whole-document write and the field updates of the host
     # service and the start-cycle worker hold the same status-file lock, so one
     # process's read-modify-write is never interleaved with another's replace.
     AfterAll { Restore-YurunaTestEnvironment -Saved $script:BlockEnvironment }

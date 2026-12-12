@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b76467-f8fe-4947-8d67-c0052ebd3b61
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,7 +19,7 @@
 <#
 .SYNOPSIS
     Stop the download agent, pool control, stash, and caching proxy service VMs,
-    then the host config and status services.
+    then the config, Syzygy, and host services.
 .DESCRIPTION
     Runs the sibling service scripts sequentially in the listed order. Resolves
     their absolute paths from this script's directory. Active local Syzygy
@@ -27,11 +27,12 @@
     preview and for roles with no active guest. Each service script receives
     the explicit common parameters and owns its confirmation.
 
-    After every VM stopped, it stops the config service the caching proxy
-    start launched and the status service Start-Syzygy.ps1 launched, and waits
-    for the status service's host-address beacon to exit, so no process holds
-    files in the checkout. A test runner on this host starts both services
-    again at its next cycle.
+    After the VM stop scripts complete successfully, this calls the config,
+    Syzygy, and host service stop scripts. On a real stop with the host
+    service marker gone, it gives the host-address beacon up to 60 seconds
+    to release the lock that can keep the checkout busy. It warns if the lock
+    is still held. A later test cycle can start the host service when enabled.
+    Caching proxy startup owns the config service.
 .EXAMPLE
     pwsh test/lab/Stop-Syzygy.ps1
 .EXAMPLE
@@ -62,4 +63,4 @@ if ($WhatIfPreference) {
     })
 }
 Invoke-SyzygyServiceVmStop -RepoRoot $repoRoot -Target $targets -StopParameters $stopParameters
-Stop-SyzygyHostService -RepoRoot $repoRoot -StopParameters $stopParameters
+Stop-SyzygyLocalService -RepoRoot $repoRoot -StopParameters $stopParameters

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d2a293-af6c-4dd9-a606-42daae4a745b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -137,12 +137,22 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
         Get-StoreSubject $f | Should -BeExactly 'pool: set repositories on lab'
     }
     It 'replaces a pair the pool already carries' {
-        $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument -LabRepositories)
-        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-FrameworkUrl', $script:Fw, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+        $doc = Get-V4PoolDocument -LabRepositories
+        $oldFramework = 'https://operator:fixture-old@example.invalid/old-framework.git?ticket=fixture-query'
+        (Get-FixturePool $doc 'lab')['repositories']['frameworkUrl'] = $oldFramework
+        $f = New-PoolStoreFixture -Pools $doc
+        $newProject = "$($script:Proj)#fixture-fragment"
+        $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', 'lab', '-FrameworkUrl', $script:Fw, '-ProjectUrl', $newProject, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
         $run.Code | Should -Be 0
         $lab = Get-FixturePool (Get-StorePoolDocument $f) 'lab'
         $lab['repositories']['frameworkUrl'] | Should -BeExactly $script:Fw
-        $lab['repositories']['projectUrl'] | Should -BeExactly $script:Proj
+        $lab['repositories']['projectUrl'] | Should -BeExactly $newProject
+        $run.Text | Should -Match ([regex]::Escape("pools.lab.repositories.frameworkUrl: https://example.invalid/old-framework.git -> $($script:Fw)"))
+        $run.Text | Should -Match ([regex]::Escape("pools.lab.repositories.projectUrl: https://example.invalid/old-project.git -> $($script:Proj)"))
+        $run.Text | Should -Not -Match 'fixture-old|fixture-query|fixture-fragment'
+        $run.Text | Should -Match 'configuration store Git history'
+        $previous = ((& git -C $f.Store show 'main^:pools.yml') -join "`n") | ConvertFrom-Yaml -Ordered
+        (Get-FixturePool $previous 'lab')['repositories']['frameworkUrl'] | Should -BeExactly $oldFramework
     }
     It 'clears the pair with -Clear' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument -LabRepositories)
@@ -150,6 +160,8 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
         $run.Code | Should -Be 0
         (Get-FixturePool (Get-StorePoolDocument $f) 'lab').Contains('repositories') | Should -BeFalse
         Get-StoreSubject $f | Should -BeExactly 'pool: clear repositories on lab'
+        $run.Text | Should -Match 'pools\.lab\.repositories\.frameworkUrl: https://example\.invalid/old-framework\.git -> \(none\)'
+        $run.Text | Should -Match 'pools\.lab\.repositories\.projectUrl: https://example\.invalid/old-project\.git -> \(none\)'
     }
     It 'treats -Clear on a pool without repositories as done, with no commit' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
@@ -189,10 +201,12 @@ Describe 'Set-PoolRepository.ps1 sets and clears a pool''s repositories' {
     It 'refuses to set repositories on the auto-enrollment target pool, however its id is cased' {
         $f = New-PoolStoreFixture -Pools (Get-V4PoolDocument)
         $before = Get-StoreHead $f
+        $framework = 'https://operator:fixture-refused@example.invalid/framework.git'
         foreach ($typed in @('default', 'DEFAULT')) {
-            $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', $typed, '-FrameworkUrl', $script:Fw, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
+            $run = Invoke-PoolCli 'Set-PoolRepository.ps1' @('-PoolId', $typed, '-FrameworkUrl', $framework, '-ProjectUrl', $script:Proj, '-ConfigurationGitUrl', $f.Store, '-ConfigurationDir', $f.Clone)
             $run.Code | Should -Not -Be 0 -Because "-PoolId $typed names the target pool"
             $run.Text | Should -Match 'Set-PoolRepository\.ps1'
+            $run.Text | Should -Not -Match 'fixture-refused'
         }
         Get-StoreHead $f | Should -BeExactly $before
     }

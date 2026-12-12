@@ -14,5 +14,5 @@ rules:
   - guestKey: guest.ubuntu.server.26
     hypervisors: [hyper-v, kvm, utm]
   - guestKey: guest.windows.11
-    hypervisors: [hyper-v]
-    notes: The Windows 11 guest is Hyper-V only in this harness.
+    hypervisors: [hyper-v, kvm, utm]
+    notes: On KVM the Windows 11 guest needs an x86_64 host.

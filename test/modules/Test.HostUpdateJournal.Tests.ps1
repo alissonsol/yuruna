@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422f924b-9a3d-47b0-80bd-5a0eadb72ff7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -172,7 +172,7 @@ BeforeAll {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Test fixture: a disposable process the suite owns and kills.')]
         param()
-        $process = [System.Diagnostics.Process]::Start('/bin/sleep', '120')
+        $process = [System.Diagnostics.Process]::Start([Environment]::ProcessPath, '-NoProfile -NonInteractive -Command Start-Sleep -Seconds 120')
         $script:Spawned.Add($process)
         $process
     }

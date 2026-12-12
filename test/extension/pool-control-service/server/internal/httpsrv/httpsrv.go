@@ -105,7 +105,7 @@ type Options struct {
 	// around this service's own address, which is the network an operator means
 	// when they have not said otherwise.
 	ScanCIDR string
-	// ScanPort is the host status-service port probed on each address.
+	// ScanPort is the host-service port probed on each address.
 	ScanPort int
 	// ScanInterval is the sweep cadence. Zero stops the timer and leaves the
 	// Scan page's manual run as the only way discovery happens.

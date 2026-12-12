@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a250bd-06e8-40d3-8cee-cc9f04e23650
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -91,7 +91,7 @@ $serviceProfile = @{
         StorageUnconfigured = @'
 requires the stash storage to be configured (isolated from the pool):
 set networkStorage.stashStorageNetworkPath / stashStorageNetworkUser / stashStorageLocalPath in
-test/test.config.yml and Set-Password the stashStorageNetworkUser. See docs/test-config.md.
+config/current/test.config.yml and Set-Password the stashStorageNetworkUser. See docs/test-config.md.
 '@
         CredentialImpact = @'
 The stash-service VM mounts the stash share with this account; without a stored credential the
@@ -109,7 +109,7 @@ NOT persist to the stash share until this is fixed.
         StorageUnconfigured = @'
 requires the pool storage to be configured:
 set networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath in
-test/test.config.yml and Set-Password the poolStorageNetworkUser. See docs/test-config.md
+config/current/test.config.yml and Set-Password the poolStorageNetworkUser. See docs/test-config.md
 and the Pool control service section of docs/pool-admin.md.
 '@
         CredentialImpact = @'
@@ -127,7 +127,7 @@ Bringing the VM up anyway: the daemon will START but persist NOTHING until this 
         StorageUnconfigured = @'
 requires the pool storage to be configured:
 set networkStorage.poolStorageNetworkPath / poolStorageNetworkUser / poolStorageLocalPath in
-test/test.config.yml and Set-Password the poolStorageNetworkUser. See docs/test-config.md
+config/current/test.config.yml and Set-Password the poolStorageNetworkUser. See docs/test-config.md
 and docs/download-agent.md.
 '@
         CredentialImpact = @'
@@ -240,10 +240,10 @@ Import-Module (Join-Path $ModulesDir 'Test.Config.psm1')      -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.PoolStorage.psm1') -Global -Force
 Import-Module (Join-Path $ModulesDir 'Test.Extension.psm1')   -Global -Force
 $null = @(Import-Extension -Area 'authentication' -RequireSingle)
-$tcPath = Join-Path $RepoRoot 'test/test.config.yml'
+$tcPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
 $tc = $null
 if (Test-Path -LiteralPath $tcPath) {
-    try { $tc = Read-TestConfig -Path $tcPath } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
+    try { $tc = Get-YurunaConfigContent -Id test-config -Path $tcPath -RepoRoot $RepoRoot } catch { Write-Verbose "test.config.yml read: $($_.Exception.Message)" }
 }
 $storageKind = $serviceProfile.Storage
 $storageCfg = $null
@@ -299,6 +299,7 @@ $remedy
 }
 
 # --- REGION: Resolve the VM builder
+# See https://yuruna.link/42e220c4-0008
 $hostFolder = Get-HostFolder $HostType
 $guestDir   = Join-Path -Path $RepoRoot -ChildPath $hostFolder -AdditionalChildPath $guestKey
 $newVm      = Join-Path $guestDir 'New-VM.ps1'
@@ -307,19 +308,19 @@ if (-not (Test-Path -LiteralPath $newVm)) {
     exit $ExitFailure
 }
 
-# --- REGION: Start the host status service
+# --- REGION: Start the Syzygy service
 # See https://yuruna.link/42fffc2c-0013
 $statusDecision = $null
 try {
-    $statusScript = Join-Path $RepoRoot 'test/service/Start-StatusService.ps1'
-    if ($tc -and (Test-Path -LiteralPath $statusScript)) {
-        # Start-YurunaStatusServiceIfEnabled's own console output is intentionally
-        # not surfaced; keep only the {ShouldStart; Port} record, the last
-        # non-string object the gate returns.
-        $statusResult = Start-YurunaStatusServiceIfEnabled -Config $tc -StartScript $statusScript
+    $syzygyScript = Join-Path $RepoRoot 'test/service/Start-SyzygyService.ps1'
+    if (Test-Path -LiteralPath $syzygyScript) {
+        # The gate's own console output is intentionally not surfaced; keep
+        # only the {ShouldStart; Port} record, the last non-string object the
+        # gate returns.
+        $statusResult = Start-YurunaSyzygyService -Config $tc -StartScript $syzygyScript
         $statusDecision = @($statusResult | Where-Object { $_ -is [System.Collections.IDictionary] }) | Select-Object -Last 1
     }
-} catch { Write-Verbose "status service ensure: $($_.Exception.Message)" }
+} catch { Write-Verbose "Syzygy service ensure: $($_.Exception.Message)" }
 
 # --- REGION: Verify the framework source
 # See https://yuruna.link/42fffc2c-0013

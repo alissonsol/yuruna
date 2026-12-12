@@ -5,7 +5,7 @@
 # Infraestrutura de testes -- arquitetura
 
 Como `test/` está organizado. Consulte [Arquitetura do Yuruna](../architecture.md) para a
-arquitetura de todo o projeto e [Yuruna Test ...](../../test/README.md) para o uso pelo operador.
+arquitetura de todo o projeto e [Executor de testes do Yuruna](../../test/README.md) para instruções de uso.
 
 <a id="42d38664-0002"></a>
 
@@ -20,7 +20,7 @@ arquitetura de todo o projeto e [Yuruna Test ...](../../test/README.md) para o u
 | `Remove-TestVMFiles.ps1`                           | Eliminar VMs de teste e os artefatos de cada VM |
 | `service/Repair-CachingProxyServiceForwarder.ps1`  | macOS/UTM: verificar se a VM do caching-proxy-service está acessível na LAN e atualizar o arquivo de estado `yuruna-caching-proxy-service` |
 | `service/Start-CachingProxyServiceVM.ps1` / `service/Stop-CachingProxyServiceVM.ps1` | Expor a VM do Squid a clientes remotos |
-| `service/Start-StatusService.ps1` / `service/Stop-StatusService.ps1` | Interface HTTP de status em processo independente |
+| `service/Start-HostService.ps1` / `service/Stop-HostService.ps1` | Interface HTTP de status em processo independente |
 | `Test-CachingProxyService.ps1`                            | Verificação prévia de um cache local ou remoto |
 | `Test-Config.ps1`                                  | Validar `test.config.yml` + envio opcional de notificação |
 | `Invoke-TestProject.ps1`                                 | Variante de execução única: executar um único ciclo do executor, cujo executor interno substitui `<RepoRoot>/project` por um clone novo |
@@ -45,18 +45,18 @@ verificação de codificação de todo o repositório fica em `tools/Test-AsciiN
 `Invoke-TestRunnerInnerLoop`, `Debug-TestSequence` e `Invoke-TestProject`
 tenham sempre os mesmos caminhos, e um futuro ponto de entrada não precise
 copiar o código repetitivo de `$PSScriptRoot`/`Split-Path`/`Join-Path` para
-calculá-los. Sem `-ConfigPath`, `$ConfigPath` é o caminho que o ponto de entrada
-que iniciou este publicou em `YURUNA_CONFIG_PATH` ou, na falta dele,
-`<TestRoot>/test.config.yml`, para que um processo filho (o status service, a
-inicialização de uma VM de serviço, a barreira de configuração) leia o arquivo
-que foi entregue ao pai. `Initialize-YurunaEntryPointModuleSet` se recusa a
+calculá-los. Sem `-ConfigPath`, `$ConfigPath` usa o caminho publicado pelo
+ponto de entrada que o iniciou em `YURUNA_CONFIG_PATH` ou, na falta dele,
+`<RepoRoot>/config/current/test.config.yml`. Assim, o serviço do hospedeiro,
+a inicialização de uma VM de serviço e a barreira de configuração leem o
+mesmo arquivo que o processo pai recebeu. `Initialize-YurunaEntryPointModuleSet` se recusa a
 iniciar um ponto de entrada cujo conjunto de módulos esteja incompleto
 (`runner.entry_point_module_missing`) e, nesse caso, não importa nada.
 **Contrato dos códigos de saída:** `0` significa sucesso; falhas na
 verificação prévia usam `1`; `2` significa que uma barreira não conseguiu produzir
 um veredito (a admissão de VMs não consegue determinar se há outros convidados em execução),
 e `Invoke-TestProject` informa o código de saída do ciclo que despachou, ou `2`
-quando o ciclo não foi executado (um pool drenado ou pausado, uma operação do
+quando o ciclo não foi executado (um grupo drenado ou pausado, uma operação do
 hospedeiro, Ctrl+C).
 Falhas distintas na verificação prévia aparecem no texto da faixa `Stop-WithReason`
 -- o operador ou um analisador de CI lê "STOP (exit 1) at &lt;Step&gt;"
@@ -205,7 +205,7 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | `Test.HostAutomationState` | Registra o valor anterior de cada ajuste do hospedeiro antes de `Enable-TestAutomation` gravá-lo, para que `Disable` possa restaurar, em vez de adivinhar |
 | `Test.HostFacts`       | Os dados de hardware da própria máquina no formato servido por `/control/host-facts`, incluindo as regras de contagem de armazenamento |
 | `Test.HostSampling`    | Evidências limitadas de desempenho do hospedeiro, retidas independentemente do executor interno: inventário de contadores, estado de energia, snapshots das VMs e o veredito de livelock de VM (`Start-YurunaHostSampling`, `Get-YurunaVmLivelockVerdict`) |
-| `Test.HostMemoryMetrics` | Medidores nativos de memória do Linux e do macOS que o serviço de status do hospedeiro exporta; uma amostra ilegível ou incompleta nunca é informada como zero |
+| `Test.HostMemoryMetrics` | Medidores nativos de memória do Linux e do macOS que o serviço do hospedeiro exporta; uma amostra ilegível ou incompleta nunca é informada como zero |
 | `Test.HostMetricsExporter` | Converge o exportador de métricas do hospedeiro Windows, o endpoint Prometheus por hospedeiro para memória comprometida, CPU, disco e estado das VMs Hyper-V: aquisição do pacote, serviço, regra de firewall e sondagem (`Set-YurunaHostMetricsExporter`). Melhor esforço; nunca lança exceção |
 | `Test.HostIdentity`    | Impressão digital do hardware + recuperação de uuid confirmada pelo operador, que impede que o histórico no grupo de um hospedeiro reinstalado se bifurque |
 | `Test.HostIdentitySeed` | `Resolve-SeededHostId` -- a semente derivada do hardware para um novo `host.uuid`, derivada apenas quando necessária, com alternativa aleatória quando o hardware não está disponível ou `YURUNA_HOST_ID_SEED` é `random` |
@@ -214,10 +214,10 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | `Test.ServiceVm`       | Relação de VMs de serviço e a sondagem de acessibilidade que as traz de volta após uma reinicialização do hospedeiro; a política Preserve/Repair que decide o significado de um estado desconhecido (`Test-YurunaServiceVmRunning`), e a restauração que contém o motivo de cada sondagem, ignora um serviço parado pelo operador e verifica o endpoint do consumidor dentro de um prazo compartilhado |
 | `Test.ServiceCensus`   | Inventário passivo de VMs de serviço gravado pelo sinalizador de endereço sem nenhuma chamada a Apple Events, as intenções de parada/início publicadas pelos scripts de serviço, bloqueios de operação por chave de serviço e as linhas de identidade capturadas pelo reparo do hospedeiro antes de interromper qualquer coisa |
 | `Test.SingleFlightLock` | Bloqueio exclusivo entre processos baseado em um bloqueio de arquivo do sistema operacional mantido aberto durante toda a operação, não apenas na gravação de seus metadados: esperas limitadas, ordem de bloqueios (HostOperation, depois ServiceKey e depois um de Admission, CensusMerge ou Gate), exclusão verificada pelo próprio mecanismo e verificações de qualificação do estado, propriedade e sistema de arquivos |
-| `Test.HostRepair`     | Worker de reparo do hospedeiro e suas partes independentes de hospedeiro: a declaração de nível de reparo (`Get-VirtualizationRepairRung`, disponível apenas onde existe executor e a plataforma é qualificada), o orçamento de 915 segundos e suas fases, a tabela de vereditos e códigos de saída, a projeção pública `host-repair.state.json` e seu publicador de heartbeat, o resumo de capacidades e o vetor de argumentos do worker. Não importa drivers, para que o status service possa carregá-lo |
+| `Test.HostRepair`     | Worker de reparo do hospedeiro e suas partes independentes de hospedeiro: a declaração de nível de reparo (`Get-VirtualizationRepairRung`, disponível apenas onde existe executor e a plataforma é qualificada), o orçamento de 915 segundos e suas fases, a tabela de vereditos e códigos de saída, a projeção pública `host-repair.state.json` e seu publicador de heartbeat, o resumo de capacidades e o vetor de argumentos do worker. Não importa drivers, para que o host service possa carregá-lo |
 | `Test.HostOperationJournal` | O diário de solicitações de operações do hospedeiro (um registro crítico na raiz privada): admissão sob seu próprio bloqueio, reivindicação, nova tentativa e abandono, registros de recuperação e as obrigações que um reparo precisa cumprir, a reserva para início de ciclo e os sujeitos registrados da concessão de automação |
 | `Test.HostRepairAuth` | Autorização de reparo remoto do hospedeiro: criação e verificação de provas versionadas com relógio e tolerância de desvio explícitos, armazenamento e verificações da chave verificadora por hospedeiro (apenas proprietário, sem links, correspondência do hospedeiro), a camada `Test-YurunaHostRepairAuthorization` do listener, o resumo do estado remoto e as primitivas de provisionamento por trás de `test/lab/Set-HostRepairCredential.ps1`, incluindo `ConvertTo-YurunaHostRepairHostKeyLine`, que formata uma chave verificadora do hospedeiro como seu segredo de uma linha. Importa apenas `Yuruna.Globalization`; sua suíte fixa os vetores compartilhados com o verificador Go |
-| `Test.StatusFirewall`  | Regra de permissão por sistema operacional que torna a porta do status-service acessível pela LAN |
+| `Test.StatusFirewall`  | Regra de permissão por sistema operacional que torna a porta do host-service acessível pela LAN |
 | `Test.RootArtifact`    | Encontra e limpa o estado pertencente ao root deixado por uma execução de um ponto de entrada com `sudo` (apenas Unix) |
 
 **Ciclo de vida do executor** -- iniciar, supervisionar e recuperar o laço:
@@ -233,7 +233,7 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | `Test.RunnerState`     | Máquina de estados explícita do executor externo, com estado persistido + eventos de transição NDJSON |
 | `Test.RunnerAttemptHistory` | Diretórios de evidências por tentativa em `runner-attempts/`, artefatos de falha do laço externo e o índice limitado do histórico, reconstruído a partir das evidências retidas (`Update-RunnerAttemptHistory`) |
 | `Test.RunnerElevation` | Contrato de elevação no lançamento: resolvê-la uma vez enquanto um operador está presente, ou recusar o início |
-| `Test.PrivateStateRepair` | `Repair-YurunaStartupPrivateState` -- recupera as permissões do estado privado na inicialização do executor ou do status-service; eleva privilégios apenas sob solicitação interativa explícita e nunca solicita nada a um chamador não assistido |
+| `Test.PrivateStateRepair` | `Repair-YurunaStartupPrivateState` -- recupera as permissões do estado privado na inicialização do executor ou do host-service; eleva privilégios apenas sob solicitação interativa explícita e nunca solicita nada a um chamador não assistido |
 | `Test.SingleInstance`  | Proteção por pidfile compartilhada pelo trio de executores (`Get-RunnerInstanceState`, `Stop-StaleRunner`); o construtor da tabela de processos e o classificador de identidades que decidem quais processos executores um reparo pode parar, a barreira do executor que suspende novas criações durante um reparo, o token de transferência e a confirmação de prontidão que trazem o executor de volta, e o registro persistido de lançamento do qual parte um executor retomado |
 | `Test.InnerSpawn`      | `New-InnerRunnerArgList` -- construtor de argv para `pwsh -Command` que preserva tipos na criação do processo externo->interno; `Start-YurunaDetachedProcess`, que inicia um worker que sobrevive ao processo que o lançou e o confirma com um handshake |
 | `Test.Recovery`        | Varredura na inicialização que detecta e arquiva cada classe de estado obsoleto deixada por um ciclo que travou; seu modo de preservação durante a transferência mantém os controles do operador e os registros do executor recuperado quando um reparo reinicia o executor |
@@ -270,10 +270,10 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | `Test.PerfAggregate`   | Agrupa linhas de desempenho por invocação de sequência, contando uma única vez o trabalho envolvente, e associa um checkpoint à sua execução (`ConvertTo-PerfSequenceAggregate`, `Find-PerfCheckpoint`) |
 | `Test.Provenance`      | Lê o arquivo auxiliar de proveniência da imagem base gravado por `Get-Image.ps1` |
 | `Test.FrameworkSource` | De qual snapshot do framework uma VM de serviço foi construída e se o convidado recorreu ao espelho público |
-| `Test.PortOwner`       | `Get-PortListenerPid` (HTTP.sys do Windows + lsof do Unix) + `Resolve-PortOrphan` para a porta do status-service |
+| `Test.PortOwner`       | `Get-PortListenerPid` (HTTP.sys do Windows + lsof do Unix) + `Resolve-PortOrphan` para a porta do host-service |
 | `Test.Notify`          | Despachante fino para as extensões de notificação ativas (`Send-Notification -EventCode -EventMessage -EventNote`); a extensão padrão entrega e-mails pelo Resend |
-| `Test.StatusControlRoute` | Auxiliares sem driver por trás das rotas de reparo do hospedeiro, início de ciclo e diagnóstico do hospedeiro do status service: leitor limitado do corpo da solicitação, validação da solicitação, respostas de admissão e o resumo `repair` em `/control/control-status` |
-| `Invoke-StartCycleWorker.ps1` / `Invoke-HostDiagnosticWorker.ps1` | Workers independentes que o status service lança para *Save and start cycle* e para o diagnóstico do hospedeiro, para que uma limpeza lenta ou uma sondagem travada nunca bloqueie o listener |
+| `Test.StatusControlRoute` | Auxiliares sem driver por trás das rotas de reparo do hospedeiro, início de ciclo e diagnóstico do hospedeiro do host service: leitor limitado do corpo da solicitação, validação da solicitação, respostas de admissão e o resumo `repair` em `/control/control-status` |
+| `Invoke-StartCycleWorker.ps1` / `Invoke-HostDiagnosticWorker.ps1` | Workers independentes que o host service lança para *Save and start cycle* e para o diagnóstico do hospedeiro, para que uma limpeza lenta ou uma sondagem travada nunca bloqueie o listener |
 
 **Classificação de falhas e recuperação**:
 
@@ -288,7 +288,7 @@ buscas no código e links da interface de status cheguem ao ponto de entrada exp
 | `Test.SnapshotManifest`| Arquivos auxiliares de snapshots, para que uma restauração possa recusar um snapshot que não reconhece |
 | `Test.RecoveryContract` | O formato único de resultado que todo ponto de entrada retorna -- resultados, classes de falha do executor, estados de recuperação, impressão digital da falha, ocultação de dados sensíveis, evidências e resultados das etapas -- e sua persistência de melhor esforço |
 | `Test.RecoveryLedger`  | O `recovery.ledger.ndjson` somente de acréscimo que limita o que o executor repara por conta própria, o registro de reparos e o protocolo que executa um deles: grava antes de agir, e um ledger ilegível conta como orçamento esgotado |
-| `Test.RecoveryProbe`   | As sondas que a pausa após falha executa, em um processo de curta duração (`Invoke-RecoveryProbe.ps1`), para saber que uma condição do host (`hypervisor_unresponsive`, `host_network_degraded`, `pool_storage_full`) foi resolvida |
+| `Test.RecoveryProbe`   | As sondas que a pausa após falha executa, em um processo de curta duração (`Invoke-RecoveryProbe.ps1`), para saber que uma condição do hospedeiro (`hypervisor_unresponsive`, `host_network_degraded`, `pool_storage_full`) foi resolvida |
 | `Test.RecoveryActions` | Os quatro reparos registrados no ledger (`Register-BuiltinRecoveryAction`): mover para o lado um bloqueio obsoleto do git, repetir o clone do projeto, encerrar antecipadamente a pausa após falha e encerrá-la quando uma sonda de recuperação informa que a condição foi resolvida |
 | `Test.CredentialProvider` | Auxiliares de inspeção / reparo apenas para testes sobre o [registro de login de componentes](../authentication.md#component-registry-login) |
 
@@ -415,26 +415,25 @@ test/
 |   +-- <name>[.ssh].yml        Flat sequence files (SSH variant = .ssh.yml suffix)
 +-- schemas/                    JSON Schema files (YAML-encoded) for extension/* configs + vault
 +-- extension/                  Pluggable extension areas (Test.Extension loader; committed code only)
-|   +-- authentication/         default.psm1, authentication.config.yml
-|   +-- notification/           default.psm1, notification.config.yml, transports.yml.template
+|   +-- authentication/         default.psm1, authentication.contract.yml
+|   +-- notification/           default.psm1, notification.contract.yml
 |   +-- ...                       9 areas total -- see [extensions-api.md](extensions-api.md)
 +-- screenshots/<guestKey>/     [Optional -- operator-populated; absent by default]
 |   +-- schedule.json           Capture checkpoints + thresholds (create if using screenshot validation)
 |   +-- reference/*.png         Trained reference screenshots (commit manually per checkpoint)
-+-- status/                     Status dashboard + ALL harness runtime state
++-- status/                     Status dashboard + cycle runtime state
     +-- index.html, diagnostics.html, config.html, yuruna.common.{css,js},
     |                           status.json.template     (committed UI)
     +-- runtime/                $env:YURUNA_RUNTIME_DIR -- pids,
     |                           status.json, control flags, ipaddresses.txt,
     |                           caching-proxy-service.txt, server.err, host.uuid,
-    |                           yuruna-caching-proxy-service.yml, .status-service.ps1
+    |                           yuruna-caching-proxy-service.yml, .host-service.ps1
     +-- log/                    $env:YURUNA_LOG_DIR -- HTML transcripts,
     |                           OCR debug, failure screenshots
     +-- perf/                   JSONL perf rows + content-addressed
     |                           host/guest dumps
     +-- extension/
-    |   +-- authentication/     vault.yml, vault.lock, events.log (plaintext by design -- ephemeral test-VM credentials only; threat model: docs/authentication.md)
-    |   +-- notification/       transports.yml (Resend API key)
+    |   +-- authentication/     events.log (credential audit events)
     +-- captures/
     |   +-- sequences/          takeScreenshot debug PNGs
     |   +-- training/           per-cycle training captures, guest-prefixed
@@ -450,14 +449,15 @@ por hospedeiro) está em [Sequências de teste](../test-sequences.md).
 
 ### Áreas de extensão
 
-Cada área em `test/extension/<area>/` inclui um
-`<area>.config.yml` versionado que nomeia os módulos `<name>.psm1` ativos
-(authentication usa exatamente `active[0]`; notification percorre a
-lista). Para substituir, coloque um `<name>.psm1` irmão ao lado de
-`default.psm1` e edite o `<area>.config.yml` da área.
+Cada área inclui código e um contrato em `test/extension/<area>/`.
+`config/template/<area>.config.yml.template` fornece os campos do framework
+e a lista `active:` padrão. Para usar outro provedor neste hospedeiro,
+coloque o arquivo `<name>.psm1` ao lado de `default.psm1` e declare apenas
+a lista `active:` em `config/current/<area>.config.yml`. A autenticação
+carrega exatamente um provedor, e as notificações percorrem a lista.
 
 - **authentication** -- cofre de credenciais que simula um provedor externo
-  de autenticação. O vault.yml da extensão padrão persiste entre ciclos
+  de autenticação. O `vault/current/vault.yml` da extensão padrão persiste entre ciclos
   (Initialize-VaultConnection não faz nada quando o arquivo já
   existe); o comportamento "simulado" é o ramo de criação sob demanda de
   Get-Password (a primeira referência a um nome de usuário gera+armazena uma
@@ -469,12 +469,11 @@ lista). Para substituir, coloque um `<name>.psm1` irmão ao lado de
   mutex de sistema nomeado serializa leitura-modificação-gravação entre convidados em paralelo.
 - **notification** -- despacho por código de evento (`cycle.failure`,
   `config.smoke`). Assinantes e credenciais de transporte ficam em
-  `test/status/extension/notification/transports.yml` (estado de execução
-  ignorado pelo git); o modelo (`transports.yml.template`) é incluído na árvore
-  em `test/extension/notification/`.
+  `config/current/transports.yml`, ignorado pelo Git. O modelo rastreado
+  fica em `config/template/transports.yml.template`.
 
 Substitua os diretórios de execução e de logs por `$env:YURUNA_RUNTIME_DIR` e
-`$env:YURUNA_LOG_DIR` antes do lançamento; o status service remapeia os
+`$env:YURUNA_LOG_DIR` antes do lançamento; o host service remapeia os
 prefixos de URL.
 
 <a id="42d38664-000a"></a>
@@ -520,9 +519,8 @@ completa, incluindo os três posicionamentos que parecem a armadilha e estão co
 
 ## Executar as suítes
 
-O executor das suítes requer Pester 6.x (a versão 6.2.0 é a versão de instalação
-indicada na documentação), a mesma linha que o passo de testes do pre-commit exige;
-os instaladores de hospedeiro instalam o 6.x mais recente. Veja
+O executor das suítes e a verificação do pre-commit requerem Pester 6.x.
+Os instaladores de hospedeiro instalam a versão mais recente dessa linha. Veja
 [Instalação do Pester](../install.md#pester-install).
 As suítes usam `BeforeAll`/`AfterAll` para preparar e
 limpar o ambiente de execução entre as fases de descoberta e execução. Pester 5 e 4
@@ -850,7 +848,7 @@ pasta temporária com um nome GUID ou aleatório, ou abre um listener ou aceita
 uma conexão por conta própria; uma suíte cujo listener é o objeto dos seus
 testes fica listada com o motivo.
 
-O código-fonte dos drivers de host é lido da mesma forma. `Get-YurunaTestFileAst`
+O código-fonte dos drivers de hospedeiro é lido da mesma forma. `Get-YurunaTestFileAst`
 e `Get-YurunaTestSourceText` leem `host/<driver>/modules/Yuruna.Host.psm1` como o
 driver inteiro, com cada arquivo de parte inserido onde a raiz o carrega, e
 [`Test.DriverSource.psm1`](../../test/modules/Test.DriverSource.psm1) lista os
@@ -1168,7 +1166,7 @@ $matrix.extensions    # ordered dict: area -> [active...]
 ```
 
 Usada por futuras verificações de saúde, testes básicos de CI e pelo futuro
-endpoint `/control/capability` no status service.
+endpoint `/control/capability` no host service.
 
 <a id="42d38664-0016"></a>
 
@@ -1391,7 +1389,7 @@ completo -- nunca uma gravação parcial; portanto, a varredura de recuperação
 na inicialização pode confiar em cada arquivo auxiliar que encontra no disco.
 
 **Nome temporário exclusivo por gravador.** Um `$Path.tmp` fixo permite que
-dois processos que gravam no mesmo destino (por exemplo, o executor e o status service, ambos descarregando `status.json`) renomeiem o arquivo temporário
+dois processos que gravam no mesmo destino (por exemplo, o executor e o host service, ambos descarregando `status.json`) renomeiem o arquivo temporário
 parcialmente gravado do outro. `PID + GUID` mantém privado o arquivo temporário
 de cada gravador; a renomeação para o caminho final permanece atômica. O sufixo
 `.tmp` é preservado para que as regras de limpeza/ignorar `*.tmp` continuem correspondendo.
@@ -1442,11 +1440,11 @@ hospedeiro e levam segundos, e dois beacons iniciados com segundos de diferença
 passariam pela verificação antes que qualquer um tivesse gravado algo.
 
 **O local do bloqueio faz parte do projeto.** O bloqueio do armazenamento de
-grupos é mantido pelo orquestrador, e não pelo script wrapper desacoplado,
-porque o modo de movimentação chama a função diretamente e no mesmo processo
--- um bloqueio mantido apenas pelo script permitiria que o movimentador síncrono
-disputasse com uma drenagem desacoplada que ainda processa uma fila anterior,
-com um deles excluindo pastas locais de onde o outro ainda está copiando.
+grupos é mantido pelo orquestrador, e não pelo script wrapper, porque o executor
+chama a função diretamente e no mesmo processo -- um bloqueio mantido apenas
+pelo script permitiria que uma movimentação no fim do ciclo disputasse com uma
+drenagem executada manualmente pelo script, com uma delas excluindo pastas
+locais de onde a outra ainda está copiando.
 
 <a id="42d38664-001f"></a>
 
@@ -1509,11 +1507,11 @@ executou um ciclo.
 
 <a id="42d38664-0020"></a>
 
-<a id="status-service-port-orphan-resolution"></a>
+<a id="host-service-port-orphan-resolution"></a>
 
-## Resolução de processos órfãos na porta do Status-service
+## Resolução de processos órfãos na porta do Host-service
 
-As verificações de pidfile em `Start-StatusService.ps1` conhecem apenas o
+As verificações de pidfile em `Start-HostService.ps1` conhecem apenas o
 último servidor que *nós* iniciamos. Um `pwsh` desacoplado anterior ainda pode
 manter o HttpListener na porta configurada se uma execução anterior sobreviveu
 ao fechamento do terminal ou se uma inicialização malsucedida sobrescreveu
@@ -1552,16 +1550,16 @@ das ferramentas do SO (`netstat`/`Get-NetTCPConnection` no HTTP.sys do Windows,
 plausivelmente nosso. Proprietários desconhecidos (servidor de desenvolvimento,
 outra ferramenta) recebem um erro claro, e a inicialização é interrompida.
 Manter o auxiliar em `Test.PortOwner.psm1` torna o despacho reutilizável por
-futuros chamadores (verificação de saúde, `Stop-StatusService`,
-`Test-CachingProxyService`) sem carregar o módulo completo do status service.
+futuros chamadores (verificação de saúde, `Stop-HostService`,
+`Test-CachingProxyService`) sem carregar o módulo completo do host service.
 
 <a id="42d38664-0021"></a>
 
-<a id="status-service-port-and-the-host-firewall"></a>
+<a id="host-service-port-and-the-host-firewall"></a>
 
-## Porta do Status-service e firewall do hospedeiro
+## Porta do Host-service e firewall do hospedeiro
 
-`Start-StatusService` se associa a `http://*:<port>/` (todas as interfaces), mas
+`Start-HostService` se associa a `http://*:<port>/` (todas as interfaces), mas
 o firewall do hospedeiro descarta silenciosamente TCP de entrada nas interfaces
 que não são de loopback, a menos que exista uma regra de permissão -- portanto,
 localhost responde enquanto um cliente da LAN (o serviço pool-aggregator, o
@@ -1570,7 +1568,7 @@ desaparece do painel de grupos e perde seu link direto para o extension-host.
 `Test.StatusFirewall.psm1` centraliza a lógica de regras de permissão por SO,
 usada TANTO na configuração elevada do hospedeiro feita uma única vez
 (`Set-WindowsHostConditionSet` / `host/ubuntu.kvm/Enable-TestAutomation.ps1`)
-quanto na autocorreção de melhor esforço em cada início do status-service.
+quanto na autocorreção de melhor esforço em cada início do host-service.
 Gerenciados: Windows Defender Firewall (`New-NetFirewallRule`) e Linux ufw.
 Informados, mas nunca alterados: nftables/iptables sem ufw e o firewall de
 aplicativos do macOS (com escopo por aplicativo, não por porta -- a porta não
@@ -1599,7 +1597,7 @@ estado do ufw ilegível, a permissão recusada ou um erro dentro do auxiliar.
 trazer um snapshot do convidado para o hospedeiro. Usa uma cadeia de estratégias
 com três níveis: **SSH com chave -> SSH com senha -> console**. SSH é o padrão
 porque funciona da mesma forma em todo hospedeiro (Linux / macOS / Windows),
-sem um injetor de teclado específico do hospedeiro, um status service
+sem um injetor de teclado específico do hospedeiro, um host service
 acessível pelo convidado ou um shell interativo em `tty1`. O nível de console
 é a alternativa de emergência quando o próprio SSH é o problema (sshd inativo,
 chave de hospedeiro divergente, falha de autenticação); quando SSH está saudável,
@@ -1736,7 +1734,7 @@ de espera progressiva após pausa por falha ficam em
 [Watchdog](../runner-outer-loop.md#watchdog-and-heartbeat-protocol). A visibilidade
 do fluxo de logs por etapa é controlada por [Níveis de log](../loglevels.md).
 
-**`test/test.config.yml.template`.**
+**`config/template/test.config.yml.template`.**
 
 Reparo automático do hospedeiro: 0, o padrão, mantém o recurso desativado;
 a ativação recomendada usa 2, e 1 é tratado como 2 porque um único tempo limite
@@ -1812,6 +1810,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

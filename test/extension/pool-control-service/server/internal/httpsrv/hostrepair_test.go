@@ -51,7 +51,7 @@ var (
 	rpAuthorityText = base64.RawURLEncoding.EncodeToString(rpAuthority)
 )
 
-// rpTarget is a host status service's repair route: it records every call and
+// rpTarget is a host service's repair route: it records every call and
 // answers with what the test supplies.
 type rpTarget struct {
 	mu      sync.Mutex

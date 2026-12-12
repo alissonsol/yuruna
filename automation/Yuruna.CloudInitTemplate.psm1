@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4234ea6a-ddae-4da7-be02-26d47d418045
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -584,7 +584,7 @@ function New-CloudInitUserData {
     # every New-VM.ps1 needs the identical answer, and a per-caller copy is a
     # per-caller chance to name a different repository than the one the runner
     # types at fetch time. Service seeds also retain this immutable identity for
-    # mirror and GitHub fallback when the host status service is unavailable.
+    # mirror and GitHub fallback when the host service is unavailable.
     $ghSource = Get-YurunaGitHubSource -RepoRoot $RepoRoot
     if (-not $fullReplacement.ContainsKey('YURUNA_GITHUB_REPO_PLACEHOLDER')) {
         $fullReplacement['YURUNA_GITHUB_REPO_PLACEHOLDER'] = $ghSource.Repo
@@ -633,7 +633,7 @@ function New-CloudInitUserData {
         $fullReplacement['YURUNA_CA_SHA256_PLACEHOLDER'] = $caSha
     }
     # The host's guest-channel key, created on first use: a guest built from this
-    # seed accepts a status service only when it proves the key.
+    # seed accepts a host service only when it proves the key.
     if ($merged.Contains('YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER') -and -not $fullReplacement.ContainsKey('YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER')) {
         $channelKey = ''
         try {

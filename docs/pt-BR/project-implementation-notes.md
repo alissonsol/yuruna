@@ -158,7 +158,7 @@ apenas quando o candidato da configuração está ausente ou falha), mantém o
 primeiro cuja porta HTTP do proxy seja acessível e limpa a variável de ambiente
 quando nenhum responde. Debug-TestSequence executa o MESMO
 Resolve-CachingProxyServiceEndpoint; assim, um IP sintaticamente válido, mas
-inativo, configurado pela página Edit-config do status service também não pode
+inativo, configurado pela página Edit-config do host service também não pode
 persistir no cidata do convidado aqui. Quando nenhuma das origens está definida,
 o resolvedor não faz nada, e o caminho de descoberta local em
 Test-CachingProxyServiceAvailable abaixo continua inalterado.
@@ -319,7 +319,7 @@ desenvolvimento: ele não coordena a máquina de estados do executor; assim, uma
 execução simultânea concorreria com o pidfile do executor, com os registros de
 status.json e com as operações de VM. A tomada fica logo após o portão de
 configuração, antes da atualização do checkout que substitui
-`<RepoRoot>/project` e da reinicialização do serviço de status, das quais um
+`<RepoRoot>/project` e da reinicialização do serviço do hospedeiro, das quais um
 ciclo ativo depende.
 
 Initialize-YurunaOneShotEntryPoint (Test.Prelude) publica os diretórios de
@@ -441,7 +441,7 @@ ele herda o identificador do contexto de ciclo do proprietário
 ($env:YURUNA_CYCLE_CONTEXT). Sua presença indica que ESTA execução é ANINHADA:
 ela anexa um nó ao ÚNICO ciclo de status.json do proprietário, em vez de criar
 um próprio. Uma execução aninhada NÃO deve redefinir status.json, reiniciar o
-status service, obter a trava de instância única, limpar os sinalizadores de
+host service, obter a trava de instância única, limpar os sinalizadores de
 controle do proprietário, alocar um número de ciclo de nível superior nem
 finalizar o ciclo — ações exclusivas do proprietário. A ausência do identificador
 significa proprietário independente, o comportamento clássico inalterado.
@@ -478,7 +478,7 @@ script por ciclo (`Invoke-TestCycleRunner.ps1`), o caminho da configuração, o
 sinalizador compartilhado de Ctrl+C e uma nova geração de ciclo. `-NoGitPull` é
 sempre definido: Invoke-TestProject testa o projeto contra o framework como está
 instalado, e uma atualização do framework no meio do teste misturaria os sinais.
-`-NoStatusService` e `-NoConfigGate` são encaminhados como o operador os passou,
+`-NoHostService` e `-NoConfigGate` são encaminhados como o operador os passou,
 e logLevel só quando o operador o passou na linha de comando deste script
 (PSBoundParameters); caso contrário, o executor interno usa o padrão do arquivo
 de configuração. O executor interno executa a própria verificação de
@@ -865,9 +865,9 @@ logon único aqui quando a senha é utilizável e uma tarefa agendada no primeir
 login quando -NoPassword ou -ForcePasswordChange impede esse logon.
 
 O mesmo nome lógico de conta é registrado no mapeamento de autenticação do runtime,
-status/extension/authentication/users.yml, com os campos corporate / vault vazios,
+config/current/users.yml, com os campos corporate / vault vazios,
 para que a entrada se comporte como um usuário Yuruna puramente local (compare
-test/extension/authentication/users.yml.template). Um hospedeiro cujo arquivo de
+config/template/users.yml.template). Um hospedeiro cujo arquivo de
 runtime ainda não exista recebe primeiro uma cópia inicial do template versionado;
 o próprio template nunca é gravado, portanto registrar uma conta local da máquina
 nunca altera um arquivo rastreado.
@@ -1233,7 +1233,7 @@ WinINet por usuário e não precisa de elevação. Uma execução sem -SetHostPr
 
 A prioridade segue a resolução de início de ciclo de Start-TestRunner:
   parâmetro -CacheIp                  (substituição explícita, só neste script)
-  vmStart.cachingProxyIp              (test/test.config.yml, verificado primeiro)
+  vmStart.cachingProxyIp              (config/current/test.config.yml, verificado primeiro)
   $Env:YURUNA_CACHING_PROXY_SERVICE_IP (verificado se a configuração estiver ausente/inacessível)
   descoberta local por Test-CachingProxyServiceAvailable
 Os caminhos de configuração e ambiente passam por Resolve-CachingProxyServiceEndpoint
@@ -1373,22 +1373,20 @@ descobrindo a mesma coisa.
 
 <a id="42010605-0048"></a>
 
-<a id="active-write-path-pre-flight-the-stash-share-is-configured-as-a-subfolder-servershareyurunas"></a>
+<a id="stash-share-credential-and-server-checked-never-mounted"></a>
 
-### Checagem prévia ATIVA de escrita: o compartilhamento do stash é uma SUBPASTA ('\\server\share\yuruna.s
+### Compartilhamento do stash: credencial e servidor verificados, nunca montado
 
 `yuruna/test/Test-Config.ps1`
 
-Checagem prévia ATIVA de escrita: o compartilhamento do stash é configurado como
-uma SUBPASTA ('\\server\share\yuruna.stash'); New-SmbMapping para uma subpasta
-inexistente falha com o vago "network name cannot be found". Portanto, garanta
-que a pasta de destino exista (crie-a pelo compartilhamento pai se faltar) e
-verifique sua montagem real. Tudo é consultivo — o stash é opcional e
-Start-StashServiceVM falha obrigatoriamente na construção —, mas isso detecta o
-caso "NAS acessível, credencial armazenada, porém a montagem ainda falha porque
-a pasta nunca foi criada", invisível às verificações passivas acima.
-Só se tenta quando há uma credencial armazenada E o servidor respondeu; assim,
-um NAS apenas offline permanece como WARN acima.
+O compartilhamento do stash é verificado aqui e nunca montado: só a VM do
+serviço de stash o monta, dentro da VM. Um host que mantivesse o
+compartilhamento montado deixaria as pastas do laboratório abertas no servidor,
+e um servidor não consegue concluir a exclusão de uma pasta que um cliente
+mantém aberta; assim, a remoção do laboratório falharia. As verificações acima,
+uma credencial armazenada e um servidor que responde na porta 445, são
+consultivas: o stash é opcional, e Start-StashServiceVM falha na construção
+quando o compartilhamento está mal configurado.
 
 <a id="42010605-0049"></a>
 
@@ -1417,8 +1415,10 @@ Checagem prévia ATIVA de escrita: monte localPath e crie a pasta de cada hosped
 caminhos configurados, mas a replicação silenciosamente nunca ocorre" — senha SMB
 errada, erro no nome do compartilhamento, sudo sem senha ausente no Linux ou
 compartilhamento somente de leitura —, invisível à verificação passiva de
-acessibilidade acima (a drenagem no hospedeiro executa separada e apenas registra
-a falha no ledger, onde nenhum operador a vê). Só se tenta quando há uma
+acessibilidade acima (o arquivamento no fim do ciclo apenas registra a falha no
+ledger, onde nenhum operador a vê). A verificação mantém uma concessão sobre o
+compartilhamento enquanto executa, de modo que um compartilhamento montado por
+ela fora de um ciclo é liberado quando ela termina. Só se tenta quando há uma
 credencial configurada E o servidor está acessível; assim, um NAS apenas offline
 permanece como o WARN transitório acima. FAIL (bloqueia o ciclo) quando moveLogsToPoolStorage
 está ativado; WARN consultivo quando está desativado.
@@ -1625,7 +1625,7 @@ Ausência de .git — pode ser o projeto dentro da árvore (arquivos versionados
 repositório do framework) OU um diretório de projeto vazio ou danificado.
 Update-ProjectClone agora clona ao lado do checkout anterior e verifica a
 substituição; assim, um clone malsucedido mantém o checkout anterior.
-Quando nenhum arquivo compactado pode ser servido, o status server responde 404
+Quando nenhum arquivo compactado pode ser servido, o host service responde 404
 a /yuruna-project-archive.tar.gz, e os convidados recorrem ao próprio clone,
 que pode falhar pelo mesmo problema de acesso ao repositório.
 
@@ -1917,7 +1917,7 @@ diretamente em pwsh (sem um intermediário powershell.exe), executa no
 Windows/macOS/Linux e não depende de nenhuma API do Windows Runtime.
 
 Instale Tesseract por qualquer uma destas opções:
-  winget install UB-Mannheim.TesseractOCR
+  winget install --id tesseract-ocr.tesseract --exact --source winget
   choco install tesseract
   scoop install tesseract
   brew install tesseract          (macOS)
@@ -1968,9 +1968,9 @@ e exibe o texto extraído.
 `yuruna/test/lab/Clear-LocalLabStorage.ps1`
 
 Os aliases só são removidos quando ainda apontam para ESTA máquina. Após uma
-conversão, a sincronização normalmente os redirecionou para o NAS do laboratório
-— mesmo nome, outro endereço —; removê-los então deixaria a montagem com um nome
-que nada resolve. Get-PoolWorkerAliasPlan define essa regra; aqui, a lista de
+conversão, a sincronização normalmente os redireciona para o NAS do laboratório
+com o mesmo nome e outro endereço. Removê-los então deixaria a montagem com um
+nome que não pode ser resolvido. Get-PoolWorkerAliasPlan define essa regra; aqui, a lista de
 servidores configurados fica vazia intencionalmente, para que um nome resolvido
 fora da máquina seja informado como pertencente a outra e mantido em qualquer caso.
 
@@ -2129,10 +2129,9 @@ provoca a mudança, para que "o ciclo passou por N mudanças de endereço" descr
 o ambiente de testes, não o comportamento ocasional do roteador.
 
 Cada intervalo solicita ao NetworkManager que refaça DHCP na ponte. A mudança
-real do endereço ainda cabe ao servidor — o script não pode fabricar um novo
-endereço, apenas provocar uma nova negociação de concessão —; por isso relata
-o que observou, não o que pretendia. Um servidor que devolva o mesmo endereço
-produz uma linha honesta de "no change", em vez de sucesso silencioso. A
+real do endereço ainda cabe ao servidor. O script solicita uma nova negociação
+da concessão e relata o resultado observado. Se o servidor devolver o mesmo
+endereço, o script registra "no change". A
 justificativa está em [Por que a rotatividade é provocada em vez de
 aguardada](../network.md#4220a755-0048).
 
@@ -2438,7 +2437,7 @@ seja a unidade do sistema). As oito etapas numeradas seguem esta ordem:
      a exceção de loopback NTLM e EnableLinkedConnections.
   6. Vault. Cada senha é mapeada para uma vaultKey em users.yml e armazenada,
      para que o ambiente de testes nunca gere uma senha que o compartilhamento recusaria.
-  7. Configuração. As seis chaves networkStorage em test/test.config.yml.
+  7. Configuração. As seis chaves networkStorage em config/current/test.config.yml.
   8. Montagem. Ambos os compartilhamentos nos pontos convencionais da plataforma
      — depois da configuração, para que se monte o que o executor depois lerá.
      Um compartilhamento já presente em um desses pontos é desmontado primeiro,
@@ -2599,7 +2598,7 @@ O painel Yuruna hosts (Grafana no caching-proxy service) mostra um bloco
 "Lab token" com um código de 6 caracteres que muda aproximadamente a cada minuto.
 Este script resgata esse código em POST /api/v1/lab-token do pool-aggregator service,
 recebe a chave de autenticação interna e a armazena no vault deste hospedeiro —
-habilitando as rotas de controle de status-service (as provas de controle dos
+habilitando as rotas de controle de host-service (as provas de controle dos
 links diretos do Grafana) e config-sync entre hospedeiros. O operador nunca
 precisa ler o segredo no proxy nem digitá-lo.
 
@@ -2680,7 +2679,7 @@ script específico, não sua saída condicionada a -Verbose.
 
 Elevação antes de qualquer ação. Invoke-YurunaHostScript faz a mesma verificação,
 mas só no momento da delegação — até lá, este redirecionador já regravou
-internal-auth-key do vault e reiniciou o status service (uma espera de até três
+internal-auth-key do vault e reiniciou o host service (uma espera de até três
 minutos); assim, um operador do Windows sem elevação paga por trabalho que não
 pode terminar. Test-IsAdministrator fica em Yuruna.Common: Yuruna.HostRedirect o
 importa apenas no próprio escopo, portanto este ponto de entrada também o importa.
@@ -2698,7 +2697,7 @@ solicitam sudo por operação, com um motivo.
 
 SupportsShouldProcess é essencial, não decorativo: este script realiza uma
 alteração de estado própria (armazenar internal-auth-key no vault e reiniciar
-o status service) antes de delegar. Sem isso, -WhatIf é vinculado a
+o host service) antes de delegar. Sem isso, -WhatIf é vinculado a
 -RemainingArguments como uma string simples, em vez de parâmetro comum; o ensaio
 alcança apenas o script específico — e a gravação do vault que deveria ensaiar
 acontece de verdade.
@@ -2831,7 +2830,7 @@ sincronização manualmente.
 hospedeiro: a sincronização o encontraria novamente, mas passá-lo faz com que o
 valor verificado previamente por este script seja o valor usado por ela, sem
 divergência sobre o token que sustenta a execução. Fornecê-lo também faz a
-sincronização armazená-lo no vault deste hospedeiro e reiniciar o status service,
+sincronização armazená-lo no vault deste hospedeiro e reiniciar o host service,
 necessário a um hospedeiro em conversão: um worker que sincronize a configuração
 do grupo, mas não tenha token, aceita controle apenas de loopback, e o link
 direto do painel responde 403.
@@ -2845,9 +2844,9 @@ direto do painel responde 403.
 `yuruna/test/pool/Convert-ToPoolWorker.ps1`
 
 Leia a configuração que este hospedeiro tem AGORA. A sincronizada identifica
-a mesma pasta final de compartilhamento para cada camada —
+a mesma pasta final de compartilhamento para cada camada.
 '//ypool-nas/work/yuruna.pool' e '//ypool-nas/yuruna.pool', publicado na preparação
-local, terminam ambos em 'yuruna.pool' —; assim, a resposta da checagem prévia
+local, terminam ambos em 'yuruna.pool'. Assim, a resposta da checagem prévia
 também vale para a configuração após a sincronização.
 
 A importação YAML suprime $WhatIfPreference: powershell-yaml registra dois aliases
@@ -3019,7 +3018,7 @@ vazio, para que um consumidor nunca precise distinguir "ausente" de "não defini
 
 O painel "Yuruna hosts" é a visão em memória de pool-aggregator-service
 (Prometheus yuruna_pool_host_info), NÃO os registros NAS acima — um hospedeiro
-descoberto por CONSULTAS periódicas aos status services permanece ali pelo TTL
+descoberto por CONSULTAS periódicas aos host services permanece ali pelo TTL
 de hospedeiro do agregador (-host-ttl, padrão 24h) após o último contato;
 as exclusões feitas até aqui não o removem. Quando uma chave de autenticação
 interna e caching-proxy-service estão configurados, peça ao agregador para
@@ -3456,7 +3455,7 @@ Testados em ordem; vence o primeiro que realmente pareça um checkout:
      sempre tenha precedência sobre a descoberta.
   2. $env:YURUNA_ROOT, para um hospedeiro cuja estrutura não corresponda às opções abaixo.
   3. $env:YURUNA_CONFIG_PATH — o executor publica o caminho resolvido
-     '<root>/test/test.config.yml' antes de cada etapa, e a ação no hospedeiro
+     '<root>/config/current/test.config.yml' antes de cada etapa, e a ação no hospedeiro
      o herda, tornando esta opção exata dentro do ciclo.
   4. <this file>/../.. — o ciclo clona o projeto em '<root>/project';
      o diretório test/ do projeto fica dois níveis abaixo da raiz do framework.
@@ -3502,7 +3501,7 @@ vm-core gera o par de chaves core->edge dentro de si e mantém ali a metade
 privada. Apenas a metade pública é lida (por SSH com a chave do ambiente de testes,
 o canal usado por toda outra ação em convidados) e gravada da mesma forma em
 authorized_keys de cada borda. Nada privado é copiado, enviado nem servido,
-e nenhuma parte da chave trafega pelo HTTP do status service.
+e nenhuma parte da chave trafega pelo HTTP do host service.
 
 A ordem explica por que isso ocorre aqui, não dentro das sequências de borda:
 as bordas são provisionadas antes de vm-core existir; a chave em que devem
@@ -3518,16 +3517,16 @@ suprimiria silenciosamente o relatório que explica uma interrupção.
 
 <a id="42010605-00ab"></a>
 
-<a id="delete-a-core-edge-demo-key-that-an-earlier-lab-run-left-in-the-status-services-served-tree"></a>
+<a id="delete-a-core-edge-demo-key-that-an-earlier-lab-run-left-in-the-host-services-served-tree"></a>
 
-### Exclua uma chave de demonstração core->edge deixada por uma execução anterior na árvore servida pelo status service
+### Exclua uma chave de demonstração core->edge deixada por uma execução anterior na árvore servida pelo host service
 
 `amisad.dev/test/AmisAd.Lab.psm1`
 
 Um hospedeiro que executou uma versão antiga deste laboratório mantém o par de
 chaves de demonstração em test/status/handoff: aquele projeto o gerava no
 hospedeiro e fazia os convidados baixá-lo, inclusive a metade privada, do
-status service, que fornece seus arquivos a qualquer máquina que alcance a porta.
+host service, que fornece seus arquivos a qualquer máquina que alcance a porta.
 Uma chave mantida ali está exposta independentemente de quando foi criada;
 por isso é excluída, não reutilizada, e vm-core gera seu próprio par.
 Remover o arquivo deixa de servi-lo, mas não torna segura uma VM de longa duração
@@ -3666,8 +3665,8 @@ uma vez no framework, para todos.
 
 PRIVILÉGIO é verificado no runtime contra o hospedeiro DETECTADO, em vez de
 ser declarado por '#requires -RunAsAdministrator': o necessário para remover uma
-VM varia por hospedeiro — Administrator no Hyper-V, associação ao grupo libvirt
-no KVM, sessão utmctl do próprio usuário no UTM —; um requisito estático é
+VM varia por hospedeiro (Administrator no Hyper-V, associação ao grupo libvirt
+no KVM e sessão utmctl do próprio usuário no UTM). Um requisito estático é
 interpretado como "root" no Linux/macOS e recusaria justamente os hospedeiros
 que o script pretende atender. Test-HostRequirement pergunta ao driver o que
 se aplica e explica o que falta.
@@ -3685,7 +3684,7 @@ bordas; elas não podiam receber a chave no provisionamento. Apenas a metade
 PÚBLICA é transportada, lida de vm-core e gravada em authorized_keys de cada
 borda pelo canal SSH do ambiente de testes (o mesmo de toda outra ação em convidados);
 a metade privada permanece em vm-core, e nada da chave passa pelo HTTP do
-status service. O login é então comprovado a partir de vm-core pelo mesmo
+host service. O login é então comprovado a partir de vm-core pelo mesmo
 motivo de esperar os relatórios de IP das bordas acima: um cenário não relata
 utilmente uma confiança ausente, apenas falha no primeiro ssh à borda.
 
@@ -3727,7 +3726,7 @@ Pressupõe que o hospedeiro já esteja limpo (Clear-Lab.ps1 executado) e
 clona uma vez; as construções de convidados usam -NoProjectClone).
 Etapas, em ordem:
 
-  0. Exclua uma chave privada de demonstração na árvore servida pelo status service
+  0. Exclua uma chave privada de demonstração na árvore servida pelo host service
      (está exposta; vm-core gera seu próprio par e mantém a metade privada).
   1. Resolva o stash service e publique seu endereço para o ciclo
      (descoberto ou fixado; sem stash, a execução para imediatamente).
@@ -3744,8 +3743,8 @@ Mantém amisad-core e ambas as bordas em execução.
 
 PRIVILÉGIO é verificado no runtime contra o hospedeiro DETECTADO, em vez de
 ser declarado por '#requires -RunAsAdministrator': o necessário para construir
-uma VM varia por hospedeiro — Administrator no Hyper-V, associação ao grupo
-libvirt no KVM, sessão utmctl do próprio usuário no UTM —; um requisito estático
+uma VM varia por hospedeiro (Administrator no Hyper-V, associação ao grupo
+libvirt no KVM e sessão utmctl do próprio usuário no UTM). Um requisito estático
 é interpretado como "root" no Linux/macOS e recusaria justamente os hospedeiros
 que o script pretende atender. Test-HostRequirement pergunta ao driver o que
 se aplica e explica o que falta.
@@ -3753,8 +3752,7 @@ se aplica e explica o que falta.
 PORTABILIDADE. O ciclo de vida de VMs passa pelo contrato de hospedeiro do Yuruna
 (Get-VMState / Start-VM / Stop-VMForce, carregado por Initialize-AmisAdHost);
 nenhuma etapa identifica um hipervisor. Restam dois AJUSTES específicos do
-Hyper-V, cada um protegido e intencionalmente inativo nas demais plataformas,
-não por omissão:
+Hyper-V. Cada ajuste verifica a plataforma e só é executado no Hyper-V:
 
   * Remoção da mídia de instalação e nova captura de checkpoint. Uma VM
     Hyper-V renomeada/restaurada mantém referências ABSOLUTAS ao diretório do
@@ -3832,8 +3830,8 @@ Os logs das etapas ficam sob -LogDir.
 PORTABILIDADE. O ciclo de vida de VMs passa pelo contrato de hospedeiro do Yuruna
 (Get-VMState / Start-VM / Stop-VMForce, carregado por Initialize-AmisAdHost),
 e a limpeza inicial usa Remove-TestVMFiles.ps1 do framework; nenhuma etapa
-identifica um hipervisor. Restam dois AJUSTES específicos do Hyper-V, cada um
-protegido e intencionalmente inativo nas demais plataformas, não por omissão:
+identifica um hipervisor. Restam dois AJUSTES específicos do Hyper-V. Cada ajuste
+verifica a plataforma e só é executado no Hyper-V:
 
   * Remoção da mídia de instalação e nova captura de checkpoint. Uma VM
     Hyper-V renomeada/restaurada mantém referências ABSOLUTAS ao diretório do
@@ -3867,7 +3865,7 @@ utmctl do próprio usuário.
 `amisad.dev/poc/test/workload.guest.ubuntu.server.24.amisad-edge-a.baseline.yml`
 
 POC AmisAd — vm-edge-a (VM de partição da região A): instale um relator de IP
-na inicialização (envia <hostname>.ip.txt ao status server do hospedeiro), para
+na inicialização (envia <hostname>.ip.txt ao host service do hospedeiro), para
 que amisad-core localize esta borda. Snapshot salvo como "amisad-edge-a";
 slice-runtime é entregue a cada execução de cenário. A chave de demonstração
 core->edge não é instalada aqui: vm-core a gera depois que as bordas existem,
@@ -3902,7 +3900,7 @@ solicitadas antes de esperar qualquer uma, para que ocorram em paralelo.
 `amisad.dev/poc/test/ubuntu.server.24/ubuntu.server.24.amisad-core.s001.fulfillment.sh`
 
 POC AmisAd — execução s001.fulfillment em amisad-core: inicie slice-runtime na
-borda real (amisad-edge-a, resolvida pelo relatório de IP de status-server),
+borda real (amisad-edge-a, resolvida pelo relatório de IP ao serviço do hospedeiro),
 prepare as ofertas de Elena, execute o caminho de sucesso de fechamento automático
 de Maya e verifique o Target Verification Point COMPLETO. Os dez serviços já
 estão implantados (snapshot amisad-core); os binários pré-compilados estão no
@@ -4082,7 +4080,7 @@ integração — s007; sam suporte — s008; dana analista — s009; ingrid audi
 e gere o par de chaves SSH de demonstração core->edge para o administrador,
 permitindo que os scripts dos cenários enviem slice-runtime às VMs de borda por
 scp/ssh. O par é criado AQUI, e a chave privada nunca sai desta VM: não é obtida
-do status service do hospedeiro nem enviada a ele (que serve seus arquivos a
+do host service do hospedeiro nem enviada a ele (que serve seus arquivos a
 toda a LAN). Só a metade pública atravessa até as bordas, levada pelo hospedeiro
 no canal SSH do ambiente de testes quando ambas existem (test/AmisAd.Lab.psm1 Sync-AmisAdDemoKey).
 As senhas são definidas em uma etapa de sequência sshExec sensível separada
@@ -4115,14 +4113,14 @@ entre a mudança de endereço e o próximo cenário precisar dele.
 
 POC AmisAd — preparação da VM de borda (compartilhada por amisad-edge-a/b):
 instale um relator de IP na inicialização que envia <hostname>.ip.txt ao
-status service do hospedeiro, para que amisad-core localize esta borda.
+host service do hospedeiro, para que amisad-core localize esta borda.
 O runtime da partição é entregue a cada cenário — a VM de borda permanece sem estado.
 
 A chave de demonstração core->edge NÃO é instalada aqui. vm-core gera o par
 (depois da construção das bordas) e mantém a metade privada; o hospedeiro
 então autoriza a metade PÚBLICA em authorized_keys desta VM pelo canal SSH do
 ambiente de testes (test/AmisAd.Lab.psm1 Sync-AmisAdDemoKey). Nenhuma parte da chave é obtida
-pelo HTTP do status service, onde uma resposta de qualquer participante da
+pelo HTTP do host service, onde uma resposta de qualquer participante da
 LAN seria aceita.
 
 <a id="42010605-0008"></a>
@@ -4275,7 +4273,7 @@ nova a cada build e a publica somente como o Secret do Kubernetes do qual os pod
 montam DATABASE_URL — veja poc/test.md), listen_addresses '*', pg_hba para as
 redes de pods e nós.
 O papel NÃO recebe UPDATE/DELETE nas tabelas de ledger — o próprio banco impõe
-apenas acréscimos. O esquema é obtido do status service do hospedeiro em um
+apenas acréscimos. O esquema é obtido do host service do hospedeiro em um
 diretório privado e entregue a psql por stdin, pois o usuário postgres não lê
 o diretório pessoal 0750 do usuário de login, e uma cópia legível por todos
 em /tmp poderia ser trocada após a verificação do digest.

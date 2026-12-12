@@ -1,10 +1,10 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 4293fe9e-c743-4e9d-b6c1-586585bfa3d1
 
-# --- REGION: https://yuruna.link/42fa6f45-0005
+# See https://yuruna.link/42fa6f45-0005
 # Honor trusted payload/library hashes and source pins before running downloaded bytes.
 
 # --- REGION: https://yuruna.link/42fa6f45-0003
@@ -121,26 +121,26 @@ resolve_fetch_source() {
         . /usr/local/lib/yuruna/yuruna-host-locate.sh
         if yuruna_host_locate; then
             FETCH_SOURCE='host'
-            HOST_BASE="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-repo/"
+            HOST_BASE="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-repo/"
             return
         fi
     fi
-    if [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]; then
+    if [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]; then
         # --- REGION: https://yuruna.link/42fa6f45-0004
         # Space failed host probes; default bounds here also support isolated callers.
         _probe_rounds="${HOST_PROBE_ROUNDS:-4}"
         _probe_gap="${HOST_PROBE_GAP_SECONDS:-3}"
-        _livecheck_url="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/livecheck"
+        _livecheck_url="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/livecheck"
         _probe_round=1
         while [ "$_probe_round" -le "$_probe_rounds" ]; do
-            if fae_host_answers "http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}"; then
+            if fae_host_answers "http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}"; then
                 if [ "$_probe_round" -gt 1 ]; then
                     # See https://yuruna.link/42fa6f45-0004
                     # Report late host answers so recovered transport delay remains visible.
                     >&2 echo "!! HOST ANSWERED LATE: ${_livecheck_url} responded on probe ${_probe_round}/${_probe_rounds}"
                 fi
                 FETCH_SOURCE='host'
-                HOST_BASE="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-repo/"
+                HOST_BASE="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-repo/"
                 return
             fi
             if [ "$_probe_round" -lt "$_probe_rounds" ]; then sleep "$_probe_gap"; fi
@@ -149,7 +149,7 @@ resolve_fetch_source() {
         # --- REGION: https://yuruna.link/42fa6f45-0007
         >&2 echo ""
         >&2 echo "!! HOST UNREACHABLE"
-        >&2 echo "!!   url:     http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/livecheck"
+        >&2 echo "!!   url:     http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/livecheck"
         >&2 echo "!!   source:  /etc/yuruna/host.env (provisioned at New-VM time)"
         >&2 echo "!!   probe:   wget --no-proxy --timeout=2 -O /dev/null, ${_probe_rounds} attempts"
         >&2 echo "!!            ${_probe_gap}s apart -> no response to any of them. A path still"
@@ -160,7 +160,7 @@ resolve_fetch_source() {
         >&2 echo "!!            on another segment; see the NETWORK DIAGNOSTIC below. Or"
         >&2 echo "!!            the host's IP changed since this VM was provisioned (DHCP"
         >&2 echo "!!            lease renewed across a reboot, or Wi-Fi roamed to another"
-        >&2 echo "!!            subnet), or the status service is down, or the host firewall"
+        >&2 echo "!!            subnet), or the host service is down, or the host firewall"
         >&2 echo "!!            changed."
         # See https://yuruna.link/42fa6f45-0006
         # Report the directory lookup already attempted, including missing coordinates.
@@ -211,8 +211,8 @@ github_fetch_coordinates() {
     [ -n "$GITHUB_FETCH_REPO" ] && [ -n "$GITHUB_FETCH_REF" ]
 }
 
-# Authenticated reads use the raw Contents API; host paths keep their project prefix.
 # --- REGION: https://yuruna.link/42fa6f45-0003
+# Authenticated reads use the raw Contents API; host paths keep their project prefix.
 build_fetch_url() {
     local _bu_request="$1" _bu_path="${1%%\?*}" _bu_url _bu_query _bu_separator
     local _bu_request_query=''
@@ -245,9 +245,8 @@ build_fetch_url() {
     esac
 }
 
-# See https://yuruna.link/42fa6f45-0003
-# Keep the token in a private wgetrc, never world-readable argv.
 # --- REGION: https://yuruna.link/42fa6f45-0003
+# Keep the token in a private wgetrc, never world-readable argv.
 AUTH_CONFIG=''
 WGET_FETCH_FLAGS=()
 
@@ -504,7 +503,7 @@ fi
 # YURUNA_RETRY markers for the host only where this is set.
 export FAE_INVOCATION_SCRIPT
 
-# Replace the previous invocation before any source probe or download can fail.
+# Record the current invocation before any source probe or download can fail.
 fae_log='/tmp/yuruna-last-fetch-and-execute.log'
 fae_log_completed=0
 # A process is named by its PID and its start time (field 22 of
@@ -632,7 +631,7 @@ if { [ "$FETCH_SOURCE" = 'github' ] || [ "$FETCH_SOURCE" = 'mirror' ]; } && ! gi
     esac
     echo ""
     echo "!! NO FETCH SOURCE"
-    echo "!!   The host status service is unreachable and no GitHub fallback was"
+    echo "!!   The host service is unreachable and no GitHub fallback was"
     echo "!!   supplied, so there is nowhere to fetch this file from."
     echo "!!   Wanted: E_FB_REPO + E_FB_REF (typed by the host),"
     echo "!!           or YURUNA_GITHUB_REPO + YURUNA_GITHUB_REF in /etc/yuruna/host.env."
@@ -1376,10 +1375,10 @@ fae_start_recorder() {
         if [[ $E_RECORDER_PATH =~ ^diagnostics/([A-Za-z0-9_.-]+/){1,4}[A-Za-z0-9_.-]+\.system\.diagnostic\.[A-Za-z0-9-]+\.txt$ ]] && [[ $E_RECORDER_PATH != *..* ]]; then
             if [[ ${HOST_BASE:-} =~ ^http://[A-Za-z0-9.:-]+/yuruna-repo/$ ]]; then
                 E_RECORDER_URL="${HOST_BASE%/yuruna-repo/}/$E_RECORDER_PATH"
-            elif [[ ${YURUNA_STATUS_SERVICE_IP:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
-                [[ ${YURUNA_STATUS_SERVICE_PORT:-} =~ ^[0-9]{1,5}$ ]] &&
-                [ "$YURUNA_STATUS_SERVICE_PORT" -gt 0 ] && [ "$YURUNA_STATUS_SERVICE_PORT" -le 65535 ]; then
-                E_RECORDER_URL="http://$YURUNA_STATUS_SERVICE_IP:$YURUNA_STATUS_SERVICE_PORT/$E_RECORDER_PATH"
+            elif [[ ${YURUNA_HOST_SERVICE_IP:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
+                [[ ${YURUNA_HOST_SERVICE_PORT:-} =~ ^[0-9]{1,5}$ ]] &&
+                [ "$YURUNA_HOST_SERVICE_PORT" -gt 0 ] && [ "$YURUNA_HOST_SERVICE_PORT" -le 65535 ]; then
+                E_RECORDER_URL="http://$YURUNA_HOST_SERVICE_IP:$YURUNA_HOST_SERVICE_PORT/$E_RECORDER_PATH"
             fi
         fi
     fi

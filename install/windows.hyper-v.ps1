@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 425b1941-f370-4155-9842-47cbe6837b47
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -120,11 +120,24 @@ function Stop-InstallRefused {
     Write-Die $Message
 }
 
+# --- REGION: Get-PwshMachineRecovery
+function Get-PwshMachineRecovery {
+    @'
+PowerShell 7.7 and later use MSIX in WinGet. For a machine-wide copy, run
+winget install --id Microsoft.PowerShell --exact --source winget --scope machine --installer-type msix
+from an elevated Windows PowerShell window. If WinGet cannot provision the MSIX,
+download the signed .msixbundle from https://github.com/PowerShell/PowerShell/releases/latest
+and provision it from elevated Windows PowerShell:
+  Add-AppxProvisionedPackage -Online -PackagePath C:\path\to\PowerShell.msixbundle -SkipLicense
+Sign in as the account that runs Yuruna and check pwsh --version in a new console.
+If a legacy MSI still comes first on PATH, resolve that separately before rerunning.
+'@
+}
+
 # --- REGION: PowerShell upgrade for the host controller
-# PowerShell 7 cannot replace itself: winget's MSI closes every process holding
-# its files. The host controller's shim, a Windows PowerShell process, runs this
-# mode between two controller runs; it writes its own result file, so this mode
-# writes no install record. winget exit -1978335189 is "no applicable upgrade".
+# The host controller's Windows PowerShell shim runs the upgrade between two
+# controller runs. The shim writes its own result file. WinGet exit -1978335189
+# means no applicable upgrade.
 if ($UpgradePowerShell) {
     if (-not $Unattended -or $PSVersionTable.PSEdition -eq 'Core') {
         Write-Warn '-UpgradePowerShell runs with -Unattended under Windows PowerShell only.'
@@ -134,6 +147,7 @@ if ($UpgradePowerShell) {
     & winget upgrade --id 'Microsoft.PowerShell' --exact --silent --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
     $upgradeExit = $LASTEXITCODE
     if ($upgradeExit -eq -1978335189) { $upgradeExit = 0 }
+    if ($upgradeExit -ne 0) { Write-Warn (Get-PwshMachineRecovery) }
     exit $upgradeExit
 }
 
@@ -429,9 +443,16 @@ function Test-SystemRequirement {
     Write-Warning '  fail in ways the core development team cannot reproduce.'
     Write-Warning '========'
     Write-Warning ''
-    $ans = Read-Host 'Continue anyway? [y/N]'
-    if ($ans -notmatch '^[Yy](es)?$') {
-        Write-Die 'Aborted by user (system requirements not met).'
+    # Answered by number, as every question in the project is: 1 and 2 read
+    # the same on every locale and keyboard, where a letter does not.
+    Write-Warning 'Continue anyway?'
+    Write-Warning '  [1] Yes'
+    Write-Warning '  [2] No (default)'
+    while ($true) {
+        $ans = ([string](Read-Host 'Choice')).Trim()
+        if ($ans -eq '1') { break }
+        if ($ans -in '', '2') { Write-Die 'Aborted by user (system requirements not met).' }
+        Write-Warning '  Enter a number between 1 and 2.'
     }
     Write-Warning 'Proceeding despite unmet requirements.'
 }
@@ -661,6 +682,26 @@ if ($Unattended) {
     if (Test-YurunaRunnerAlive -YurunaDir $YurunaDir) { Stop-InstallRefused -Reason 'runner_present' -Message 'A Yuruna runner is still running; an unattended run stops nothing.' }
 }
 
+# --- REGION: Find-YurunaTesseract
+function Find-YurunaTesseract {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([switch]$MachineOnly)
+
+    if (-not $MachineOnly) {
+        $command = Get-Command tesseract -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($command) { return $command.Source }
+    }
+    $roots = @([Environment]::GetFolderPath('ProgramFiles'), [Environment]::GetFolderPath('ProgramFilesX86'))
+    if (-not $MachineOnly -and $env:LOCALAPPDATA) { $roots += (Join-Path $env:LOCALAPPDATA 'Programs') }
+    foreach ($root in $roots) {
+        if (-not $root) { continue }
+        $path = Join-Path $root 'Tesseract-OCR\tesseract.exe'
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+    }
+    return $null
+}
+
 # --- REGION: Required machine-level steps
 # An attended run without -AllUsers stays unelevated when nothing it would do
 # needs an Administrator token, a checkout an elevated run cloned included (git
@@ -682,8 +723,12 @@ function Get-YurunaMachineStepNeed {
             @{ Id = 'Microsoft.PowerShell'; Name = 'PowerShell 7' }
             @{ Id = 'Microsoft.WindowsADK'; Name = 'Windows ADK' }
             @{ Id = 'SoftwareFreedomConservancy.QEMU'; Name = 'QEMU' }
-            @{ Id = 'UB-Mannheim.TesseractOCR'; Name = 'Tesseract OCR' })) {
+            @{ Id = 'tesseract-ocr.tesseract'; Name = 'Tesseract OCR' })) {
         $listed = winget list --id $package.Id --exact --source winget --accept-source-agreements 2>$null | Select-String -SimpleMatch $package.Id
+        if (-not $listed -and $package.Id -eq 'tesseract-ocr.tesseract') {
+            $listed = (winget list --id 'UB-Mannheim.TesseractOCR' --exact --source winget --accept-source-agreements 2>$null |
+                Select-String -SimpleMatch 'UB-Mannheim.TesseractOCR') -or (Find-YurunaTesseract)
+        }
         if (-not $listed) { $need += $package.Name }
     }
     $deployed = [bool](Get-Service -Name vmms -ErrorAction SilentlyContinue) -and
@@ -907,20 +952,22 @@ Microsoft Store (or update Windows) and re-run this script.
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity
         if ($LASTEXITCODE -ne 0) {
-            Write-Die "winget install Microsoft.PowerShell exited $LASTEXITCODE. Re-run after resolving the winget source error shown above (e.g. 'winget source reset --force' from an elevated prompt)."
+            Write-Die "winget install Microsoft.PowerShell exited $LASTEXITCODE.`n$(Get-PwshMachineRecovery)"
         }
     } elseif ($script:RunUnelevated) {
         Write-Step '  PowerShell 7 already installed -- left at its version (this run is not elevated)'
     } else {
-        # Safe to upgrade here: this stage runs under Windows PowerShell (powershell.exe), a
-        # different binary from the pwsh.exe being replaced. The main package loop runs under pwsh
-        # and must not upgrade it. Best-effort: winget exits non-zero when nothing is outdated.
+        # Bootstrap runs in Windows PowerShell, separate from the pwsh.exe
+        # being upgraded. The main package loop defers its own upgrade.
         Write-Step '  PowerShell 7 already installed -- upgrading if outdated'
         winget upgrade --id 'Microsoft.PowerShell' --exact --silent --source winget `
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity 2>&1 |
             Where-Object { $_ -notmatch 'No applicable upgrade|No installed package' } |
             ForEach-Object { Write-Output "     $_" }
+        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) {
+            Add-InstallIssue "PowerShell upgrade via winget exited $LASTEXITCODE.`n$(Get-PwshMachineRecovery)"
+        }
     }
     $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' +
                 [Environment]::GetEnvironmentVariable('Path','User')
@@ -983,6 +1030,51 @@ function Invoke-YurunaInstallerState {
     $ErrorActionPreference = 'Stop'
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $repo = [IO.Path]::GetFullPath($RepoRoot).TrimEnd('/', '\')
+    $defaultConfig = Join-Path $repo 'config/current/test.config.yml'
+    $legacyConfig = Join-Path $repo 'test/test.config.yml'
+    $canonicalPath = {
+        param([string]$Path)
+        try {
+            if (-not [IO.Path]::IsPathRooted($Path)) {
+                $Path = [IO.Path]::Combine((Get-Location -PSProvider FileSystem).ProviderPath, $Path)
+            }
+            $separator = [IO.Path]::DirectorySeparatorChar
+            $separators = [char[]]@($separator, [IO.Path]::AltDirectorySeparatorChar)
+            $root = [IO.Path]::GetPathRoot($Path)
+            $current = $root
+            $remaining = $Path.Substring($root.Length)
+            $links = 0
+            $missing = $false
+            # Consume segments in order so .. after a link applies to its target.
+            while ($remaining) {
+                $part, $remaining = $remaining.Split($separators, 2)
+                if ($part -in '', '.') { continue }
+                if ($part -eq '..') {
+                    $current = [IO.Path]::GetDirectoryName($current) ?? $root
+                    continue
+                }
+                $candidate = [IO.Path]::Combine($current, $part)
+                if (-not $missing) {
+                    $target = [IO.FileInfo]::new($candidate).LinkTarget
+                    if ($target) {
+                        if (++$links -gt 40) { return $null }
+                        if ([IO.Path]::IsPathRooted($target)) {
+                            $root = [IO.Path]::GetPathRoot($target)
+                            $current = $root
+                            $target = $target.Substring($root.Length)
+                        }
+                        $remaining = "$target$separator$remaining"
+                        continue
+                    }
+                    $missing = -not ([IO.Directory]::Exists($candidate) -or [IO.File]::Exists($candidate))
+                }
+                $current = $candidate
+            }
+            return $current
+        } catch {
+            return $null
+        }
+    }
     $runtimeExplicit = -not [string]::IsNullOrEmpty($RuntimeDir) -or -not [string]::IsNullOrEmpty($env:YURUNA_RUNTIME_DIR)
     if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'test/status/runtime' } }
     $runtime = [IO.Path]::GetFullPath($RuntimeDir).TrimEnd('/', '\')
@@ -1017,7 +1109,18 @@ function Invoke-YurunaInstallerState {
         if ($Launch.parameters -isnot [Collections.IDictionary] -or $Launch.environment -isnot [Collections.IDictionary]) {
             throw 'Installer launch record has no validated parameters or environment.'
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        # A runner started before the host service took that name records the
+        # option as NoStatusService. Reading it under its current name keeps an
+        # upgrade from refusing that host's own launch evidence; the runner's
+        # command line accepts only the current name.
+        if ($Launch.parameters.Contains('NoStatusService') -and -not $Launch.parameters.Contains('NoHostService')) {
+            $Launch.parameters['NoHostService'] = $Launch.parameters['NoStatusService']
+            $Launch.parameters.Remove('NoStatusService')
+            if ($Launch.Contains('explicitlyBound')) {
+                $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
+            }
+        }
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -1122,9 +1225,17 @@ function Invoke-YurunaInstallerState {
         } elseif ([IO.File]::Exists("$recordPath.prev") -or [IO.File]::Exists((Join-Path $runtime 'runner.pid'))) {
             throw 'Runner launch evidence is missing; choose the configuration and launch options before stopping or upgrading this runner.'
         }
-        $configPath = if ($launch) { [string]$launch.parameters.ConfigPath } else { Join-Path $repo 'test/test.config.yml' }
+        $configPath = $defaultConfig
+        if ($launch) {
+            $configPath = [string]$launch.parameters.ConfigPath
+            $recordedPath = & $canonicalPath $configPath
+            $legacyPath = & $canonicalPath $legacyConfig
+            if ($recordedPath -and $legacyPath -and [string]::Equals($recordedPath, $legacyPath, $comparison)) {
+                $configPath = $defaultConfig
+            }
+        }
         $configs = @()
-        foreach ($path in @($configPath, (Join-Path $repo 'test/test.config.yml')) | Select-Object -Unique) {
+        foreach ($path in @($configPath, $defaultConfig) | Select-Object -Unique) {
             if (-not [IO.File]::Exists($path)) {
                 if ($launch -and $path -eq $configPath) { throw "Recorded configuration is missing: $path" }
                 continue
@@ -1179,7 +1290,8 @@ function Invoke-YurunaInstallerState {
     foreach ($config in @($state.configurations)) {
         $fullConfig = [IO.Path]::GetFullPath([string]$config.path)
         if (-not [string]::Equals($fullConfig, [string]$state.configPath, $comparison) -and
-            -not [string]::Equals($fullConfig, (Join-Path $repo 'test/test.config.yml'), $comparison)) {
+            -not [string]::Equals($fullConfig, $defaultConfig, $comparison) -and
+            -not [string]::Equals($fullConfig, $legacyConfig, $comparison)) {
             throw 'Installer snapshot contains an unrelated configuration path.'
         }
         $bytes = [Convert]::FromBase64String([string]$config.bytes)
@@ -1213,11 +1325,87 @@ function Invoke-YurunaInstallerState {
     return $state
 }
 
+function Get-YurunaInstallerConfigPath {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$RepoRoot)
+
+    $current = Join-Path $RepoRoot 'config/current/test.config.yml'
+    if (-not $env:YURUNA_CONFIG_PATH) { return $current }
+    $legacy = Join-Path $RepoRoot 'test/test.config.yml'
+    $canonicalPath = {
+        param([string]$Path)
+        $MaxLinks = 40
+        $linkCount = 0
+        try {
+            $full = $Path
+            if (-not [System.IO.Path]::IsPathRooted($full)) {
+                $base = (Get-Location -PSProvider FileSystem).ProviderPath
+                $full = [System.IO.Path]::Combine($base, $full)
+            }
+            $separators = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+            $root = [System.IO.Path]::GetPathRoot($full)
+            $queue = [System.Collections.Generic.List[string]]::new()
+            foreach ($part in $full.Substring($root.Length).Split($separators)) { [void]$queue.Add($part) }
+            $current = $root
+            $missing = $false
+            while ($queue.Count -gt 0) {
+                $component = $queue[0]
+                $queue.RemoveAt(0)
+                if ([string]::IsNullOrEmpty($component) -or $component -eq '.') { continue }
+                if ($component -eq '..') {
+                    $parent = [System.IO.Path]::GetDirectoryName($current)
+                    $current = if ($parent) { $parent } else { $root }
+                    continue
+                }
+                $candidate = [System.IO.Path]::Combine($current, $component)
+                if ($missing) { $current = $candidate; continue }
+                $info = [System.IO.FileInfo]::new($candidate)
+                $target = $info.LinkTarget
+                if ($target) {
+                    $linkCount++
+                    if ($linkCount -gt $MaxLinks) {
+                        return [pscustomobject]@{ Resolved = $false; Path = $null; Reason = 'link-loop'; LinkCount = $linkCount }
+                    }
+                    $rest = @($queue)
+                    $queue.Clear()
+                    if ([System.IO.Path]::IsPathRooted($target)) {
+                        $current = [System.IO.Path]::GetPathRoot($target)
+                        $target = $target.Substring($current.Length)
+                    }
+                    foreach ($part in $target.Split($separators)) { [void]$queue.Add($part) }
+                    foreach ($part in $rest) { [void]$queue.Add($part) }
+                    continue
+                }
+                if ([System.IO.Directory]::Exists($candidate) -or [System.IO.File]::Exists($candidate)) {
+                    $current = $candidate
+                } else {
+                    $missing = $true
+                    $current = $candidate
+                }
+            }
+            $resolvedPath = $current
+            if ($resolvedPath.Length -gt $root.Length) { $resolvedPath = $resolvedPath.TrimEnd($separators) }
+            return [pscustomobject]@{ Resolved = $true; Path = $resolvedPath; Reason = 'ok'; LinkCount = $linkCount }
+        } catch {
+            Write-Verbose "Resolve-YurunaCanonicalPath: '$Path' could not be resolved: $($_.Exception.Message)"
+            return [pscustomobject]@{ Resolved = $false; Path = $null; Reason = 'error'; LinkCount = $linkCount }
+        }
+    }
+    $legacyPath = & $canonicalPath $legacy
+    $selectedPath = & $canonicalPath $env:YURUNA_CONFIG_PATH
+    if ($legacyPath.Resolved -and $selectedPath.Resolved -and
+        [string]::Equals($legacyPath.Path, $selectedPath.Path, [StringComparison]::OrdinalIgnoreCase)) {
+        return $current
+    }
+    return $env:YURUNA_CONFIG_PATH
+}
+
 # --- REGION: Status-port lookup
-# Read statusService.port from test.config.yml WITHOUT powershell-yaml: the
+# Read hostService.port from test.config.yml WITHOUT powershell-yaml: the
 # module may not be installed yet at this point in the bootstrap. Returns 0
 # when the file/key is absent so the caller falls back to the 8080 default.
-function Get-StatusServicePort {
+function Get-HostServicePort {
     [CmdletBinding()]
     [OutputType([int])]
     param([Parameter(Mandatory)][string]$ConfigPath)
@@ -1230,7 +1418,7 @@ function Get-StatusServicePort {
     $inBlock = $false
     foreach ($line in $lines) {
         if ($line -match '^\s*#') { continue }
-        if ($line -match '^statusService:\s*$') { $inBlock = $true; continue }
+        if ($line -match '^hostService:\s*$') { $inBlock = $true; continue }
         if ($inBlock) {
             if ($line -match '^\S') { break }                 # next top-level key ends the block
             if ($line -match '^\s+port:\s*(\d+)') { return [int]$Matches[1] }
@@ -1240,8 +1428,7 @@ function Get-StatusServicePort {
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
-# Stop the runner/inner/status-service, its beacon and the config service and
-# WAIT before the checkout rename.
+# Stop Yuruna processes before renaming the checkout.
 # taskkill /T /F is deliberate: a soft Ctrl+C only requests "exit after the
 # current cycle", which can pin the checkout for a full VM cycle. VMs untouched.
 function Stop-YurunaProcess {
@@ -1253,7 +1440,7 @@ function Stop-YurunaProcess {
     # One process listing serves the command-line match in (2) and the
     # identity check of every PID read in (1); each Win32_Process query
     # enumerates the whole process table.
-    $patterns = @('Start-TestRunner.ps1','Invoke-TestRunnerInnerLoop.ps1','Debug-TestSequence.ps1','Start-StatusService.ps1','.status-service.ps1','Invoke-HostAddressBeacon.ps1','Start-ConfigService.ps1')
+    $patterns = @('Start-TestRunner.ps1','Invoke-TestRunnerInnerLoop.ps1','Debug-TestSequence.ps1','Start-HostService.ps1','.host-service.ps1','Start-SyzygyService.ps1','.syzygy-service.ps1','Invoke-HostAddressBeacon.ps1','Start-ConfigService.ps1')
     $commandLines = @{}
     foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='pwsh.exe' OR Name='powershell.exe'" -ErrorAction SilentlyContinue)) {
         if ($p.CommandLine) { $commandLines[[int]$p.ProcessId] = [string]$p.CommandLine }
@@ -1289,13 +1476,15 @@ function Stop-YurunaProcess {
         }
     }
 
-    # (3) Status-port listener(s): the configured port plus the 8080 default.
+    # (3) Service-port listener(s): the configured host-service port plus the
+    #     8080 default, and the Syzygy service's 8081 default.
     $ports = New-Object System.Collections.Generic.List[int]
     $ports.Add(8080)
+    $ports.Add(8081)
     if ($YurunaDir) {
-        $cfg = Join-Path $YurunaDir 'test\test.config.yml'
+        $cfg = Get-YurunaInstallerConfigPath -RepoRoot $YurunaDir
         if (Test-Path -LiteralPath $cfg) {
-            $configuredPort = Get-StatusServicePort -ConfigPath $cfg
+            $configuredPort = Get-HostServicePort -ConfigPath $cfg
             if ($configuredPort -gt 0) { $ports.Add($configuredPort) }
         }
     }
@@ -1310,7 +1499,7 @@ function Stop-YurunaProcess {
     # is killed once.
     $targetPids = @($candidatePids | Where-Object { $_ -gt 0 -and $_ -ne $PID } | Select-Object -Unique)
     if ($targetPids.Count -eq 0) {
-        Write-Step '  no running Yuruna runner / status service found'
+        Write-Step '  no running Yuruna runner / host service found'
         return
     }
 
@@ -1322,7 +1511,7 @@ function Stop-YurunaProcess {
         $proc  = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
         if (-not $proc) { continue }   # already gone (e.g. killed as a child of an earlier target's tree)
         # Identity-validate: only stop actual PowerShell processes (the runner /
-        # inner / status service are all pwsh). A PID read from a stale PID file
+        # inner / host service are all pwsh). A PID read from a stale PID file
         # may have been recycled by the OS to an unrelated process -- never
         # taskkill /T /F an innocent recycled PID's whole tree.
         if ($proc.ProcessName -notmatch '^(pwsh|powershell)$') {
@@ -1584,12 +1773,12 @@ if (Test-CachingProxyServiceRunning) {
 # live runner was refused by the preflight.
 $script:InstallerSnapshotPath = Join-Path $HOME ('.yuruna/installer-state/' + [guid]::NewGuid().ToString('N') + '/state.json')
 if ($Unattended) {
-    Write-Step 'Leaving the status service running (unattended)'
+    Write-Step 'Leaving the host service running (unattended)'
 } else {
 $capturedInstallerState = Invoke-YurunaInstallerState -Action Capture -RepoRoot $YurunaDir -SnapshotPath $script:InstallerSnapshotPath
 if ($capturedInstallerState) { Write-Step "Private installer recovery state: $script:InstallerSnapshotPath" }
 
-Write-Step 'Stopping anything that would block a repo update (runner + status service; VMs preserved)'
+Write-Step 'Stopping anything that would block a repo update (runner + host service; VMs preserved)'
 Stop-YurunaProcess -YurunaDir $YurunaDir
 
 Write-Step 'Checking the Yuruna checkout is not locked by a shell / editor / Explorer'
@@ -1611,11 +1800,13 @@ function Install-WingetPackage {
         [string]$FriendlyName = $Id,
         # 'machine' for anything a second account on this host has to run;
         # winget's default otherwise, which some packages only ship per-user.
-        [ValidateSet('', 'machine', 'user')][string]$Scope = ''
+        [ValidateSet('', 'machine', 'user')][string]$Scope = '',
+        [string]$Version
     )
     # Only on install: an upgrade keeps the scope the installed copy has, and
     # asking for a different one there fails the upgrade instead of moving it.
     $scopeArg = if ($Scope) { @('--scope', $Scope) } else { @() }
+    $versionArg = if ($Version) { @('--version', $Version) } else { @() }
     $installed = winget list --id $Id --exact --source winget --accept-source-agreements 2>$null |
         Select-String -SimpleMatch $Id
     # Unelevated, only a copy installed for this account is upgraded: winget
@@ -1635,7 +1826,7 @@ function Install-WingetPackage {
         # copy of the same id would be ambiguous or raise a UAC prompt.
         $upgradeScopeArg = if ($script:RunUnelevated) { @('--scope', 'user') } else { @() }
         Write-Step "  upgrading $FriendlyName (if outdated)"
-        winget upgrade --id $Id --exact --silent --source winget @upgradeScopeArg `
+        winget upgrade --id $Id --exact --silent --source winget @upgradeScopeArg @versionArg `
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity 2>&1 |
             Where-Object { $_ -notmatch 'No applicable upgrade|No installed package' } |
@@ -1648,7 +1839,7 @@ function Install-WingetPackage {
         }
     } else {
         Write-Step "  installing $FriendlyName"
-        winget install --id $Id --exact --silent --source winget @scopeArg `
+        winget install --id $Id --exact --silent --source winget @scopeArg @versionArg `
             --accept-package-agreements --accept-source-agreements `
             --disable-interactivity
         if ($LASTEXITCODE -ne 0) {
@@ -1706,24 +1897,84 @@ function Get-WingetPackageVersion {
     return (ConvertFrom-WingetListRow -Line $listed -Id $Id)
 }
 
+# --- REGION: Get-WindowsAdkTargetVersion
+function Get-WindowsAdkTargetVersion {
+    [CmdletBinding()]
+    [OutputType([version])]
+    param([AllowEmptyString()][string]$Installed)
+
+    # The 26100 ADK covers the regular Windows fleet. The 28000 ADK targets
+    # 26H1 and has the same winget package ID and minimum OS. Keep existing
+    # 28000 installations on their servicing family instead of crossing it.
+    # https://learn.microsoft.com/windows-hardware/get-started/adk-install
+    $target = if ($Installed -match '^10\.1\.28000\.') { [version]'10.1.28000.3481' } else { [version]'10.1.26100.9457' }
+    $versions = @(winget show --id 'Microsoft.WindowsADK' --exact --source winget --versions --accept-source-agreements --disable-interactivity 2>$null)
+    if ($LASTEXITCODE -eq 0) {
+        foreach ($line in $versions) {
+            $candidate = $null
+            if ([version]::TryParse(([string]$line).Trim(), [ref]$candidate) -and $candidate.Major -eq 10 -and
+                $candidate.Minor -eq 1 -and $candidate.Build -eq $target.Build -and $candidate -gt $target) {
+                $target = $candidate
+            }
+        }
+    }
+    $present = $null
+    if ([version]::TryParse($Installed, [ref]$present) -and $present -gt $target) { return $present }
+    return $target
+}
+
+# --- REGION: Get-YurunaTesseractVersion
+function Get-YurunaTesseractVersion {
+    [CmdletBinding()]
+    [OutputType([version])]
+    param([AllowEmptyString()][string]$Path, [switch]$ManagedMachine)
+
+    if (-not $Path) { return $null }
+    $version = $null
+    try {
+        $fileVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path).ProductVersion
+        if ($fileVersion -match '^v?(\d+\.\d+\.\d+(?:\.\d+)?)' -and [version]::TryParse($Matches[1], [ref]$version)) { return $version }
+        # Some managed builds have no file version resource. Probe only the
+        # machine package in Program Files, never an executable from a user path.
+        if ($ManagedMachine) {
+            $banner = & $Path --version 2>$null | Select-Object -First 1
+            if ($LASTEXITCODE -eq 0 -and $banner -match '^tesseract\s+v?(\d+\.\d+\.\d+(?:\.\d+)?)' -and
+                [version]::TryParse($Matches[1], [ref]$version)) { return $version }
+        }
+    } catch { Write-Verbose "Could not verify Tesseract at '$Path': $($_.Exception.Message)" }
+    return $null
+}
+
 # --- REGION: PowerShell upgrade after this run
-# winget's PowerShell MSI closes every process holding pwsh's files, so a run
-# under pwsh cannot upgrade the interpreter it is executing in. When winget
-# offers a newer PowerShell, the run hands the upgrade to a Windows PowerShell
-# process that waits for this one to exit, runs the winget upgrade, writes its
-# outcome to a log beside the install log, and then opens the handoff window,
-# which would otherwise be closed by the same MSI.
+# An active interpreter can block package activation or be closed by its
+# installer. The Windows PowerShell helper waits for pwsh to exit, verifies
+# the active version after WinGet finishes, then opens the handoff window.
 # See https://yuruna.link/429fb30b-001b
 function Get-PwshUpgradePlan {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$Edition,
-        [AllowNull()]$Listed
+        [AllowNull()]$Listed,
+        [string]$RunningVersion
     )
     # Windows PowerShell upgrades pwsh itself in the bootstrap stage.
-    if ($Edition -ne 'Core' -or $null -eq $Listed -or -not $Listed.Available) { return $null }
-    return [pscustomobject]@{ From = [string]$Listed.Installed; To = [string]$Listed.Available }
+    if ($Edition -ne 'Core' -or $null -eq $Listed) { return $null }
+    $installed = if ($RunningVersion) { $RunningVersion } else { [string]$Listed.Installed }
+    $actual = $null
+    $recorded = $null
+    $available = $null
+    # WinGet's fourth zero is MSIX's package revision, absent from pwsh -v.
+    $zeroRevision = '^(\d+\.\d+\.\d+)\.0$'
+    if (-not [version]::TryParse(($installed -replace $zeroRevision, '$1'), [ref]$actual)) { return $null }
+    if ([version]::TryParse(([string]$Listed.Installed -replace $zeroRevision, '$1'), [ref]$recorded) -and $recorded -gt $actual) {
+        # A newer package is already registered. Another upgrade cannot make
+        # an old copy earlier on PATH yield to the newer command.
+        return [pscustomobject]@{ From = $installed; To = [string]$Listed.Installed; ActivationPending = $true }
+    }
+    if (-not [version]::TryParse(([string]$Listed.Available -replace $zeroRevision, '$1'), [ref]$available) -or
+        $actual -ge $available) { return $null }
+    return [pscustomobject]@{ From = $installed; To = [string]$Listed.Available; ActivationPending = $false }
 }
 
 function New-PwshUpgradeHelperScript {
@@ -1761,6 +2012,7 @@ function New-PwshUpgradeHelperScript {
         "`$handoff = $(& $quote $HandoffCommand)"
         "`$helperDir = $(& $quote $HelperDirectory)"
         "`$pwshName = $(& $quote $PwshName)"
+        "`$recovery = $(& $quote (Get-PwshMachineRecovery))"
     ) -join "`r`n"
     $body = @'
 $ErrorActionPreference = 'Continue'
@@ -1788,7 +2040,22 @@ $now = ''
 if ($pwsh) { $now = [string](& $pwsh.Source -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()' 2>$null | Select-Object -First 1) }
 if (-not $now) { $now = 'unknown' }
 # -1978335189 is winget's "no applicable upgrade".
-if ($code -eq 0) { $verdict = 'upgraded' } elseif ($code -eq -1978335189) { $verdict = 'no applicable upgrade' } else { $verdict = 'failed' }
+$targetVersion = $null
+$activeVersion = $null
+$zeroRevision = '^(\d+\.\d+\.\d+)\.0$'
+$verified = [version]::TryParse(($to -replace $zeroRevision, '$1'), [ref]$targetVersion) -and
+    [version]::TryParse(($now -replace $zeroRevision, '$1'), [ref]$activeVersion) -and $activeVersion -ge $targetVersion
+$upgradeFailed = $code -notin 0, -1978335189
+if ($upgradeFailed) {
+    $verdict = 'failed'
+} elseif (-not $verified) {
+    $verdict = 'target version not active'
+} elseif ($code -eq 0) {
+    $verdict = 'upgraded'
+} else {
+    $verdict = 'no applicable upgrade'
+}
+if (-not $verified) { Write-UpgradeLog $recovery }
 Write-UpgradeLog ('RESULT: ' + $verdict + ' (winget exit ' + $code + '); pwsh is now ' + $now)
 if ($handoff) {
     if ($pwsh) {
@@ -1799,6 +2066,7 @@ if ($handoff) {
     }
 }
 if ($helperDir) { Remove-Item -LiteralPath $helperDir -Recurse -Force -ErrorAction SilentlyContinue }
+if ($upgradeFailed -or -not $verified) { exit 1 }
 '@
     return ($head + "`r`n" + ($body -replace "`r?`n", "`r`n"))
 }
@@ -1853,10 +2121,9 @@ function Get-LastPwshUpgradeResult {
 
 # --- REGION: Install platform packages
 Write-Step 'Installing / upgrading required packages via winget'
-# Do not winget-upgrade the PowerShell 7 running this script: winget's MSI closes every process
-# holding pwsh's files, including this one, and the install dies mid-step. The bootstrap stage
-# above runs under Windows PowerShell and can replace pwsh safely; a run under pwsh leaves the
-# upgrade to a Windows PowerShell process that starts once it exits. See https://yuruna.link/429fb30b-001b
+# Bootstrap can upgrade pwsh from Windows PowerShell. Under pwsh, defer the
+# upgrade to a Windows PowerShell helper after this process exits.
+# See https://yuruna.link/429fb30b-001b
 $script:PwshUpgrade = $null
 $script:HandoffCommand = ''
 if ($PSVersionTable.PSEdition -eq 'Core') {
@@ -1866,7 +2133,8 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
     }
     $pwshListed = $null
     try { $pwshListed = Get-WingetPackageVersion -Id 'Microsoft.PowerShell' } catch { $pwshListed = $null }
-    $script:PwshUpgrade = Get-PwshUpgradePlan -Edition $PSVersionTable.PSEdition -Listed $pwshListed
+    $pwshPlan = Get-PwshUpgradePlan -Edition $PSVersionTable.PSEdition -Listed $pwshListed -RunningVersion ([string]$PSVersionTable.PSVersion)
+    if ($pwshPlan -and -not $pwshPlan.ActivationPending) { $script:PwshUpgrade = $pwshPlan }
     if ($script:PwshUpgrade -and $script:RunUnelevated) {
         # The upgrade helper runs elevated from a folder only Administrators can
         # write, which an unelevated run cannot create.
@@ -1877,8 +2145,10 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
         Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget offers $($script:PwshUpgrade.To) -- recorded for the host controller, which upgrades it after this run"
     } elseif ($script:PwshUpgrade) {
         Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget offers $($script:PwshUpgrade.To) -- the upgrade runs in a separate Windows PowerShell process once this installer exits (upgrading now would terminate it)"
+    } elseif ($pwshPlan -and $pwshPlan.ActivationPending) {
+        Add-InstallIssue "WinGet lists PowerShell $($pwshPlan.To) but this installer is running $($pwshPlan.From). Run Get-Command pwsh -All as the Yuruna account and check PATH or the MSIX registration.`n$(Get-PwshMachineRecovery)"
     } elseif ($pwshListed) {
-        Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)), the newest winget offers"
+        Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget reported no newer version for it"
     } else {
         # The version check at the end still says whether it meets the floor.
         Write-Step "  PowerShell 7 is the running interpreter ($($PSVersionTable.PSVersion)); winget did not report its package, so no upgrade is scheduled. Update it from Windows PowerShell: winget upgrade --id Microsoft.PowerShell"
@@ -1890,9 +2160,33 @@ if ($PSVersionTable.PSEdition -eq 'Core') {
 # without a scope winget picks one, and both publish a user-scope installer.
 $machineScopeForAllUsers = if ($AllUsers) { 'machine' } else { '' }
 Install-WingetPackage -Id 'Git.Git'                           -FriendlyName 'Git (brings openssl.exe used by Ubuntu guest New-VM.ps1 password hashing)' -Scope $machineScopeForAllUsers
-Install-WingetPackage -Id 'Microsoft.WindowsADK'              -FriendlyName 'Windows ADK (Deployment Tools / oscdimg)'
+$adkInstalled = Get-WingetPackageVersion -Id 'Microsoft.WindowsADK'
+$adkTarget = Get-WindowsAdkTargetVersion -Installed ([string]$adkInstalled.Installed)
+if ([string]$adkTarget -eq $adkInstalled.Installed) {
+    Write-Step "  Windows ADK $adkTarget already installed"
+} else {
+    Install-WingetPackage -Id 'Microsoft.WindowsADK' -FriendlyName 'Windows ADK (Deployment Tools / oscdimg)' -Version ([string]$adkTarget)
+}
 Install-WingetPackage -Id 'SoftwareFreedomConservancy.QEMU'   -FriendlyName 'QEMU tools (qemu-img converts the qcow2 cloud images every extension-service guest boots from to VHDX)'
-Install-WingetPackage -Id 'UB-Mannheim.TesseractOCR'          -FriendlyName 'Tesseract OCR'
+
+# --- REGION: Tesseract package selection
+$tesseractManaged = Get-WingetPackageVersion -Id 'tesseract-ocr.tesseract'
+$tesseractPath = Find-YurunaTesseract
+$tesseractMachinePath = Find-YurunaTesseract -MachineOnly
+$tesseractKnownMachine = [bool]($tesseractManaged -and $tesseractPath -and $tesseractPath -ieq $tesseractMachinePath)
+$tesseractActive = Get-YurunaTesseractVersion -Path $tesseractPath -ManagedMachine:$tesseractKnownMachine
+$tesseractRegistered = $null
+$tesseractMeasuredManaged = [version]::TryParse([string]$tesseractManaged.Installed, [ref]$tesseractRegistered) -and
+    $tesseractActive -and $tesseractActive -le $tesseractRegistered
+if (-not $tesseractManaged -and (Get-WingetPackageVersion -Id 'UB-Mannheim.TesseractOCR')) {
+    Write-Warn 'WinGet could not match the existing Tesseract installation to tesseract-ocr.tesseract. The legacy installation was kept. Review its installation and language data before migrating.'
+} elseif ($tesseractPath -and -not ($tesseractKnownMachine -and $tesseractMeasuredManaged)) {
+    Write-Step "  keeping Tesseract at '$tesseractPath'; WinGet did not identify it as the managed machine version"
+} else {
+    Install-WingetPackage -Id 'tesseract-ocr.tesseract' -FriendlyName 'Tesseract OCR'
+}
+
+# --- REGION: Host metrics exporter
 # The host's own memory, CPU, disk and VM state as a scrapeable endpoint. A
 # Hyper-V host can refuse a VM's memory allocation over a commit-charge spike
 # that has cleared a minute later, and nothing else on the machine records the
@@ -1922,24 +2216,34 @@ foreach ($cmd in 'git','pwsh') {
     }
 }
 
-# A PowerShell installed for one user lives under that account's profile -- a
-# per-user MSI under AppData\Local\Programs, or a Store execution alias under
-# AppData\Local\Microsoft\WindowsApps -- and no other account on the host can
-# execute it. That breaks the Yuruna test account, which runs the harness as
-# itself. An install already in place is not moved by re-running winget, so
-# this is reported rather than repaired.
+$tesseractPath = Find-YurunaTesseract
+if ($tesseractPath) {
+    $tesseractManaged = Get-WingetPackageVersion -Id 'tesseract-ocr.tesseract'
+    $tesseractKnownMachine = [bool]($tesseractManaged -and $tesseractPath -ieq (Find-YurunaTesseract -MachineOnly))
+    $tesseractActive = Get-YurunaTesseractVersion -Path $tesseractPath -ManagedMachine:$tesseractKnownMachine
+    if (-not $tesseractActive -or $tesseractActive -lt [version]'5.5.5') {
+        $versionText = if ($tesseractActive) { "active version $tesseractActive" } else { 'active version unverified' }
+        Write-Warn "Tesseract ($versionText at '$tesseractPath'): releases below 5.5.5 lack upstream security fixes. See https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5."
+    }
+}
+
+# An executable in another user's profile is private to that user. An MSIX
+# execution alias is per user even when its package is provisioned for all
+# users, so check provisioning before treating the alias as user-only.
 $pwshResolved = Get-Command pwsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($pwshResolved -and $pwshResolved.Source -and $env:USERPROFILE) {
     $profileRoot = (Split-Path -Parent $env:USERPROFILE).TrimEnd('\') + '\'
     if ($pwshResolved.Source.StartsWith($profileRoot, [StringComparison]::OrdinalIgnoreCase)) {
-        Add-InstallIssue @"
-PowerShell 7 is installed for one user only ($($pwshResolved.Source)). No
-other account on this host can run it, so the Yuruna test account created by
-test/New-LocalTestUser.ps1 cannot run pwsh, and that script cannot set its
-execution policy. Reinstall it for all users, from an elevated prompt:
-  winget uninstall --id Microsoft.PowerShell
-  winget install --id Microsoft.PowerShell --scope machine
-"@
+        $provisioned = $false
+        if ($pwshResolved.Source -match '\\Microsoft\\WindowsApps\\' -and -not $script:RunUnelevated) {
+            try {
+                $provisioned = [bool](Get-AppxProvisionedPackage -Online -ErrorAction Stop |
+                    Where-Object DisplayName -EQ 'Microsoft.PowerShell' | Select-Object -First 1)
+            } catch { Write-Verbose "Could not read PowerShell MSIX provisioning: $($_.Exception.Message)" }
+        }
+        if (-not $provisioned) {
+            Add-InstallIssue "Could not confirm PowerShell is available to other accounts ($($pwshResolved.Source)).`n$(Get-PwshMachineRecovery)"
+        }
     }
 }
 
@@ -2123,34 +2427,52 @@ reached here only because preflight was skipped or the edition was unrecognized.
 # --- REGION: Preserve test/status runtime state
 # See https://yuruna.link/429fb30b-0012
 # The test/status subfolders hold this host's runtime state: cycle history, logs,
-# perf, the vault, captures and SSH keys. git ignores them, so an update in place
-# leaves them where they are; only a re-clone starts without them, and
+# perf, extension state, captures and SSH keys. config/current and vault/current
+# hold its settings and credentials, and config/previous and vault/previous
+# their earlier versions. git ignores all of these folders, so an update in
+# place leaves them where they are; only a re-clone starts without them, and
 # Move-YurunaStatusFromCheckout moves them in from the checkout moved aside.
 $TestStatusSubdirs = @('runtime', 'perf', 'log', 'extension', 'captures', 'ssh')
+$ConfigStoreSubdirs = @('config/current', 'config/previous', 'vault/current', 'vault/previous')
 function Move-YurunaStatusFromCheckout {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$From,
         [Parameter(Mandatory)][string]$To
     )
-    $src = Join-Path $From 'test/status'
-    if (-not (Test-Path -LiteralPath $src -PathType Container)) { return }
-    Write-Step "Moving test/status runtime state from $From"
-    $dst = Join-Path $To 'test/status'
-    foreach ($sub in $TestStatusSubdirs) {
-        $bsub = Join-Path $src $sub
+    $paths = @($TestStatusSubdirs | ForEach-Object { "test/status/$_" }) + $ConfigStoreSubdirs
+    if ([IO.Directory]::Exists((Join-Path $From 'test/status'))) { Write-Step "Moving test/status runtime state from $From" }
+    foreach ($sub in $paths) {
+        $bsub = Join-Path $From $sub
         if (-not (Test-Path -LiteralPath $bsub -PathType Container)) { continue }
-        $dsub = Join-Path $dst $sub
+        $dsub = Join-Path $To $sub
+        $label = $sub.Replace('/', '\')
         if (Test-Path -LiteralPath $dsub) {
-            Add-InstallIssue "Did not move test\status\$sub from ${From}: the fresh clone already has $dsub. The state is still at $bsub."
+            Add-InstallIssue "Did not move $label from ${From}: the fresh clone already has $dsub. The state is still at $bsub."
             continue
         }
         try {
-            if (-not (Test-Path -LiteralPath $dst)) { New-Item -ItemType Directory -Path $dst -Force -ErrorAction Stop | Out-Null }
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $dsub))
             $null = Move-YurunaDirectory -From $bsub -To $dsub
         } catch {
-            Add-InstallIssue "Could not move test\status\$sub from $From into the fresh clone ($($_.Exception.Message)); it is still at $bsub."
+            Add-InstallIssue "Could not move $label from $From into the fresh clone ($($_.Exception.Message)); it is still at $bsub."
         }
+    }
+}
+
+function Initialize-YurunaInstallerConfigStorage {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$RepoRoot)
+    foreach ($relativePath in $ConfigStoreSubdirs) {
+        $path = Join-Path $RepoRoot $relativePath
+        if ([IO.Directory]::Exists($path) -or -not $PSCmdlet.ShouldProcess($path, 'Create private configuration folder')) { continue }
+        $acl = [Security.AccessControl.DirectorySecurity]::new()
+        $owner = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $acl.SetOwner($owner)
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+                $owner, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+        $null = [IO.FileSystemAclExtensions]::CreateDirectory($acl, $path)
     }
 }
 
@@ -2392,18 +2714,19 @@ if ($PinVersion -and -not $script:YurunaBranchExplicit -and (Test-Path (Join-Pat
     }
 }
 if (Test-Path -LiteralPath $script:InstallerSnapshotPath) {
+    Initialize-YurunaInstallerConfigStorage -RepoRoot $YurunaDir -Confirm:$false
     $null = Invoke-YurunaInstallerState -Action Restore -RepoRoot $YurunaDir -SnapshotPath $script:InstallerSnapshotPath
     Write-Step "Recorded runner options retained. After setup, explicitly start with: pwsh '$YurunaDir/test/lab/Start-RecordedTestRunner.ps1' -SnapshotPath '$script:InstallerSnapshotPath'"
 }
 }
 
 # --- REGION: Seed test.config.yml from template
-$testDir = Join-Path $YurunaDir 'test'
-$cfg     = Join-Path $testDir 'test.config.yml'
-$tpl     = Join-Path $testDir 'test.config.yml.template'
-if (-not (Test-Path $cfg) -and (Test-Path $tpl)) {
-    Write-Step 'Creating test\test.config.yml from template (review before running tests)'
-    Copy-Item $tpl $cfg
+Initialize-YurunaInstallerConfigStorage -RepoRoot $YurunaDir -Confirm:$false
+$cfg = Join-Path $YurunaDir 'config/current/test.config.yml'
+$tpl = Join-Path $YurunaDir 'config/template/test.config.yml.template'
+if (-not (Test-Path -LiteralPath $cfg) -and (Test-Path -LiteralPath $tpl)) {
+    Write-Step 'Creating config\current\test.config.yml from template (review before running tests)'
+    [IO.File]::Copy($tpl, $cfg, $false)
 }
 
 # --- REGION: Baseline reset: remove test-* VMs
@@ -2590,8 +2913,8 @@ $script:InstallSucceeded = $true
 
         $notepadOpened = $false
         $testDirFinal = Join-Path $YurunaDir 'test'
-        $cfgFinal     = Join-Path $testDirFinal 'test.config.yml'
-        $tplFinal     = Join-Path $testDirFinal 'test.config.yml.template'
+        $cfgFinal     = Join-Path $YurunaDir 'config/current/test.config.yml'
+        $tplFinal     = Join-Path $YurunaDir 'config/template/test.config.yml.template'
         if ((Test-Path -LiteralPath $cfgFinal) -and (Test-Path -LiteralPath $tplFinal)) {
             $cfgHash = (Get-FileHash -LiteralPath $cfgFinal -Algorithm SHA256).Hash
             $tplHash = (Get-FileHash -LiteralPath $tplFinal -Algorithm SHA256).Hash
@@ -2831,7 +3154,7 @@ function Format-NewerVersionReport {
             $lines.Add($text)
         }
     }
-    if ($lines.Count -eq 1) { $lines.Add('  none: every tool this installer manages is at the newest version its source offers') }
+    if ($lines.Count -eq 1) { $lines.Add('  none: no newer applicable versions were found') }
     return $lines.ToArray()
 }
 
@@ -2862,7 +3185,7 @@ $script:YurunaWingetReportPackage = @(
     @{ Id = 'Git.Git'; Name = 'Git' }
     @{ Id = 'Microsoft.WindowsADK'; Name = 'Windows ADK' }
     @{ Id = 'SoftwareFreedomConservancy.QEMU'; Name = 'QEMU' }
-    @{ Id = 'UB-Mannheim.TesseractOCR'; Name = 'Tesseract OCR' }
+    @{ Id = 'tesseract-ocr.tesseract'; Name = 'Tesseract OCR' }
     @{ Id = 'Prometheus.WindowsExporter'; Name = 'windows_exporter' }
     @{ Id = 'GitHub.cli'; Name = 'GitHub CLI' }
 )
@@ -2871,14 +3194,37 @@ if ($script:InstallSucceeded) {
     $newer = New-Object System.Collections.Generic.List[object]
     foreach ($package in $script:YurunaWingetReportPackage) {
         $row = $null
+        $plan = $null
         try { $row = Get-WingetPackageVersion -Id $package.Id } catch { $row = $null }
+        if ($package.Id -eq 'tesseract-ocr.tesseract' -and $tesseractActive) {
+            if (-not $row) {
+                $newer.Add([pscustomobject]@{ Name = $package.Name; Unknown = $true; Note = "active version $tesseractActive has no current WinGet registration" })
+                continue
+            }
+            $row.Installed = [string]$tesseractActive
+            $offered = $null
+            if ([version]::TryParse([string]$row.Available, [ref]$offered) -and $offered -le $tesseractActive) { $row.Available = $null }
+        }
         if (-not $row) {
             $newer.Add([pscustomobject]@{ Name = $package.Name; Unknown = $true; Note = 'winget list did not report it' })
             continue
         }
+        if ($package.Id -eq 'Microsoft.PowerShell' -and $PSVersionTable.PSEdition -eq 'Core') {
+            $plan = Get-PwshUpgradePlan -Edition 'Core' -Listed $row -RunningVersion ([string]$PSVersionTable.PSVersion)
+            $row.Installed = [string]$PSVersionTable.PSVersion
+            $row.Available = if ($plan) { $plan.To }
+        } elseif ($package.Id -eq 'Microsoft.WindowsADK') {
+            $present = $null
+            if (-not [version]::TryParse($row.Installed, [ref]$present)) {
+                $newer.Add([pscustomobject]@{ Name = $package.Name; Unknown = $true; Note = 'winget did not report an installed version' })
+                continue
+            }
+            $row.Available = if ($present -lt $adkTarget) { [string]$adkTarget }
+        }
         $note = $null
         if ($row.Available) {
-            if ($package.Id -eq 'Microsoft.PowerShell' -and $script:PwshUpgrade) { $note = 'upgrade runs once this installer exits' }
+            if ($plan -and $plan.ActivationPending) { $note = 'the newer package is installed, but pwsh resolves to the older interpreter' }
+            elseif ($package.Id -eq 'Microsoft.PowerShell' -and $script:PwshUpgrade) { $note = 'upgrade runs once this installer exits' }
             elseif ($script:LeftForElevation[$package.Id]) { $note = 'this run is not elevated; an elevated run or -AllUsers upgrades it' }
             elseif ($package.Id -eq 'Microsoft.PowerShell') { $note = 'this run cannot replace the PowerShell it runs in' }
             else { $note = 'winget did not upgrade it in this run' }

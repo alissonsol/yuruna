@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 428d485e-047b-4cc1-8ed5-93ab18e050f7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,10 +98,10 @@ function New-WindowsGuestBootstrap {
     .PARAMETER RepoRoot
         Absolute path to the repository root; windows-guest-bootstrap.ps1 and
         yuruna-host-locate.ps1 are read from $RepoRoot/automation.
-    .PARAMETER StatusServiceIp
+    .PARAMETER HostServiceIp
         Best-known host address at seed time. A hint; may be empty.
-    .PARAMETER StatusServicePort
-        The port the host's status service listens on.
+    .PARAMETER HostServicePort
+        The port the host's host service listens on.
     .PARAMETER HostId
         The host's stable hostId. Defaults to $env:YURUNA_RUNTIME_DIR/host.uuid.
     .PARAMETER CachingProxyIp
@@ -127,15 +127,15 @@ function New-WindowsGuestBootstrap {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
-        [Parameter()][AllowEmptyString()][string]$StatusServiceIp = '',
-        [Parameter()][AllowEmptyString()][string]$StatusServicePort = '8080',
+        [Parameter()][AllowEmptyString()][string]$HostServiceIp = '',
+        [Parameter()][AllowEmptyString()][string]$HostServicePort = '8080',
         [Parameter()][AllowEmptyString()][string]$HostId = '',
         [Parameter()][AllowEmptyString()][string]$CachingProxyIp = '',
         [Parameter()][AllowEmptyString()][string]$FrameworkUrl = '',
         [Parameter()][AllowEmptyString()][string]$ProjectUrl = '',
         [Parameter()][AllowEmptyString()][string]$GhToken = '',
         # This host's guest-channel key; resolved (and created on first use) when
-        # not given, so the guest accepts only a status service that proves it.
+        # not given, so the guest accepts only a host service that proves it.
         [Parameter()][AllowEmptyString()][string]$GuestChannelKey = ''
     )
 
@@ -186,8 +186,8 @@ function New-WindowsGuestBootstrap {
     # GUEST at run time -- it must survive into the profile as the literal text
     # that script substitutes. So the token is filled in by matching its
     # assignment line specifically, never globally.
-    $script = $script.Replace('__STATUS_IP__',   $StatusServiceIp).
-                      Replace('__STATUS_PORT__', $StatusServicePort).
+    $script = $script.Replace('__HOST_SERVICE_IP__', $HostServiceIp).
+                      Replace('__HOST_SERVICE_PORT__', $HostServicePort).
                       Replace('__HOST_ID__',     $HostId).
                       Replace('__CACHE_IP__',    $CachingProxyIp).
                       Replace('__GITHUB_REPO__', $source.Repo).

@@ -42,7 +42,7 @@ processamento de fetch e do corpo continua limitado pelo timeout da solicitaçã
 | `caching-proxy-parser-service` | `default` | Acompanha o log de acesso do Squid em um buffer circular de 100 entradas em memória e o serve em `:9302` como JSON (`/recent-requests`) e uma página HTML autossuficiente. O painel **Recent 100 requests** do Grafana continua lendo o Loki, alimentado pelo Alloy a partir do log do Squid. Inclui um daemon Go que usa apenas a biblioteca padrão (`parse.go` + `main_linux.go` + `caching-proxy-parser-service.service`), compilado na VM do proxy; o `default.psm1` do PowerShell é o wrapper do hospedeiro e exporta `Get-CachingProxyParserServiceManifest`. O parser não persiste nada: o buffer circular é sua política de retenção. |
 | `caching-proxy-service` | `default` | O **plano de gerenciamento** da VM caching-proxy-service -- a área que tornou essa VM autodescritiva, em vez de uma linha fixa no cadastro. Um daemon Go com biblioteca padrão e SDK em `:9310` informa o resumo de execução do Squid (pela API de gerenciamento), o estado das opções offline / sem upstream e o catálogo, os registros canary e de pré-aquecimento do zot; ele controla as duas opções do operador, antes disponíveis apenas por SSH. Nenhum serviço que atende tráfego foi movido: Squid (`:3128`/`:3129`), zot (`:5000`), Grafana, Prometheus, Loki e os exportadores permanecem como estavam. É executado na VM do proxy (`--mode local`) ou em outro hospedeiro que alcance essas APIs (`--mode remote`, somente leitura -- consulte [abaixo](#running-the-caching-proxy-service-from-another-host)). |
 | `stash-service` | `default` | Recebe artefatos enviados por `scp`/`sftp` (pacotes de diagnóstico, capturas de tela) em um stash respaldado por stash-storage. Inclui um daemon Go em [`server/`](../../test/extension/stash-service/server/) (SCP legado **e** SFTP, arquivos no compartilhamento ystash-nas e índice/arquivos auxiliares SQLite locais à VM), iniciado por `Start-StashServiceVM` + cloud-init, além do wrapper PowerShell `default.psm1`. |
-| `pool-aggregator-service` | `default` | **Visão do grupo** com vários hospedeiros, somente leitura (`Get-PoolAggregatorServiceManifest`), mais a parte do grupo na consulta de serviços abaixo (`Get-PoolExtensionHost`). Inclui um daemon Go que usa apenas a biblioteca padrão e roda na máquina caching-proxy-service (hospedeiro dos serviços do grupo): descobre automaticamente os membros pelo log de acesso do Squid, consulta o serviço de status de cada um, identifica-os pelo `hostId` estável e envia transições de status dos ciclos ao Loki. Consulte [`pool-aggregator-service/README.md`](../../test/extension/pool-aggregator-service/README.md). |
+| `pool-aggregator-service` | `default` | **Visão do grupo** com vários hospedeiros, somente leitura (`Get-PoolAggregatorServiceManifest`), mais a parte do grupo na consulta de serviços abaixo (`Get-PoolExtensionHost`). Inclui um daemon Go que usa apenas a biblioteca padrão e roda na máquina caching-proxy-service (hospedeiro dos serviços do grupo): descobre automaticamente os membros pelo log de acesso do Squid, consulta o serviço do hospedeiro de cada um, identifica-os pelo `hostId` estável e envia transições de status dos ciclos ao Loki. Consulte [`pool-aggregator-service/README.md`](../../test/extension/pool-aggregator-service/README.md). |
 | `pool-control-service` | `default` | O painel do operador para a **configuração de grupos**: quais grupos existem, quais hospedeiros pertencem a eles e quais repositórios de framework e projeto cada um executa. Inclui um daemon Go que usa apenas a biblioteca padrão em sua própria VM `yuruna-pool-control-service`, que controla o armazenamento git de configuração do grupo executando as CLIs pool-admin, com uma interface web cujas ações de alteração são desbloqueadas pelo token do laboratório rotativo do dashboard. O `default.psm1` do PowerShell é o par do hospedeiro -- `Get-PoolControlServiceInfo` (stub de status) e `Test-PoolControlServiceHost` (verificação prévia de `/healthz`). Consulte [pool-admin.md](../pool-admin.md#pool-control-service). |
 | `download-agent-service` | `default` | **Downloader de imagens de convidados** para todo o grupo: um daemon Go que usa apenas a biblioteca padrão em sua própria VM `yuruna-download-agent-service`, que mantém atualizado um Download pool no compartilhamento do grupo e serve os artefatos aos hospedeiros por HTTP, com uma interface web cujas ações de alteração são desbloqueadas pelo token do laboratório rotativo do dashboard. O `default.psm1` do PowerShell é o par do hospedeiro -- `Get-DownloadAgentServiceInfo` (stub de status) e `Test-DownloadAgentServiceHost` (verificação prévia de `/healthz`). Consulte [download-agent.md](../download-agent.md). |
 | `digest` | `default` | Valores SHA-256 que uma etapa de sequência leva ao convidado em seu comando de inicialização, para que um script do convidado verifique o que baixa antes de extrair, instalar ou executar: `${ext:digest.GetFileSha256(<path>)}`, `${ext:digest.GetArchiveSha256(project)}`, `${ext:digest.GetPublishedSha256(<name>)}`, mais a etapa `digest.PublishGuestFileSha256` para um artefato que um convidado compila e outro baixa. O digest trafega pelo mesmo canal digitado que o do próprio script, nunca pelo HTTP pelo qual os bytes chegam. Consulte [`digest/README.md`](../../test/extension/digest/README.md). |
@@ -54,20 +54,28 @@ processamento de fetch e do corpo continua limitado pelo timeout da solicitaçã
 ## Organização do sistema de arquivos
 
 ```
+config/template/
++-- authentication.config.yml.template
++-- notification.config.yml.template
++-- caching-proxy-parser-service.config.yml.template
++-- caching-proxy-service.config.yml.template
++-- stash-service.config.yml.template
++-- pool-aggregator-service.config.yml.template
++-- pool-control-service.config.yml.template
++-- download-agent-service.config.yml.template
++-- digest.config.yml.template
+```
+
+```
 test/extension/
 +-- authentication/
-|   +-- authentication.config.yml       # active: ['default']
 |   +-- authentication.contract.yml     # methods + parameter shape this area exports
-|   +-- users.yml.template              # vault seed: harness copies on first cycle
 |   +-- default.psm1                    # 13 exports: the vault read/write pair, the credential
 |                                       # resolvers, and the users.yml reader + its cache reset
 +-- notification/
-|   +-- notification.config.yml         # active: ['default']
 |   +-- notification.contract.yml       # methods this area exports
-|   +-- transports.yml.template         # transport-credentials seed (e.g. Resend API key)
 |   +-- default.psm1                    # exports Send-Notification
 +-- caching-proxy-parser-service/
-|   +-- caching-proxy-parser-service.config.yml # active: ['default']
 |   +-- caching-proxy-parser-service.contract.yml
 |   +-- caching-proxy-parser-service.service    # systemd unit for the in-VM Go daemon
 |   +-- go.mod                          # Go daemon source (built into the proxy VM)
@@ -78,7 +86,6 @@ test/extension/
 |   +-- README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- caching-proxy-service/
-|   +-- caching-proxy-service.config.yml        # active: ['default'] + the service manifest
 |   +-- caching-proxy-service.contract.yml
 |   +-- caching-proxy-service.service   # systemd unit for the in-VM Go daemon
 |   +-- go.mod                          # flat module at the area root, like its two
@@ -89,7 +96,6 @@ test/extension/
 |   +-- main_test.go, squid_test.go
 |   +-- default.psm1                    # host-side info stub + /healthz preflight
 +-- stash-service/
-|   +-- stash-service.config.yml        # active: ['default'] + the service manifest
 |   +-- stash-service.contract.yml      # requiredFunction: the info stub, Resolve-Host,
 |   |                                   # the /healthz preflight, the address publisher
 |   +-- server/                         # Go daemon: main.go + internal/{...}, go.mod + go.sum
@@ -97,8 +103,6 @@ test/extension/
 |   |                                   # and its own README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-aggregator-service/
-|   +-- pool-aggregator-service.config.yml      # active: ['default'] + the service manifest
-|   |                                   # (hostedIn, no vmName -- it runs in the proxy VM)
 |   +-- pool-aggregator-service.contract.yml    # requiredFunction: Get-PoolAggregatorServiceManifest
 |   +-- pool-aggregator-service.service         # systemd unit for the proxy-host Go daemon
 |   +-- go.mod, main.go                 # stdlib-only Go daemon source: main.go plus handover.go,
@@ -108,17 +112,14 @@ test/extension/
 |   +-- README.md
 |   +-- default.psm1                    # host-side wrapper
 +-- pool-control-service/
-|   +-- pool-control-service.config.yml         # active: ['default'] + the service manifest
 |   +-- pool-control-service.contract.yml
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. configuration)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- download-agent-service/
-|   +-- download-agent-service.config.yml       # active: ['default'] + the service manifest
 |   +-- download-agent-service.contract.yml     # requiredFunction: Get-DownloadAgentServiceInfo
 |   +-- server/                         # Go daemon (main.go + internal/{...}, incl. imagestore)
 |   +-- default.psm1                    # host-side status stub + /healthz preflight
 +-- digest/
-|   +-- digest.config.yml               # active: ['default']
 |   +-- digest.contract.yml             # requiredFunction: the three Get-*Sha256 readers + Publish-GuestFileSha256
 |   +-- README.md
 |   +-- default.psm1                    # 4 exports: Get-FileSha256, Get-ArchiveSha256,
@@ -149,14 +150,19 @@ carrega todas as áreas distribuídas e trata o aviso como falha.
 `Resolve-ExtensionMethod`, por outro lado, não impõe essas exigências --
 resolve um nome e lança uma exceção apenas se nenhuma das formas for exportada.
 
-Uma área de serviço também contém um bloco `service:` em seu
-`<area>.config.yml` -- o manifesto descrito
-[abaixo](#1-the-manifest----what-the-area-declares) -- e, quando inclui um
-daemon Go, um diretório `server/` com esse daemon.
+Cada área tem um diretório de código em `test/extension/<area>/` e um
+modelo rastreado em `config/template/<area>.config.yml.template`. O modelo
+define a lista `active:` padrão e todos os campos do framework, inclusive o
+bloco `service:` descrito [abaixo](#1-the-manifest----what-the-area-declares).
+Um daemon Go com um módulo separado fica em `server/`.
 
-O estado de cada área (arquivo do cofre, credenciais de transporte) fica em
-[`test/status/extension/<area>/`](../../test/status/) -- ignorado pelo git e nunca
-distribuído.
+Um hospedeiro pode substituir apenas `active:` no arquivo opcional
+`config/current/<area>.config.yml`. Sem esse arquivo, o carregador usa o
+modelo diretamente. `active: []` desativa a área nesse hospedeiro. Os
+mapeamentos de usuários e os transportes de notificação ficam em
+`config/current/`, e as credenciais do cofre ficam em `vault/current/`.
+A auditoria e outros dados de execução permanecem em
+`test/status/extension/<area>/`.
 
 `extension-sdk/webui` fornece os recursos de navegador compartilhados por
 todas as interfaces de serviço -- hoje, o runtime de `yuruna.core.js`,
@@ -180,7 +186,7 @@ em vez de referenciados diretamente através do limite do módulo.
 Resolve-ExtensionAreaDir        -Area
 Read-ExtensionConfig            -Area
 Get-ActiveExtensionName         -Area   # ALWAYS wrap in @(...) -- single-entry config unrolls to scalar
-Get-ExtensionAreaName                   # every area on disk; directory + config.yml is the whole rule
+Get-ExtensionAreaName                   # every area on disk; requires the code directory and tracked template
 Import-Extension                -Area [-RequireSingle]
 Import-ConfiguredExtension              # all areas at once; per-area failure warns, never throws
 Assert-ExtensionContractCoverage -Area -ExtensionName -ExportedFunction
@@ -217,8 +223,8 @@ A interface tem três camadas, cada uma com uma única fonte de verdade.
 
 ### 1. O manifesto -- o que a área declara
 
-O `<area>.config.yml` de uma área de serviço contém um bloco `service:`,
-validado por
+O modelo `config/template/<area>.config.yml.template` de uma área de
+serviço contém um bloco `service:`, validado por
 [`test/schemas/extension-config.schema.yml`](../../test/schemas/extension-config.schema.yml):
 
 ```yaml
@@ -460,9 +466,10 @@ uso apenas para telemetria
 
 ### Criação de um novo serviço de extensão
 
-1. `test/extension/<area>/` com `<area>.config.yml` (`active:` + o bloco
-   `service:`), `<area>.contract.yml` e `default.psm1`, exportando pelo menos
-   um stub de status e uma verificação prévia `Test-<Name>Host` de `/healthz`.
+1. Em `config/template/<area>.config.yml.template`, declare `active:` e
+   o bloco `service:`. Adicione `<area>.contract.yml` e `default.psm1` a
+   `test/extension/<area>/`. Exporte pelo menos um stub de status e uma
+   verificação prévia `Test-<Name>Host` de `/healthz`.
 2. `server/` para o daemon Go. Importe `beacon`, `pool` e `labgate` de
    `yuruna.com/test/extension/extension-sdk/...`; proteja toda escrita de
    configuração com `gate.Require`. O SDK é preparado ao lado de `server/`
@@ -857,26 +864,19 @@ nada, e `Assert-ServiceVmFrameworkSource` não consegue mais identificar de
 qual checkout veio a VM. Por isso, a suíte de cada daemon verifica o campo
 `version` de `/api/hostinfo`, não apenas sua estrutura.
 
-Isso torna o download decisivo. O seed cloud-init baixa o checkout desse
-hospedeiro pelo serviço de status (`/yuruna-archive.tar.gz`, com os dados de
-localização lidos por sed de `/etc/yuruna/host.env`, nunca carregados por
-source) e recorre ao clone do mirror público no GitHub se o hospedeiro não
-responder, para que a inicialização continue funcionando fora da LAN. As
-duas fontes NÃO são equivalentes: o hospedeiro serve o checkout em que o
-operador trabalha, enquanto o mirror é um snapshot publicado que fica
-atrasado pelo tempo decorrido desde o último push de release. A fonte que
-responder é compilada no daemon minutos depois; assim, um fallback
-silencioso para o mirror implanta código mais antigo que depois se apresenta
-como atual indefinidamente.
+O seed do cloud-init solicita primeiro ao serviço Syzygy o arquivo compactado
+do framework na revisão fixada, pelo endpoint `/yuruna-archive.tar.gz`. O seed lê
+os dados de acesso ao serviço em `/etc/yuruna/host.env` com `sed`. Se o arquivo
+estiver indisponível ou não passar na verificação SHA-256, o seed tenta obter
+o mesmo commit do espelho Git na LAN. Como último recurso, clona a branch padrão
+do repositório público no GitHub. O seed compila o daemon a partir do código-fonte
+aceito. O recurso ao repositório público pode implantar uma cópia publicada
+mais antiga que a revisão que o hospedeiro pretendia compilar.
 
-O serviço de status precisa, portanto, estar em execução ANTES de
-`New-VM` preparar e iniciar o convidado, não depois -- um servidor iniciado
-mais tarde nunca foi visto pelo convidado. A inicialização conserva o
-registro `{ShouldStart; Port}` produzido por essa decisão, em vez de
-descartá-lo, pois a verificação posterior da fonte do framework precisa
-consultar a porta definida nessa decisão; recalculá-la seria uma segunda
-leitura da mesma configuração, capaz de discordar da leitura que iniciou
-o servidor.
+Para uma compilação local, inicie o serviço Syzygy antes de `New-VM`
+preparar e iniciar o convidado. A inicialização mantém o registro
+`{ShouldStart; Port}` para que a verificação da fonte do framework consulte
+a porta que o inicializador determinou na mesma leitura da configuração.
 
 Duas verificações delimitam a compilação, e apenas uma constitui evidência:
 
@@ -886,12 +886,14 @@ Duas verificações delimitam a compilação, e apenas uma constitui evidência:
   compilação no convidado, nada mais. Ela não comprova qual endereço o seed
   incorporará, pois isso é definido por tipo de hospedeiro dentro de
   `New-VM.ps1`.
-- **Depois que o daemon atende**, `Assert-ServiceVmFrameworkSource` lê o
+- **Quando o daemon começa a responder**, `Assert-ServiceVmFrameworkSource` lê o
   que o convidado REALMENTE fez (`/etc/yuruna/framework-source`, gravado
   pelo seed e deixado legível por todos para que a conta não privilegiada
   do serviço possa lê-lo) e compara com o que o daemon realmente informa
-  (`/api/hostinfo`). Essa verificação é autoritativa e é a que faz a
-  inicialização falhar.
+  (`/api/hostinfo`). Uma divergência confirmada pode fazer a inicialização
+  falhar. Se nem o marcador do convidado nem o daemon fornecerem evidência
+  sobre a origem do código, o script de inicialização avisa que não conseguiu
+  verificar a compilação em uso.
 
 Essa separação é essencial: a verificação prévia é uma previsão, e a
 verificação após o boot é uma observação; portanto, apenas a segunda pode
@@ -902,19 +904,19 @@ acessá-lo minutos após o primeiro boot; assim, se o hospedeiro mudar de
 endereço nesse intervalo, o download vai para o mirror, embora tudo deste
 lado pareça correto.
 
-Uma divergência faz a inicialização falhar, mas NÃO retira o marcador de
-execução. Uma compilação desatualizada ainda é um serviço em execução;
-remover sua linha substituiria um anúncio correto por um falso. O erro
-está na declaração da inicialização de que implantou esse checkout;
-portanto, é essa declaração que falha. `-AllowMirrorSource` é a exceção
-deliberada para uma inicialização fora da LAN: reduz ambas as verificações
-a avisos, e o serviço passa a executar código publicado intencionalmente.
+Se a verificação após o boot recusar a fonte, a VM continua em execução,
+a inicialização falha e o serviço é marcado como inativo no registro do
+hospedeiro. O daemon ainda pode se anunciar ao grupo. Em uma inicialização fora
+da LAN, `-AllowMirrorSource` transforma em aviso a recusa da fonte por qualquer
+uma das verificações, permitindo que o serviço execute o código publicado.
 
-As duas verificações informam uma *versão*, um número de release
-compartilhado por muitos commits. Informar o *commit* exige algo a mais,
-pois `git archive` remove `.git/`, e um convidado inicializado pelo tarball
-não possui um repositório para consultar. Por isso, o arquivo inclui dois
-arquivos auxiliares na raiz, gravados pelo único streamer compartilhado
+As verificações informam uma *versão*, que pode ser compartilhada por vários
+commits de uma mesma publicação. A verificação do espelho Git na LAN também
+exige que o identificador completo do commit gravado no marcador de origem
+do convidado corresponda ao commit esperado. A saída de `git archive` não
+inclui `.git/`. A árvore extraída fica sem os metadados do Git necessários
+para identificar esse commit. Por isso, o arquivo compactado inclui dois
+arquivos auxiliares na raiz, gravados pela mesma rotina usada
 pelos dois endpoints de arquivo: `.yuruna-origin` registra o repositório de
 origem da árvore, e `.yuruna-revision` registra o nome completo do objeto do
 commit usado para gerar o arquivo. O commit é resolvido antes da geração,
@@ -1114,7 +1116,9 @@ garantindo que as exportações pretendidas sejam encontradas.
 ## Adicionar uma nova extensão a uma área existente
 
 1. Crie `<extname>.psm1` em `test/extension/<area>/`.
-2. Acrescente `<extname>` à lista `active:` em `<area>.config.yml`.
+2. Para ativá-lo neste hospedeiro, acrescente `<extname>` à lista
+   `active:` em `config/current/<area>.config.yml`. Ao criar esse arquivo,
+   comece com a lista padrão do modelo e inclua somente `active:`.
 3. O carregador a importa no próximo ciclo; referências no YAML da sequência
    a `${ext:<area>.Method(...)}` são encaminhadas ao novo módulo se ele
    exportar `Method`.
@@ -1130,17 +1134,14 @@ caso de ambiguidade (`-RequireSingle`).
 
 ## Adicionar uma nova área
 
-1. Crie `test/extension/<newarea>/` com um `default.psm1` e um
-   `<newarea>.config.yml`.
-2. A existência da área a acrescenta à
-   [matriz de capacidades](../test-harness.md#capability-matrix-and-cycle-plan-gate) —
-   `Get-CapabilityExtensionArea` descobre áreas pelo diretório, sem
-   uma lista fixa no código.
-3. Documente o contrato que os arquivos `.psm1` da área devem exportar.
-   Uma melhoria futura é publicar esquemas JSON junto das configurações (a pasta
-   [`test/schemas/`](../../test/schemas/) já contém
-   `extension-config.schema.yml` para o envelope comum, que também
-   valida o manifesto `service:`).
+1. Crie `test/extension/<newarea>/` com `default.psm1` e
+   `<newarea>.contract.yml`. O contrato declara os métodos exportados e seus
+   parâmetros.
+2. Crie `config/template/<newarea>.config.yml.template` com a lista
+   `active:` padrão. O carregador exige o modelo e o diretório de código.
+   A área descoberta aparece na
+   [matriz de capacidades](../test-harness.md#capability-matrix-and-cycle-plan-gate).
+3. Valide o modelo com `test/schemas/extension-config.schema.yml`.
 
 Para uma área que seja um **serviço na rede**, em vez de código carregado pelo
 ciclo, siga [Criar um novo serviço de extensão](#building-a-new-extension-service):
@@ -1268,8 +1269,8 @@ outro hospedeiro permanece *onsite* até que `Set-LabToken.ps1` o inscreva novam
 ## POST /api/v1/host-announce (pool-aggregator-service)
 
 A contraparte de `/announce` no nível do hospedeiro: um **hospedeiro** envia por POST
-`{"hostId":"<42-hex>","statusPort":<port>}` quando seu endereço muda,
-quando seu serviço de status inicia e em um beacon periódico.
+`{"hostId":"<42-hex>","hostServicePort":<port>}` quando seu endereço muda,
+quando seu serviço do hospedeiro inicia e em um beacon periódico.
 
 Essa rota existe porque a descoberta pelo log do Squid depende apenas da obtenção
 de conteúdo e, por isso, atrasa justamente quando mais importa. Um hospedeiro só entra
@@ -1297,7 +1298,7 @@ A contenção segue `/announce`, com uma verificação deliberadamente mais fort
    precisam dele. A rota muda a localização de uma identidade existente e
    não concede nenhuma capacidade de plano de controle.
 
-`400` cobre um corpo malformado, um hostId ou `statusPort` inválido, um endereço
+`400` cobre um corpo malformado, um hostId ou `hostServicePort` inválido, um endereço
 para o qual o grupo não pode rotear, um endereço que não forneça `status.json`
 e um endereço que forneça um hostId *diferente*. `503` quando `-announce-ttl`
 é `0`. Como em `/announce`, um 2xx significa **registrado**, não apenas recebido.
@@ -1356,6 +1357,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Voltar a [Yuruna](../../README.md)

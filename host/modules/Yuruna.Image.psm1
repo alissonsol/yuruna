@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b38afa-a30f-4806-9948-a381706b1765
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -961,7 +961,7 @@ function Get-UbuntuExtensionImageInfo {
         'macos.utm' {
             # UTM runs on Apple Silicon via Apple Virtualization / HVF.
             $arch   = 'arm64'
-            # --- REGION: https://yuruna.link/429f3d06-0092
+            # See https://yuruna.link/429f3d06-0092
             # Stays qcow2: a raw disk trips the macOS F_PUNCHHOLE 4 KiB-alignment
             # EINVAL under UTM's discard=unmap.
             $format = 'qcow2'
@@ -1071,7 +1071,8 @@ function Save-UbuntuExtensionImage {
     # interleave writes into a single partial file.
     $downloadFile = Join-Path $Image.DownloadDir "$($Image.BaseImageName).downloading.$PID.img"
 
-    # --- REGION: https://yuruna.link/42ec97cd-0004
+    # --- REGION: Try the download agent
+    # See https://yuruna.link/42ec97cd-0004
     # Ask the download agent before the origin is touched at all. The hook lands
     # ahead of the same-source guard and the single Save-ImageWithChecksum call
     # below, so this chain consults the agent exactly once; every other answer --
@@ -1172,12 +1173,21 @@ function Save-UbuntuExtensionImage {
 
     # --- REGION: Preserve previous and finalize
     $previousFile = Join-Path $Image.DownloadDir "$($Image.BaseImageName).previous.$($Image.Format)"
-    Remove-Item -LiteralPath $previousFile -Force -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $Image.BaseImageFile) {
-        Move-Item -LiteralPath $Image.BaseImageFile -Destination $previousFile
+    # The sentinel below vouches for the base image, so it follows only a swap
+    # that is proven to have put the staged artifact there.
+    try {
+        $stagedSize = (Get-Item -LiteralPath $stagedFile -ErrorAction Stop).Length
+        $keptPrevious = Publish-YurunaBaseImage -DownloadFile $stagedFile -BaseImageFile $Image.BaseImageFile -PreviousFile $previousFile -ExpectedSize $stagedSize -Confirm:$false
+    } catch {
+        $message = Format-YurunaOperatorMessage -Key 'host.base_image_publish_failed' -Arguments @{ baseImageFile = "$($Image.BaseImageFile)"; message = "$($_.Exception.Message)" }
+        Write-ImageFailureKind -Kind tool -Message $message
+        Remove-Item -LiteralPath $stagedFile -Force -ErrorAction SilentlyContinue
+        Write-Error $message
+        return $false
+    }
+    if ($keptPrevious) {
         Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_05027812540d620c' -Arguments @{ previousFile = "$previousFile" }) -InformationAction Continue
     }
-    Move-Item -LiteralPath $stagedFile -Destination $Image.BaseImageFile
 
     # --- REGION: https://yuruna.link/42ec97cd-0006
     if ($agentServed) {
@@ -1195,6 +1205,7 @@ function Save-UbuntuExtensionImage {
     return $true
 }
 
+# --- REGION: Expand-ExtensionVmDisk
 function Expand-ExtensionVmDisk {
     <#
     .SYNOPSIS
@@ -1247,6 +1258,7 @@ function Expand-ExtensionVmDisk {
     return $true
 }
 
+# --- REGION: Assert-YurunaBaseImage
 function Assert-YurunaBaseImage {
     <#
     .SYNOPSIS
@@ -1374,7 +1386,7 @@ function Invoke-DownloadAgentFirst {
     return $reply
 }
 
-# --- REGION: Exports
+# --- REGION: Publish-YurunaBaseImage
 function Publish-YurunaBaseImage {
     <#
     .SYNOPSIS
@@ -1382,16 +1394,13 @@ function Publish-YurunaBaseImage {
         one as the previous image, and prove the swap before the caller writes
         the sentinel that vouches for it.
     .DESCRIPTION
-        The sentinel is what the next run's skip guard trusts, so it may only
-        follow a base image that holds the downloaded bytes. Every move stops on
-        error; a failed swap puts the previous image back and throws, and the
-        published file must have the downloaded size, or it is removed and the
-        previous image put back, because a skip guard that only asks whether the
-        image exists would trust it. A PID-file lock beside the
-        image keeps two publishers of one image from interleaving their moves;
-        it is taken when the lock helper is loaded.
+        Check the published size before the caller records the download sentinel.
+        Restore the previous image on a failed swap. When available, the
+        PID-file lock serializes publishers of the same image.
     .OUTPUTS
         [bool] $true when an earlier base image was kept as the previous image.
+    .LINK
+        https://yuruna.link/42e220c4-0003
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
@@ -1432,6 +1441,7 @@ function Publish-YurunaBaseImage {
     }
 }
 
+# --- REGION: Exports
 Export-ModuleMember -Function Get-YurunaHttpErrorStatus, Invoke-DownloadAgentFirst, Save-ImageWithChecksum, Get-ImageChecksumLine, Get-PublishedChecksumBody, ConvertTo-ChecksumText, `
     Convert-Qcow2ToVhdx, Test-PublishedChecksumSignature, `
     Resolve-QemuImgCommand, Get-QemuImgVersion, Get-QemuImgCandidate, Select-QemuImgCandidate, Get-UbuntuExtensionImageBaseName, Get-UbuntuExtensionImageInfo, Save-UbuntuExtensionImage, Expand-ExtensionVmDisk, `

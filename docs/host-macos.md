@@ -264,7 +264,7 @@ on, unless a service VM is running.
 `/usr/local/bin` and not only Homebrew's `bin`: the stock `/etc/paths` lists
 `/usr/local/bin`, so a login shell, a LaunchAgent and an `ssh host command` all
 see it. Homebrew's `bin` only reaches shells that ran `brew shellenv`, which the
-status service and the runner's own children do not.
+host service and the runner's own children do not.
 
 If the link is in place and `utmctl` *still* does not resolve, the shell profile
 on this account is replacing `PATH` rather than adding to it -- check
@@ -278,7 +278,7 @@ on this account is replacing `PATH` rather than adding to it -- check
 framework-dependent on brew's `dotnet` and locates its runtime through
 `DOTNET_ROOT`, exported by the wrapper on `PATH`. A Mac that also carries
 Microsoft's `.pkg` keeps it installed, but every installer run upgrades the
-formula and links the newest `pwsh` into `/usr/local/bin`, so the status
+formula and links the newest `pwsh` into `/usr/local/bin`, so the host
 service and the runner's children, which never ran `brew shellenv`, run that
 copy too. Any `pwsh` started without
 that environment -- notably a nested `sudo pwsh`, whose `env_reset` strips it --
@@ -844,7 +844,7 @@ The costs: every UTM Ubuntu cycle pays one cold start, on hosts that never
 wedged too. The power-off wait reads the installer's failure text from the
 frames it saves, so an installer that caught its own error ends the wait within
 one frame interval and fails as `pattern_matched_failure`, as it does on the
-other hosts, with its logs on the status service through the seed's
+other hosts, with its logs on the host service through the seed's
 [error-commands upload](vmconfig.md#429f3d06-002f). An installer that hangs
 without printing that text keeps the VM running until the 2400-second limit.
 The step then fails as `provisioning_failure`, with the console frames of the
@@ -901,6 +901,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

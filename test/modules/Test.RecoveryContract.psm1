@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42aaece2-9ccd-4d9f-b467-c4468bc981ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -132,7 +132,7 @@ function ConvertTo-RecoverySafeText {
         Reasons and details are copied from command output (git errors, probe
         failures), and that output can carry a URL with embedded credentials or a
         value somebody pasted into a message. The records are served by the
-        status service's runtime mapping and kept for diagnosis, so the text is
+        host service's runtime mapping and kept for diagnosis, so the text is
         scrubbed on the way in rather than trusted. Three things are removed:
         userinfo in a URL, the value after a key such as password or token, and
         any opaque run of 41 or more letters and digits that contains a digit

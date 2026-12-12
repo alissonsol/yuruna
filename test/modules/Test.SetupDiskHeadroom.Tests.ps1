@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4222be5f-22b8-4260-9b7d-89468f29bec6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,7 +59,12 @@ Describe 'setup preflight disk headroom' {
             return "$Key $(($Arguments.Values | Sort-Object) -join ' ')"
         }
         function Import-SetupModule { param([string]$Path) $null = $Path }
-        function Read-TestConfig { param([string]$Path) $null = $Path; $script:DiskConfig }
+        function Get-YurunaConfigPath {
+            param([string]$Id, [string]$RepoRoot, [switch]$Template)
+            $null = $Id, $RepoRoot, $Template
+            return (Join-Path $TestRoot 'test.config.yml.template')
+        }
+        function Get-YurunaConfigContent { param([string]$Id, [string]$Path) $null = $Id, $Path; $script:DiskConfig }
         function Initialize-YurunaHost { param([string]$RepoRoot, [string]$HostType) $null = $RepoRoot, $HostType }
         function Get-GuestList { param([System.Collections.IDictionary]$Config) $Config.guestSequence }
         function Get-ImagePath { param([string]$GuestKey) Join-Path $TestDrive "$GuestKey.iso" }
@@ -186,13 +191,13 @@ Describe 'setup preflight disk headroom' {
         $expectedConfig = if ($HasConfig) { $ConfigPath } else { Join-Path $TestRoot 'test.config.yml.template' }
         $script:DiskConfig = @{ guestSequence = @('guest.ubuntu.server.24', 'guest.ubuntu.server.24') }
         $null = $RepoRoot, $HostType
-        Mock Read-TestConfig { $script:DiskConfig }
+        Mock Get-YurunaConfigContent { $script:DiskConfig }
 
         $paths = @(Get-SetupBaseImagePath -IncludeTestGuests -IncludeServices)
 
         $paths | Should -HaveCount 2
         $paths | Should -Contain (Join-Path $TestDrive 'guest.ubuntu.server.24.iso')
         $paths | Should -Contain (Join-Path $TestDrive "$HostFolderName.ubuntu.extension.26.qcow2")
-        Should -Invoke Read-TestConfig -Exactly -Times 1 -ParameterFilter { $Path -eq $expectedConfig }
+        Should -Invoke Get-YurunaConfigContent -Exactly -Times 1 -ParameterFilter { $Path -eq $expectedConfig }
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421e2d93-7e74-4a5d-90d5-4a730e5dc48f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -168,7 +168,7 @@ Describe 'the locale terminology and style-guide sources' {
     It 'invalidates terminology when a machine-matched hook literal changes' {
         $root = New-TerminologyFixture -Name 'hook-drift'
         $path = Join-Path $root 'tools/githooks/pre-commit'
-        $text = [IO.File]::ReadAllText($path).Replace('status server|status service',
+        $text = [IO.File]::ReadAllText($path).Replace('status server|host service',
             'servidor de status|servico de status')
         [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))
         $run = Invoke-TerminologyGate -Root $root

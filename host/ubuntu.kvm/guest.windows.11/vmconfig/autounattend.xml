@@ -15,6 +15,7 @@
                    versionScope="nonSxS"
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+            <!-- REGION: SetupUILanguage -->
             <SetupUILanguage>
                 <UILanguage>en-US</UILanguage>
             </SetupUILanguage>
@@ -31,6 +32,7 @@
                    versionScope="nonSxS"
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+            <!-- REGION: DriverPaths -->
             <!-- See https://yuruna.link/42e220c4-000c -->
             <DriverPaths>
                 <PathAndCredentials wcm:action="add" wcm:keyValue="1">
@@ -71,6 +73,7 @@
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 
+            <!-- REGION: UserData -->
             <!-- Product key for automated install (Windows 11 Pro generic key) -->
             <UserData>
                 <ProductKey>
@@ -80,6 +83,7 @@
                 <AcceptEula>true</AcceptEula>
             </UserData>
 
+            <!-- REGION: DiskConfiguration -->
             <!-- Wipe disk and create partitions for UEFI/GPT -->
             <DiskConfiguration>
                 <Disk wcm:action="add">
@@ -127,6 +131,7 @@
                 </Disk>
             </DiskConfiguration>
 
+            <!-- REGION: ImageInstall -->
             <ImageInstall>
                 <OSImage>
                     <InstallTo>
@@ -180,6 +185,7 @@
                    versionScope="nonSxS"
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+            <!-- REGION: OOBE -->
             <OOBE>
                 <HideEULAPage>true</HideEULAPage>
                 <HideLocalAccountScreen>true</HideLocalAccountScreen>
@@ -191,6 +197,7 @@
                 <SkipUserOOBE>true</SkipUserOOBE>
             </OOBE>
 
+            <!-- REGION: UserAccounts -->
             <!-- Create a local user account (bypasses Microsoft Account requirement) -->
             <UserAccounts>
                 <LocalAccounts>
@@ -205,6 +212,7 @@
                 </LocalAccounts>
             </UserAccounts>
 
+            <!-- REGION: AutoLogon -->
             <AutoLogon>
                 <Enabled>true</Enabled>
                 <Username>ywuser1</Username>
@@ -215,6 +223,7 @@
                 <LogonCount>1</LogonCount>
             </AutoLogon>
 
+            <!-- REGION: FirstLogonCommands -->
             <FirstLogonCommands>
                 <SynchronousCommand wcm:action="add">
                     <Order>1</Order>
@@ -237,7 +246,7 @@
                     <Description>Disable auto-logon after first boot</Description>
                 </SynchronousCommand>
                 <!-- See https://yuruna.link/42e220c4-000c -->
-                <!-- The initial password is not expired: Windows SSH cannot perform the password-change challenge. -->
+                <!-- Keep the initial password usable because Windows SSH cannot handle the password-change challenge. -->
                 <SynchronousCommand wcm:action="add">
                     <Order>5</Order>
                     <CommandLine>powershell.exe -NoProfile -Command "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0"</CommandLine>

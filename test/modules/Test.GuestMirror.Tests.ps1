@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e3dca5-b895-4c27-bb43-907134f1b511
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -63,8 +63,8 @@ Describe 'Every service seed receives immutable host identity through the shared
         Set-Content -LiteralPath $overlay -Value '# No host-agent additions are needed for this host.env rendering fixture.'
         $rendered = New-CloudInitUserData -BasePath $base -OverlayPath $overlay -RepoRoot $script:RepoRoot -Replacement @{
             YURUNA_HOST_ID_PLACEHOLDER = 'fixture'
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER = '192.0.2.1'
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER = '8080'
+            YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER = '192.0.2.1'
+            YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER = '8081'
             YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER = '192.0.2.2'
         } -Confirm:$false
         $content = @((ConvertFrom-Yaml $rendered).write_files | Where-Object path -EQ '/etc/yuruna/host.env')[0].content
@@ -241,7 +241,7 @@ git() { printf 'unexpected moving clone\n' >> "$REAL_HOME/calls"; return 95; }
         [IO.File]::WriteAllText($scriptPath, "$prefix`n$block", [Text.UTF8Encoding]::new($false))
         $result = Invoke-BoundedNativeCommand -FilePath bash -ArgumentList @($scriptPath) -TimeoutSeconds 10 -Environment @{
             REAL_HOME = $root; E_FB_REPO = $InvocationRepo; E_FB_REF = $InvocationRef; EXEC_FALLBACK_REPO = ''; EXEC_FALLBACK_REF = ''
-            YURUNA_GITHUB_REPO = 'seed/framework'; YURUNA_GITHUB_REF = ('b' * 40); YURUNA_STATUS_SERVICE_IP = ''; YURUNA_STATUS_SERVICE_PORT = ''
+            YURUNA_GITHUB_REPO = 'seed/framework'; YURUNA_GITHUB_REF = ('b' * 40); YURUNA_HOST_SERVICE_IP = ''; YURUNA_HOST_SERVICE_PORT = ''
             FIXTURE_FAILURE = $Failure
         }
         $result.ExitCode | Should -Be ([int]$Failure) -Because $result.StdErr

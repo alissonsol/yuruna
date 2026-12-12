@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429be071-3a67-44e5-91dc-fd9c3fe536b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -668,29 +668,9 @@ function Invoke-YurunaDiskSnapshotSave {
         on every host. An earlier persisted $Id is replaced only once the new
         snapshot is verified.
     .DESCRIPTION
-        The one save algorithm every driver runs; the driver supplies the
-        primitives that differ by hypervisor.
-
-          1. What an interrupted save left is settled first. An aside named
-             "<Id>.previous" means a save stopped between moving the earlier
-             persisted VM out of the way and removing it: when <Id> holds a
-             verified snapshot the save had finished and the aside is removed;
-             otherwise the unverified <Id> is removed and the aside is renamed
-             back. Anything this cannot decide stops the save, so a VM it
-             cannot account for is never deleted.
-          2. The working VM is stopped and confirmed powered off.
-          3. An existing persisted <Id>, whatever state it is in, is renamed
-             aside, so it can no longer block the name.
-          4. The working VM is renamed to <Id> and the snapshot is taken under
-             that final name. A KVM snapshot freezes the domain's definition
-             (its name and disk paths), so a snapshot taken under another name
-             would point at storage the rename moved.
-          5. The snapshot is verified present. Only then is the aside removed.
-
-        A failure in steps 3 to 5 renames the VMs back, so the earlier
-        persisted VM keeps its name and its snapshot. A working VM that is
-        already named <Id> is snapshotted in place, replacing the snapshot it
-        holds.
+        Each driver supplies its own hypervisor operations. Resolve interrupted
+        saves before modifying a VM, confirm power-off, and take the snapshot
+        under its final name. A VM already named $Id is snapshotted in place.
     .PARAMETER Primitive
         Script blocks bound in the driver's own module:
           State         { param($Name) }      -> absent | stopped | running | unknown
@@ -701,6 +681,8 @@ function Invoke-YurunaDiskSnapshotSave {
           Snapshot      { param($Name, $Id) } -> [bool] replaces a same-named snapshot
     .OUTPUTS
         [bool] $true when <Id> holds a verified snapshot.
+    .LINK
+        https://yuruna.link/42e220c4-0004
     #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
@@ -840,7 +822,7 @@ function Invoke-CachingProxyServiceAvailableProbe {
 
         -Quiet drops every "no cache" diagnostic below to the verbose stream and
         returns $null exactly as before. It is for callers that merely DECORATE
-        with the cache URL when one happens to exist -- the status service's
+        with the cache URL when one happens to exist -- the host service's
         dashboard banner, and any bring-up that is itself about to create the
         cache. For them "no cache is recorded yet" is the normal state, and
         warning about it (worse, telling them to set

@@ -14,13 +14,11 @@ requirements:
     # complete suites pass on.
     command: |-
       "$($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))"
-    version: "7.7.0 (Core)"
+    version: "7.7.1 (Core)"
     releases: "https://github.com/powershell/powershell/releases"
   - tool: "git"
-    # The Ubuntu 26.04 archive ships 2.53.0, so the floor cannot name 2.53.1,
-    # which fixes CVE-2026-111760 (code execution through
-    # `clone --recurse-submodules` of an untrusted repository). Yuruna's own
-    # fetches pass --no-recurse-submodules and no repository has submodules.
+    # Ubuntu 26.04 backports security fixes in its package revision while
+    # retaining the 2.53.0 version banner. See https://ubuntu.com/security/notices/USN-9303-1.
     command: |-
       ((git --version) -replace '^git version ','')
     version: "2.53.0"
@@ -64,16 +62,16 @@ requirements:
     version: "v2.4.3"
     releases: "https://github.com/containerd/containerd/releases"
   - tool: "Kubernetes"
-    # v1.36.5 carries the fix for CVE-2026-19444 (kubectl cp on Windows);
-    # winget's newest 1.36 is 1.36.4, so a winget host meets it with 1.37.
+    # Use the current patch of the supported 1.36 client line as the floor.
+    # Guest package sources follow patches within their selected 1.37 line.
     command: "($(kubectl version --client -o json) | ConvertFrom-Json).clientVersion.gitVersion"
-    version: "v1.36.5"
+    version: "v1.36.8"
     releases: "https://kubernetes.io/releases/"
   - tool: "Visual Studio Code"
     # `code -v` prints three lines (version / commit / arch); first line
     # is the version.
     command: "(code -v | Select-Object -First 1)"
-    version: "1.146.0"
+    version: "1.150.0"
     releases: "https://code.visualstudio.com/Download"
   - tool: "mkcert"
     # mkcert writes its version banner to stderr -- the `2>&1` redirect
@@ -82,8 +80,10 @@ requirements:
     version: "v1.4.4"
     releases: "https://github.com/filosottile/mkcert/releases"
   - tool: "node"
+    # Node 24 is the LTS line used for workload provisioning. Use the patch
+    # identified in https://nodejs.org/en/blog/vulnerability/december-2026-security-releases.
     command: "node --version"
-    version: "v24.22.3"
+    version: "v24.24.0"
     releases: "https://nodejs.org/en/download"
   - tool: "npm"
     # Tracks whatever the pinned Node LTS bundles, NOT npm's newest
@@ -91,14 +91,13 @@ requirements:
     # fail this check on a correctly provisioned machine, since nothing
     # in the framework or the guest scripts installs npm separately.
     command: "npm --version"
-    version: "11.19.1"
+    version: "11.21.3"
     releases: "https://docs.npmjs.com/cli/v11/configuring-npm/install"
   - tool: "curl"
     # First line is `curl X.Y.Z (build/triplet) libcurl/X.Y.Z ...`; the
     # paren-wrapped suffix is libcurl feature noise.
-    # The Ubuntu 26.04 archive ships 8.18.0, so the floor cannot name 8.20.2,
-    # the first release free of the 58 advisories that affect 8.18.0 (one
-    # High, CVE-2026-92392; https://curl.se/docs/security.html).
+    # Ubuntu 26.04 keeps the 8.18.0 banner while servicing its package revision.
+    # See https://ubuntu.com/security/CVE-2026-92392.
     command: |-
       ((curl --version | Select-Object -First 1) -replace '\s*\(.*$','')
     version: "curl 8.18.0"
@@ -108,10 +107,8 @@ requirements:
     version: "GNU Wget 1.25.0"
     releases: "https://www.gnu.org/software/wget/"
   - tool: "tesseract"
-    # The Ubuntu 26.04 archive ships 5.5.0, so the floor cannot name 5.5.5,
-    # which patches the advisories published for 5.5.0 through 5.5.4 (crafted
-    # traineddata, model, image and zone input, several High;
-    # github.com/tesseract-ocr/tesseract/security/advisories).
+    # Ubuntu 26.04 retains the 5.5.0 banner. Security coverage also depends on
+    # the package revision and channel, as detailed in https://ubuntu.com/security/notices/USN-9221-1.
     command: "(tesseract --version 2>&1 | Select-Object -First 1)"
     version: "tesseract 5.5.0"
     releases: "https://github.com/tesseract-ocr/tesseract/releases"
@@ -155,7 +152,7 @@ requirements:
     # the first whitespace is environment context, not version.
     command: |-
       ((aws --version) -replace '\s.*$','')
-    version: "aws-cli/2.42.2"
+    version: "aws-cli/2.43.7"
     releases: "https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
   - tool: "Azure cli"
     # 2.94.1 carries the bundled cryptography, pyOpenSSL and urllib3 fixes
@@ -168,5 +165,5 @@ requirements:
     # No `-q` and no 2>&1 capture: a broken bundled-python install fails
     # silently rather than dumping a traceback into the version column.
     command: "(gcloud -v | Select-Object -First 1)"
-    version: "Google Cloud SDK 594.0.0"
+    version: "Google Cloud SDK 595.0.0"
     releases: "https://cloud.google.com/sdk/docs/install-sdk"

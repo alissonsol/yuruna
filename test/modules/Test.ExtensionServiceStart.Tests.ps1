@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42693904-5594-400c-b81a-812929c53f21
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -117,12 +117,13 @@ BeforeAll {
                 $fixture.Result += $Result
             }
             function Import-Extension {}
-            function Read-TestConfig { @{} }
+            function Get-YurunaConfigPath { '/unused/config/current/test.config.yml' }
+            function Get-YurunaConfigContent { @{} }
             function Get-YurunaStashStorageConfig { if ($FixtureRefusal -ne 'storage') { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/stash' } } }
             function Get-YurunaPoolStorageConfig { if ($FixtureRefusal -ne 'storage') { [pscustomobject]@{ NetworkUser = 'u'; NetworkPath = '//nas/pool' } } }
             function Test-PoolStorageStoredCredential { $FixtureRefusal -ne 'credential' }
             function Connect-YurunaPoolStorage { $true }
-            function Start-YurunaStatusServiceIfEnabled {
+            function Start-YurunaHostServiceIfEnabled {
                 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
                     Justification = 'Isolated stand-in changes no state.')]
                 param()
@@ -296,7 +297,7 @@ BeforeAll {
     # $global:FixtureCase, which the launcher sets: 'runtime', 'operation'
     # and 'storage' refuse as Invoke-ServiceStartFixture's do, and every
     # other case reaches the framework-source gate, which refuses because
-    # the tree has no status service.
+    # the tree has no host service.
     function New-StartScriptTree {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
             Justification = 'Creates only disposable test fixtures under TestDrive.')]
@@ -314,7 +315,8 @@ BeforeAll {
             $null = New-Item -ItemType Directory -Force -Path $guest
             Set-Content -LiteralPath (Join-Path $guest 'New-VM.ps1') -Value '# stand-in builder'
         }
-        Set-Content -LiteralPath (Join-Path $Root 'test/test.config.yml') -Value '# stand-in configuration'
+        $null = [IO.Directory]::CreateDirectory((Join-Path $Root 'config/current'))
+        Set-Content -LiteralPath (Join-Path $Root 'config/current/test.config.yml') -Value '# stand-in configuration'
         Set-Content -LiteralPath (Join-Path $Root 'automation/Yuruna.Globalization.psm1') -Value @'
 function Format-YurunaOperatorMessage {
     param([string]$Key, [hashtable]$Arguments)
@@ -323,9 +325,22 @@ function Format-YurunaOperatorMessage {
     $text
 }
 '@
+        Set-Content -LiteralPath (Join-Path $Root 'automation/Yuruna.Configuration.psm1') -Value @'
+function Get-YurunaConfigPath {
+    param([string]$Id, [string]$RepoRoot)
+    if ($Id -eq 'test-config') { Join-Path $RepoRoot 'config/current/test.config.yml' }
+}
+function Get-YurunaConfigContent {
+    param([string]$Id, [string]$Path, [string]$RepoRoot)
+    if ($Id -eq 'test-config' -and $Path -eq (Get-YurunaConfigPath -Id $Id -RepoRoot $RepoRoot)) {
+        @{ fixture = $true }
+    }
+}
+'@
         $standIn = [ordered]@{
             'Test.LogLevel.psm1'             = 'function Use-LogLevelFromEnv {}'
             'Test.Prelude.psm1'              = @'
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -Global
 function Initialize-YurunaEntryPoint {
     param([string]$ScriptRoot, [switch]$InsideSubfolder)
     $null = $InsideSubfolder
@@ -336,7 +351,7 @@ function Get-EntryPointExitCode { param([string]$Outcome) if ($Outcome -eq 'Ok')
 '@
             'Test.ServiceVm.psm1'            = '# stand-in: nothing a refusal reaches'
             'Test.YurunaDir.psm1'            = "function Initialize-YurunaRuntimeDir { if (`$global:FixtureCase -eq 'runtime') { '' } else { Join-Path `$PSScriptRoot '../runtime' } }"
-            'Test.Config.psm1'               = 'function Read-TestConfig { @{ fixture = $true } }'
+            'Test.Config.psm1'               = '# stand-in: file reads go through the configuration module'
             'Test.Locale.psm1'               = '# stand-in: nothing a refusal reaches'
             'Test.DownloadAgentService.psm1' = '# stand-in: nothing a refusal reaches'
             'Test.HostContract.psm1'         = @'

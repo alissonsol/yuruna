@@ -91,7 +91,7 @@ class PrivateStateRepairTests(unittest.TestCase):
         self.root.chmod(0o777)
         nested = self.root / "work"
         nested.mkdir(mode=0o755)
-        lock = nested / "status-service.start.lock"
+        lock = nested / "host-service.start.lock"
         lock.write_bytes(b'{"pid":42}\n\x00lock metadata')
         lock.chmod(0o664)
         script = nested / "resume.sh"
@@ -147,7 +147,7 @@ class PrivateStateRepairTests(unittest.TestCase):
         import fcntl
 
         self.make_tree()
-        lock = self.root / "status-service.start.lock"
+        lock = self.root / "host-service.start.lock"
         lock.write_bytes(b"running process")
         lock.chmod(0o644)
         with lock.open("rb") as owner:

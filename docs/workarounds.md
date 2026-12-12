@@ -164,9 +164,9 @@ rewrite; one edit in the shared module affects every per-guest caller.
 
 Spawning a child pwsh with any std stream redirected (including
 `& pwsh ... *> $null`)
-turns handle inheritance ON for that child. `Invoke-StatusServiceBounce` in
+turns handle inheritance ON for that child. `Invoke-HostServiceBounce` in
 [`test/modules/Test.ConfigServiceSync.psm1`](../test/modules/Test.ConfigServiceSync.psm1)
-runs `Start-StatusService.ps1 -Restart` in a child pwsh, and the status
+runs `Start-HostService.ps1 -Restart` in a child pwsh, and the host
 service it starts is a grandchild that outlives the bounce by design. With
 inheritance on, that service inherits the write end of the caller's stdout
 pipe and holds it open for its lifetime: the read never reaches EOF, so the
@@ -183,7 +183,7 @@ own transcript with `Tee-Object` and the caller tails that file while it
 waits. `-NonInteractive` goes on the child so a prompt fails fast instead of
 blocking on a hidden window nobody can answer. Waiting must use
 `Process.WaitForExit(ms)` on the child alone -- `Start-Process -Wait` waits on
-the whole descendant tree, which includes the status service, reintroducing
+the whole descendant tree, which includes the host service, reintroducing
 the unbounded wait from the other direction.
 
 Unix has no `ShellExecute`, but its detached service is `nohup`'d onto
@@ -213,7 +213,7 @@ The trap fires in both directions:
   `Initialize-YurunaHost` runs.
 - **Foreign modules lose theirs.** A script `&`-invoked from a module
   context (the inner cycle runner calling `Remove-TestVMFiles.ps1`, or the
-  status service calling into the host contract) that does a `-Force`
+  host service calling into the host contract) that does a `-Force`
   import *without* `-Global` pulls the module out of the global table for
   every unrelated module, so a later contract call from `Test.SequenceEngine`
   fails to resolve. This is the *legacy-eviction regression class*.
@@ -225,18 +225,18 @@ context imports a shared module.
 
 Sites that depend on this ordering: `test/service/Start-CachingProxyServiceVM.ps1`,
 `test/service/Stop-CachingProxyServiceVM.ps1`, `test/service/Repair-CachingProxyServiceForwarder.ps1`,
-`test/Test-CachingProxyService.ps1`, `test/service/Start-StatusService.ps1`,
+`test/Test-CachingProxyService.ps1`, `test/service/Start-HostService.ps1`,
 `test/Remove-TestVMFiles.ps1`, `test/lab/Set-LabToken.ps1`.
 
 Symptoms when the re-import is missing are silent, because the
 surrounding `try` usually swallows the resolution error:
 
-- `Start-StatusService.ps1` leaves `runtime/caching-proxy-service.txt` at whatever
+- `Start-HostService.ps1` leaves `runtime/caching-proxy-service.txt` at whatever
   the previous run wrote, so the status-page banner reports "not detected"
   while the runner's own banner -- running in `Yuruna.Host`'s session, where
   `Read-CachingProxyServiceState` *is* visible -- correctly reports "detected".
 - `Start-CachingProxyServiceVM.ps1` skips persisting the discovered cache IP, so
-  guest provisioners and the status service's fast path re-run full
+  guest provisioners and the host service's fast path re-run full
   discovery on every cycle.
 
 <a id="42aaf735-0007"></a>
@@ -374,6 +374,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

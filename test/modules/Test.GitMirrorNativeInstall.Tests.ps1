@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4258b834-1062-42d9-98d6-f3e2b1ac55f0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -52,7 +52,7 @@ BeforeAll {
                 'Test.HostCondition.Mac')) {
             Copy-Item (Join-Path $script:Root "test/modules/$name.psm1") $modules
         }
-        foreach ($name in @('Yuruna.Common', 'Yuruna.Globalization')) {
+        foreach ($name in @('Yuruna.Common', 'Yuruna.Configuration', 'Yuruna.Globalization', 'Yuruna.SingleFlightLock', 'Yuruna.StateFile')) {
             Copy-Item (Join-Path $script:Root "automation/$name.psm1") (Join-Path $script:Candidate automation)
         }
         $globalization = Join-Path $script:Candidate globalization
@@ -60,7 +60,9 @@ BeforeAll {
         Copy-Item (Join-Path $script:Root 'globalization/locale-manifest.json') $globalization
         Copy-Item (Join-Path $script:Root 'globalization/manifests/catalog-set.json') (Join-Path $globalization manifests)
         Copy-Item (Join-Path $script:Root 'globalization/generated/powershell') (Join-Path $globalization generated) -Recurse
-        Copy-Item (Join-Path $script:Root 'test/test.config.yml.template') (Join-Path $script:Target 'test/test.config.yml.template')
+        $templatePath = Join-Path $script:Target 'config/template/test.config.yml.template'
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $templatePath))
+        Copy-Item (Join-Path $script:Root 'config/template/test.config.yml.template') $templatePath
     }
 }
 
@@ -101,6 +103,49 @@ Describe 'Native installer fixture preparation' {
         (Get-Content $script:Config -Raw) | Should -BeExactly (Get-Content $script:ConfigSource -Raw)
         ([string](& git -C $script:Old rev-parse HEAD)).Trim() | Should -BeExactly $script:OldCommit
     }
+    It 'moves fixture settings before adoption and restores only legacy identity for rollback' {
+        $legacyConfig = Join-Path $script:Target 'test/test.config.yml'
+        $script:Config = $legacyConfig
+        (Invoke-NativeInstallFixture).ExitCode | Should -Be 0
+        Initialize-LifecycleModuleFixture
+        $authentication = Join-Path $script:Target 'test/status/extension/authentication'
+        [void][IO.Directory]::CreateDirectory($authentication)
+        $legacyUsers = Join-Path $authentication 'users.yml'
+        $legacyVault = Join-Path $authentication 'vault.yml'
+        [IO.File]::WriteAllText($legacyUsers, 'users: {}')
+        [IO.File]::WriteAllText($legacyVault, 'users: {}')
+        $moved = Invoke-NativeInstallFixture -Action MoveConfiguration
+        $moved.ExitCode | Should -Be 0 -Because $moved.Output
+        [IO.File]::Exists($legacyConfig) | Should -BeFalse
+        [IO.File]::Exists($legacyUsers) | Should -BeFalse
+        [IO.File]::Exists($legacyVault) | Should -BeFalse
+        $managed = Join-Path $script:Target 'config/current/test.config.yml'
+        [IO.File]::ReadAllText($managed) | Should -BeExactly ([IO.File]::ReadAllText($script:ConfigSource))
+        $managedUsers = Join-Path $script:Target 'config/current/users.yml'
+        $managedVault = Join-Path $script:Target 'vault/current/vault.yml'
+        [IO.File]::ReadAllText($managedUsers) | Should -BeExactly 'users: {}'
+        [IO.File]::ReadAllText($managedVault) | Should -BeExactly 'users: {}'
+        foreach ($folder in 'config/current', 'config/previous', 'vault/current', 'vault/previous') {
+            $path = Join-Path $script:Target $folder
+            [IO.Directory]::Exists($path) | Should -BeTrue
+            if (-not $IsWindows) { [int][IO.File]::GetUnixFileMode($path) | Should -Be 448 }
+        }
+        $script:Config = $managed
+        $rollback = Invoke-NativeInstallFixture -Action RestoreLegacyIdentity
+        $rollback.ExitCode | Should -Be 0 -Because $rollback.Output
+        [IO.File]::ReadAllText($legacyUsers) | Should -BeExactly 'users: {}'
+        [IO.File]::ReadAllText($legacyVault) | Should -BeExactly 'users: {}'
+        [IO.File]::Exists($legacyConfig) | Should -BeFalse
+        [IO.File]::ReadAllText($managed) | Should -BeExactly ([IO.File]::ReadAllText($script:ConfigSource))
+
+        [IO.File]::WriteAllText($legacyUsers, 'users: {fixture: {}}')
+        $reupgrade = Invoke-NativeInstallFixture -Action MoveConfiguration
+        $reupgrade.ExitCode | Should -Be 0 -Because $reupgrade.Output
+        [IO.File]::ReadAllText($managedUsers) | Should -BeExactly 'users: {fixture: {}}'
+        [IO.File]::Exists($legacyUsers) | Should -BeFalse
+        [IO.File]::ReadAllText($managed) | Should -BeExactly ([IO.File]::ReadAllText($script:ConfigSource))
+    }
+
     It 'prepares a real detached public pin' {
         $result = Invoke-NativeInstallFixture -Mode Pin
         $result.ExitCode | Should -Be 0 -Because $result.Output
@@ -143,7 +188,7 @@ Describe 'Native installer fixture preparation' {
         $record.candidateCommit | Should -BeExactly $candidate
     }
     It 'leaves a fresh target empty for the signed installer' {
-        $script:Config = Join-Path $script:Target 'test/test.config.yml'
+        $script:Config = Join-Path $script:Target 'config/current/test.config.yml'
         $result = Invoke-NativeInstallFixture -Mode Fresh
         $result.ExitCode | Should -Be 0 -Because $result.Output
         @(Get-ChildItem $script:Target -Force).Count | Should -Be 0
@@ -201,6 +246,16 @@ Describe 'Native installer fixture preparation' {
         $result.Output | Should -Match 'non-default operator project URL'
         @(Get-ChildItem $script:Target -Force).Count | Should -Be 0
     }
+    It 'refuses a configuration observation when only the legacy default still exists' {
+        $script:Config = Join-Path $script:Target 'test/test.config.yml'
+        (Invoke-NativeInstallFixture).ExitCode | Should -Be 0
+        Initialize-LifecycleModuleFixture
+        $observed = Invoke-NativeInstallFixture -Action Observe
+        $observed.ExitCode | Should -Not -Be 0
+        $observed.Output | Should -Match 'The installed configuration is missing'
+        Test-Path (Join-Path $script:State observed.json) | Should -BeFalse
+    }
+
     It 'measures the actual repository identity and flags a recovery checkout' {
         (Invoke-NativeInstallFixture).ExitCode | Should -Be 0
         Initialize-LifecycleModuleFixture
@@ -220,7 +275,7 @@ Describe 'Native installer fixture preparation' {
         $second.recoveryCheckoutCount | Should -Be 1
     }
     It 'detects a changed operator value against a production configuration snapshot' {
-        $script:Config = Join-Path $script:Target 'test/test.config.yml'
+        $script:Config = Join-Path $script:Target 'config/current/test.config.yml'
         (Invoke-NativeInstallFixture).ExitCode | Should -Be 0
         Initialize-LifecycleModuleFixture
         Import-Module (Join-Path $script:Root 'test/modules/Test.SingleInstance.psm1') -DisableNameChecking
@@ -253,10 +308,12 @@ Describe 'Native installer fixture preparation' {
         $current.logLevel | Should -BeExactly Warning
         $current.repositories.mirror.mode | Should -BeExactly fallback
         @($current.repositories.mirror.verificationPublicKeys) | Should -Contain $public
-        $backup = @(Get-ChildItem $script:State -Filter enrollment-*.yml)
-        $backup.Count | Should -Be 1
-        (Get-Content $backup[0].FullName -Raw) | Should -BeExactly $before
+        Import-Module (Join-Path $script:Root 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+        $previous = @(Get-YurunaConfigHistory -Id test-config -RepoRoot $script:Target -Path $script:Config)
+        $previous | Should -HaveCount 1
+        (Get-Content $previous[0].Path -Raw) | Should -BeExactly $before
         $record = Get-Content (Join-Path $script:State enrollment.json) -Raw | ConvertFrom-Json -AsHashtable
+        $record.backupSha256 | Should -BeExactly (Get-FileHash -LiteralPath $previous[0].Path).Hash.ToLowerInvariant()
         $record.keyId | Should -BeExactly $keyId
         $record.keyEnrolled | Should -BeTrue
         $record.operatorValuesPreserved | Should -BeTrue
@@ -329,6 +386,17 @@ Describe 'Frozen native install recipes' {
             @($script:Recipes | Where-Object { $_.id -ceq $row.id -and $_.platform -ceq $row.platform }).Count | Should -Be 1
         }
     }
+    It 'moves the disposable configuration before the old runner starts on every upgrade row' {
+        foreach ($recipe in $script:Recipes | Where-Object { $_.id -notlike 'GM-FRESH-SETUP-*' }) {
+            $recipe.commands[0].arguments | Should -Contain 'Prepare'
+            $recipe.commands[1].arguments | Should -Contain 'MoveConfiguration'
+            $recipe.commands[1].arguments | Should -Contain '${TargetRoot}/test/test.config.yml'
+            $recipe.commands[2].path | Should -BeExactly 'test/Start-TestRunner.ps1'
+            $recipe.commands[2].arguments | Should -Contain '${TargetRoot}/config/current/test.config.yml'
+            $recipe.commands[2].arguments | Should -Contain '-NoHostService'
+        }
+    }
+
     It 'uses the resident old runner and real updater before the target refresh on public main' {
         foreach ($recipe in $script:Recipes | Where-Object id -EQ GM-UPG-PUBLIC-MAIN) {
             $resident = @($recipe.commands | Where-Object { $_.ContainsKey('background') -and $_.background })
@@ -362,7 +430,13 @@ Describe 'Frozen native install recipes' {
     It 'requires real old and new installed gates and explicit re-enrollment for rollback' {
         foreach ($recipe in $script:Recipes | Where-Object id -EQ GM-ROLLBACK) {
             @($recipe.commands | Where-Object source -EQ installer).Count | Should -Be 3
-            @($recipe.commands | Where-Object { $_.arguments -contains 'OldRollback' }).Count | Should -Be 1
+            $rollback = @($recipe.commands | Where-Object { $_.arguments -contains 'OldRollback' })
+            $rollback.Count | Should -Be 1
+            $rollback[0].arguments | Should -Contain '${TargetRoot}/config/current/test.config.yml'
+            $index = [array]::IndexOf($recipe.commands, $rollback[0])
+            $recipe.commands[$index - 2].arguments | Should -Contain 'RestoreLegacyIdentity'
+            $recipe.commands[$index - 1].source | Should -BeExactly 'installer'
+            $recipe.commands[$index + 1].arguments | Should -Contain 'MoveConfiguration'
             @($recipe.commands | Where-Object { $_.arguments -contains 'NewRollback' }).Count | Should -Be 1
             @($recipe.commands | Where-Object { $_.arguments -contains 'Enroll' }).Count | Should -Be 2
             @($recipe.observations | Where-Object { $_.expected -is [string] -and $_.expected -ceq 'mirror-untrusted' }).Count | Should -Be 1
@@ -394,7 +468,7 @@ Describe 'Frozen native install recipes' {
 }
 
 Describe 'Qualification drivers rewrite the configuration only under its write lock' {
-    It 'keeps every configuration write of <Driver> inside a Use-TestConfigLock block' -ForEach @(
+    It 'keeps every configuration write of <Driver> inside a Use-YurunaConfigLock block' -ForEach @(
         @{ Driver = 'tools/Initialize-GitMirrorNativeInstall.ps1'; ExpectedWrites = 3 }
         @{ Driver = 'tools/Invoke-GitMirrorNativeProvision.ps1'; ExpectedWrites = 3 }
     ) {
@@ -403,15 +477,14 @@ Describe 'Qualification drivers rewrite the configuration only under its write l
         # documented writer locks only its own write.
         $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:Root $Driver), [ref]$null, [ref]$null)
         $configWrites = @($ast.FindAll({ param($node)
-                    ($node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -ceq 'Write-DocumentedTestConfig') -or
-                    ($node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $node.Member.Value -ceq 'WriteAllBytes' -and
-                        $node.Arguments.Count -gt 0 -and $node.Arguments[0].Extent.Text -match '^\$[Cc]onfigPath$')
+                    $node -is [Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -cin @('Set-YurunaConfigDocument', 'Restore-YurunaConfigDocument')
                 }, $true))
         $configWrites.Count | Should -Be $ExpectedWrites
         foreach ($write in $configWrites) {
             $locked = $false
             for ($parent = $write.Parent; $parent; $parent = $parent.Parent) {
-                if ($parent -is [Management.Automation.Language.CommandAst] -and $parent.GetCommandName() -ceq 'Use-TestConfigLock') { $locked = $true; break }
+                if ($parent -is [Management.Automation.Language.CommandAst] -and $parent.GetCommandName() -ceq 'Use-YurunaConfigLock') { $locked = $true; break }
             }
             $locked | Should -BeTrue -Because "line $($write.Extent.StartLineNumber) of $Driver writes the configuration"
         }

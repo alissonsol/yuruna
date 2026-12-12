@@ -101,10 +101,15 @@ actions:
     blocks may nest. Parameters: maxAttempts (integer, default 3, must
     be >= 1), steps (array of step objects -- the same shape as a
     top-level sequence's `steps:` list, recursively), restartVmBeforeRetry
-    (optional enum; arm64HyperVColdPowerCycle cold-restarts only an ARM64
-    Hyper-V VM after a waitForTextWithNudge login timeout and before another
-    attempt), stepsAfterVmRestart (optional recursive step array run only
-    after that cold restart succeeds; use it to restore or settle boot state).
+    (optional enum; coldPowerCycle cold-restarts a guest after a safe
+    login-wait timeout, or an untyped password wait ended by a display
+    stall, on Windows Hyper-V, Ubuntu KVM and macOS UTM while another
+    attempt remains; arm64HyperVColdPowerCycle keeps the original native
+    ARM64 Hyper-V restriction, a cold restart only after a
+    waitForTextWithNudge login timeout; arm64HyperVInstallerBoot is the
+    separately gated initial-installer recovery), stepsAfterVmRestart
+    (optional recursive step array run only after that cold restart
+    succeeds; use it to restore or settle boot state).
 
   saveGuestClockSnapshot: >
     Capture two bounded guest clock and per-CPU accounting samples around an
@@ -128,7 +133,8 @@ actions:
     off on its own; a VM that never stops is then a provisioning_failure and
     the guest is not marked silent), failurePatterns (string or string[],
     optional -- console text on a saved frame that ends the wait as a
-    pattern_matched_failure, because the VM will not stop on its own after it).
+    pattern_matched_failure, because the VM will not stop on its own after it),
+    frameIntervalSeconds (integer, default 30; 0 saves no frame during the wait).
 
   stopVm: >
     Request a guest shutdown through the host driver and wait for the VM to
@@ -153,7 +159,9 @@ actions:
   inputTextAndEnter: >
     Type a text string, wait, then press Enter. Parameters: text
     (string), sensitive (boolean, masks output), charDelayMs (number,
-    default = vmCommunication.charDelayMs), delaySeconds (number, default 2).
+    default = vmCommunication.charDelayMs), delaySeconds (number, default 2),
+    acknowledgeWithinSeconds (integer, default 0 -- after Enter, fail as
+    input_lost when the console has not changed within this window).
 
   typeAndEnter: >
     Deprecated alias of inputTextAndEnter: both names run the same handler
@@ -259,14 +267,17 @@ actions:
     in the warning. Parameters: command (string), timeoutSeconds
     (number, default = vmCommunication.timeoutSeconds), allowFailure
     (boolean), sensitive (boolean,
-    masks command in logs).
+    masks command in logs), transportRetries (integer, default 0 --
+    reconnects after a dropped session; only for a command safe to run twice).
 
   sshFetchAndExecute: >
     Run a long-lived command over SSH (SSH equivalent of
     fetchAndExecute). No OCR polling, no password-prompt handling --
     sudo is expected to be passwordless or the command handles its
     own auth. Parameters: command (string), timeoutSeconds (number,
-    default = vmCommunication.timeoutSeconds).
+    default = vmCommunication.timeoutSeconds), detach (boolean, default true --
+    run under the guest-side supervisor and re-attach after a dropped session),
+    transportRetries (integer, default 0; consulted only when detach is false).
 
   sshWaitReady: >
     Wait until the guest accepts SSH using the yuruna harness key
@@ -336,7 +347,13 @@ actions:
     (number, Tab presses before typing to navigate focus, default 0),
     charDelayMs (number, default = vmCommunication.charDelayMs), delaySeconds
     (number, default 2), skipInputPattern (optional string or string-array;
-    if the matching OCR frame contains it, succeed without typing text).
+    if the matching OCR frame contains it, succeed without typing text),
+    blindAfterSeconds (integer, default 0; after this long, send text to a
+    console that has gone quiet and watch for it to be consumed),
+    blindSkipPattern (optional string or string-array; screens a blind
+    answer must never be typed at), confirmPattern (optional string or
+    string-array; proof the blind answer landed) and confirmSeconds
+    (integer, default 90).
 
   waitForSeconds: >
     Wait a fixed number of seconds. Parameters: seconds (number).

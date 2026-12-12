@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424573db-29bc-4e57-8b79-371b47df0dd3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -223,7 +223,7 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         Assert-True ((Get-CommandCall -Ast $ast -Name 'Write-HostRegistrationRecord').Count -ge 1) 'the registration is refreshed so the aggregator sees the marker within one poll'
 
         # The forward has to be installed before the address that names it is
-        # published, and 8082 specifically: 80, 2222, and 8081 are already taken
+        # published, and 8082 specifically: 80, 2222, and 8091 are already taken
         # on a shared-services Mac.
         $portMaps = @(Get-CommandCall -Ast $ast -Name 'Add-PortMap')
         Assert-True ($portMaps.Count -ge 1) 'the Shared-NAT host port is forwarded'
@@ -237,10 +237,10 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         $storageGate = Get-FirstCallOffset -Ast $ast -Name 'Test-PoolStorageStoredCredential'
         Assert-True ($storageGate -ge 0) 'the stored-credential hard gate is present'
         Assert-True ((Get-CommandCall -Ast $ast -Name 'Connect-YurunaPoolStorage').Count -ge 1) 'the soft gate verifies the credential actually authenticates'
-        # The status service serves the framework archive the guest fetches at
+        # The Syzygy service serves the framework archive the guest fetches at
         # first boot; one started after the build is one the guest never saw.
-        $statusEnsure = Get-FirstCallOffset -Ast $ast -Name 'Start-YurunaStatusServiceIfEnabled'
-        Assert-True ($statusEnsure -ge 0) 'the host status service is ensured'
+        $syzygyEnsure = Get-FirstCallOffset -Ast $ast -Name 'Start-YurunaSyzygyService'
+        Assert-True ($syzygyEnsure -ge 0) 'the Syzygy service is ensured'
         # The child build goes through the shared builder invocation, once, with the exact VM name and the
         # explicit opt-in pseudo-locale switch.
         $builds = @(Get-CommandCall -Ast $ast -Name 'Invoke-YurunaServiceVmBuild')
@@ -250,7 +250,7 @@ Describe 'Start-DownloadAgentServiceVM.ps1 waits for the daemon before it advert
         Assert-True ($builds[0].Extent.Text -match '-AllowPseudoLocale:\$AllowPseudoLocale') 'pseudo locale forwarding must remain explicitly opt-in'
         $newVmOffset = Get-FirstCallOffset -Ast $ast -Name 'Invoke-YurunaServiceVmBuild'
         Assert-True ($storageGate -lt $newVmOffset) 'the storage gate runs before the VM is built'
-        Assert-True ($statusEnsure -lt $newVmOffset) 'the status service is up before the guest first boots'
+        Assert-True ($syzygyEnsure -lt $newVmOffset) 'the Syzygy service is up before the guest first boots'
         Assert-True ((Get-FirstCallOffset -Ast $ast -Name 'Wait-VMIp') -gt $newVmOffset) 'the address wait follows the build'
     }
 }

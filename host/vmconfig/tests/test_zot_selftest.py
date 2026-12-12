@@ -39,7 +39,7 @@ class StandInZot(http.server.ThreadingHTTPServer):
 
     def __init__(self, root, mode):
         super().__init__(('127.0.0.1', 0), Handler)
-        self.root, self.mode, self.requests = root, mode, []
+        self.root, self.mode, self.requests, self.refused = root, mode, [], set()
 
     def healed(self):
         config = json.loads((self.root / 'config.json').read_text())
@@ -83,6 +83,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == '/token':
             return self.answer(200, json.dumps({'token': 't0k3n'}).encode())
         mode = 'ok' if server.mode == 'refuse' and server.healed() else server.mode
+        if mode == 'refuse-once':
+            # One on-demand sync of a tag failed on the way: the next request for that tag syncs.
+            mode = 'ok' if self.path in server.refused or 'sha256:' in self.path else 'refuse-quietly'
+            server.refused.add(self.path)
         if mode == 'missing':
             return self.answer(404, b'{"errors":[{"code":"MANIFEST_UNKNOWN"}]}')
         if mode in ('refuse', 'refuse-quietly', 'upstream-down'):
@@ -113,7 +117,7 @@ class SyncSelfTest(unittest.TestCase):
         command = [sys.executable, str(root / 'selftest.py'), '--zot', base, '--wait', '1', '--timeout', '10',
                    '--probes', str(root / 'probes.list'), '--config', str(root / 'config.json'),
                    '--log', str(root / 'zot.log'), '--release-env', str(root / 'release.env'),
-                   '--state-dir', str(root / 'state'),
+                   '--state-dir', str(root / 'state'), '--recheck-seconds', '0.1',
                    '--upstream-url', upstream_url or 'http://127.0.0.1:{0}/upstream/{{upstream}}/{{repository}}/{{reference}}'.format(
                        server.server_address[1])]
         result = subprocess.run(command + list(extra), capture_output=True, text=True, timeout=120)
@@ -137,7 +141,7 @@ class SyncSelfTest(unittest.TestCase):
         self.assertIn('/v2/pause/blobs/sha256:' + 'c' * 64 + '?ns=registry.k8s.io', server.requests)
 
     def test_a_refusal_names_the_mode_zot_asks_for_and_every_fix(self):
-        result, state, prom, text, _ = self.run_selftest('refuse')
+        result, state, prom, text, server = self.run_selftest('refuse')
         self.assertEqual((result.returncode, state['verdict']), (1, 'incompatible'))
         self.assertIn('yuruna_zot_selftest_ok 0', prom)
         self.assertIn('yuruna_zot_selftest_probe_failed{image="registry.k8s.io/pause:3.10.2",stage="tag",status="503",'
@@ -149,6 +153,17 @@ class SyncSelfTest(unittest.TestCase):
                     'Update Yuruna', 'tools/Test-ZotRelease.py'):
             self.assertIn(fix, text)
         self.assertNotIn('compat', json.loads((Path(self.directory.name) / 'config.json').read_text())['http'])
+        # A refusal that names the mode does not change when asked again.
+        self.assertEqual(server.requests.count('/v2/pause/manifests/3.10.2?ns=registry.k8s.io'), 1)
+
+    def test_a_refusal_that_is_gone_when_asked_again_is_no_verdict_against_zot(self):
+        result, state, prom, text, server = self.run_selftest('refuse-once')
+        self.assertEqual((result.returncode, state['verdict']), (0, 'ok'), text)
+        self.assertIn('yuruna_zot_selftest_ok 1', prom)
+        self.assertTrue(text.startswith('zot sync self-test           : OK -- zot v2.1.99 synced 4 of 4 probe images'), text)
+        self.assertIn('registry.k8s.io/pause:3.10.2 synced on attempt 2; the first attempt got HTTP 503 for the tag', text)
+        self.assertEqual(server.requests.count('/v2/pause/manifests/3.10.2?ns=registry.k8s.io'), 2)
+        self.assertEqual({probe['rechecks'] for probe in state['probes']}, {1})
 
     @unittest.skipIf(os.name == 'nt', 'the restart command is split POSIX-style, as on the VM')
     def test_heal_adds_the_mode_restarts_zot_and_tests_again(self):
@@ -188,6 +203,9 @@ class SyncSelfTest(unittest.TestCase):
     def test_zot_refusing_what_its_upstream_serves_is_incompatible_even_unexplained(self):
         result, state, _, text, server = self.run_selftest('refuse-quietly')
         self.assertEqual((result.returncode, state['verdict']), (1, 'incompatible'))
+        # Only a refusal that repeats counts against the release.
+        self.assertEqual(server.requests.count('/v2/pause/manifests/3.10.2?ns=registry.k8s.io'), 4)
+        self.assertIn('the upstream registry serves it; asked 4 times in all', text)
         # The upstream was asked the anonymous way a public registry requires.
         self.assertIn('/token?service=stand-in&scope=repository:pause:pull', server.requests)
         self.assertIn('the upstream registry serves it', text)

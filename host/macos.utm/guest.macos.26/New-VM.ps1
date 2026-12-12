@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f70b5c-df30-487c-a638-ea7b52866f97
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -79,6 +79,7 @@ if (-not (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) -and (T
 }
 if (Get-Command Use-LogLevelFromEnv -ErrorAction SilentlyContinue) { Use-LogLevelFromEnv }
 
+# --- REGION: Platform guard
 if (-not $IsMacOS) {
     Write-Error (Format-YurunaOperatorMessage -Key 'exceptions.host_74d716391a86a463') -ErrorAction Continue
     exit 1
@@ -119,8 +120,8 @@ if ($macosMajor -lt 15) {
 }
 Write-Verbose "Host macOS version: $macosVersion (OK)"
 
-# Apple M4+ -- yuruna pins to M4 across the macos.utm guest set so the
-# chip floor is uniform with the nested-virt-requiring Linux guests.
+# Apple M4 or later is this guest's own floor (README.md); the QEMU guests on
+# this host accept any Apple M chip.
 $chipName = (& system_profiler SPHardwareDataType 2>$null | Select-String "Chip" | ForEach-Object { $_ -replace '.*Chip:\s*', '' }).Trim()
 if (-not $chipName) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_018a8ff6db7d23da') -ErrorAction Continue

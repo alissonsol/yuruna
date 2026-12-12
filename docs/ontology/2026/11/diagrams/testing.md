@@ -127,6 +127,7 @@ testing:StartSequence((testing:StartSequence)) -- subClassOf --> testing:GuestSe
 testing:StatusService((testing:StatusService)) -- subClassOf --> y:SoftwareService[y:SoftwareService]
 testing:StepSentence((testing:StepSentence)) -- subClassOf --> y:ConfigurationArtifact[y:ConfigurationArtifact]
 testing:StreamDrain((testing:StreamDrain)) -- subClassOf --> y:Process[y:Process]
+testing:SyzygyService((testing:SyzygyService)) -- subClassOf --> y:SoftwareService[y:SoftwareService]
 testing:TestCycle((testing:TestCycle)) -- subClassOf --> y:Process[y:Process]
 testing:TestPlan -- testing:hasSequence --> testing:TestSequence
 testing:TestPlan((testing:TestPlan)) -- subClassOf --> r_TestPlan_hasSequence_TestSequence_((Anonymous class))
@@ -160,6 +161,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna ontology diagrams](../../../README.md#425aed30-0005)

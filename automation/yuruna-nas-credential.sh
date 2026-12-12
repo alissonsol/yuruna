@@ -1,5 +1,5 @@
 #!/bin/sh
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42f6780f-6201-4bb8-94a5-7862ef198dac
@@ -41,7 +41,9 @@ case "$NAME" in stash|pool) ;; *) fail "usage: $0 <stash|pool> <credentials-file
 [ -n "$CRED" ] || fail "no credentials file named"
 # Read, never sourced: the values are written by the host but this script
 # runs as root, and sourcing would execute anything a value carried.
-HOST_IP=$(sed -nE 's/^YURUNA_STATUS_SERVICE_IP=([0-9A-Za-z.:-]+)$/\1/p' "$HOST_ENV" 2>/dev/null | head -n1)
+# Only service VMs run this: their seed names the Syzygy that built them,
+# where the config service runs.
+HOST_IP=$(sed -nE 's/^YURUNA_SYZYGY_SERVICE_IP=([0-9A-Za-z.:-]+)$/\1/p' "$HOST_ENV" 2>/dev/null | head -n1)
 PORT=$(sed -nE 's/^YURUNA_CONFIG_SERVICE_PORT=([0-9]+)$/\1/p' "$CDIR/config.env" 2>/dev/null | head -n1)
 PORT="${PORT:-8443}"
 SAN="yuruna-host-config"

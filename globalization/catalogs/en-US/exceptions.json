@@ -81,7 +81,7 @@
         "configPath": {
           "type": "detail",
           "trust": "external",
-          "example": "test/test.config.yml"
+          "example": "config/current/test.config.yml"
         }
       }
     },

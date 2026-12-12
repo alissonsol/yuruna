@@ -42,9 +42,8 @@ resource "azurerm_kubernetes_cluster" "default" {
 
   http_application_routing_enabled = false
 
-  # Imports the cluster context to local .kube/config. Bash + az/kubectl rather
-  # than pwsh, matching the localhost-registry-check.sh pattern that avoids the
-  # FileLoadException a pwsh provisioner child can crash with at startup.
+  # Imports the cluster context to local .kube/config with Bash + az/kubectl instead of pwsh.
+  # See https://yuruna.link/42fa6f45-000f
   provisioner "local-exec" {
     command = "./cluster-import.sh"
     interpreter = ["bash"]

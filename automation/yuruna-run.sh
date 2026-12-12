@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42fc7e43-f135-4fab-9d9e-0dd25dc8e800
@@ -78,17 +78,17 @@ fi
 
 mkdir -p "$YR_BASE" 2>/dev/null
 
-# --- REGION: https://yuruna.link/4220a755-0037
-# Atomic mkdir prevents two callers from starting the same payload.
-# --- REGION: https://yuruna.link/4220a755-0038
-# Record terminal status without deleting the claim; later attaches must not rerun payloads.
 # --- REGION: yr_terminate
+# See https://yuruna.link/4220a755-0038
+# Record terminal status without deleting the claim; later attaches must not rerun payloads.
 yr_terminate() {
     printf '%s' "$1" > "${YR_STATUS}.tmp" 2>/dev/null && mv "${YR_STATUS}.tmp" "$YR_STATUS" 2>/dev/null
 }
 
 # --- REGION: https://yuruna.link/4220a755-0039
 # Confirm the first claimant before starting a payload, including on unusual filesystems.
+# See https://yuruna.link/4220a755-0037
+# Atomic mkdir prevents two callers from starting the same payload.
 yr_claimed=0
 if mkdir "$YR_DIR" 2>/dev/null; then
     echo "$$" >> "${YR_DIR}/claim" 2>/dev/null
@@ -113,10 +113,10 @@ if [ "$yr_claimed" = '1' ]; then
         exit 64
     fi
 
-    # See https://yuruna.link/4220a755-0038
-    # Record the runner PID before starting the payload so an absent starter is diagnosable.
     # --- REGION: https://yuruna.link/4220a755-003a
     # Give the payload its own process group so cancellation reaches its children.
+    # See https://yuruna.link/4220a755-0038
+    # Record the runner PID before starting the payload so an absent starter is diagnosable.
     cat > "${YR_DIR}/run.sh" <<'YR_RUNNER'
 #!/bin/bash
 YR_DIR="$1"

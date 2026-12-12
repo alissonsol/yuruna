@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4205b74c-99c2-4813-9bcc-4e26d11c1f8b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Guards two functional fixes: the status service never writes a body on a HEAD
+    Guards two functional fixes: the host service never writes a body on a HEAD
     response, and Check-DependencyVersion signals dependency drift via its exit code.
 .DESCRIPTION
     An HTTP HEAD response must carry GET's headers (including Content-Length)
@@ -40,7 +40,7 @@
 BeforeAll {
 $here    = Split-Path -Parent $PSCommandPath
 $repo    = Split-Path -Parent (Split-Path -Parent $here)
-$script:sssPath = Join-Path $repo 'test/service/Invoke-StatusServiceRuntime.ps1'
+$script:sssPath = Join-Path $repo 'test/service/Invoke-HostServiceRuntime.ps1'
 $chkPath = Join-Path $repo 'automation/Check-DependencyVersion.ps1'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking

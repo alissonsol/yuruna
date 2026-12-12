@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b7e04d-95c1-4a2f-8d63-70e1c9a4b528
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
     a reader in a language chosen where the reader is.
 
     The chain it exercises is the whole one. The runner writes what happened as
-    a CODE and a label -- not as a sentence -- into the file the status service
+    a CODE and a label -- not as a sentence -- into the file the host service
     serves. The browser reads that record and renders it from its own catalog.
     Point the same record at a second locale and the same code produces
     different words, which is the property that makes translation possible at
@@ -331,6 +331,6 @@ Describe 'product globalization acceptance' {
         Invoke-ProductGlobalizationCheck -Kind Node -Path 'test/status/performance.test.js'
     }
     It 'globalization acceptance: status locale selection and cache isolation' {
-        Invoke-ProductGlobalizationCheck -Kind Pester -Path 'test/modules/Test.StatusServiceLocale.Tests.ps1'
+        Invoke-ProductGlobalizationCheck -Kind Pester -Path 'test/modules/Test.HostServiceLocale.Tests.ps1'
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e44773-6606-4bbd-98b8-3b7ebd390f80
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -36,5 +36,35 @@ Describe 'existing monitor update boundaries' {
         $result=Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot '../pool/Sync-PoolHostMetricsOnProxy.ps1'),'-ProxyAddress','192.0.2.1','-WhatIf') -TimeoutSeconds 20
         $result.ExitCode | Should -Be 0 -Because $result.Output
         $result.Output | Should -Match 'What if:.*pool-host Prometheus metric filter'
+    }
+    It 'resolves the proxy address from the entry point configuration path' {
+        $source = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '../pool/Sync-PoolHostMetricsOnProxy.ps1'))
+        $start = $source.IndexOf('# --- REGION: Resolve the proxy address', [StringComparison]::Ordinal)
+        $end = $source.IndexOf('# --- REGION: Validate the source', $start, [StringComparison]::Ordinal)
+        # The probe keeps the script's depth below the checkout, so a path
+        # relative to the script resolves as it does in place.
+        $probe = Join-Path $TestDrive 'test/pool/resolve-proxy-address.ps1'
+        $config = Join-Path $TestDrive 'config/current/test.config.yml'
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $probe))
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
+        [IO.File]::WriteAllText($config, "vmStart:`n  cachingProxyIp: 192.0.2.7`n")
+        # Plain-text rendering keeps escape sequences out of the probe's errors;
+        # a failure message that carries one cannot be written to the NUnit report.
+        $prelude = @'
+param([string]$ConfigPath, [string]$ConfigurationModule)
+$PSStyle.OutputRendering = 'PlainText'
+$ErrorActionPreference = 'Stop'
+Import-Module powershell-yaml -ErrorAction Stop
+Import-Module $ConfigurationModule -DisableNameChecking
+function Resolve-CachingProxyServiceEndpoint { param($ConfigIp, $EnvIp) @{ EffectiveIp = $ConfigIp } }
+function Read-CachingProxyServiceState { @{ ipAddress = '' } }
+$ProxyAddress = ''
+$paths = @{ ConfigPath = $ConfigPath }
+
+'@
+        [IO.File]::WriteAllText($probe, $prelude + $source.Substring($start, $end - $start) + "Write-Output `"resolved=`$ProxyAddress`"`n")
+        $result = Invoke-YurunaHostBoundedCommand -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoLogo', '-NoProfile', '-File', $probe, '-ConfigPath', $config, '-ConfigurationModule', (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1')) -TimeoutSeconds 20
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output | Should -Match 'resolved=192\.0\.2\.7'
     }
 }

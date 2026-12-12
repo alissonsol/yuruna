@@ -87,7 +87,7 @@ the source of truth.
   contract](test-sequences.md#handler-contract) for the verb registry that
   drives the YAML sequence engine, plus the per-host contract functions.
 - **[test-config.md](test-config.md)** -- every key in the per-host
-  `test/test.config.yml`, which is bootstrapped from a template and stays local.
+  `config/current/test.config.yml`, which is bootstrapped from a template and stays local.
 - **[test-perf.md](test-perf.md)** -- the append-only structured log of every step
   execution, for cross-host and cross-cycle performance analytics.
 - **[runner-outer-loop.md](runner-outer-loop.md)** -- the daily-driver runner,
@@ -198,7 +198,7 @@ the source of truth.
   one machine fetches a guest image and every host reads it from the pool
   share, kept fresh on a timer and managed from the service's own board.
 - **[control-routes.md](control-routes.md)** -- the state-changing `/control/*`
-  routes on a host's status service and the proof required to call them.
+  routes on a host's host service and the proof required to call them.
 - **[stash-guide.md](stash-guide.md)** -- the shared drop box for files and
   snippets: put content in over `scp` or the browser, then manage it in the web
   UI.
@@ -314,6 +314,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

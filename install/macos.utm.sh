@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 42f9c4ac-c6ad-4def-81e6-8822c5a6abdb
@@ -91,6 +91,14 @@ die()  { printf '\033[1;31mXX \033[0m %s\n' "$*" >&2; exit 1; }
 yuruna_require_install_mode() {
   [[ "${YURUNA_INSTALL_MODE:-0}" == "1" ]] || die "Internal error: a destructive installer step ran outside a confirmed install run."
 }
+
+# Every sudo password ask is yellow and says why root is needed: a bare
+# "Password:" reads as a question about some other account, or as a hang.
+sudo_notice() { printf '\033[1;33m==> %s\033[0m\n' "$*"; }
+yuruna_sudo_prompt() { printf '\033[33m[sudo] Administrator rights are needed to %s. Login password for %%u on this machine: \033[0m' "$1"; }
+# The prompt any sudo this run starts without -p shows, Homebrew's included.
+SUDO_PROMPT="$(yuruna_sudo_prompt 'run the step in progress')"
+export SUDO_PROMPT
 
 # A failure whose cause the result record names with a token of its own.
 refuse() { YURUNA_RESULT_REASON="$1"; shift; die "$@"; }
@@ -580,12 +588,20 @@ preflight_system_requirements() {
   warn '  fail in ways the core development team cannot reproduce.'
   warn '========'
   warn ''
+  # Answered by number, as every question in the project is: 1 and 2 read the
+  # same on every locale and keyboard, where a letter does not.
+  warn 'Continue anyway?'
+  warn '  [1] Yes'
+  warn '  [2] No (default)'
   local ans
-  read -r -p 'Continue anyway? [y/N]: ' ans
-  case "$(printf '%s' "${ans:-}" | tr '[:upper:]' '[:lower:]')" in
-    y|yes) log 'Proceeding despite unmet requirements.' ;;
-    *)     die 'Aborted by user (system requirements not met).' ;;
-  esac
+  while :; do
+    read -r -p 'Choice: ' ans || ans=''
+    case "${ans//[[:space:]]/}" in
+      1)    log 'Proceeding despite unmet requirements.'; break ;;
+      ''|2) die 'Aborted by user (system requirements not met).' ;;
+      *)    warn '  Enter a number between 1 and 2.' ;;
+    esac
+  done
 }
 preflight_system_requirements
 
@@ -641,15 +657,15 @@ if (( YURUNA_UNATTENDED )); then
 else
   collect_required_steps
   if (( YURUNA_ALL_USERS )); then
-    log "All users (--all-users): every machine-wide link is written; sudo is asked for once, now, for:"
+    sudo_notice "All users (--all-users): every machine-wide link is written; sudo is asked for once, now, for:"
   else
-    log "This run needs administrator rights (sudo), asked for once, now, for:"
+    sudo_notice "This run needs administrator rights (sudo), asked for once, now, for:"
   fi
-  for _yuruna_step_text in ${YURUNA_REQUIRED_STEPS[@]+"${YURUNA_REQUIRED_STEPS[@]}"}; do log "  - $_yuruna_step_text"; done
-  sudo -v || die "sudo did not authorize this run; the steps listed above need root."
+  for _yuruna_step_text in ${YURUNA_REQUIRED_STEPS[@]+"${YURUNA_REQUIRED_STEPS[@]}"}; do sudo_notice "  - $_yuruna_step_text"; done
+  sudo -v -p "$(yuruna_sudo_prompt 'make the changes listed above')" || die "sudo did not authorize this run; the steps listed above need root."
   YURUNA_SUDO_HELD=1
   export YURUNA_SUDO_PRIMED=1
-  ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) &
+  ( while true; do sudo -n true 2>/dev/null || true; sleep 30; kill -0 "$$" 2>/dev/null || exit; done ) </dev/null >/dev/null 2>&1 &
   SUDO_KEEPALIVE_PID=$!
 fi
 
@@ -675,10 +691,10 @@ if (( ! YURUNA_UNATTENDED )) && ! command -v brew >/dev/null 2>&1; then
   # running it -- the upstream one-liner pipes the moving HEAD straight to bash.
   # Homebrew/install publishes no tags or signatures, so a pinned commit + a
   # content hash is the available control. Refresh on a Homebrew installer
-  # update: set HOMEBREW_INSTALL_COMMIT to the new Homebrew/install HEAD and
+  # update: set HOMEBREW_INSTALL_COMMIT to the last commit changing install.sh and
   # HOMEBREW_INSTALL_SHA256 to `shasum -a 256` of that install.sh.
-  HOMEBREW_INSTALL_COMMIT='c9c975046f78e6e6d662deb801bd461ebd6a54ed'
-  HOMEBREW_INSTALL_SHA256='8fd2f1a5287a7c2e3d7362924c677edcc04c5a0e16448c77132d056bc88cf1ed'
+  HOMEBREW_INSTALL_COMMIT='d17e74230425aaad45f4c5da9c7d563744cb9b80'
+  HOMEBREW_INSTALL_SHA256='1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b'
   hb_tmp="$(mktemp)"
   yuruna_track_tmp "$hb_tmp"
   if ! curl -fsSL "https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh" -o "$hb_tmp"; then
@@ -813,8 +829,7 @@ quit_mac_app() {
 }
 
 # --- REGION: Private installer recovery state
-# This capsule also lives in Test.SingleInstance; the standalone installer must
-# keep working when no checkout modules can be loaded.
+# Keep this copy independent of checkout modules.
 YURUNA_INSTALLER_STATE_DIR=""
 YURUNA_INSTALLER_CONFIG_ONLY=0
 YURUNA_INSTALLER_STATE_RETAINED=0
@@ -847,6 +862,51 @@ function Invoke-YurunaInstallerState {
     $ErrorActionPreference = 'Stop'
     $comparison = if ($IsLinux) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
     $repo = [IO.Path]::GetFullPath($RepoRoot).TrimEnd('/', '\')
+    $defaultConfig = Join-Path $repo 'config/current/test.config.yml'
+    $legacyConfig = Join-Path $repo 'test/test.config.yml'
+    $canonicalPath = {
+        param([string]$Path)
+        try {
+            if (-not [IO.Path]::IsPathRooted($Path)) {
+                $Path = [IO.Path]::Combine((Get-Location -PSProvider FileSystem).ProviderPath, $Path)
+            }
+            $separator = [IO.Path]::DirectorySeparatorChar
+            $separators = [char[]]@($separator, [IO.Path]::AltDirectorySeparatorChar)
+            $root = [IO.Path]::GetPathRoot($Path)
+            $current = $root
+            $remaining = $Path.Substring($root.Length)
+            $links = 0
+            $missing = $false
+            # Consume segments in order so .. after a link applies to its target.
+            while ($remaining) {
+                $part, $remaining = $remaining.Split($separators, 2)
+                if ($part -in '', '.') { continue }
+                if ($part -eq '..') {
+                    $current = [IO.Path]::GetDirectoryName($current) ?? $root
+                    continue
+                }
+                $candidate = [IO.Path]::Combine($current, $part)
+                if (-not $missing) {
+                    $target = [IO.FileInfo]::new($candidate).LinkTarget
+                    if ($target) {
+                        if (++$links -gt 40) { return $null }
+                        if ([IO.Path]::IsPathRooted($target)) {
+                            $root = [IO.Path]::GetPathRoot($target)
+                            $current = $root
+                            $target = $target.Substring($root.Length)
+                        }
+                        $remaining = "$target$separator$remaining"
+                        continue
+                    }
+                    $missing = -not ([IO.Directory]::Exists($candidate) -or [IO.File]::Exists($candidate))
+                }
+                $current = $candidate
+            }
+            return $current
+        } catch {
+            return $null
+        }
+    }
     $runtimeExplicit = -not [string]::IsNullOrEmpty($RuntimeDir) -or -not [string]::IsNullOrEmpty($env:YURUNA_RUNTIME_DIR)
     if (-not $RuntimeDir) { $RuntimeDir = if ($env:YURUNA_RUNTIME_DIR) { $env:YURUNA_RUNTIME_DIR } else { Join-Path $repo 'test/status/runtime' } }
     $runtime = [IO.Path]::GetFullPath($RuntimeDir).TrimEnd('/', '\')
@@ -881,7 +941,18 @@ function Invoke-YurunaInstallerState {
         if ($Launch.parameters -isnot [Collections.IDictionary] -or $Launch.environment -isnot [Collections.IDictionary]) {
             throw 'Installer launch record has no validated parameters or environment.'
         }
-        $names = @('ConfigPath', 'NoGitPull', 'NoStatusService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
+        # A runner started before the host service took that name records the
+        # option as NoStatusService. Reading it under its current name keeps an
+        # upgrade from refusing that host's own launch evidence; the runner's
+        # command line accepts only the current name.
+        if ($Launch.parameters.Contains('NoStatusService') -and -not $Launch.parameters.Contains('NoHostService')) {
+            $Launch.parameters['NoHostService'] = $Launch.parameters['NoStatusService']
+            $Launch.parameters.Remove('NoStatusService')
+            if ($Launch.Contains('explicitlyBound')) {
+                $Launch.explicitlyBound = @(@($Launch.explicitlyBound) | ForEach-Object { if ($_ -ceq 'NoStatusService') { 'NoHostService' } else { $_ } })
+            }
+        }
+        $names = @('ConfigPath', 'NoGitPull', 'NoHostService', 'NoConfigGate', 'CycleDelaySeconds', 'logLevel')
         if ($Launch.parameters.Count -ne $names.Count) { throw 'Installer launch record has an incomplete option set.' }
         $command = Get-Command -Name $scriptPath -CommandType ExternalScript -ErrorAction Stop
         foreach ($name in $names) {
@@ -986,9 +1057,17 @@ function Invoke-YurunaInstallerState {
         } elseif ([IO.File]::Exists("$recordPath.prev") -or [IO.File]::Exists((Join-Path $runtime 'runner.pid'))) {
             throw 'Runner launch evidence is missing; choose the configuration and launch options before stopping or upgrading this runner.'
         }
-        $configPath = if ($launch) { [string]$launch.parameters.ConfigPath } else { Join-Path $repo 'test/test.config.yml' }
+        $configPath = $defaultConfig
+        if ($launch) {
+            $configPath = [string]$launch.parameters.ConfigPath
+            $recordedPath = & $canonicalPath $configPath
+            $legacyPath = & $canonicalPath $legacyConfig
+            if ($recordedPath -and $legacyPath -and [string]::Equals($recordedPath, $legacyPath, $comparison)) {
+                $configPath = $defaultConfig
+            }
+        }
         $configs = @()
-        foreach ($path in @($configPath, (Join-Path $repo 'test/test.config.yml')) | Select-Object -Unique) {
+        foreach ($path in @($configPath, $defaultConfig) | Select-Object -Unique) {
             if (-not [IO.File]::Exists($path)) {
                 if ($launch -and $path -eq $configPath) { throw "Recorded configuration is missing: $path" }
                 continue
@@ -1043,7 +1122,8 @@ function Invoke-YurunaInstallerState {
     foreach ($config in @($state.configurations)) {
         $fullConfig = [IO.Path]::GetFullPath([string]$config.path)
         if (-not [string]::Equals($fullConfig, [string]$state.configPath, $comparison) -and
-            -not [string]::Equals($fullConfig, (Join-Path $repo 'test/test.config.yml'), $comparison)) {
+            -not [string]::Equals($fullConfig, $defaultConfig, $comparison) -and
+            -not [string]::Equals($fullConfig, $legacyConfig, $comparison)) {
             throw 'Installer snapshot contains an unrelated configuration path.'
         }
         $bytes = [Convert]::FromBase64String([string]$config.bytes)
@@ -1086,6 +1166,36 @@ try {
 YURUNA_INSTALLER_STATE_PS
 }
 
+canonical_installer_config_path() {
+  local path="$1" parent leaf target hops=0
+  while :; do
+    leaf="${path##*/}"
+    if [[ "$path" == */* ]]; then parent="${path%/*}"; else parent=.; fi
+    parent="$(cd -P -- "${parent:-/}" 2>/dev/null && pwd -P)" || return 1
+    path="${parent%/}/$leaf"
+    if [[ ! -L "$path" ]]; then printf '%s\n' "$path"; return 0; fi
+    hops=$((hops + 1))
+    [[ "$hops" -le 40 ]] || return 1
+    target="$(readlink "$path")" || return 1
+    if [[ "$target" == /* ]]; then path="$target"; else path="${parent%/}/$target"; fi
+  done
+}
+
+installer_test_config_path() {
+  local legacy="$YURUNA_DIR/test/test.config.yml" config="$YURUNA_DIR/config/current/test.config.yml"
+  local override="${YURUNA_CONFIG_PATH:-}" candidate canonical_legacy
+  if [[ -z "$override" ]]; then printf '%s\n' "$config"; return 0; fi
+  if candidate="$(canonical_installer_config_path "$override")" &&
+     canonical_legacy="$(canonical_installer_config_path "$legacy")"; then
+    if [[ "$(uname -s)" == Darwin ]]; then
+      candidate="$(printf '%s' "$candidate" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+      canonical_legacy="$(printf '%s' "$canonical_legacy" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+    fi
+    if [[ "$candidate" == "$canonical_legacy" ]]; then printf '%s\n' "$config"; return 0; fi
+  fi
+  printf '%s\n' "$override"
+}
+
 capture_installer_state() {
   [[ -d "$YURUNA_DIR" ]] || return 0
   local state_root="$HOME/.yuruna/installer-state"
@@ -1097,16 +1207,15 @@ capture_installer_state() {
   if command -v pwsh >/dev/null 2>&1; then
     invoke_yuruna_installer_state Capture || die "Cannot capture existing runner/configuration; installer stopped before stopping processes. Recovery directory: $YURUNA_INSTALLER_STATE_DIR"
   else
-    # A configured checkout without PowerShell can still preserve its default
-    # config, but an existing launch record must never be replaced by guesses.
+    # Without PowerShell, preserve the default only when no launch evidence exists.
     if [[ -f "${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}/runner.pid" ]] || \
        compgen -G "$HOME/.yuruna/host-repair/runner-launch.*.record*" >/dev/null || \
        compgen -G "$HOME/.yuruna/host-refresh/runner-launch.*.record*" >/dev/null; then
       die "PowerShell is required to validate the existing runner launch record before upgrade."
     fi
-    if [[ -f "$YURUNA_DIR/test/test.config.yml" ]]; then
-      [[ ! -L "$YURUNA_DIR/test/test.config.yml" ]] || die "Cannot snapshot a linked configuration."
-      cp "$YURUNA_DIR/test/test.config.yml" "$YURUNA_INSTALLER_STATE_DIR/config.yml" || die "Cannot preserve existing configuration."
+    if [[ -f "$YURUNA_DIR/config/current/test.config.yml" ]]; then
+      [[ ! -L "$YURUNA_DIR/config/current/test.config.yml" ]] || die "Cannot snapshot a linked configuration."
+      cp "$YURUNA_DIR/config/current/test.config.yml" "$YURUNA_INSTALLER_STATE_DIR/config.yml" || die "Cannot preserve existing configuration."
       chmod 600 "$YURUNA_INSTALLER_STATE_DIR/config.yml"
       YURUNA_INSTALLER_CONFIG_ONLY=1
     fi
@@ -1120,12 +1229,14 @@ capture_installer_state() {
 restore_installer_state() {
   [[ -n "$YURUNA_INSTALLER_STATE_DIR" ]] || return 0
   if [[ "$YURUNA_INSTALLER_CONFIG_ONLY" -eq 1 ]]; then
-    if [[ -e "$YURUNA_DIR/test/test.config.yml" || -L "$YURUNA_DIR/test/test.config.yml" ]]; then
-      if [[ -L "$YURUNA_DIR/test/test.config.yml" ]] || ! cmp -s "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/test/test.config.yml"; then
+    if [[ -e "$YURUNA_DIR/config/current/test.config.yml" || -L "$YURUNA_DIR/config/current/test.config.yml" ]]; then
+      if [[ -L "$YURUNA_DIR/config/current/test.config.yml" ]] || ! cmp -s "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/config/current/test.config.yml"; then
         die "Configuration changed during upgrade; preserved copy: $YURUNA_INSTALLER_STATE_DIR/config.yml"
       fi
     else
-      cp "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/test/test.config.yml" || die "Cannot restore configuration; preserved copy: $YURUNA_INSTALLER_STATE_DIR/config.yml"
+      ( umask 077; mkdir -p "$YURUNA_DIR/config/current" &&
+        cp "$YURUNA_INSTALLER_STATE_DIR/config.yml" "$YURUNA_DIR/config/current/test.config.yml" ) ||
+        die "Cannot restore configuration; preserved copy: $YURUNA_INSTALLER_STATE_DIR/config.yml"
     fi
   elif [[ -f "$YURUNA_INSTALLER_STATE_DIR/state.json" ]]; then
     invoke_yuruna_installer_state Restore || die "Cannot verify restored configuration and launch options; setup stopped. Recovery snapshot: $YURUNA_INSTALLER_STATE_DIR/state.json"
@@ -1134,28 +1245,25 @@ restore_installer_state() {
 }
 
 # --- REGION: https://yuruna.link/429fb30b-000a
-# Stop the runner/inner/status-service, its beacon and the config service and
-# WAIT before the checkout rename.
-# VMs (the yuruna-caching-proxy-service cache, a UTM domain) are never touched here;
-# UTM quit is gated separately on PRESERVE_SERVICE_VM.
+# Stop Yuruna processes before renaming the checkout. UTM and the cache VM are handled separately.
 stop_yuruna_processes() {
   local runtime_dir="${YURUNA_RUNTIME_DIR:-$YURUNA_DIR/test/status/runtime}"
   local -a target_pids=()
   local pid
 
-  # The scripts a Yuruna runner or service runs; (1) and (2) both read them.
   local -a patterns=(
     "Start-TestRunner.ps1"
     "Invoke-TestRunnerInnerLoop.ps1"
     "Debug-TestSequence.ps1"
-    "Start-StatusService.ps1"
-    ".status-service.ps1"
+    "Start-HostService.ps1"
+    ".host-service.ps1"
+    "Start-SyzygyService.ps1"
+    ".syzygy-service.ps1"
     "Invoke-HostAddressBeacon.ps1"
     "Start-ConfigService.ps1"
   )
 
-  # (1) PID files -- readable even when a process's command line is not. A
-  # PID read from one counts only while its process is still the owner.
+  # (1) PID files count only while the recorded process still owns the PID.
   local pidname pidfile raw
   for pidname in runner.pid inner.pid server.pid; do
     pidfile="$runtime_dir/$pidname"
@@ -1175,13 +1283,14 @@ stop_yuruna_processes() {
     done < <(pgrep -f "$pat" 2>/dev/null || true)
   done
 
-  # (3) Status-port listener(s): configured port + the 8080 default.
-  local -a ports=("8080")
-  local cfg="$YURUNA_DIR/test/test.config.yml"
+  # (3) Include the configured host-service port and both default service ports.
+  local -a ports=("8080" "8081")
+  local cfg
+  cfg="$(installer_test_config_path)"
   if [[ -f "$cfg" ]]; then
     local cport
     cport=$(awk '
-      /^statusService:[[:space:]]*$/ { inblk=1; next }
+      /^hostService:[[:space:]]*$/ { inblk=1; next }
       inblk && /^[^[:space:]]/        { exit }
       inblk && /^[[:space:]]+port:[[:space:]]*[0-9]+/ { gsub(/[^0-9]/,""); print; exit }
     ' "$cfg" 2>/dev/null || true)
@@ -1211,11 +1320,8 @@ stop_yuruna_processes() {
     case "$seen" in *" $pid "*) continue ;; esac
     seen="$seen$pid "
     kill -0 "$pid" 2>/dev/null || continue   # dead or not ours -- nothing to stop
-    # Match the executable name (comm), NOT argv -- the script text contaminates
-    # argv with the .ps1 pattern names on the -c / bash <(...) launch. -ww so
-    # BSD/macOS ps does not truncate the path.
-    # Empty comm on a LIVE pid means ps could not report it: keep the pid rather
-    # than silently disabling the stop (degrade to the pre-validation behavior).
+    # The installer itself can match the script names in argv. Read comm (wide on BSD).
+    # An empty comm for a live PID falls back to the original match.
     pcomm="$(ps -ww -p "$pid" -o comm= 2>/dev/null || ps -p "$pid" -o comm= 2>/dev/null || true)"
     case "$pcomm" in
       ''|*pwsh*|*powershell*|*PowerShell*) uniq_pids+=("$pid") ;;
@@ -1224,7 +1330,7 @@ stop_yuruna_processes() {
   done
 
   if [[ ${#uniq_pids[@]} -eq 0 ]]; then
-    log "  no running Yuruna runner / status service found"
+    log "  no running Yuruna runner / host service found"
     return 0
   fi
 
@@ -1371,9 +1477,7 @@ is_service_vm_running() {
 
 PRESERVE_SERVICE_VM=0
 if (( YURUNA_UNATTENDED )); then
-  # Unattended, UTM is never quit and its cask is never upgraded, whatever runs:
-  # the answer is known without asking utmctl, whose Apple Events can raise a
-  # consent dialog that nobody answers.
+  # Avoid unattended Apple Events consent dialogs by preserving UTM without probing.
   PRESERVE_SERVICE_VM=1
 elif is_service_vm_running; then
   warn "A Yuruna service VM is running (or its state is uncertain): $SERVICE_VM_DETECT_REASON."
@@ -1386,15 +1490,12 @@ elif is_service_vm_running; then
   PRESERVE_SERVICE_VM=1
 fi
 
-# Unattended, nothing is stopped and no recovery state is captured: the host
-# controller stopped what had to stop, with its identity check, and holds the
-# launch record; the listener keeps serving and UTM keeps its VMs. A live runner
-# was refused by the preflight.
+# The unattended preflight refuses live runners. The controller owns the launch record and stopping decisions.
 if (( YURUNA_UNATTENDED )); then
-  log "Leaving the status service and UTM running (unattended)"
+  log "Leaving the host service and UTM running (unattended)"
 else
   yuruna_require_install_mode
-  log "Stopping anything that would block a repo update (runner + status service; VMs preserved)"
+  log "Stopping anything that would block a repo update (runner + host service; VMs preserved)"
   capture_installer_state
   stop_yuruna_processes
   if [[ $PRESERVE_SERVICE_VM -eq 0 ]]; then
@@ -1495,14 +1596,16 @@ brew_upgrade_if_installed() {
 yuruna_require_install_mode
 log "Installing / upgrading required formulae"
 brew_ensure_formula git
-# The formula is installed even beside Microsoft's .pkg or an older cask; the
-# version floor region below makes the newest copy the one `pwsh` runs.
+# Floor repair chooses among the brew and .pkg copies of pwsh.
 brew_ensure_formula powershell
 brew_ensure_formula tesseract
 brew_ensure_formula qemu
 brew_ensure_formula wget
 brew_ensure_formula openssl
 brew_ensure_formula gh
+brew_ensure_formula python
+# Match the guest Node LTS major. The floor repair promotes its keg-only tools.
+brew_ensure_formula node@24
 # The host controller's session runs in tmux, and the runner's console in it.
 brew_ensure_formula tmux
 # Added by the floor repair when the system curl is below its floor.
@@ -1635,6 +1738,7 @@ command -v utmctl >/dev/null 2>&1 || die "$UTMCTL_LINK exists, but 'utmctl' stil
 # The same pin lives in test/modules/Test.HostGit.psm1, which installs it on a
 # host set up without this script, and in the other host installers;
 # Test.HostGitInstall keeps every copy equal.
+# See https://yuruna.link/429fb30b-0016
 POWERSHELL_YAML_VERSION="0.4.12"
 POWERSHELL_YAML_SHA512="Vc5DLyw7hLsCL6yFlSvzsdUUWmgfqoM35XmRavtKOz37GHBg3p+vWxaO/9wS8MbptzWspdUBcVRGSqAdlJmtUg=="
 log "Installing required PowerShell modules"
@@ -1686,16 +1790,13 @@ YURUNA_MODULE_VERSION="$POWERSHELL_YAML_VERSION" YURUNA_MODULE_SHA512="$POWERSHE
 
 # --- REGION: Preserve test/status runtime state
 # See https://yuruna.link/429fb30b-0012
-# The test/status subfolders hold this host's runtime state: cycle history, logs,
-# perf, the vault, captures and SSH keys. git ignores them, so an update in place
-# leaves them where they are; only a re-clone starts without them, and
-# carry_test_status moves them in from the checkout moved aside.
+# Re-cloning must carry ignored runtime state and private configuration stores across.
 TEST_STATUS_SUBDIRS=(runtime perf log extension captures ssh)
+CONFIG_STORE_SUBDIRS=(config/current config/previous vault/current vault/previous)
 
 # --- REGION: Tolerate a v / no-v tag mismatch
 # See https://yuruna.link/429fb30b-0007
-# Echoes the ref on stdout; warn -> stderr, so a warning never pollutes the
-# captured stdout used to set YURUNA_BRANCH.
+# Reserve stdout for the resolved ref.
 resolve_yuruna_ref() {
   local remote="$1" ref="$2" variant=""
   if [[ -z "$remote" || -z "$ref" ]]; then printf '%s' "$ref"; return 0; fi
@@ -1709,8 +1810,6 @@ resolve_yuruna_ref() {
     warn "Requested ref '$ref' not found on $remote; using existing variant '$variant' (canonical Yuruna release tags are bare CalVer, no 'v')."
     printf '%s' "$variant"; return 0
   fi
-  # Neither form resolves -- for a CalVer ref the pinned release tag is likely
-  # not published yet (the VERSION/installer pin ran ahead of the tag).
   warn "Neither '$ref' nor '$variant' resolves on $remote -- the pinned release tag may not be published yet. To install the latest unreleased code, re-run with YURUNA_BRANCH=main."
   printf '%s' "$ref"
 }
@@ -1720,25 +1819,16 @@ resolve_yuruna_ref() {
 use_dev_branch_if_needed() {
   local basename="$1"
   if [[ "$basename" == "yurunadev" && "$YURUNA_BRANCH_EXPLICIT" -eq 0 && "$YURUNA_BRANCH" != "main" ]]; then
-    # The name is interpolated rather than written into the sentence. Shipped
-    # text is copied verbatim into the generated translation catalogs, which
-    # carry no allowlist for the private development source, so a literal name
-    # here reaches a published artifact that may not carry it. The compared
-    # value is the same name, so the line a reader sees does not change.
+    # Interpolate the private source name to keep it out of shipped catalog text.
     log "  $basename is a development repo (tagged only at release) -- tracking latest 'main' instead of '$YURUNA_BRANCH'"
     YURUNA_BRANCH="main"
   fi
 }
 
 # --- REGION: Checkout repair helpers
-# Shared word for word between the macOS and Ubuntu installers (a test holds the
-# copies equal) and kept to bash 3.2. Both run where a checkout is already on
-# disk, so a failure is recorded and the run goes on with what is there.
+# Keep these Bash 3.2 helpers equivalent to the Ubuntu installer.
 
-# A backup path for $1 that does not exist yet. The name is stamped to the
-# second, and a numeric suffix covers the rest: `mv` onto a directory that is
-# already there would move the checkout INSIDE it, and the put-back below would
-# then restore the wrong tree.
+# A collision would move the checkout inside the backup directory.
 unique_backup_path() {
   local base candidate n=1
   base="$1.backup.$(date +%Y-%m-%d.%H-%M-%S)"
@@ -1750,32 +1840,28 @@ unique_backup_path() {
   printf '%s\n' "$candidate"
 }
 
-# Moves the test/status runtime state from the checkout at $1 into the fresh
-# clone at $YURUNA_DIR. The checkout at $1 sits beside $YURUNA_DIR, so each move
-# is a rename on the same file system: it needs no free space and takes no time,
-# however large the cycle history is, where a copy needs room for all of it a
-# second time. git ignores test/status/*/, so the clone has none of these
-# folders; one that is there anyway is left alone, because `mv` onto a directory
-# would move the folder inside it. A folder that does not move stays at $1.
+# Rename ignored state on the same filesystem, so no extra space is needed.
+# Skip occupied targets to avoid moving the state inside them.
 carry_test_status() {
-  local from="$1/test/status" dst="$YURUNA_DIR/test/status" sub
-  [[ -d "$from" ]] || return 0
-  log "Moving test/status runtime state from $1"
-  for sub in "${TEST_STATUS_SUBDIRS[@]}"; do
+  local from="$1" dst="$YURUNA_DIR" sub destination
+  local -a state_paths=()
+  if [[ -d "$from/test/status" ]]; then
+    log "Moving test/status runtime state from $1"
+    for sub in "${TEST_STATUS_SUBDIRS[@]}"; do state_paths+=("test/status/$sub"); done
+  fi
+  for sub in "${CONFIG_STORE_SUBDIRS[@]}"; do state_paths+=("$sub"); done
+  for sub in "${state_paths[@]}"; do
     [[ -d "$from/$sub" ]] || continue
-    if [[ -e "$dst/$sub" || -L "$dst/$sub" ]]; then
-      note_issue "Did not move test/status/$sub from $1: the fresh clone already has $dst/$sub. The state is still at $from/$sub."
-    elif ! { mkdir -p "$dst" && mv "$from/$sub" "$dst/$sub"; }; then
-      note_issue "Could not move test/status/$sub from $1 into the fresh clone; it is still at $from/$sub."
+    destination="$dst/$sub"
+    if [[ -e "$destination" || -L "$destination" ]]; then
+      note_issue "Did not move $sub from $1: the fresh clone already has $destination. The state is still at $from/$sub."
+    elif ! ( umask 077; mkdir -p "${destination%/*}" && mv "$from/$sub" "$destination" ); then
+      note_issue "Could not move $sub from $1 into the fresh clone; it is still at $from/$sub."
     fi
   done
 }
 
-# Re-clones into $YURUNA_DIR after the existing checkout was moved to $1, then
-# carries its test/status runtime state across. A clone that cannot finish (the
-# remote unreachable, a pinned tag not published yet) would otherwise end the
-# run with no checkout at all. The moved checkout goes back instead, with its
-# state inside, and the run continues on it as it does when the pull is skipped.
+# Put the previous checkout back if cloning fails, keeping the host usable.
 reclone_checkout() {
   local backup="$1" remote="$2"
   log "Cloning fresh Yuruna into $YURUNA_DIR from $remote"
@@ -1793,12 +1879,8 @@ reclone_checkout() {
   die "Re-cloning from $remote failed and the previous checkout could not be put back. It is at $backup, with its test/status runtime state inside."
 }
 
-# Rebuilds the working tree under the current .gitattributes, best effort. A
-# held .git/index.lock (left by a git that crashed, or taken by an editor's
-# `git status` racing this step) fails `rm --cached` or `reset`, and the first
-# may already have emptied the index; the index is put back from HEAD and the
-# operator gets the one command that finishes the job. A held .git/config.lock
-# fails the config writes the same way, and neither is worth ending the run.
+# A failed rebuild can leave an empty index. Restore it from HEAD and tell the
+# operator how to retry once the lock is gone.
 renormalize_checkout() {
   log "Renormalizing repo line endings (per .gitattributes)"
   git -C "$YURUNA_DIR" config core.autocrlf input \
@@ -1827,8 +1909,7 @@ renormalize_checkout() {
 
 # --- REGION: Clone / update the repo
 yuruna_require_install_mode
-# Unattended, the host update's source phase owns the checkout: no git command
-# runs here or below, which keeps a pin, a ring hold and -NoGitPull intact.
+# The unattended controller owns source selection, including pins and -NoGitPull.
 YURUNA_BACKUP_CREATED=""
 mkdir -p "$(dirname "$YURUNA_DIR")"
 if (( YURUNA_UNATTENDED )); then
@@ -1864,19 +1945,11 @@ elif [[ -d "$YURUNA_DIR/.git" ]]; then
   if [[ $skip_pull -eq 0 ]]; then
     use_dev_branch_if_needed "$remote_basename"
     YURUNA_BRANCH="$(resolve_yuruna_ref "$actual_remote" "$YURUNA_BRANCH")"
-    # --force so a remote-moved release tag overwrites the stale local one: a plain
-    # `fetch --tags` exits non-zero when a CalVer tag points at a different commit in the
-    # public and development repos, and under `set -e` that aborts before checkout. Any
-    # remaining fetch error degrades to a warning so the pull --ff-only fallback still runs.
+    # Force tags shared between public and development origins to match the remote.
     if ! git -C "$YURUNA_DIR" fetch --tags --force origin; then
       warn "git fetch reported rejected/partial tag updates -- continuing; checkout/pull below will surface anything fatal."
     fi
-    # Guard the checkout (not just the pull): under `set -e` an unguarded
-    # `git checkout` that fails -- e.g. switching a dirty tree between the
-    # moving 'main' branch and a pinned tag, which would overwrite local
-    # changes -- aborts the whole installer before the move-aside-and-reclone
-    # rescue below can run. Routing a failed checkout into the same rescue
-    # keeps a mode flip (PIN_VERSION on/off) robust to a dirty working tree.
+    # A checkout blocked by local edits needs the same re-clone recovery as a failed pull.
     if ! { git -C "$YURUNA_DIR" checkout "$YURUNA_BRANCH" \
            && git -C "$YURUNA_DIR" pull --ff-only origin "$YURUNA_BRANCH"; }; then
       YURUNA_BACKUP_DIR="$(unique_backup_path "$YURUNA_DIR")"
@@ -1923,10 +1996,15 @@ restore_installer_state
 
 # --- REGION: Seed test.config.yml from template
 TEST_DIR="$YURUNA_DIR/test"
-if [[ ! -f "$TEST_DIR/test.config.yml" && -f "$TEST_DIR/test.config.yml.template" ]]; then
-  log "Creating test/test.config.yml from template (review before running tests)"
-  cp "$TEST_DIR/test.config.yml.template" "$TEST_DIR/test.config.yml"
-fi
+( umask 077
+  for directory in "${CONFIG_STORE_SUBDIRS[@]}"; do mkdir -p "$YURUNA_DIR/$directory"; done
+  config="$YURUNA_DIR/config/current/test.config.yml"
+  template="$YURUNA_DIR/config/template/test.config.yml.template"
+  if [[ ! -e "$config" && ! -L "$config" && -f "$template" ]]; then
+    log "Creating config/current/test.config.yml from template (review before running tests)"
+    cp -n "$template" "$config"
+  fi
+)
 
 # --- REGION: Baseline reset: remove test-* VMs
 yuruna_require_install_mode
@@ -1971,24 +2049,17 @@ install_test_modules
 
 # --- REGION: Version floor repair
 # See https://yuruna.link/429fb30b-0029
-# Repair managed tools in two passes; report any remaining floor shortfalls. The
-# closing check is part of the repair loop, so there is no separate Version floor check.
-FLOOR_TOOL_LIST="PowerShell,git,qemu-img,wget,tesseract,curl"
+# Repair managed tools in up to two passes before reporting remaining issues.
+FLOOR_TOOL_LIST="PowerShell,git,qemu-img,wget,tesseract,curl,python3,node,npm"
 
-# The version a binary reports when asked directly. Every managed tool answers
-# `--version` within its first lines and the first dotted number token is the
-# version. A binary that cannot run -- a framework-dependent pwsh with no .NET
-# runtime, a half-removed keg -- prints nothing, and that empty answer is what
-# keeps it from being promoted below.
+# Read the first version token from --version. An unusable binary returns none.
 tool_version() {
   local bin="$1"
   [[ -n "$bin" && -x "$bin" ]] || return 1
   "$bin" --version 2>/dev/null | head -3 | grep -oE '[0-9]+(\.[0-9]+){1,3}' | head -1
 }
 
-# A >= B, field by field as numbers. 8.21.0 is newer than 8.7.1, which both a
-# string compare and a float compare get backwards -- and that pair is exactly
-# the curl floor this installer is judged on.
+# Compare version fields numerically so 8.21.0 sorts above 8.7.1.
 version_ge() {
   [[ -n "$1" ]] || return 1
   [[ -n "$2" ]] || return 0
@@ -2058,7 +2129,7 @@ prefer_newest_binary() {
     warn "  no runnable '$cmd' to promote -- nothing on this Mac answers --version"
     return 1
   fi
-  # This shell ran `brew shellenv`; the status service and the runner's children
+  # This shell ran `brew shellenv`; the host service and the runner's children
   # did not, and resolve the name through the link directory. A link there that
   # answers older than the best copy (Microsoft's .pkg links one) is what they
   # run, whatever this shell resolves.
@@ -2148,6 +2219,9 @@ requirement_repair_key() {
     wget*)                printf 'wget\n' ;;
     tesseract*)           printf 'tesseract\n' ;;
     qemu-img*)            printf 'qemu-img\n' ;;
+    python3*)             printf 'python3\n' ;;
+    node*)                printf 'node\n' ;;
+    npm*)                 printf 'npm\n' ;;
     *) return 1 ;;
   esac
 }
@@ -2169,6 +2243,8 @@ run_requirement_repair() {
     wget)       repair_brew_tool wget wget ;;
     tesseract)  repair_brew_tool tesseract tesseract ;;
     qemu-img)   repair_brew_tool qemu-img qemu ;;
+    python3)    repair_brew_tool python3 python ;;
+    node|npm)   repair_brew_tool "$key" node@24 ;;
     *) return 1 ;;
   esac
 }
@@ -2255,6 +2331,8 @@ if command -v pwsh >/dev/null 2>&1; then
   prefer_newest_binary pwsh powershell /usr/local/microsoft/powershell/7/pwsh || true
   hash -r 2>/dev/null || true
 fi
+# Check the service PATH link even when this shell already finds the newer keg.
+prefer_newest_binary tesseract tesseract || true
 
 if command -v pwsh >/dev/null 2>&1 && [[ -f "$YURUNA_DIR/automation/Test-Requirement.ps1" ]]; then
   bring_tools_to_required_versions
@@ -2267,7 +2345,7 @@ fi
 # VM runs), held by a brew pin, or a copy no package manager here owns. Advisory:
 # it never fails the run, and a source that cannot be asked reads as unknown,
 # never as current.
-REPORT_BREW_FORMULAE="git powershell tesseract qemu wget openssl gh tmux curl"
+REPORT_BREW_FORMULAE="git powershell tesseract qemu wget openssl gh python node@24 tmux curl"
 REPORT_BREW_CASKS="utm"
 
 # One "name<TAB>installed<TAB>available<TAB>pinned" row per outdated entry, read
@@ -2469,7 +2547,7 @@ Next steps (in order):
        $BREW_SHELLENV
 
   2. Review and edit the test config:
-       \$EDITOR $TEST_DIR/test.config.yml
+       \$EDITOR $YURUNA_DIR/config/current/test.config.yml
 
   3. Launch UTM once so it can register with macOS and request any first-run
      permissions (network, file access):

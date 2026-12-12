@@ -87,6 +87,22 @@ write_files:
       # --- REGION: [Install]
       [Install]
       WantedBy=network-online.target
+  - path: /etc/systemd/system/yuruna-host-locate.timer
+    permissions: '0644'
+    content: |
+      # --- REGION: [Unit]
+      [Unit]
+      Description=Periodic Yuruna host coordinate refresh
+
+      # --- REGION: [Timer]
+      [Timer]
+      OnBootSec=30s
+      OnUnitActiveSec=60s
+      AccuracySec=5s
+
+      # --- REGION: [Install]
+      [Install]
+      WantedBy=timers.target
   # --- REGION: https://yuruna.link/4220a755-000f
   - path: /etc/systemd/system/yuruna-dhcp-release.service
     permissions: '0644'
@@ -108,22 +124,6 @@ write_files:
       # --- REGION: [Install]
       [Install]
       WantedBy=multi-user.target
-  - path: /etc/systemd/system/yuruna-host-locate.timer
-    permissions: '0644'
-    content: |
-      # --- REGION: [Unit]
-      [Unit]
-      Description=Periodic Yuruna host coordinate refresh
-
-      # --- REGION: [Timer]
-      [Timer]
-      OnBootSec=30s
-      OnUnitActiveSec=60s
-      AccuracySec=5s
-
-      # --- REGION: [Install]
-      [Install]
-      WantedBy=timers.target
   # --- REGION: https://yuruna.link/42fa6f45-000c
   # git does NOT read GH_TOKEN (a gh(1) convention); without this GIT_ASKPASS shim a private
   # clone hangs on a username prompt -- "Private repositories" in the REGION topic above.
@@ -257,8 +257,8 @@ runcmd:
   - mkdir -p /etc/yuruna
   - |
     cat > /etc/yuruna/host.env << 'EOF'
-    YURUNA_STATUS_SERVICE_IP=YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-    YURUNA_STATUS_SERVICE_PORT=YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER
+    YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
+    YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
     YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
     YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
     YURUNA_FRAMEWORK_URL=YURUNA_FRAMEWORK_URL_PLACEHOLDER
@@ -268,15 +268,15 @@ runcmd:
     YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
     EOF
   # The host's guest-channel key: host-locate and fetch-and-execute accept a
-  # status service only when it proves this key; empty leaves them unverified.
+  # host service only when it proves this key; empty leaves them unverified.
   - |
     printf '%s\n' 'YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER' > /etc/yuruna/guest-channel.key
     chmod 0644 /etc/yuruna/guest-channel.key
-  - bash -c 'grep -q yuruna-host /etc/hosts || echo "YURUNA_STATUS_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts'
+  - bash -c 'grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts'
   # --- REGION: https://yuruna.link/429f3d06-002b
   - |
     cat >> /etc/wgetrc << 'EOF'
-    no_proxy = YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
+    no_proxy = YURUNA_HOST_SERVICE_IP_PLACEHOLDER
     EOF
   # --- REGION: https://yuruna.link/429f3d06-002a
   - systemctl enable --now yuruna-host-locate.service yuruna-host-locate.timer || true

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bc0769-be96-4f3c-b97b-00bf8860751f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -119,19 +119,14 @@ Describe 'config-hash -- Test.Config delegates to the shared converter' {
         $src = Get-Content -LiteralPath $configPath -Raw
         Assert-True ($src -match 'Import-Module[^\n]*Test\.Hash\.psm1') 'Test.Config must import Test.Hash'
     }
-    It 'the content-hash and snapshot-path functions both convert via ConvertTo-LowerHex' {
+    It 'the content-hash function converts via ConvertTo-LowerHex' {
         $content = Get-FunctionAst -RootAst $rootAst -FunctionName 'Get-TestConfigContentHash'
-        $snap    = Get-FunctionAst -RootAst $rootAst -FunctionName 'Get-TestConfigSnapshotPath'
         Assert-True (Test-AstCallsCommand -Ast $content -CommandName 'ConvertTo-LowerHex') 'Get-TestConfigContentHash must use the shared converter'
-        Assert-True (Test-AstCallsCommand -Ast $snap -CommandName 'ConvertTo-LowerHex') 'Get-TestConfigSnapshotPath must use the shared converter'
     }
-    It 'each hash site delegates the RIGHT bytes to ConvertTo-LowerHex (guards a wrong-argument delegation)' {
+    It 'the content-hash function delegates the computed hash bytes to ConvertTo-LowerHex' {
         $content = Get-FunctionAst -RootAst $rootAst -FunctionName 'Get-TestConfigContentHash'
-        $snap    = Get-FunctionAst -RootAst $rootAst -FunctionName 'Get-TestConfigSnapshotPath'
         $cCall = $content.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'ConvertTo-LowerHex' }, $true) | Select-Object -First 1
-        $sCall = $snap.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'ConvertTo-LowerHex' }, $true) | Select-Object -First 1
         Assert-True ($null -ne $cCall -and $cCall.CommandElements[1].Extent.Text -eq '$hash') 'content-hash must convert the computed $hash'
-        Assert-True ($null -ne $sCall -and $sCall.Extent.Text -match 'ComputeHash') 'snapshot-path must convert a freshly-computed hash (ComputeHash), not a stray value'
     }
 }
 

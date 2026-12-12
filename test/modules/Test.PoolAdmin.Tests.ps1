@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a44cb3-b163-4c40-bb54-44dd8119924a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -231,9 +231,10 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
         # it at the test's own folder keeps the operator's runtime untouched.
         $script:NewPoolSavedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         function Invoke-NewPoolCli {
-            param([Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Store, [string]$PoolId = 'syzygy-a')
+            param([Parameter(Mandatory)][string]$Work, [Parameter(Mandatory)][string]$Store, [string]$PoolId = 'syzygy-a',
+                [string[]]$PoolOptions = @('-IfMissing'))
             $env:YURUNA_RUNTIME_DIR = Join-Path $Work 'runtime'
-            $output = & pwsh -NoProfile -NonInteractive -File (Join-Path $script:PoolScriptDir 'New-Pool.ps1') -PoolId $PoolId -IfMissing -ConfigurationGitUrl $Store -ConfigurationDir (Join-Path $Work 'clone') 2>&1
+            $output = & pwsh -NoProfile -NonInteractive -File (Join-Path $script:PoolScriptDir 'New-Pool.ps1') -PoolId $PoolId -ConfigurationGitUrl $Store -ConfigurationDir (Join-Path $Work 'clone') @PoolOptions 2>&1
             return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ((@($output) | ForEach-Object { "$_" }) -join "`n") -replace "`e\[[0-9;]*m", '' }
         }
         function Get-StorePoolId {
@@ -272,6 +273,36 @@ Describe 'New-Pool.ps1 creates the store it writes into' {
             Assert-Equal -Expected 0 -Actual $LASTEXITCODE -Because 'the seeded commit is still in the history'
             Assert-Equal -Expected 'syzygy-b' -Actual ((Get-StorePoolId -Store $store) -join ',') -Because 'the pool was added'
         } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    It 'preserves omitted pool settings and reports each replaced value' {
+        $work = New-TempDir
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_LOG_LEVEL'
+        try {
+            $env:YURUNA_LOG_LEVEL = 'Error'
+            $store = Join-Path $work 'pool-configuration.git'
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId lab -PoolOptions @('-DisplayName', 'Lab', '-ConfiguredState', 'paused')
+            Assert-Equal 0 $run.Code $run.Text
+
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId lab -PoolOptions @('-DisplayName', 'Lab pool')
+            Assert-Equal 0 $run.Code $run.Text
+            $doc = ((& git -C $store show 'main:pools.yml') -join "`n") | ConvertFrom-Yaml -Ordered
+            $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId lab
+            Assert-Equal 'paused' $pool['configuredState'] 'an omitted state keeps the operator''s stored value'
+            Assert-Equal 'Lab pool' $pool['displayName'] 'the supplied display name replaces the stored value'
+            Assert-Match 'pools\.lab\.displayName: Lab -> Lab pool' $run.Text 'the name change is reported even at Error log level'
+            Assert-Match 'configuredState=paused' $run.Text 'the summary shows the stored state'
+
+            $run = Invoke-NewPoolCli -Work $work -Store $store -PoolId lab -PoolOptions @('-ConfiguredState', 'drain')
+            Assert-Equal 0 $run.Code $run.Text
+            $doc = ((& git -C $store show 'main:pools.yml') -join "`n") | ConvertFrom-Yaml -Ordered
+            $pool = Get-YurunaPoolFromDoc -Doc $doc -PoolId lab
+            Assert-Equal 'drain' $pool['configuredState'] 'the supplied state replaces the stored value'
+            Assert-Equal 'Lab pool' $pool['displayName'] 'an omitted name keeps the operator''s stored value'
+            Assert-Match 'pools\.lab\.configuredState: paused -> drain' $run.Text 'the state change is reported even at Error log level'
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
+            Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     It 'names the store and the reason when the store cannot be created' {
         # A path below a regular file can never hold a repository, as on a

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fa525b-d6fb-4b09-9d03-bd3ae14d707a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@ Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameCh
 if (-not (Test-Path -LiteralPath $installer)) { throw "Installer not found: $installer" }
 $script:Lifted = Get-YurunaTestShellFunction -Text (Get-Content -LiteralPath $installer -Raw) -Name @(
     'requirement_floor', 'version_ge', 'powershell_deb_installed', 'apt_package_held',
-    'apt_newer_lines', 'pwsh_newer_line', 'module_newer_lines', 'amd_git_newer_line', 'report_newer_versions')
+    'apt_newer_lines', 'pwsh_newer_line', 'module_newer_lines', 'amd_git_source_version', 'amd_git_newer_line', 'report_newer_versions')
 
 # Every source the report asks is a stub over a file in $FAKE_ROOT; a missing
 # file is a source that did not answer.
@@ -70,6 +70,7 @@ dpkg-query() {
 }
 apt-mark() { answer apt.holds || true; }
 apt-cache() { answer apt.policy; }
+gh_apt_managed() { [[ -f "$FAKE_ROOT/gh.apt-managed" ]]; }
 dpkg() {
   # Only --compare-versions A lt B is asked; sort -V orders these test versions as dpkg would.
   [[ "$3" == lt && "$2" != "$4" && "$(printf '%s\n%s\n' "$2" "$4" | sort -V | head -1)" == "$2" ]]
@@ -151,7 +152,7 @@ Describe 'apt_newer_lines' {
         try {
             $r = Invoke-ReportShell -Root $root -Body 'apt_newer_lines'
             Assert-Match '(?m)^git: 1:2\.43\.0-1ubuntu7 -> 1:2\.43\.0-1ubuntu7\.3 \(apt; apt did not move it in this run\)$' $r.Output
-            Assert-Match '(?m)^gh: 2\.100\.0 -> 2\.103\.3 \(apt; this installer installs gh only when it is absent\)$' $r.Output
+            Assert-Match '(?m)^gh: 2\.100\.0 -> 2\.103\.3 \(apt; the gh executable on PATH is not managed by apt\)$' $r.Output
             Assert-Match '(?m)^powershell: 7\.6\.6-1\.deb -> 7\.6\.9-1\.deb \(apt; held by apt-mark hold\)$' $r.Output `
                 'a held PowerShell is reported although the package list left it out'
             Assert-True ($r.Output -notmatch 'qemu-utils|virt-manager') 'a package at its candidate is not listed'
@@ -323,14 +324,86 @@ Describe 'module_newer_lines' {
     }
 }
 
+Describe 'Ubuntu Tesseract package advisory' {
+    BeforeAll {
+        # Use the actual closing stages, so a forgotten advisory call fails
+        # just as a missing comparison does. The general version probe is absent.
+        $source = Get-Content -LiteralPath $installer -Raw
+        $start = $source.IndexOf('# --- REGION: Version floor check', [StringComparison]::Ordinal)
+        $finish = $source.IndexOf('# --- REGION: Newer versions available', $start, [StringComparison]::Ordinal)
+        $script:TesseractReport = $source.Substring($start, $finish - $start)
+        $script:TesseractFixture = @'
+mkdir -p "$FAKE_ROOT/bin"
+printf '#!/bin/sh\n' > "$FAKE_ROOT/bin/tesseract"
+chmod +x "$FAKE_ROOT/bin/tesseract"
+PATH="$(cd "$FAKE_ROOT/bin" && pwd -P):$PATH"
+dpkg-query() { if [[ "$1" == -S ]]; then answer tesseract.owner; else answer tesseract.package; fi; }
+dpkg() {
+  local lowest
+  lowest="$(printf '%s\n%s\n' "$2" "$4" | sort -V | head -1)"
+  if [[ "$3" == lt ]]; then [[ "$2" != "$4" && "$lowest" == "$2" ]];
+  else [[ "$2" == "$4" || "$lowest" == "$4" ]]; fi
+}
+'@
+    }
+
+    It 'reports the library below the Canonical package fix for <Release>' -ForEach @(
+        @{ Release = '26.04'; Installed = '5.5.0-1build1'; Fixed = '5.5.0-1ubuntu0.1~esm2' }
+        @{ Release = '24.04'; Installed = '5.3.4-1build5'; Fixed = '5.3.4-1ubuntu0.1~esm2' }
+    ) {
+        $root = New-ReportSandbox -Files @{
+            'tesseract.owner' = 'tesseract-ocr: /usr/bin/tesseract'
+            'tesseract.package' = "install ok installed $Installed"
+            'apt.policy' = "  Candidate: $Installed"
+        }
+        try {
+            $r = Invoke-ReportShell -Root $root -Body (@("ID=ubuntu VERSION_ID=$Release", $script:TesseractFixture, $script:TesseractReport) -join "`n")
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Match ('WARN .*libtesseract5 {0}.*{1}.*USN-9221-1' -f [regex]::Escape($Installed), [regex]::Escape($Fixed)) $r.Output
+            Assert-Match 'Ubuntu Pro ESM Apps' $r.Output
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+
+    It 'does not claim patch status for <Case>' -ForEach @(
+        @{ Case = 'a package already at the fix'; Distro = 'ubuntu'; Owner = 'tesseract-ocr: /usr/bin/tesseract'; Version = 'install ok installed 5.5.0-1ubuntu0.1~esm2' }
+        @{ Case = 'a custom executable'; Distro = 'ubuntu'; Owner = 'custom-ocr: /usr/local/bin/tesseract'; Version = 'install ok installed 5.5.0-1ubuntu0.1~esm2' }
+        @{ Case = 'a failed library query'; Distro = 'ubuntu'; Owner = 'tesseract-ocr: /usr/bin/tesseract'; Version = '' }
+        @{ Case = 'the Debian platform'; Distro = 'debian'; Owner = 'tesseract-ocr: /usr/bin/tesseract'; Version = 'install ok installed 5.5.0-1build1' }
+    ) {
+        $files = @{ 'tesseract.owner' = $Owner }
+        if ($Version) { $files['tesseract.package'] = $Version }
+        $root = New-ReportSandbox -Files $files
+        try {
+            $r = Invoke-ReportShell -Root $root -Body (@("ID=$Distro VERSION_ID=26.04", $script:TesseractFixture, $script:TesseractReport) -join "`n")
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Equal '' $r.Output.Trim()
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+
+    It 'names a patched candidate and an existing hold without changing either' {
+        $root = New-ReportSandbox -Files @{
+            'tesseract.owner' = 'tesseract-ocr: /usr/bin/tesseract'
+            'tesseract.package' = 'hold ok installed 5.5.0-1build1'
+            'apt.policy' = '  Candidate: 5.5.0-1ubuntu0.1~esm2'
+            'apt.holds' = 'libtesseract5'
+        }
+        try {
+            $r = Invoke-ReportShell -Root $root -Body (@('ID=ubuntu VERSION_ID=26.04', $script:TesseractFixture, $script:TesseractReport) -join "`n")
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Match 'configured apt candidate is 5\.5\.0-1ubuntu0\.1~esm2' $r.Output
+            Assert-Match 'library is held with apt-mark hold' $r.Output
+        } finally { Remove-YurunaTestTempDir $root }
+    }
+}
+
 Describe 'amd_git_newer_line' {
-    It 'names the newest kernel.org release past the floor build, ordered by number' {
-        # 2.9.5 sorts after 2.56.0 as text; release candidates are not releases.
+    It 'names the newest kernel.org release and the configured source build' {
+        # 2.9.5 sorts after 2.56.2 as text; release candidates are not releases.
         $root = New-ReportSandbox -Files @{ 'amd.platform' = 'yes'; 'git.version' = '2.53.0'
-            'kernel.org.listing' = '<a href="git-2.9.5.tar.xz">git-2.9.5.tar.xz</a> <a href="git-2.56.0.tar.xz">git-2.56.0.tar.xz</a> <a href="git-2.57.0-rc0.tar.xz">git-2.57.0-rc0.tar.xz</a>' }
+            'kernel.org.listing' = '<a href="git-2.9.5.tar.xz">git-2.9.5.tar.xz</a> <a href="git-2.56.2.tar.xz">git-2.56.2.tar.xz</a> <a href="git-2.57.0-rc0.tar.xz">git-2.57.0-rc0.tar.xz</a>' }
         try {
             $r = Invoke-ReportShell -Root $root -Body 'amd_git_newer_line'
-            Assert-Equal -Expected 'git: 2.53.0 -> 2.56.0 (kernel.org; this installer builds git at its 2.53.0 floor)' -Actual $r.Output.Trim()
+            Assert-Equal -Expected 'git: 2.53.0 -> 2.56.2 (kernel.org; configured source build is 2.56.1)' -Actual $r.Output.Trim()
         } finally { Remove-YurunaTestTempDir $root }
     }
     It 'says nothing off the AMD platform, where apt owns git' {

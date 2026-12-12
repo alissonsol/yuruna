@@ -11,6 +11,7 @@
   # --- REGION: network
   # See https://yuruna.link/4220a755-000b
   # Pin the installer lease before /target exists.
+  # Critical interfaces keep a valid DHCP address through guest clock jumps.
   network:
     version: 2
     ethernets:
@@ -19,14 +20,12 @@
           name: "en*"
         dhcp4: true
         dhcp-identifier: mac
-        # netplan renders this as networkd KeepConfiguration=, which installs the DHCP address with an infinite kernel lifetime so a guest clock anomaly cannot expire it while the lease is valid.
         critical: true
       yuruna-eth:
         match:
           name: "eth*"
         dhcp4: true
         dhcp-identifier: mac
-        # netplan renders this as networkd KeepConfiguration=, which installs the DHCP address with an infinite kernel lifetime so a guest clock anomaly cannot expire it while the lease is valid.
         critical: true
 # === YURUNA_OVERLAY_SHUTDOWN ===
 # === YURUNA_OVERLAY_EARLY_COMMANDS ===
@@ -41,7 +40,7 @@
     # The live system's 15-minute tmpfiles-clean timer otherwise races curtin's /target/run unmount.
     - systemctl stop systemd-tmpfiles-clean.timer 2>/dev/null || true
 # === YURUNA_OVERLAY_LATE_HOST_AGENT ===
-    # --- REGION: Install qemu guest agent
+    # --- REGION: Install the QEMU guest agent
     # See https://yuruna.link/429f3d06-0031
     # See https://yuruna.link/4220a755-0045
     # Both commands tolerate failure by design: discovery degrades to the host

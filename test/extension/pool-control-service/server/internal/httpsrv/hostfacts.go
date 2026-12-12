@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// hostFactsRow is what a host says about itself, as its own status service
+// hostFactsRow is what a host says about itself, as its own host service
 // reports it (GET /control/host-facts): RAM, physical cores, the totals of the
 // storage that stays with the machine, and the two repositories it runs on --
 // each host counts every space pool once and leaves out what is merely
@@ -79,7 +79,7 @@ type hostFactsRow struct {
 // on an explicit refresh -- and a host list read must not pay this fan-out's
 // latency.
 //
-// Open like every other read: it exposes no more than each host's own status
+// Open like every other read: it exposes no more than each host's own host
 // service already serves to the LAN.
 func (s *Server) handleHostFacts(w http.ResponseWriter, r *http.Request) {
 	status, err := s.pool.Status(r.Context())

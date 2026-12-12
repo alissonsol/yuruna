@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429e84c5-0bc5-487b-b851-b34fccf102c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -148,7 +148,7 @@ yuruna caching-proxy health -- 2026-08-14T17:15:45Z
 zot /v2/ liveness            : up
 zot resident-tag revalidation: OK -- answered inside the 30s a pull waits for response headers
 
-Warm sets, last warmed 2026-08-14T16:10:04Z (versions resolved via local host status service):
+Warm sets, last warmed 2026-08-14T16:10:04Z (versions resolved via local host service):
   Kubernetes image set (v1.36.3, pinned minor 1.36):
     resident                 : 7 of 7
   CNI image set (flannel v0.28.1):

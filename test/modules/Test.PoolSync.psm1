@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4238dc49-0c94-4ba6-a7be-b24343a6ca42
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,6 +24,7 @@
 # of a tiny configuration repo finishes well under a second; these only cap a wedged or
 # unreachable remote. The clone (first run) gets the larger cap.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
 $script:PoolSyncCloneTimeoutSeconds = 60
 $script:PoolSyncFetchTimeoutSeconds = 30
@@ -161,10 +162,7 @@ function Get-YurunaPoolConfig {
         Returns a normalized pool config object, or $null when the feature is off (no pool
         block, enabled:false unless -IgnoreEnabled, or an empty configurationGitUrl).
     .DESCRIPTION
-        Accepts an already-parsed config; otherwise reads test.config.yml via
-        the resolved YURUNA_CONFIG_PATH.
-        When no parsed config is supplied, Read-TestConfig receives a resolved path;
-        omitting its mandatory Path would prompt indefinitely in a headless runner.
+        Accepts a parsed mapping or reads the current test-config document.
         The pool config carries no poolId: membership lives in pools.yml members[].
     #>
     [CmdletBinding()]
@@ -179,12 +177,12 @@ function Get-YurunaPoolConfig {
         [switch]$IgnoreEnabled
     )
     if (-not $Config) {
-        $cfgPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else { $null }
+        $cfgPath = Get-YurunaConfigPath -Id test-config
         if (-not [string]::IsNullOrWhiteSpace($cfgPath) -and (Test-Path -LiteralPath $cfgPath) -and
-            (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-            try { $Config = Read-TestConfig -Path $cfgPath } catch { Write-Verbose "Read-TestConfig failed: $($_.Exception.Message)" }
+            (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+            try { $Config = Get-YurunaConfigContent -Id test-config -Path $cfgPath } catch { Write-Verbose "Configuration read failed: $($_.Exception.Message)" }
         } else {
-            Write-Verbose 'Get-YurunaPoolConfig: no -Config and no resolvable YURUNA_CONFIG_PATH; feature off.'
+            Write-Verbose 'Get-YurunaPoolConfig: no -Config and no readable configuration; feature off.'
             return $null
         }
     }

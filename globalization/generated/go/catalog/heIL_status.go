@@ -88,6 +88,9 @@ const DataheILstatus = `{
   "status.api_another_start_cycle_request_is_in_progress_3f51d139": "בקשה נוספת להפעלת מחזור נמצאת בביצוע",
   "status.api_authentication_extension_unavailable_2ece9896": "הרחבת האימות אינה זמינה",
   "status.api_body_must_be_a_json_object_831ab327": "גוף הבקשה חייב להיות אובייקט JSON",
+  "status.api_config_leaf_readonly": "שנו הגדרה זו במארח.",
+  "status.api_config_revision_conflict": "התצורה השתנתה לאחר הקריאה. טענו את המסמך מחדש.",
+  "status.api_config_revision_required": "נדרשת גרסת תצורה. טענו את המסמך מחדש לפני השמירה.",
   "status.api_could_not_pack_folder_detail_268ee848": [
     "לא ניתן לארוז את ",
     {
@@ -363,7 +366,23 @@ const DataheILstatus = `{
   "status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65": "תם הזמן הקצוב לבדיקת המתווך עם המטמון (15 s) — אין גישה ממארח זה?",
   "status.commit": "קומיט",
   "status.config": "תצורה",
+  "status.config_add_user": "הוספת משתמש",
+  "status.config_conflict_title": "המסמך השתנה במארח",
+  "status.config_document_picker": "מסמך תצורה",
+  "status.config_documents_title": "תצורה — Yuruna",
+  "status.config_edits_at_risk": [
+    "המשך ימחק ",
+    {
+      "arg": "count",
+      "type": "integer",
+      "trust": "internal"
+    },
+    " ערכים שנערכו."
+  ],
+  "status.config_field_active": "הרחבה פעילה",
+  "status.config_field_address": "כתובת המנוי",
   "status.config_field_alwaysredownload": "הורדה מחדש תמיד (alwaysRedownload)",
+  "status.config_field_apikey": "מפתח API",
   "status.config_field_armwindowhours": "חלון דריכה בשעות",
   "status.config_field_autoremediation": "תיקון אוטומטי (autoRemediation)",
   "status.config_field_autorepairafterstalls": "תיקון אוטומטי לאחר תקיעות (autoRepairAfterStalls)",
@@ -373,32 +392,43 @@ const DataheILstatus = `{
   "status.config_field_chardelayms": "השהיה בין תווים באלפיות שנייה (charDelayMs)",
   "status.config_field_cleanupvmnameprefixes": "קידומות שמות של מכונות וירטואליות לניקוי (cleanupVmNamePrefixes)",
   "status.config_field_configservice": "שירות תצורה (configService)",
+  "status.config_field_configurationgitpath": "נתיב מאגר Git של התצורה",
   "status.config_field_configurationgiturl": "כתובת URL של Git עבור הכוונה",
+  "status.config_field_corporate": "זהות ארגונית",
+  "status.config_field_createdutc": "מועד יצירה (UTC)",
   "status.config_field_cycledelayseconds": "השהיה בין מחזורים בשניות (cycleDelaySeconds)",
   "status.config_field_discoveryintervalseconds": "מרווח גילוי בשניות (discoveryIntervalSeconds)",
+  "status.config_field_domain": "תחום",
   "status.config_field_downloadagentservice": "שירות סוכן הורדה (downloadAgentService)",
   "status.config_field_enabled": "מופעל (enabled)",
   "status.config_field_failuresbeforealert": "מספר כשלים לפני התראה (failuresBeforeAlert)",
   "status.config_field_failurestoquarantine": "מספר כשלים עד לבידוד (failuresToQuarantine)",
   "status.config_field_frameworkurl": "כתובת URL של המסגרת (frameworkUrl)",
   "status.config_field_freshnessseconds": "משך עדכניות בשניות (freshnessSeconds)",
+  "status.config_field_fromemail": "כתובת הדוא״ל של השולח",
   "status.config_field_ghtoken": "אסימון GitHub (ghToken)",
   "status.config_field_guestquarantine": "בידוד אורח (guestQuarantine)",
   "status.config_field_guestsequence": "רצף אורחים (guestSequence)",
+  "status.config_field_hostservice": "שירות מארח (hostService)",
+  "status.config_field_lab": "מעבדה",
   "status.config_field_labhealth": "תקינות המעבדה (labHealth)",
   "status.config_field_language": "שפה (language)",
   "status.config_field_localclonepath": "נתיב עותק מקומי (localClonePath)",
+  "status.config_field_localospasswordref": "הפניה לסיסמת מערכת ההפעלה המקומית",
+  "status.config_field_localosuser": "משתמש מערכת ההפעלה המקומית",
   "status.config_field_loglevel": "רמת רישום (logLevel)",
   "status.config_field_maxattempts": "מספר ניסיונות מרבי (maxAttempts)",
   "status.config_field_maxattemptspercycle": "מספר ניסיונות מרבי למחזור (maxAttemptsPerCycle)",
   "status.config_field_maxholdattempts": "מספר מרבי של ניסיונות החזקה",
   "status.config_field_minintervalseconds": "מרווח מזערי בשניות (minIntervalSeconds)",
   "status.config_field_movelogstopoolstorage": "העברת יומנים לאחסון המאגר (moveLogsToPoolStorage)",
+  "status.config_field_name": "שם",
   "status.config_field_networkstorage": "אחסון רשת (networkStorage)",
   "status.config_field_notification": "הודעה (notification)",
   "status.config_field_perflog": "יומן ביצועים (perfLog)",
   "status.config_field_pollseconds": "מרווח תשאול בשניות (pollSeconds)",
   "status.config_field_pool": "מאגר (pool)",
+  "status.config_field_poolpath": "נתיב המאגר",
   "status.config_field_poolstoragelocalpath": "נתיב מקומי לאחסון המאגר (poolStorageLocalPath)",
   "status.config_field_poolstoragenetworkpath": "נתיב רשת לאחסון המאגר (poolStorageNetworkPath)",
   "status.config_field_poolstoragenetworkuser": "משתמש רשת לאחסון המאגר (poolStorageNetworkUser)",
@@ -411,26 +441,100 @@ const DataheILstatus = `{
   "status.config_field_refreshseconds": "מרווח רענון בשניות (refreshSeconds)",
   "status.config_field_repositories": "מאגרי קוד (repositories)",
   "status.config_field_require": "דרישה",
+  "status.config_field_resend": "Resend",
+  "status.config_field_sam": "שם חשבון SAM",
   "status.config_field_scanintervalseconds": "מרווח סריקה בשניות (scanIntervalSeconds)",
+  "status.config_field_schemaversion": "גרסת סכמה",
   "status.config_field_screenhistorysize": "גודל היסטוריית המסך (screenHistorySize)",
+  "status.config_field_secrets": "ערכים סודיים",
+  "status.config_field_service": "שירות",
   "status.config_field_skipcycles": "דילוג על מחזורים (skipCycles)",
   "status.config_field_starttimeoutseconds": "זמן קצוב להתחלה בשניות (startTimeoutSeconds)",
+  "status.config_field_stashpath": "נתיב האחסון",
   "status.config_field_stashstoragelocalpath": "נתיב מקומי למאגר אחסון (stashStorageLocalPath)",
   "status.config_field_stashstoragenetworkpath": "נתיב רשת למאגר אחסון (stashStorageNetworkPath)",
   "status.config_field_stashstoragenetworkuser": "משתמש רשת למאגר אחסון (stashStorageNetworkUser)",
-  "status.config_field_statusservice": "שירות מצב (statusService)",
   "status.config_field_steptimeoutseconds": "זמן קצוב לשלב בשניות (stepTimeoutSeconds)",
   "status.config_field_stoponfailure": "עצירה בעת כשל (stopOnFailure)",
+  "status.config_field_strict": "דרישת משתמשים מוצהרים",
+  "status.config_field_subscribers": "מנויים",
   "status.config_field_successesbeforerearm": "הצלחות לפני דריכה מחדש",
   "status.config_field_testcycle": "מחזור בדיקה (testCycle)",
   "status.config_field_testvmnameprefix": "קידומת לשם מכונה וירטואלית לבדיקה (testVmNamePrefix)",
   "status.config_field_timeoutseconds": "זמן קצוב בשניות (timeoutSeconds)",
+  "status.config_field_transport": "תעבורה",
+  "status.config_field_transports": "אמצעי תעבורה",
+  "status.config_field_upn": "שם ראשי של המשתמש",
+  "status.config_field_users": "משתמשים",
+  "status.config_field_vaultkey": "מפתח כספת",
   "status.config_field_vmcommunication": "תקשורת עם מכונה וירטואלית (vmCommunication)",
   "status.config_field_vmimage": "דמות מכונה וירטואלית (vmImage)",
   "status.config_field_vmstart": "הפעלת מכונה וירטואלית (vmStart)",
   "status.config_field_vncport": "יציאת VNC (vncPort)",
   "status.config_field_warmresume": "חידוש חם",
+  "status.config_host_only": "עריכה במארח",
+  "status.config_invalid_response": "המארח החזיר תגובת תצורה לא תקינה.",
+  "status.config_keep_edits": "2 שמירת העריכות שלי",
   "status.config_loading": "בטעינה…",
+  "status.config_not_created": "מסמך זה טרם נוצר.",
+  "status.config_override": [
+    "המקור ",
+    {
+      "arg": "source",
+      "type": "detail",
+      "trust": "internal"
+    },
+    " מחליף ערך זה ב־",
+    {
+      "arg": "value",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
+  "status.config_override_launch_record": "רשומת ההפעלה של המריץ",
+  "status.config_override_pool_manifest": "מניפסט המאגר",
+  "status.config_pool_overlays_hidden": "שינויי ההגדרות של המאגר עבור testCycle אינם מוצגים כאן.",
+  "status.config_read_only": "לקריאה בלבד",
+  "status.config_reload_edits": "1 טעינה מחדש ומחיקת העריכות שלי",
+  "status.config_reload_required": "טענו מסמך זה מחדש לפני שמירה נוספת.",
+  "status.config_revision_missing": "המארח לא סיפק גרסה. טענו מחדש לפני השמירה.",
+  "status.config_secret_dangling": "רשומת הכספת חסרה",
+  "status.config_secret_host_steps": [
+    "1. במארח הפעילו את ",
+    {
+      "arg": "command",
+      "type": "detail",
+      "trust": "external"
+    },
+    " והזינו את הערך הסודי. 2. הגדירו את ",
+    {
+      "arg": "key",
+      "type": "detail",
+      "trust": "external"
+    },
+    " לערך ",
+    {
+      "arg": "reference",
+      "type": "detail",
+      "trust": "external"
+    },
+    "."
+  ],
+  "status.config_secret_on_host": "ערכו ערך סודי זה במארח.",
+  "status.config_secret_reference": [
+    "הפניה לכספת עבור ",
+    {
+      "arg": "key",
+      "type": "detail",
+      "trust": "external"
+    }
+  ],
+  "status.config_secret_reference_invalid": "הזינו הפניית vault: עם אותיות, ספרות, נקודות, קווים תחתונים או מקפים.",
+  "status.config_secret_set": "מוגדר",
+  "status.config_secret_unset": "לא מוגדר",
+  "status.config_switch_edits": "1 מעבר ומחיקת העריכות שלי",
+  "status.config_switch_title": "מעבר למסמך תצורה אחר",
   "status.config_type_array": [
     "מערך (",
     {
@@ -476,6 +580,9 @@ const DataheILstatus = `{
     },
     ")"
   ],
+  "status.config_user_name": "שם משתמש לוגי",
+  "status.config_user_name_in_use": "שם משתמש זה כבר בשימוש.",
+  "status.config_user_name_invalid": "השתמשו באותיות, ספרות, נקודות, קווים תחתונים או מקפים.",
   "status.control_host_token_missing": "למארח זה אין עדיין מפתח אימות פנימי.",
   "status.control_instructions": [
     "מארח זה מקבל פקודות שליטה רק מדפדפן במארח עצמו (",
@@ -527,7 +634,7 @@ const DataheILstatus = `{
       "trust": "internal"
     }
   ],
-  "status.control_verifier_unavailable": "ה־status service של מארח זה לא הצליח לטעון את מאמת האסימונים שלו (בדקו את test⁦/status/runtime/server.err⁩ במארח).",
+  "status.control_verifier_unavailable": "ה־host service של מארח זה לא הצליח לטעון את מאמת האסימונים שלו (בדקו את test⁦/status/runtime/server.err⁩ במארח).",
   "status.could_not_check_the_cycle_folder_first": "לא ניתן היה לבדוק תחילה את תיקיית המחזור. ",
   "status.could_not_determine_runner_status_value1_save_and_start_cycle_any": [
     "לא ניתן היה לקבוע את מצב רכיב ההרצה (",
@@ -1253,7 +1360,7 @@ const DataheILstatus = `{
     }
   },
   "status.host_update_countdown": [
-    "שירות הסטטוס מופעל מחדש; צפוי לחזור בעוד ",
+    "host service מופעל מחדש; צפוי לחזור בעוד ",
     {
       "arg": "seconds",
       "type": "integer",
@@ -1807,7 +1914,7 @@ const DataheILstatus = `{
           "type": "integer",
           "trust": "internal"
         },
-        " חסר תזמון לכל שלב — הוא מוצג כפס אפור יחיד. לרוב פירוש הדבר שתהליך status-service העצמאי קדם להוספת התזמון לכל שלב בנתיב ",
+        " חסר תזמון לכל שלב — הוא מוצג כפס אפור יחיד. לרוב פירוש הדבר שתהליך host-service העצמאי קדם להוספת התזמון לכל שלב בנתיב ",
         {
           "arg": "endpoint",
           "type": "detail",
@@ -1828,7 +1935,7 @@ const DataheILstatus = `{
           "type": "integer",
           "trust": "internal"
         },
-        " מחזורים חסר תזמון לכל שלב — הם מוצגים כפס אפור יחיד. לרוב פירוש הדבר שתהליך status-service העצמאי קדם להוספת התזמון לכל שלב בנתיב ",
+        " מחזורים חסר תזמון לכל שלב — הם מוצגים כפס אפור יחיד. לרוב פירוש הדבר שתהליך host-service העצמאי קדם להוספת התזמון לכל שלב בנתיב ",
         {
           "arg": "endpoint",
           "type": "detail",
@@ -1849,7 +1956,7 @@ const DataheILstatus = `{
           "type": "integer",
           "trust": "internal"
         },
-        " מחזורים חסר תזמון לכל שלב — הם מוצגים כפס אפור יחיד. לרוב פירוש הדבר שתהליך status-service העצמאי קדם להוספת התזמון לכל שלב בנתיב ",
+        " מחזורים חסר תזמון לכל שלב — הם מוצגים כפס אפור יחיד. לרוב פירוש הדבר שתהליך host-service העצמאי קדם להוספת התזמון לכל שלב בנתיב ",
         {
           "arg": "endpoint",
           "type": "detail",
@@ -1947,7 +2054,7 @@ const DataheILstatus = `{
   "status.pill_start_guestos": "הפעלת מערכת ההפעלה",
   "status.pill_start_guestworkload": "עומס עבודה",
   "status.preflight_failed": "בדיקה מקדימה נכשלה",
-  "status.process_environment_value_the_status_service_inherited_at_startup": "ערך מסביבת התהליך שירש status service בעת ההפעלה. לקריאה בלבד כאן; משמש רק כמקור חלופי: בתחילת המחזור נבדק תחילה השדה ⁦vmStart.cachingProxyIp⁩ שלעיל, והוא מקבל עדיפות כשמתקבלת תשובה דרך :3128 שלו. ייצאו ערך זה במעטפת שמפעילה את ⁦Start-TestRunner.ps1⁩ עבור מארחים ששדה התצורה שלהם ריק.",
+  "status.process_environment_value_the_host_service_inherited_at_startup": "ערך מסביבת התהליך שירש host service בעת ההפעלה. לקריאה בלבד כאן; משמש רק כמקור חלופי: בתחילת המחזור נבדק תחילה השדה ⁦vmStart.cachingProxyIp⁩ שלעיל, והוא מקבל עדיפות כשמתקבלת תשובה דרך :3128 שלו. ייצאו ערך זה במעטפת שמפעילה את ⁦Start-TestRunner.ps1⁩ עבור מארחים ששדה התצורה שלהם ריק.",
   "status.quarantine_pinned": [
     "הועבר לבידוד לאחר כשלים חוזרים מאותו סוג (יידלג עד לשינוי חדש במאגר; מקובע בגרסה ",
     {
@@ -2211,7 +2318,7 @@ const DataheILstatus = `{
   "status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this": "הארכיון נבנה מיומני השרת בלבד ומורד למחשב זה. לא נכללים נתונים מהפעלת הגלישה הנוכחית.",
   "status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li": "תוקף הוכחת השליטה פג. פתחו מחדש את המארח הזה דרך הקישור בלוח הבקרה כדי לקבל הוכחה חדשה.",
   "status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif": "הוכחת השליטה נדחתה. ייתכן שנוצרה באמצעות מפתח אימות פנימי שונה מזה שבידי המארח הזה; רישום מחדש באמצעות test⁦/lab/Set-LabToken.ps1⁩ מסנכרן ביניהם.",
-  "status.the_host_could_not_load_its_control_proof_verifier_check_the_stat": "המארח לא הצליח לטעון את מאמת הוכחת השליטה שלו; בדקו את היומן של status service.",
+  "status.the_host_could_not_load_its_control_proof_verifier_check_the_stat": "המארח לא הצליח לטעון את מאמת הוכחת השליטה שלו; בדקו את היומן של host service.",
   "status.the_share_sheet_expired_while_the_host_packed_the_folder": "תוקף חלונית השיתוף פג בזמן שהמארח ארז את התיקייה. ",
   "status.this_browser_could_not_attach_the_file_to_a_message_itself": "הדפדפן הזה לא הצליח לצרף את הקובץ להודעה בעצמו. ",
   "status.this_cycle_is_still_running_the_archive_will_hold_what_has_been_w": "המחזור הזה עדיין פועל. הארכיון יכיל את מה שנכתב עד כה.",

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f7b3b7-64ca-41c6-96ad-88a15026c482
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -86,12 +86,6 @@ if ($hostArch -eq 'arm64') {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_104d2f01a997342c')
 }
 
-# The extension is the only property of a downloaded artifact the staging
-# step depends on, so it is also the whole test for "is this the platform
-# this run asked for". A pooled copy served under the other platform would
-# otherwise reach the unzip-or-convert branch below named as this one.
-$expectedArtifactPattern = '\.{0}$' -f [regex]::Escape($downloadExtension)
-
 # --- REGION: Configuration
 $sourceUrl = "https://cdn.amazonlinux.com/al2023/os-images/latest/$platformDir/"
 $downloadDir = (Get-VMHost).VirtualHardDiskPath
@@ -99,6 +93,11 @@ $baseImageName = "host.windows.hyper-v.guest.amazon.linux.2023"
 $baseImageFile = Join-Path $downloadDir "$baseImageName.vhdx"
 $baseImageOrigin = Join-Path $downloadDir "$baseImageName.txt"
 $downloadFile = Join-Path $downloadDir "downloaded.$downloadExtension"
+# The extension is the only property of a downloaded artifact the staging
+# step depends on, so it is also the whole test for "is this the platform
+# this run asked for". A pooled copy served under the other platform would
+# otherwise reach the unzip-or-convert branch below named as this one.
+$expectedArtifactPattern = '\.{0}$' -f [regex]::Escape($downloadExtension)
 
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_e30f6e2006f710fa' -Arguments @{ downloadDir = "$downloadDir" })
 if (!(Test-Path -Path $downloadDir)) {
@@ -119,7 +118,8 @@ Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yurun
 # origin-only branch.
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "modules/Yuruna.Image.psm1") -Force
 
-# --- REGION: https://yuruna.link/42ec97cd-0004
+# --- REGION: Try the download agent
+# See https://yuruna.link/42ec97cd-0004
 $agentServed = $false
 $agentLastModified = ''
 $agentProbe = Invoke-DownloadAgentFirst -HostType 'windows.hyper-v' -ImageKey 'guest.amazon.linux.2023' -Arch $hostArch -StagingPath $downloadFile -BaseImageFile $baseImageFile -OriginFile $baseImageOrigin -ExpectedFilenamePattern $expectedArtifactPattern

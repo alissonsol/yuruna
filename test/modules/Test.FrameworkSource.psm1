@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42765a89-9026-4dfc-bda8-481ccd6555ce
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,11 +30,9 @@ $script:GuestSourceMarkerPath = '/etc/yuruna/framework-source'
     What this enlistment would hand a guest: its version, its revision, and
     whether uncommitted work would be left behind.
 .DESCRIPTION
-    The status service serves the archive with `git archive HEAD`, so what
-    reaches the guest is the COMMITTED tree -- an edit sitting in the working
-    tree does not travel, however current it looks here. Reporting the dirty
-    paths alongside the version is what stops an operator concluding a VM runs
-    a change they can see on disk in front of them.
+    An unpinned archive uses the checkout's HEAD commit. Report dirty paths
+    alongside the version so the operator can tell which visible working-tree
+    changes the guest will miss.
 
     Best-effort: a missing VERSION file or an unavailable git reports empty
     fields rather than throwing, because a reporting nicety must not be able to
@@ -196,25 +194,22 @@ function Get-YurunaBrandIdentity {
 
 <#
 .SYNOPSIS
-    Whether a status service at this address would actually hand a guest the
-    framework archive.
+    Whether the service at this address can supply the framework archive.
 .DESCRIPTION
     Probes the two endpoints the seed uses, in the seed's own order:
     /livecheck (the reachability gate) and /yuruna-archive.tar.gz (the payload).
 
-    The archive is requested with HEAD rather than GET. The status service runs
-    `git archive` either way and only skips writing the body, so a HEAD that
-    answers 200 proves the tarball can be PRODUCED -- an empty enlistment or a
-    broken git fails here exactly as it would for the guest -- without pulling
-    the whole framework across the wire to learn it.
+    The HEAD probe uses the same archive lookup and generation path as GET.
+    A successful response confirms archive availability without transferring
+    its body.
 
     -NoProxy throughout: this host commonly has a caching proxy configured for
-    package traffic, and a proxy that answers for the status service would
-    report reachability the guest (which also fetches --no-proxy) does not have.
+    package traffic, and a proxy response could misreport reachability.
+    Guests also fetch archives with --no-proxy.
 .PARAMETER Address
     Host address to probe.
 .PARAMETER Port
-    Status service port.
+    Service port serving the archive.
 .PARAMETER TimeoutSeconds
     Per-request timeout. Default 5, matching the seed's own --timeout=5.
 .OUTPUTS
@@ -317,10 +312,8 @@ function Get-FrameworkSourceHostCandidate {
     Whether a service guest built now could fetch this enlistment, or would
     fall back to the public mirror.
 .DESCRIPTION
-    Answers three questions the operator would otherwise only learn from a
-    guest log two days later: is the status service even meant to run, is it
-    serving the archive at all, and can it be reached at an address a guest
-    would be handed.
+    Before building a guest, check whether the Syzygy service is enabled and
+    serves the archive at a candidate guest-facing address.
 
     Loopback is probed alongside the guest-facing candidates because the two
     failures need different fixes and look identical from the outside: a server
@@ -329,9 +322,9 @@ function Get-FrameworkSourceHostCandidate {
 .PARAMETER RepoRoot
     Framework enlistment root.
 .PARAMETER StatusDecision
-    The {ShouldStart; Port} record from Start-YurunaStatusServiceIfEnabled /
-    Resolve-StatusServiceStart. $null means the decision was never reached
-    (no test.config.yml), which is treated as "no status service".
+    The {ShouldStart; Port} record from Start-YurunaSyzygyService /
+    Resolve-SyzygyServiceStart. $null means the decision was never reached,
+    which is treated as "no Syzygy service".
 .OUTPUTS
     [hashtable] with Ok, Reason, Summary, Snapshot, Port, Probes, ServingHosts.
 #>
@@ -345,12 +338,12 @@ function Test-GuestFrameworkSourcePreflight {
 
     $snapshot = Get-FrameworkSourceSnapshot -RepoRoot $RepoRoot
     $enabled  = [bool]($StatusDecision -and $StatusDecision.ShouldStart)
-    $port     = if ($StatusDecision -and $StatusDecision.Port) { [int]$StatusDecision.Port } else { 8080 }
+    $port     = if ($StatusDecision -and $StatusDecision.Port) { [int]$StatusDecision.Port } else { 8081 }
 
     if (-not $enabled) {
         return @{
             Ok           = $false
-            Reason       = 'StatusServiceDisabled'
+            Reason       = 'HostServiceDisabled'
             Summary      = (Format-YurunaOperatorMessage -Key 'runner.operator_4c43a7e1778e8b3d')
             Snapshot     = $snapshot
             Port         = $port
@@ -421,7 +414,7 @@ function Test-GuestFrameworkSourcePreflight {
 .PARAMETER RepoRoot
     Framework enlistment root.
 .PARAMETER StatusDecision
-    The {ShouldStart; Port} record from the status-service ensure.
+    The {ShouldStart; Port} record from the Syzygy service ensure.
 .PARAMETER ServiceLabel
     Service name for the messages (e.g. 'stash-service').
 .PARAMETER AllowMirrorSource
@@ -473,15 +466,15 @@ function Assert-GuestFrameworkSource {
     }
 
     $fix = switch ($result.Reason) {
-        'StatusServiceDisabled' {
-            "Set statusService.enabled: true (and its port) in test/test.config.yml, then re-run."
+        'HostServiceDisabled' {
+            "Start the Syzygy service with test/service/Start-SyzygyService.ps1, then re-run."
         }
         'UnreachableFromGuest' {
-            "The server is up but unreachable at the guest-facing address. Open the status port to the guest network, " +
+            "The server is up but unreachable at the guest-facing address. Open the Syzygy service port to the guest network, " +
             "or pin the address the seed bakes with `$env:YURUNA_GUEST_REACHABLE_HOST_IP."
         }
         default {
-            "Start it with test/service/Start-StatusService.ps1 and confirm http://127.0.0.1:$($result.Port)/yuruna-archive.tar.gz answers, then re-run."
+            "Start it with test/service/Start-SyzygyService.ps1 and confirm http://127.0.0.1:$($result.Port)/yuruna-archive.tar.gz answers, then re-run."
         }
     }
     Write-Information "" -InformationAction Continue

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42be03d8-4355-03c3-fc00-b4ab4c0856f9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -209,7 +209,7 @@
     'remediation.operator_331d83be3f8e49ab' = '停止占用端口的孤立pwsh进程'
     'remediation.operator_36573af397a13ade' = 'Repair-ScreenshotRing恢复捕获；重复执行具有幂等性'
     'remediation.operator_377f2e3910815162' = '授予此宿主机的GH_TOKEN对所分配projectUrl的读取权限'
-    'remediation.operator_38a152014944599f' = '检查test/status/extension/authentication/vault.yml中受影响客户机的配置'
+    'remediation.operator_38a152014944599f' = '检查vault/current/vault.yml中受影响客户机的配置'
     'remediation.operator_3b44f5cc88984d87' = @(
         'Invoke-Remediation：'
         @{
@@ -224,7 +224,7 @@
     'remediation.operator_3f8475af2fbbaf26' = '使用test/pool/Remove-PoolHost.ps1移除失效宿主机，这也会删除其归档根目录（包括统一前的归档根目录）'
     'remediation.operator_4046c1f6949f7aad' = '传输停滞，并非应答错误'
     'remediation.operator_4155d913c9defc45' = '读取last_failure.json中的causeDetail.consoleStaticSeconds和consoleFlood；如果屏幕长时间静止，且占主导的行重复出现，则客户机处于停滞状态，并非仍在持续刷屏'
-    'remediation.operator_424dd8ef292c44da' = "  请选择以下一种方式解决：`n    - 停止另一所有者的status service（它可能属于另一用户账户）；或`n    - 在test/test.config.yml（statusService.port）中为此检出副本分配独立端口，然后重新运行。"
+    'remediation.operator_424dd8ef292c44da' = "  请选择以下一种方式解决：`n    - 停止另一所有者的host service（它可能属于另一用户账户）；或`n    - 在config/current/test.config.yml（hostService.port）中为此检出副本分配独立端口，然后重新运行。"
     'remediation.operator_4398282a54e50a13' = @(
         'pool_storage_full：池共享存储没有剩余空间保存此宿主机的周期结果，因此无法归档周期输出。运行器无法改变这一情况：它没有可删除的自有归档，而下一个周期只会生成更多待存储的数据。在移动模式下，共享存储保存着周期结果的唯一副本，因此必须归档，周期会保持暂停，直到有可用空间。'
         @{
@@ -254,7 +254,7 @@
     )
     'remediation.operator_5a4aff635afbeff4' = '重新启动test/Start-TestRunner.ps1；其启动时的权限提升检查会在第一个周期前确认宿主机'
     'remediation.operator_5c64242438df86ec' = @(
-        '已有Yuruna status service在端口'
+        '已有Yuruna host service在端口'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -387,7 +387,7 @@
     )
     'remediation.operator_7d87024301324c31' = "此账户无权控制占用进程，且无法提升权限：sudo没有当前有效的授权，本次运行也无法请求授权（请运行`“sudo -v`”，然后重新运行）"
     'remediation.operator_7db5a2977e4790b2' = '修复扩展并重新运行周期'
-    'remediation.operator_7fb881306771c597' = "  拒绝启动：第二个status service无法绑定同一端口，且在没有该服务的情况下运行`n  周期会使实时仪表板／断点控件不可见（这种状态难以调试）。"
+    'remediation.operator_7fb881306771c597' = "  拒绝启动：第二个host service无法绑定同一端口，且在没有该服务的情况下运行`n  周期会使实时仪表板／断点控件不可见（这种状态难以调试）。"
     'remediation.operator_807e58f44f8a5743' = '重试失败的插桩步骤。'
     'remediation.operator_82a3c5762fc4648e' = '诊断底层脚本错误'
     'remediation.operator_85eda07f90b4d887' = '修复反复输出的原因，而非重新运行等待步骤；延长超时时间无法使不断覆盖自身的屏幕变得可读'
@@ -521,7 +521,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '）后，状态服务端口'
+        '）后，宿主机服务端口'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -625,7 +625,7 @@
         '）；预期为JSON对象。'
     )
     'remediation.operator_e12111b50564c2b8' = @(
-        '状态服务端口'
+        '宿主机服务端口'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -670,7 +670,7 @@
         }
         '发生snapshot_restore_failed：快照子系统本身已损坏。没有可用的还原原语，自动恢复就无法继续。'
     )
-    'remediation.operator_efc4491d25c27bc3' = "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。`n  请停止该进程（它可能属于其他用户），或在test/test.config.yml中`n  为statusService.port设置其他端口，然后重新运行。"
+    'remediation.operator_efc4491d25c27bc3' = "  拒绝启动，以免周期在缺少状态仪表板或断点控件的情况下运行。`n  请停止该进程（它可能属于其他用户），或在config/current/test.config.yml中`n  为hostService.port设置其他端口，然后重新运行。"
     'remediation.operator_f0a29d5f6e38b4ec' = '如需在缺少该服务的情况下运行，请使用$env:YURUNA_EXTENSION_HOST_<AREA>固定地址，或将testCycle.labHealth.enabled设为false以停止等待任何服务'
     'remediation.operator_f0fd4b357ed63f38' = '确认上一个周期已释放宿主机的CPU和内存（没有孤立虚拟机占用资源）'
     'remediation.operator_f170c655d3aa9ec7' = '如果再次失败，请将屏幕截图和OCR产物保存到周期文件夹下，并暂停以供检查'
@@ -688,7 +688,7 @@
         '发生network_timeout：SSH或探测始终未就绪。通常为暂时性问题，短暂退避等待（5-30 s）后即可恢复，无需操作员干预。'
     )
     'remediation.operator_fc7632bc7d328be6' = @(
-        '状态服务端口'
+        '宿主机服务端口'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -700,7 +700,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "/.`n  这是HTTP.sys URL预留，创建预留需要提升权限。没有进程占用`n  该端口，这是权限问题，并非端口冲突。`n  拒绝启动：status service绑定相同的通配符前缀（以便客户机`n  通过宿主机的局域网IP访问，而不只是通过localhost），因此同样会失败。`n  请任选一种方式解决：`n    - 以管理员身份运行此命令行环境；或`n    - 预留该URL一次，然后在不提升权限的情况下重新运行："
+        "/.`n  这是HTTP.sys URL预留，创建预留需要提升权限。没有进程占用`n  该端口，这是权限问题，并非端口冲突。`n  拒绝启动：host service绑定相同的通配符前缀（以便客户机`n  通过宿主机的局域网IP访问，而不只是通过localhost），因此同样会失败。`n  请任选一种方式解决：`n    - 以管理员身份运行此命令行环境；或`n    - 预留该URL一次，然后在不提升权限的情况下重新运行："
     )
     'remediation.operator_fe73e80924c46670' = '在控制台上安装运行器的附加配置：失败消息中包含确切的/etc/sudoers.d/yuruna-runner规则'
     'remediation.operator_fe77fdc3a8c79bc8' = '脚本修正后，恢复周期'
@@ -713,7 +713,7 @@
         }
     )
     'remediation.port_holder' = @(
-        '状态服务端口'
+        '宿主机服务端口'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -734,7 +734,7 @@
         '）占用。'
     )
     'remediation.port_holder_owned' = @(
-        '状态服务端口'
+        '宿主机服务端口'
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -777,7 +777,7 @@
         }
         '未返回任何输出'
     )
-    'remediation.port_root_listener' = "  这通常是此前通过sudo运行安装或运行器脚本后，`n  遗留的以ROOT身份运行的status service。使用以下命令确认并清除："
+    'remediation.port_root_listener' = "  这通常是此前通过sudo运行安装或运行器脚本后，`n  遗留的以ROOT身份运行的host service。使用以下命令确认并清除："
     'remediation.port_still_held_help' = @(
         '  拒绝启动。使用''lsof -iTCP:'
         @{
@@ -785,7 +785,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        " -sTCP:LISTEN'（或'netsh http show servicestate'）检查，`n  释放端口，或在test/test.config.yml中为statusService.port设置其他端口，然后重新运行。"
+        " -sTCP:LISTEN'（或'netsh http show servicestate'）检查，`n  释放端口，或在config/current/test.config.yml中为hostService.port设置其他端口，然后重新运行。"
     )
     'remediation.port_stop_command' = @(
         '        '

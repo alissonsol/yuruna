@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 428a18ad-e004-4555-8e23-53931d6f3ead
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -383,6 +383,7 @@ function Format-YurunaHostId { param($HostId) return $HostId }
 function Open-YurunaPoolAdminStore { param($ConfigurationGitUrl, $ConfigurationDir, $Confirm) return @{ Ok = $true; Target = @{ ConfigurationGitUrl = 'fixture'; ConfigurationDir = $ConfigurationDir }; Error = '' } }
 function Publish-YurunaPoolDocChange {
     param($ConfigurationDir, $RelPath, $Doc, $SchemaName, $Message, $Confirm)
+    Write-Information 'fixture: saving pools.yml' -InformationAction Continue
     $saved = Save-YurunaPoolDoc -ConfigurationDir $ConfigurationDir -RelPath $RelPath -Doc $Doc -SchemaName $SchemaName -Confirm:$false
     if (-not $saved.Ok) { return @{ Ok = $false; Pushed = $false; Error = $saved.Error } }
     return @{ Ok = $true; Pushed = $true; Error = '' }
@@ -395,7 +396,8 @@ function Publish-YurunaPoolDocChange {
         $null = New-Item -ItemType Directory -Path $dir
         $doc = [ordered]@{ schemaVersion = 4; pools = @([ordered]@{ poolId = 'lab'; poolGuid = '42a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6071'
                     members = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '42cccccccccccccccccccccccccccccc')
-                    frameworkRing = [ordered]@{ canaryMembers = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); requiredPasses = 3 } }) }
+                    frameworkRing = [ordered]@{ canaryMembers = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'); requiredPasses = 3 } })
+            autoEnrollment = [ordered]@{ excluded = @('42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') } }
         Set-Content -LiteralPath (Join-Path $dir 'pools.yml') -Value (ConvertTo-Yaml $doc)
         # NO_COLOR: a failure message quoting the child's output must stay valid XML.
         $color = Save-YurunaTestEnvironment -Name 'NO_COLOR'
@@ -406,6 +408,19 @@ function Publish-YurunaPoolDocChange {
         $saved = Get-Content -Raw (Join-Path $dir 'pools.yml') | ConvertFrom-Yaml
         Assert-Equal $Want (@($saved.pools[0].frameworkRing.canaryMembers) -join ',')
         Assert-Equal 3 $saved.pools[0].frameworkRing.requiredPasses 'the operator''s pass count survives the write'
+        if ($Command -eq 'Move-PoolHostIdentity.ps1') {
+            $history = $output -join "`n"
+            $saveAt = $history.IndexOf('fixture: saving pools.yml', [StringComparison]::Ordinal)
+            $saveAt | Should -BeGreaterThan -1
+            $before = $history.Substring(0, $saveAt)
+            $old = '42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            $other = '42cccccccccccccccccccccccccccccc'
+            $before | Should -Match ([regex]::Escape("pools.lab.members: $old, $other -> $other, $Want"))
+            $before | Should -Match ([regex]::Escape("pools.lab.frameworkRing.canaryMembers: $old -> $Want"))
+            $before | Should -Match ([regex]::Escape("autoEnrollment.excluded: $old -> $Want"))
+            $before | Should -Match 'configuration store Git history'
+            $saved.autoEnrollment.excluded | Should -Be $Want
+        }
     }
 
     It 'are checked against members by Test-PoolConfiguration' {

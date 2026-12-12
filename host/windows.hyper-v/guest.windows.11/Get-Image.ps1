@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a337f9-dcb7-4dfa-9c51-9ddba462035e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -15,6 +15,20 @@
 #>
 
 #requires -version 7
+
+<#
+.SYNOPSIS
+    Stages the Windows 11 install ISO for Hyper-V.
+
+.DESCRIPTION
+    The ISO goes to the host's configured VHD folder. The staged ISO already
+    there or in the default Hyper-V folder, or a Win11*.iso there that
+    matches the host architecture, is used; otherwise a download agent that
+    holds the media serves it, or else Fido fetches it. Failing both, this
+    script prints manual-download instructions and exits non-zero until the
+    operator drops the ISO at the expected path. An unelevated run prints
+    the same instructions. See https://yuruna.link/42ec97cd-0005
+#>
 
 # --- REGION: Log level from environment
 # Reuse the caller's log module so an in-process fetch preserves its state.
@@ -178,7 +192,8 @@ if ($existingIso) {
     exit 0
 }
 
-# --- REGION: https://yuruna.link/42ec97cd-0005
+# --- REGION: Try the download agent
+# See https://yuruna.link/42ec97cd-0005
 $agentIsoServed = $false
 $agentStagingFile = Join-Path $downloadDir "downloaded.iso"
 # The host driver carries the download-agent client. This script has no other

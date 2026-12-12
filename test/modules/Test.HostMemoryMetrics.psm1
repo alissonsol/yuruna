@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fd8317-806e-4cf5-9c09-8c822a472e35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    Native Linux and macOS memory gauges for the host status service.
+    Native Linux and macOS memory gauges for the host service.
 .DESCRIPTION
     The status listener already runs on each host and supplies the scrape
     endpoint without another package, service or firewall port. Linux reports

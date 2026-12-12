@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4210c3aa-ab5b-4b2b-9259-5c68ad1cb72e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.RunnerHeartbeat.psm1') -DisableNameChecking
 $InformationPreference = 'Continue'
 $ProgressPreference = 'Continue'
@@ -69,7 +70,7 @@ try {
 }
 
 # --- REGION: Load global defaults from test.config.yml
-# The config file lives one level up from this module (test/test.config.yml).
+# Get-YurunaConfigPath (below) picks YURUNA_CONFIG_PATH, else config/current/test.config.yml.
 $script:DefaultCharDelayMs      = 10
 $script:DefaultVncPort          = 5900
 # Default poll interval for wait-style actions (waitForText, passwdPrompt,
@@ -186,9 +187,8 @@ Import-Module (Join-Path $PSScriptRoot 'Test.SequenceHandler.psm1') -Global -For
 # YURUNA_CONFIG_PATH wins over the in-tree template guess so a host running with
 # `-ConfigPath <elsewhere>` seeds its vmCommunication.* defaults from the config
 # it actually runs, not the in-tree template. Matches Test.Transport.
-$_configPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } `
-               else { Join-Path (Split-Path -Parent $PSScriptRoot) "test.config.yml" }
-$_cfg = Read-TestConfig -Path $_configPath
+$_configPath = Get-YurunaConfigPath -Id test-config
+$_cfg = Get-YurunaConfigContent -Id test-config -Path $_configPath
 if ($_cfg) {
     # test.config.yml keys live under the `vmCommunication` node
     # (`charDelayMs`, `vncPort`, `pollSeconds`, `screenHistorySize`,
@@ -1756,7 +1756,7 @@ function Get-GuestKernelStallEnd {
         $silent = @(@($LivelockVerdict.ProcessorWindow.Processors) | Where-Object {
             $_ -and $null -ne $_.NoInterruptsServicedSeconds -and [int]$_.NoInterruptsServicedSeconds -ge $script:KernelStallSilentSeconds })
     }
-    # The status service replaces the file as each upload arrives, so its last
+    # The host service replaces the file as each upload arrives, so its last
     # write is the host's clock at the guest's latest upload. The guest's own
     # heartbeat inside it is read on the guest's clock, which can jump.
     $uploadAge = $null
@@ -3406,7 +3406,7 @@ function Invoke-Sequence {
     $cycleRestartFlagFile = Join-Path $runtimeDir 'control.cycle-restart'
 
     # Current-action sidecar: write the in-progress step to a small JSON file
-    # that the status service can serve at /runtime/current-action.json. The UI
+    # that the host service can serve at /runtime/current-action.json. The UI
     # polls it alongside status.json and renders the line under the matching
     # guest card. We write at the top of each iteration (so the UI sees the
     # step that's about to run, not the one that just finished) and once more
@@ -3470,7 +3470,7 @@ function Invoke-Sequence {
     $waitWhilePaused = {
         param([string]$Label)
         if (Test-Path $stepPauseFlagFile) {
-            # The status service stamps the flag file with the moment the operator
+            # The host service stamps the flag file with the moment the operator
             # armed it, so the hold can be reported against the request rather than
             # against the first gate that happened to observe it.
             $requestedAtUtc = ''
@@ -3535,7 +3535,7 @@ function Invoke-Sequence {
         if (Test-Path $cycleRestartFlagFile) {
             & $writeCurrentAction (Format-YurunaOperatorMessage -Key 'runner.sequence_restart' -Arguments @{ label = $Label }) 'sequence_restart_requested' $Label @{ label = $Label }
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_2b07789beedbf479' -Arguments @{ label = "$Label" })
-            $restart = [System.Management.Automation.RuntimeException]::new("YurunaCycleRestart: status-service /control/start-cycle requested mid-cycle abort at $Label")
+            $restart = [System.Management.Automation.RuntimeException]::new("YurunaCycleRestart: host-service /control/start-cycle requested mid-cycle abort at $Label")
             $restart.Data['YurunaCycleRestart'] = $true
             throw $restart
         }
@@ -3669,7 +3669,7 @@ function Invoke-Sequence {
                 SnapshotPolicy        = $sequence.snapshotPolicy
                 SequenceInvocationId  = $sequenceInvocationId
                 StepInvocationId      = $stepInvocationId
-                # Served-repo root (== the base the host status service serves at
+                # Served-repo root (== the base the host service serves at
                 # /yuruna-repo). fetchAndExecute/sshFetchAndExecute use it to
                 # hash the working-tree copy of the script the guest is about to
                 # fetch, so the guest can verify the bytes before running them.
@@ -3950,7 +3950,7 @@ function Invoke-Sequence {
         # Atomic write: a remediator/status reader must never observe a truncated
         # last_failure.json mid-write (partial-write regression class).
         $null = Write-YurunaStateFile -Path $failureFile -Content ($failRec.File | ConvertTo-Json -Depth 12) -WarnOnFailure -Confirm:$false
-        # One NDJSON line for stream consumers (status service, remediation loop, CI hook).
+        # One NDJSON line for stream consumers (host service, remediation loop, CI hook).
         Send-CycleEventSafely -EventRecord $failRec.Event
         # Mirror it into the cycle folder in the same breath. The copy above
         # lives at the SHARED log root, which the next sequence start clears --

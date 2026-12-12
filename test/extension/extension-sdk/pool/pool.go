@@ -516,20 +516,39 @@ func (c *Client) authenticatedDo(req *http.Request) (*http.Response, error) {
 
 // ExtensionTarget is the address hostID advertises for area, or "" when the
 // pool cannot resolve one. Best-effort by construction: an unreachable
-// aggregator, or a host the pool has not discovered, yields "".
+// aggregator, or an identity the pool knows no address for, yields "".
+//
+// A pool host's row answers first. An identity that is not a pool host -- the
+// Syzygy, which builds the lab's service VMs and registers them without being
+// a member -- has no row, so when the row gives nothing the pool's extension
+// registry is asked for that exact (hostId, area). Only an entry the pool
+// hands out counts: a suppressed one carries no target.
 func (c *Client) ExtensionTarget(ctx context.Context, hostID, area string) string {
 	s, err := c.Status(ctx)
 	if err != nil {
 		return ""
 	}
-	h, ok := s.Host(hostID)
-	if !ok {
+	if h, ok := s.Host(hostID); ok {
+		if area == stashArea && h.StashBaseURL != "" {
+			return h.StashBaseURL
+		}
+		if target := h.ExtensionTargets[area]; target != "" {
+			return target
+		}
+	}
+	if hostID == "" || area == "" {
 		return ""
 	}
-	if area == stashArea && h.StashBaseURL != "" {
-		return h.StashBaseURL
+	reg, err := c.ExtensionHosts(ctx)
+	if err != nil {
+		return ""
 	}
-	return h.ExtensionTargets[area]
+	for _, e := range reg.Services {
+		if e.HostID == hostID && e.Area == area && !e.Suppressed && e.Target != "" {
+			return e.Target
+		}
+	}
+	return ""
 }
 
 // stashArea is the one area pool-status answers on its own top-level field, for

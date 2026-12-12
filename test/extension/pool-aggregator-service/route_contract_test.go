@@ -240,7 +240,7 @@ func TestHostAddressBodyIsFlatAndOrdered(t *testing.T) {
 // A host announce is admitted on the same evidence a discovered host is: the
 // announced address must serve this hostId's status.json. The address comes
 // from the connection, so the test's client sends the announced address to a
-// local status server.
+// local host service.
 func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 	const hid = "42aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	status := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -283,7 +283,7 @@ func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 		return rec
 	}
 
-	rec := announce("192.0.2.10:5555", `{"hostId":"`+hid+`","statusPort":8080}`)
+	rec := announce("192.0.2.10:5555", `{"hostId":"`+hid+`","hostServicePort":8080}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d (%s), want 200", rec.Code, rec.Body.String())
 	}
@@ -322,21 +322,21 @@ func TestHostAnnounceConfirmsAndRelocates(t *testing.T) {
 		t.Errorf("presence line = %s", line)
 	}
 
-	other := announce("192.0.2.10:5555", `{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","statusPort":8080}`)
+	other := announce("192.0.2.10:5555", `{"hostId":"42bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","hostServicePort":8080}`)
 	if other.Code != http.StatusBadRequest || other.Header().Get("X-Yuruna-Message-Code") != "aggregator.announced_address_serves_a_different_hostid" {
 		t.Errorf("foreign hostId: status %d code %q", other.Code, other.Header().Get("X-Yuruna-Message-Code"))
 	}
 
 	// An address no other machine could route to is refused with the reason
 	// itself, before any probe.
-	loop := announce("127.0.0.1:5555", `{"hostId":"`+hid+`","statusPort":8080}`)
+	loop := announce("127.0.0.1:5555", `{"hostId":"`+hid+`","hostServicePort":8080}`)
 	if loop.Code != http.StatusBadRequest || loop.Header().Get("X-Yuruna-Message-Code") != "" ||
 		!strings.HasPrefix(loop.Body.String(), "loopback address") {
 		t.Errorf("loopback: status %d code %q body %q", loop.Code, loop.Header().Get("X-Yuruna-Message-Code"), loop.Body.String())
 	}
 
 	s.announceTtl = 0
-	off := announce("192.0.2.10:5555", `{"hostId":"`+hid+`","statusPort":8080}`)
+	off := announce("192.0.2.10:5555", `{"hostId":"`+hid+`","hostServicePort":8080}`)
 	if off.Code != http.StatusServiceUnavailable || off.Header().Get("X-Yuruna-Message-Code") != "aggregator.announce_disabled" {
 		t.Errorf("disabled: status %d code %q", off.Code, off.Header().Get("X-Yuruna-Message-Code"))
 	}

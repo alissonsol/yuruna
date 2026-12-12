@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42639d1d-6649-49d9-82a8-a37f8410ebbc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,8 +31,6 @@
 .PARAMETER StopServices
     Also stop the caching-proxy, stash, pool-control and download-agent VMs
     this host runs.
-    Off by default: restoring host settings and tearing down services are
-    different intentions, and doing both on one word surprises somebody.
 .EXAMPLE
     pwsh host/windows.hyper-v/Disable-TestAutomation.ps1 -WhatIf
 #>
@@ -58,21 +56,16 @@ Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostAutomationState.psm1')
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.StatusFirewall.psm1')      -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostMetricsExporter.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Config.psm1')              -Force -DisableNameChecking
+Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 # A live cycle would have display sleep and screen lock restored underneath it,
 # blanking capture mid-run for a reason nothing in the transcript explains.
 if (-not (Assert-SafeToDisable)) { exit 1 }
 
 # --- REGION: Host update in progress
-# A claimed host update has stopped the runner, or is about to start it, and
-# only its controller finishes that. Stopping the controller here would leave
-# the host with no runner and nothing to start one. A queued update is no
-# reason to refuse: once the controller is stopped nothing claims it, and it
-# expires on its own. The controller can still claim it before the stop, so
-# the queue is read again once the controller is stopped. A journal that
-# cannot be read can hide a claimed update, so it refuses too.
-# A module imported inside another one is not visible here, so each module
-# this script calls is imported by name.
+# See https://yuruna.link/42f909ad-002b
+# Keep the controller available for claimed updates and refuse an unreadable
+# journal. Recheck after asking it to stop, because it can claim work during shutdown.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking
@@ -118,11 +111,8 @@ function Restore-Knob {
 
 # --- REGION: Host controller
 # See https://yuruna.link/42f909ad-002b
-# Removed with or without a capture: Enable generates the task and deploys the
-# controller files, so nothing of the operator's is in them. The stop file
-# makes the shim end its controller alone and exit, so ending the task then
-# ends nothing the controller started. The controller files go only once
-# nobody holds the controller lock.
+# Setup owns the task and deployment. The stop file ends only the
+# controller; retain its files until the controller lock is free.
 $controllerTask = 'Yuruna Host Controller'
 $controllerRoot = Get-HostUpdateControllerRoot -NoCreate
 $stopPath = if ($controllerRoot) { Join-Path $controllerRoot 'stop' } else { '' }
@@ -245,15 +235,15 @@ foreach ($spec in @(
 # Removed outright: every rule here is ours, by name. The exporter SERVICE is
 # not removed with them -- it is an installed package, not a host setting this
 # script overwrote: winget uninstall --id Prometheus.WindowsExporter.
-$statusPort = 8080
-$configPath = Join-Path $RepoRoot 'test/test.config.yml'
+$hostServicePort = 8080
+$configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
 if (Test-Path -LiteralPath $configPath) {
     try {
-        $tc = Read-TestConfig -Path $configPath
-        if ($tc -and $tc.statusService -and $tc.statusService.port) { $statusPort = [int]$tc.statusService.port }
+        $tc = Get-YurunaConfigContent -Id test-config -Path $configPath
+        if ($tc -and $tc.hostService -and $tc.hostService.port) { $hostServicePort = [int]$tc.hostService.port }
     } catch { Write-Verbose "status port read: $($_.Exception.Message)" }
 }
-$statusRuleName  = Get-YurunaStatusFirewallRuleName -Port $statusPort
+$statusRuleName  = Get-YurunaStatusFirewallRuleName -Port $hostServicePort
 $metricsRuleName = Get-YurunaHostMetricsFirewallRuleName -Port (Get-YurunaHostMetricsPort)
 foreach ($ruleName in @($statusRuleName, $metricsRuleName, 'Yuruna: Allow ICMPv4 Echo Request')) {
     $existing = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue

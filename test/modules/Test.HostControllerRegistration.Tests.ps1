@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42133455-646c-4f1b-a9ea-06827d9e94e1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -69,6 +69,10 @@ BeforeAll {
     $script:WindowsHostDir = Join-Path $script:RepoRoot 'host/windows.hyper-v'
     $script:UnitName = 'yuruna-host-controller.service'
     $script:UnitLiteral = "'/etc/systemd/system/yuruna-host-controller.service'"
+    # The shim Install-HostUpdateControllerFile deploys: the sh one, and on
+    # Windows the PowerShell one the scheduled task runs.
+    $script:ShimSource = if ($IsWindows) { 'test/lab/yuruna-host-controller-shim.ps1' } else { 'test/lab/yuruna-host-controller-shim.sh' }
+    $script:ShimName = if ($IsWindows) { 'shim.ps1' } else { 'shim' }
     $script:HeldLocks = [System.Collections.Generic.List[object]]::new()
 
     # Admission reads the runner gate by name; an open gate lets a scratch
@@ -110,7 +114,7 @@ BeforeAll {
         foreach ($path in @('automation', 'test/modules', 'test/lab')) { $null = New-Item -ItemType Directory -Path (Join-Path $tree $path) -Force }
         Set-Content -LiteralPath (Join-Path $tree 'automation/A.psm1') -Value 'function Get-A { 1 }'
         Set-Content -LiteralPath (Join-Path $tree 'test/modules/B.psm1') -Value 'function Get-B { 2 }'
-        Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'test/lab/yuruna-host-controller-shim.sh') -Destination (Join-Path $tree 'test/lab/yuruna-host-controller-shim.sh')
+        Copy-Item -LiteralPath (Join-Path $script:RepoRoot $script:ShimSource) -Destination (Join-Path $tree $script:ShimSource)
         [System.IO.File]::WriteAllText((Join-Path $tree 'test/host-update.protocol-version'), '1')
         return $tree
     }
@@ -474,9 +478,10 @@ Describe 'the controller files Enable deploys' {
         $result.ShimChanged | Should -BeTrue
         $result.CurrentWritten | Should -BeTrue
         $result.Snapshot | Should -BeExactly (Get-HostUpdateSnapshotManifest -SourceRoot $script:FileCheckout).Hash16
-        $result.Shim | Should -BeExactly (Join-Path $script:FileRoot 'shim')
-        [System.IO.File]::ReadAllBytes($result.Shim) | Should -Be ([System.IO.File]::ReadAllBytes((Join-Path $script:FileCheckout 'test/lab/yuruna-host-controller-shim.sh')))
-        [System.IO.File]::GetUnixFileMode($result.Shim) | Should -Be ([System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+        $result.Shim | Should -BeExactly (Join-Path $script:FileRoot $script:ShimName)
+        [System.IO.File]::ReadAllBytes($result.Shim) | Should -Be ([System.IO.File]::ReadAllBytes((Join-Path $script:FileCheckout $script:ShimSource)))
+        # Windows has no mode bits: the controller root's access list guards the shim there.
+        if (-not $IsWindows) { [System.IO.File]::GetUnixFileMode($result.Shim) | Should -Be ([System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }
         $current = Read-HostUpdateControllerCurrent -ControllerRoot $script:FileRoot
         $current.Current | Should -BeExactly $result.Snapshot
         $current.Previous | Should -BeExactly '' -Because 'a first snapshot the shim rejects must not be started again as previous'
@@ -510,12 +515,12 @@ Describe 'the controller files Enable deploys' {
     }
 
     It 'writes the shim again when its bytes differ' {
-        $shim = Join-Path $script:FileRoot 'shim'
+        $shim = Join-Path $script:FileRoot $script:ShimName
         [System.IO.File]::WriteAllText($shim, "#!/bin/sh`nexit 0`n")
         $result = Install-HostUpdateControllerFile -RepoRoot $script:FileCheckout -Confirm:$false
         $result.ShimChanged | Should -BeTrue
         $result.Reason | Should -BeExactly 'installed'
-        [System.IO.File]::ReadAllBytes($shim) | Should -Be ([System.IO.File]::ReadAllBytes((Join-Path $script:FileCheckout 'test/lab/yuruna-host-controller-shim.sh')))
+        [System.IO.File]::ReadAllBytes($shim) | Should -Be ([System.IO.File]::ReadAllBytes((Join-Path $script:FileCheckout $script:ShimSource)))
     }
 
     It 'leaves current alone when the checkout snapshot was rejected' {
@@ -530,7 +535,11 @@ Describe 'the controller files Enable deploys' {
     }
 }
 
-Describe 'Enable registers the host controller unit' {
+# These regions run in a child pwsh started through /usr/bin/env, with sh
+# stand-ins on its PATH, and the child finds the controller root under the
+# scratch HOME it is given. On Windows that root is the machine-wide folder
+# under %ProgramData% instead, so the child-process cases need a POSIX host.
+Describe 'Enable registers the host controller unit' -Skip:$IsWindows {
     It 'writes the unit only when its text differs and reloads once' {
         $homePath = New-ScratchHome
         $stub = New-StubBin
@@ -699,7 +708,8 @@ Describe 'Enable registers the host controller unit' {
     }
 }
 
-Describe 'Disable removes the host controller' {
+# A child pwsh with sh stand-ins, as above: a POSIX host runs these.
+Describe 'Disable removes the host controller' -Skip:$IsWindows {
     BeforeAll {
         # Run inside the child: a controller claims the queued update
         # between Disable's first check and the stop.
@@ -1088,7 +1098,8 @@ Describe 'the host controller task on Windows' {
 # regions run in a child pwsh as on KVM, with the module's paths under the
 # scratch home. The scheduler is reached only through stand-ins that print a
 # line, so nothing here registers or stops a task.
-Describe 'the Windows scripts around the host controller' {
+# A child pwsh with sh stand-ins, as above: a POSIX host runs these.
+Describe 'the Windows scripts around the host controller' -Skip:$IsWindows {
     BeforeAll {
         $script:TaskStandIn = @'
 function Get-HostUpdateControllerTaskXml { [Console]::Out.WriteLine('CALL|Get-HostUpdateControllerTaskXml'); '<Task/>' }
@@ -1227,7 +1238,8 @@ function Register-HostUpdateControllerTask { [pscustomobject]@{ Change = 'none';
 
 # macOS Disable, its regions run in a child pwsh as on KVM: the platform guard
 # keeps the whole file off this host. tmux, screen and sudo are stand-ins on
-# the child's PATH, and the private root is the scratch home's.
+# the child's PATH, and the private root is the scratch home's, so the cases
+# that start that child need a POSIX host.
 Describe 'Disable removes the host controller on macOS' {
     BeforeAll {
         $script:ClaimOnEnd = @'
@@ -1244,7 +1256,7 @@ try {
         $script:TmuxKill = '-L yuruna-controller -f /dev/null kill-session -t =yuruna-controller'
     }
 
-    It 'refuses while a host update is claimed, before it ends anything' {
+    It 'refuses while a host update is claimed, before it ends anything' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $id = Add-ScratchHostUpdate -HomePath $homePath -Claim
         $stub = New-MacStubBin -TmuxSession 'yes'
@@ -1256,7 +1268,7 @@ try {
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }
 
-    It 'ends the tmux session and every screen session, then removes the files, the rule and the entry, with only a queued update' {
+    It 'ends the tmux session and every screen session, then removes the files, the rule and the entry, with only a queued update' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $null = Add-ScratchHostUpdate -HomePath $homePath
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
@@ -1276,7 +1288,7 @@ try {
         $result.Text | Should -Not -Match 'host_controller_update_claimed'
     }
 
-    It 'removes the rule and the entry also with no session and no controller files' {
+    It 'removes the rule and the entry also with no session and no controller files' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $stub = New-MacStubBin
         $result = Invoke-MacDisableStep -HomePath $homePath -Stub $stub
@@ -1287,7 +1299,7 @@ try {
         $result.Text | Should -Match 'RESTORED\|MSG\|host\.host_update_access_entry_removed'
     }
 
-    It 'refuses and keeps every file when the controller claimed an update while its session ended' {
+    It 'refuses and keeps every file when the controller claimed an update while its session ended' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $id = Add-ScratchHostUpdate -HomePath $homePath
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
@@ -1299,7 +1311,7 @@ try {
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }
 
-    It 'refuses, ending nothing, while the journal cannot tell whether a host update is claimed' {
+    It 'refuses, ending nothing, while the journal cannot tell whether a host update is claimed' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $null = Add-ScratchHostUpdate -HomePath $homePath
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
@@ -1313,7 +1325,7 @@ try {
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }
 
-    It 'refuses and keeps every file when the journal cannot be read after the session ended' {
+    It 'refuses and keeps every file when the journal cannot be read after the session ended' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $null = Add-ScratchHostUpdate -HomePath $homePath
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
@@ -1327,7 +1339,7 @@ try {
         Test-Path -LiteralPath (Join-Path $homePath '.yuruna/host-repair/host-controller/shim') | Should -BeTrue
     }
 
-    It 'keeps the files, the rule and the entry while a controller still holds its lock' {
+    It 'keeps the files, the rule and the entry while a controller still holds its lock' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
         $root = Join-Path $homePath '.yuruna/host-repair/host-controller'
@@ -1341,7 +1353,7 @@ try {
         Get-StubCall -Stub $stub -Name 'sudo' | Should -BeNullOrEmpty -Because 'a running controller could claim an update that needs them'
     }
 
-    It 'keeps the rule and the entry when the session could not be ended' {
+    It 'keeps the rule and the entry when the session could not be ended' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $stub = New-MacStubBin -TmuxSession 'yes' -TmuxKillExit 1
         $result = Invoke-MacDisableStep -HomePath $homePath -Stub $stub
@@ -1351,7 +1363,7 @@ try {
         Get-StubCall -Stub $stub -Name 'sudo' | Should -BeNullOrEmpty
     }
 
-    It 'lists a rule and an entry it could not remove' {
+    It 'lists a rule and an entry it could not remove' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $stub = New-MacStubBin -RmExit 1
         $result = Invoke-MacDisableStep -HomePath $homePath -Stub $stub
@@ -1362,7 +1374,7 @@ try {
         $result.Text | Should -Not -Match 'RESTORED\|MSG\|host\.host_update_access_entry_removed'
     }
 
-    It 'changes nothing under -WhatIf' {
+    It 'changes nothing under -WhatIf' -Skip:$IsWindows {
         $homePath = New-ScratchHome
         $null = Install-HostUpdateControllerFile -RepoRoot (New-ScratchCheckout) -Confirm:$false
         $stub = New-MacStubBin -TmuxSession 'yes'

@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42798304-85e4-4102-8026-ce168ff64fd3
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test status service route host-operation body-reader pester
+.TAGS yuruna test host service route host-operation body-reader pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -43,9 +43,9 @@ Import-Module (Join-Path $here 'Test.Catalog.psm1') -Force -Global -DisableNameC
 Import-Module (Join-Path $here 'Test.StatusControlRoute.psm1') -Force -Global -DisableNameChecking
 
 $script:RepoRoot = Get-YurunaTestRepoRoot -SuiteDirectory $here
-$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
+$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
 
-# The status service runtime the launcher runs.
 $script:ServerText = [IO.File]::ReadAllText($script:RuntimePath)
 $parseErrors = $null
 $script:ServerAst = [System.Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$parseErrors)
@@ -1092,8 +1092,8 @@ Describe 'the runner decision, the recorded arguments and the served-root test' 
 
     It 'forwards only the explicitly bound runner options, in a fixed order' {
         $record = @{
-            parameters      = @{ ConfigPath = '/lab/test.config.yml'; NoGitPull = $true; NoStatusService = $false; NoConfigGate = $true; CycleDelaySeconds = 30; logLevel = 'Info' }
-            explicitlyBound = @('CycleDelaySeconds', 'ConfigPath', 'NoGitPull', 'NoStatusService')
+            parameters      = @{ ConfigPath = '/lab/test.config.yml'; NoGitPull = $true; NoHostService = $false; NoConfigGate = $true; CycleDelaySeconds = 30; logLevel = 'Info' }
+            explicitlyBound = @('CycleDelaySeconds', 'ConfigPath', 'NoGitPull', 'NoHostService')
         }
         Assert-StringEqual '-ConfigPath /lab/test.config.yml -NoGitPull -CycleDelaySeconds 30' ((@(Get-StartCycleRunnerArgument -Record $record)) -join ' ')
         Assert-Equal 0 @(Get-StartCycleRunnerArgument -Record $null).Count
@@ -1141,7 +1141,7 @@ Describe 'the runner decision, the recorded arguments and the served-root test' 
         $root = New-YurunaTestTempDir -Prefix 'yuruna-route-owner'
         try {
             $pidFile = Join-Path $root 'server.pid'
-            $script = Join-Path $root '.status-service.ps1'
+            $script = Join-Path $root '.host-service.ps1'
             Assert-StringEqual 'Missing' (Get-StatusServerOwnership -PidFile $pidFile -ExpectedScriptPath $script).State
             [IO.File]::WriteAllText($pidFile, 'not-a-pid')
             Assert-StringEqual 'Unknown' (Get-StatusServerOwnership -PidFile $pidFile -ExpectedScriptPath $script).State 'a malformed pidfile is unknown, never absent'
@@ -1168,7 +1168,7 @@ Describe 'the server pidfile is classified with the process-identity classifier 
         try {
             $runtime = Join-Path $root 'runtime'
             $null = New-Item -ItemType Directory -Path $runtime
-            $serverScript = Join-Path $runtime '.status-service.ps1'
+            $serverScript = Join-Path $runtime '.host-service.ps1'
             $otherScript = Join-Path $root 'other-service.ps1'
             foreach ($path in @($serverScript, $otherScript)) { [IO.File]::WriteAllText($path, 'Start-Sleep -Seconds 60') }
             $pwsh = (Get-Process -Id $PID).Path
@@ -1870,6 +1870,104 @@ Describe 'launch records, transcript stems and refusal reasons' {
     }
 }
 
+Describe 'the host service mounts the pool share for archived cycles and releases it when idle' {
+
+    # The runner holds the pool share only during a cycle, so between cycles the
+    # host service mounts it for a request that needs an archived cycle, and lets
+    # it go once requests stop. The helpers are lifted out of the server into a
+    # module of their own, with the storage calls replaced by counters.
+    BeforeAll {
+        $script:ArchiveMountText = @(
+            (Get-ServerFunctionText -Name 'Request-ArchiveMount'),
+            (Get-ServerFunctionText -Name 'Step-ArchiveMountRelease'),
+            (Get-ServerFunctionText -Name 'Get-ArchiveCycleRoot')
+        ) -join "`n"
+        $script:NewArchiveMountModule = {
+            param([string]$Root, [bool]$MountWorks)
+            $repo = New-YurunaTestTempDir -Prefix 'yuruna-archive-mount-repo'
+            $configPath = Join-Path $repo 'operator.config.yml'
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $configPath))
+            [IO.File]::WriteAllText($configPath, 'fixture: true')
+            $text = @"
+`$repoRoot = '$($repo -replace "'", "''")'
+`$testConfigFile = '$($configPath -replace "'", "''")'
+`$runtimeDir = '$($Root -replace "'", "''")'
+`$script:ArchiveMountIdleSeconds = 120
+`$script:ArchiveMountRetrySeconds = 300
+`$script:ArchiveMount = `$null
+`$script:ArchiveMountUsedMs = 0L
+`$script:ArchiveMountFailedMs = 0L
+`$script:Calls = @{ Enter = 0; Exit = 0 }
+function Write-ServerErr { param(`$Message) `$null = `$Message }
+function Import-RouteModule { `$false }
+function Get-Password { 'secret' }
+function Get-YurunaPoolStorageConfig { [pscustomobject]@{ NetworkPath = '//nas/work/yuruna.pool'; LocalPath = '$($Root -replace "'", "''")' } }
+function Get-ArchiveHostId { 'host-a' }
+function Get-PoolStorageCycleRootPath { param(`$Config, `$HostId) `$null = `$HostId; `$Config.LocalPath }
+function Get-PoolStorageLastMountError { 'refused' }
+function Enter-PoolStorageMount { `$script:Calls.Enter++; $(if ($MountWorks) { '$true' } else { '$false' }) }
+function Exit-PoolStorageMount { `$script:Calls.Exit++; @{ Released = `$true; Kept = `$false; Detail = '' } }
+$($script:ArchiveMountText)
+"@
+            return [pscustomobject]@{ Module = (New-Module -Name 'ArchiveMountUnderTest' -ScriptBlock ([scriptblock]::Create($text))); Repo = $repo }
+        }
+    }
+
+    It 'mounts once for archive requests and releases the share after the idle time' {
+        Assert-True ($script:ArchiveMountText -match 'function Request-ArchiveMount') 'the server must define Request-ArchiveMount'
+        $root = New-YurunaTestTempDir -Prefix 'yuruna-archive-mount'
+        $made = & $script:NewArchiveMountModule $root $true
+        try {
+            $m = $made.Module
+            Assert-StringEqual $root (& $m { Get-ArchiveCycleRoot }) 'the archive root is served from the mounted share'
+            Assert-StringEqual $root (& $m { Get-ArchiveCycleRoot }) 'a second request uses the same lease'
+            Assert-Equal 1 (& $m { $script:Calls.Enter }) 'one lease covers every request while it is held'
+            & $m { Step-ArchiveMountRelease }
+            Assert-Equal 0 (& $m { $script:Calls.Exit }) 'a share used just now stays mounted'
+            & $m { $script:ArchiveMountUsedMs = [Environment]::TickCount64 - 121000; Step-ArchiveMountRelease }
+            Assert-Equal 1 (& $m { $script:Calls.Exit }) 'an idle share is released'
+            Assert-True ($null -eq (& $m { $script:ArchiveMount })) 'the server holds no lease after the release'
+        } finally {
+            Remove-Module $made.Module -ErrorAction SilentlyContinue
+            Remove-YurunaTestTempDir $made.Repo
+            Remove-YurunaTestTempDir $root
+        }
+    }
+
+    It 'mounts nothing for a log path outside any cycle folder' {
+        $text = @(
+            (Get-ServerFunctionText -Name 'ConvertTo-ArchiveRelativePath'),
+            (Get-ServerFunctionText -Name 'Resolve-ArchivedLogPath')
+        ) -join "`n"
+        $m = New-Module -Name 'ArchivedLogPathUnderTest' -ScriptBlock ([scriptblock]::Create(@"
+`$script:RootCalls = 0
+function Get-ArchiveCycleRoot { `$script:RootCalls++; '' }
+$text
+"@))
+        try {
+            Assert-StringEqual '' (& $m { Resolve-ArchivedLogPath -Rel 'favicon.ico' }) 'no archive path for a file outside a cycle folder'
+            Assert-Equal 0 (& $m { $script:RootCalls }) 'a path that names no cycle must not reach the share'
+            $null = & $m { Resolve-ArchivedLogPath -Rel '000123.2026-12-09.10-00-00.host-a/index.html' }
+            Assert-Equal 1 (& $m { $script:RootCalls }) 'a path inside a cycle folder asks for the archive'
+        } finally { Remove-Module $m -ErrorAction SilentlyContinue }
+    }
+
+    It 'answers without the archive and waits before mounting again when a mount fails' {
+        $root = New-YurunaTestTempDir -Prefix 'yuruna-archive-mount'
+        $made = & $script:NewArchiveMountModule $root $false
+        try {
+            $m = $made.Module
+            Assert-StringEqual '' (& $m { Get-ArchiveCycleRoot }) 'no archive without the share'
+            Assert-StringEqual '' (& $m { Get-ArchiveCycleRoot }) 'still none on the next request'
+            Assert-Equal 1 (& $m { $script:Calls.Enter }) 'a failed mount is not retried on every request'
+        } finally {
+            Remove-Module $made.Module -ErrorAction SilentlyContinue
+            Remove-YurunaTestTempDir $made.Repo
+            Remove-YurunaTestTempDir $root
+        }
+    }
+}
+
 Describe 'the merged /log/ index reads the pool share in one pass' {
 
     # The archive merge runs inside the listener's only request slot. On Linux
@@ -2033,32 +2131,32 @@ Describe 'the listener liveness lease' {
 
     It 'writes on every change a reader must see and holds back the rest' {
         $path = Join-Path $TestDrive 'policy.lease.json'
-        $lease = New-StatusServiceLease -Path $path
+        $lease = New-HostServiceLease -Path $path
         $t = [long]1000000
-        Assert-True (Update-StatusServiceLease -Lease $lease -State idle -NowTick $t -Confirm:$false) 'the first idle state is written'
-        Assert-False (Update-StatusServiceLease -Lease $lease -State idle -NowTick ($t + 9000) -Confirm:$false) 'an idle lease renews every ten seconds, not sooner'
-        Assert-True (Update-StatusServiceLease -Lease $lease -State busy -Route 'archive/a.zip' -NowTick ($t + 9500) -Confirm:$false) 'a request right after a renewal is still written'
+        Assert-True (Update-HostServiceLease -Lease $lease -State idle -NowTick $t -Confirm:$false) 'the first idle state is written'
+        Assert-False (Update-HostServiceLease -Lease $lease -State idle -NowTick ($t + 9000) -Confirm:$false) 'an idle lease renews every ten seconds, not sooner'
+        Assert-True (Update-HostServiceLease -Lease $lease -State busy -Route 'archive/a.zip' -NowTick ($t + 9500) -Confirm:$false) 'a request right after a renewal is still written'
         $record = Read-LeaseRecord $path
         Assert-Equal 'busy' $record.state
         Assert-Equal 'archive/a.zip' $record.route
         Assert-Equal ($t + 9500) $record.sinceTick
-        Assert-False (Update-StatusServiceLease -Lease $lease -State idle -NowTick ($t + 10500) -Confirm:$false) 'idle waits two seconds after a request'
-        Assert-False (Update-StatusServiceLease -Lease $lease -State busy -Route 'b' -NowTick ($t + 11000) -Confirm:$false) 'a request within five seconds keeps the earlier stamp'
-        Assert-True (Update-StatusServiceLease -Lease $lease -State busy -Route 'c' -NowTick ($t + 15000) -Confirm:$false) 'a request five seconds on restamps'
+        Assert-False (Update-HostServiceLease -Lease $lease -State idle -NowTick ($t + 10500) -Confirm:$false) 'idle waits two seconds after a request'
+        Assert-False (Update-HostServiceLease -Lease $lease -State busy -Route 'b' -NowTick ($t + 11000) -Confirm:$false) 'a request within five seconds keeps the earlier stamp'
+        Assert-True (Update-HostServiceLease -Lease $lease -State busy -Route 'c' -NowTick ($t + 15000) -Confirm:$false) 'a request five seconds on restamps'
         Assert-Equal ($t + 15000) (Read-LeaseRecord $path).sinceTick
-        Assert-True (Update-StatusServiceLease -Lease $lease -State idle -NowTick ($t + 17500) -Confirm:$false) 'idle is written once the request has been done for two seconds'
+        Assert-True (Update-HostServiceLease -Lease $lease -State idle -NowTick ($t + 17500) -Confirm:$false) 'idle is written once the request has been done for two seconds'
         $record = Read-LeaseRecord $path
         Assert-Equal 'idle' $record.state
         Assert-Equal '' $record.route
         Assert-Equal $PID $record.pid
         Assert-Equal 3 $record.served
-        Assert-True (Update-StatusServiceLease -Lease $lease -State idle -NowTick ($t + 27500) -Confirm:$false) 'an idle lease is renewed after ten seconds'
+        Assert-True (Update-HostServiceLease -Lease $lease -State idle -NowTick ($t + 27500) -Confirm:$false) 'an idle lease is renewed after ten seconds'
         Assert-Equal ($t + 27500) (Read-LeaseRecord $path).renewedTick
     }
 
     It 'reports a write it could not make' {
-        $lease = New-StatusServiceLease -Path (Join-Path $TestDrive 'no-such-dir/x.lease.json')
-        Assert-False (Update-StatusServiceLease -Lease $lease -State idle -Confirm:$false)
+        $lease = New-HostServiceLease -Path (Join-Path $TestDrive 'no-such-dir/x.lease.json')
+        Assert-False (Update-HostServiceLease -Lease $lease -State idle -Confirm:$false)
         Assert-True $lease.WriteFailed
     }
 
@@ -2072,7 +2170,7 @@ Describe 'the listener liveness lease' {
         $path = Join-Path $TestDrive "verdict-$State-$AgeMs.json"
         $now = [long]50000000
         Set-LeaseRecord -Path $path -State $State -Tick ($now - $AgeMs) -Route 'log/x'
-        $verdict = Get-StatusServiceLeaseVerdict -Path $path -ProcessId $PID -NowTick $now
+        $verdict = Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID -NowTick $now
         Assert-Equal $Expected $verdict.Verdict
         Assert-Equal ([long][Math]::Floor($AgeMs / 1000)) $verdict.AgeSeconds
         Assert-Equal $State $verdict.State
@@ -2080,15 +2178,15 @@ Describe 'the listener liveness lease' {
 
     It 'has no evidence from a missing lease, another process''s, or an earlier process behind the same PID' {
         $path = Join-Path $TestDrive 'unknown.lease.json'
-        Assert-Equal 'lease-missing' (Get-StatusServiceLeaseVerdict -Path $path -ProcessId $PID).Reason
+        Assert-Equal 'lease-missing' (Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID).Reason
         Set-LeaseRecord -Path $path -State idle -Tick ([Environment]::TickCount64)
-        Assert-Equal 'lease-other-process' (Get-StatusServiceLeaseVerdict -Path $path -ProcessId ($PID + 1)).Reason
+        Assert-Equal 'lease-other-process' (Get-HostServiceLeaseVerdict -Path $path -ProcessId ($PID + 1)).Reason
         Set-LeaseRecord -Path $path -State idle -Tick ([Environment]::TickCount64) -StartTimeUnixMs 1000
-        $recycled = Get-StatusServiceLeaseVerdict -Path $path -ProcessId $PID
+        $recycled = Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID
         Assert-Equal 'unknown' $recycled.Verdict
         Assert-Equal 'lease-other-process' $recycled.Reason
         [IO.File]::WriteAllText($path, '{ not json')
-        Assert-Equal 'lease-unreadable' (Get-StatusServiceLeaseVerdict -Path $path -ProcessId $PID).Reason
+        Assert-Equal 'lease-unreadable' (Get-HostServiceLeaseVerdict -Path $path -ProcessId $PID).Reason
     }
 
     It 'replaces the listener only on a second wedged pass that the probe confirms, and then waits before trying again' {
@@ -2122,11 +2220,11 @@ Describe 'the listener liveness lease' {
     }
 
     It 'renews the lease from the listener loop and stamps each request' {
-        $script:ServerText | Should -Match ([regex]::Escape("`$script:ServerLease = New-StatusServiceLease -Path (Join-Path `$runtimeDir 'server.lease.json')"))
+        $script:ServerText | Should -Match ([regex]::Escape("`$script:ServerLease = New-HostServiceLease -Path (Join-Path `$StateDir 'server.lease.json')"))
         $loop = $script:ServerText.Substring($script:ServerText.IndexOf('while ($listener.IsListening) {', [StringComparison]::Ordinal))
-        $idle = $loop.IndexOf('Update-StatusServiceLease -Lease $script:ServerLease -State idle', [StringComparison]::Ordinal)
+        $idle = $loop.IndexOf('Update-HostServiceLease -Lease $script:ServerLease -State idle', [StringComparison]::Ordinal)
         $wait = $loop.IndexOf('[System.Threading.Tasks.Task]::WaitAny(', [StringComparison]::Ordinal)
-        $busy = $loop.IndexOf('Update-StatusServiceLease -Lease $script:ServerLease -State busy -Route $path', [StringComparison]::Ordinal)
+        $busy = $loop.IndexOf('Update-HostServiceLease -Lease $script:ServerLease -State busy -Route $path', [StringComparison]::Ordinal)
         $route = $loop.IndexOf("if (`$path -eq 'metrics')", [StringComparison]::Ordinal)
         Assert-True ($idle -ge 0 -and $idle -lt $wait) 'the idle lease is renewed before every wait'
         Assert-True ($busy -gt $wait -and $busy -lt $route) 'each request is stamped before any route runs'
@@ -2139,6 +2237,22 @@ Describe 'the host-address beacon watches the listener' {
         $beacon = [IO.File]::ReadAllText((Join-Path $script:RepoRoot 'test/modules/Invoke-HostAddressBeacon.ps1'))
         $beacon | Should -Match ([regex]::Escape('Invoke-StatusListenerWatch -RuntimeDir $RuntimeDir -State $listenerWatch -Probe $probeListener -Replace $replaceListener'))
         $beacon | Should -Match ([regex]::Escape("'-NonDestructive', '-ReplaceWedged'"))
-        $beacon | Should -Not -Match 'Start-StatusService\.ps1''\)[^\r\n]*-Restart' -Because 'the replacement must not run the full start''s sweeps'
+        $beacon | Should -Not -Match 'Start-HostService\.ps1''\)[^\r\n]*-Restart' -Because 'the replacement must not run the full start''s sweeps'
+    }
+}
+
+Describe 'configuration route prefix authorization' {
+    It 'requires authorization for <Verb> <Route>' -ForEach @(
+        @{ Verb = 'GET'; Route = 'control/config' }
+        @{ Verb = 'HEAD'; Route = 'control/config/users' }
+        @{ Verb = 'GET'; Route = 'control/config/vault' }
+        @{ Verb = 'GET'; Route = 'control/config/test-config/invalid' }
+        @{ Verb = 'GET'; Route = 'control/config/' }
+        @{ Verb = 'POST'; Route = 'control/config/test-config' }
+    ) {
+        (Get-StatusControlRouteGuard -Path $Route -Method $Verb).RequiresHeader | Should -BeTrue
+    }
+    It 'allows the test-config read without a control header' {
+        (Get-StatusControlRouteGuard -Path 'control/config/test-config' -Method GET).RequiresHeader | Should -BeFalse
     }
 }

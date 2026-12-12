@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b17423-c407-4384-96bd-8aa338c885ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,6 +71,7 @@ function Write-Step {
     Write-Information ("{0,-12}: {1}" -f $Label, $Value) -InformationAction Continue
 }
 
+# --- REGION: Validate the arguments
 $code = $LabToken.Trim().ToLowerInvariant()
 if ($code -notmatch '^[a-z0-9]{6}$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_cfb961598a0d955c' -Arguments @{ labToken = "$LabToken" })
@@ -84,7 +85,7 @@ if ($code -notmatch '^[a-z0-9]{6}$') {
 Write-Step 'PowerShell' "$($PSVersionTable.PSVersion) on $([System.Runtime.InteropServices.RuntimeInformation]::OSDescription.Trim())"
 Write-Step 'AesGcm' "IsSupported=$([System.Security.Cryptography.AesGcm]::IsSupported)"
 
-# --- REGION: Resolve the aggregator
+# --- REGION: Resolve the aggregator base URL
 $base = ''
 if (-not [string]::IsNullOrWhiteSpace($CachingProxyService)) {
     $address = $CachingProxyService.Trim()

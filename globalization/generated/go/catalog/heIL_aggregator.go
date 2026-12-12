@@ -184,6 +184,7 @@ const DataheILaggregator = `{
   "aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1": "הסירו מארח מתצוגת המאגר לאחר שחלף פרק זמן זה מאז הקשר האחרון; מצב מניעת הכפילויות שלו לכל מחזור נשמר שעה נוספת כדי שמארח שמופיע מחדש לא ייספר פעמיים, וקישורים עמוקים ללוח הבקרה ממשיכים לפעול במשך לפחות 24h בכל מקרה. מוני pass⁦/fail⁩ המצטברים אינם מתאפסים בעקבות זאת -- השתמשו בפקודה POST ⁦/api/v1/forget-host⁩",
   "aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952": "קובץ המכיל את אסימון ה-Bearer המשותף הנדרש עבור ⁦POST /ingest⁩, ⁦POST /api/v1/forget-host⁩, ⁦POST /api/v1/handover-host⁩ ו-⁦GET /api/v1/host-history⁩; אם הנתיב ריק, הקובץ חסר או הקובץ ריק, פעולות אלה מושבתות (אין נתיב בקרה ללא אימות)",
   "aggregator.help_framework_ring_state_file": "קובץ ששומר את גרסת ה-framework שכל מחזור שהושלם בכל מארח הריץ, כדי שטבעת הקנרית תשרוד הפעלה מחדש (ריק שומר אותה בזיכרון)",
+  "aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7": "יציאת host-service לבדיקה בכל כתובת IP שהתגלתה",
   "aggregator.help_loki_outbox_dir": "תיקייה ששומרת שורות Loki עד ש-Loki מקבל אותן (ריק שומר אותן בזיכרון, עד 64 MiB, והן אובדות באתחול)",
   "aggregator.help_loki_push_api_url_c89d9321": "כתובת URL של ממשק הדחיפה של Loki",
   "aggregator.help_on_startup_restore_cycle_counts_from_loki_over_this_tr_36b6bc4f": "בעת ההפעלה, שחזרו את ספירות המחזורים מתוך Loki עבור חלון זמן זה לאחור (0 להשבתה)",
@@ -194,7 +195,6 @@ const DataheILaggregator = `{
   "aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce": "הסירו הרחבה שהכריזה על עצמה (POST ⁦/announce⁩) ולא רועננה בתוך חלון זמן זה; 0 משבית את נתיב ההכרזה",
   "aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959": "החליפו את אסימון החיבור למעבדה של לוח הבקרה בתדירות זו; 0 משבית את אריח אסימון המעבדה ואת ההחלפה דרך POST ⁦/api/v1/lab-token⁩",
   "aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba": "יומן הגישה של squid שממנו יתגלו כתובות IP של לקוחות המאגר",
-  "aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7": "יציאת status-service לבדיקה בכל כתובת IP שהתגלתה",
   "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": "הספרייה hosts/ בשיתוף המאגר במחשב זה (⁦e.g⁩. ⁦/mnt/ypool-nas/hosts⁩); מגישה תוצאות מחזורים מהארכיון בנתיב ⁦/archive/⁩⁦<hostId>⁩⁦/test-cycles/...⁩ ומאפשרת לנתיב ⁦/go/cycle⁩ לאתר אותן. ערך ריק משבית את שניהם -- הנתיב אינו נרשם כלל",
   "aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e": "קובץ אישור TLS (PEM); כאשר גם -tls-cert וגם -tls-key מציינים קבצים קריאים, המאזין משתמש בפרוטוקול HTTPS, אחרת בפרוטוקול HTTP רגיל",
   "aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018": "קובץ מפתח פרטי של TLS (PEM); ראו -tls-cert",
@@ -208,7 +208,7 @@ const DataheILaggregator = `{
   "aggregator.invalid_control_scope": "היקף בקרה לא חוקי",
   "aggregator.invalid_hostid": "hostId אינו תקין",
   "aggregator.invalid_hostid_or_area": "hostId או אזור אינם תקינים",
-  "aggregator.invalid_statusport": "statusPort אינו תקין",
+  "aggregator.invalid_hostserviceport": "hostServicePort אינו תקין",
   "aggregator.invalid_target_address_detail": [
     "כתובת היעד אינה תקינה: ",
     {

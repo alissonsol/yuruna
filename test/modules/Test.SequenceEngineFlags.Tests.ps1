@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422650f8-dbc0-42cf-8dcf-e365f9c7de11
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -73,7 +73,7 @@ $script:engineText = Get-Content -Raw $enginePsm
 
 # Rebuild the exact exception the engine's cycle-restart gate throws so the
 # carrier contract is pinned without invoking host I/O.
-$restart = [System.Management.Automation.RuntimeException]::new('YurunaCycleRestart: status-service /control/start-cycle requested mid-cycle abort at [sequence start]')
+$restart = [System.Management.Automation.RuntimeException]::new('YurunaCycleRestart: host-service /control/start-cycle requested mid-cycle abort at [sequence start]')
 $restart.Data['YurunaCycleRestart'] = $true
 
 }

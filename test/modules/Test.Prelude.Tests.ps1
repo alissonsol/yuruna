@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 423c8376-a989-4f09-aa00-2e5a728ffa76
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test prelude statusservice pester
+.TAGS yuruna test prelude hostservice pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,12 +18,12 @@
 
 <#
 .SYNOPSIS
-    Pester coverage for Test.Prelude.psm1's shared status-service gate
-    (Resolve-StatusServiceStart + Start-YurunaStatusServiceIfEnabled) -- the one
-    place the entry-point trio decides whether/how to start the status service.
+    Pester coverage for Test.Prelude.psm1's shared host-service gate
+    (Resolve-HostServiceStart + Start-YurunaHostServiceIfEnabled) -- the one
+    place the entry-point trio decides whether/how to start the host service.
 .DESCRIPTION
     Throw-based assertions for Pester 5+.
-    Start-YurunaStatusServiceIfEnabled is exercised against a stub start script
+    Start-YurunaHostServiceIfEnabled is exercised against a stub start script
     so the gate is verified without launching a real server.
 #>
 
@@ -40,29 +40,66 @@ $script:EntryPointDir = Split-Path -Parent $here   # test/ (this test lives in t
 
 }
 
-Describe 'Resolve-StatusServiceStart' {
+Describe 'Resolve-HostServiceStart' {
     It 'starts on enabled config and resolves the configured port' {
-        $cfg = @{ statusService = @{ enabled = $true; port = 9090 } }
-        $d = Resolve-StatusServiceStart -Config $cfg
+        $cfg = @{ hostService = @{ enabled = $true; port = 9090 } }
+        $d = Resolve-HostServiceStart -Config $cfg
         Assert-True $d.ShouldStart 'enabled -> ShouldStart'
         Assert-Equal -Expected 9090 -Actual $d.Port -Because 'configured port honored'
     }
     It 'defaults the port to 8080 when absent' {
-        $d = Resolve-StatusServiceStart -Config @{ statusService = @{ enabled = $true } }
+        $d = Resolve-HostServiceStart -Config @{ hostService = @{ enabled = $true } }
         Assert-True $d.ShouldStart 'enabled -> ShouldStart'
         Assert-Equal -Expected 8080 -Actual $d.Port -Because 'default port'
     }
-    It 'does not start when -NoStatusService is requested even if enabled' {
-        $cfg = @{ statusService = @{ enabled = $true; port = 9090 } }
-        $d = Resolve-StatusServiceStart -Config $cfg -NoStatusService
-        Assert-True (-not $d.ShouldStart) '-NoStatusService overrides enabled'
+    It 'does not start when -NoHostService is requested even if enabled' {
+        $cfg = @{ hostService = @{ enabled = $true; port = 9090 } }
+        $d = Resolve-HostServiceStart -Config $cfg -NoHostService
+        Assert-True (-not $d.ShouldStart) '-NoHostService overrides enabled'
         Assert-Equal -Expected 9090 -Actual $d.Port -Because 'port still resolved (for diagnostics)'
     }
-    It 'does not start when statusService is disabled, missing, or config is null' {
-        Assert-True (-not (Resolve-StatusServiceStart -Config @{ statusService = @{ enabled = $false } }).ShouldStart) 'disabled'
-        Assert-True (-not (Resolve-StatusServiceStart -Config @{}).ShouldStart) 'no statusService node'
-        Assert-True (-not (Resolve-StatusServiceStart -Config $null).ShouldStart) 'null config'
-        Assert-Equal -Expected 8080 -Actual (Resolve-StatusServiceStart -Config $null).Port -Because 'null config -> default port'
+    It 'does not start when hostService is disabled, missing, or config is null' {
+        Assert-True (-not (Resolve-HostServiceStart -Config @{ hostService = @{ enabled = $false } }).ShouldStart) 'disabled'
+        Assert-True (-not (Resolve-HostServiceStart -Config @{}).ShouldStart) 'no hostService node'
+        Assert-True (-not (Resolve-HostServiceStart -Config $null).ShouldStart) 'null config'
+        Assert-Equal -Expected 8080 -Actual (Resolve-HostServiceStart -Config $null).Port -Because 'null config -> default port'
+    }
+}
+
+Describe 'Resolve-SyzygyServiceStart' {
+    It 'always starts and defaults the port to 8081' {
+        foreach ($cfg in @($null, @{}, @{ syzygyService = @{} })) {
+            $d = Resolve-SyzygyServiceStart -Config $cfg
+            Assert-True $d.ShouldStart 'a builder always serves its service VMs'
+            Assert-Equal -Expected 8081 -Actual $d.Port -Because 'default Syzygy port'
+        }
+    }
+    It 'takes the port from syzygyService.port, never from hostService.port' {
+        $d = Resolve-SyzygyServiceStart -Config @{ hostService = @{ enabled = $true; port = 9090 }; syzygyService = @{ port = 9191 } }
+        Assert-Equal -Expected 9191 -Actual $d.Port -Because 'configured Syzygy port honored'
+    }
+}
+
+Describe 'Start-YurunaSyzygyService' {
+    BeforeAll {
+        $script:SyzygyStubDir = New-YurunaTestTempDir -Prefix 'yrn-syzygystub'
+        $script:SyzygyStub = Join-Path $script:SyzygyStubDir 'start-stub.ps1'
+        $script:SyzygyMarker = "$($script:SyzygyStub).invoked"
+        Set-Content -Path $script:SyzygyStub -Value "param([int]`$Port) Set-Content -LiteralPath '$($script:SyzygyMarker)' -Value `"port=`$Port`"; if (`$Port -eq 9999) { throw 'listener not ready' }"
+    }
+    AfterAll { Remove-YurunaTestTempDir $script:SyzygyStubDir }
+
+    It 'starts the service on the resolved port' {
+        Remove-Item -LiteralPath $script:SyzygyMarker -Force -ErrorAction SilentlyContinue
+        $d = Start-YurunaSyzygyService -Config @{ syzygyService = @{ port = 8181 } } -StartScript $script:SyzygyStub
+        Assert-Equal -Expected 8181 -Actual $d.Port -Because 'decision returned'
+        Assert-True ([bool]((Get-Content $script:SyzygyMarker -Raw) -match 'port=8181')) 'port forwarded'
+    }
+    It 'turns a failed start into a warning, because the build can fall back to the mirror' {
+        $warnings = $null
+        $d = Start-YurunaSyzygyService -Config @{ syzygyService = @{ port = 9999 } } -StartScript $script:SyzygyStub -WarningVariable warnings -WarningAction SilentlyContinue
+        Assert-Equal -Expected 9999 -Actual $d.Port -Because 'the caller still verifies the port'
+        Assert-True ([string]$warnings -like '*listener not ready*') 'the failure is reported'
     }
 }
 
@@ -87,9 +124,9 @@ Describe 'Resolve-ConfigServiceStart' {
     }
 }
 
-Describe 'Start-YurunaStatusServiceIfEnabled' {
+Describe 'Start-YurunaHostServiceIfEnabled' {
     # Stub start script records its args to a marker file, so the gate is
-    # verified end-to-end without launching a real status service.
+    # verified end-to-end without launching a real host service.
     #
     # The stub is written in BeforeAll and removed in AfterAll because only those run in
     # the run phase. Authored straight into the Describe body -- which is evaluated during
@@ -108,7 +145,7 @@ Describe 'Start-YurunaStatusServiceIfEnabled' {
 
     It 'invokes the start script with the resolved port when enabled' {
         Remove-Item -LiteralPath $script:StubMarker -Force -ErrorAction SilentlyContinue
-        $d = Start-YurunaStatusServiceIfEnabled -Config @{ statusService = @{ enabled = $true; port = 8123 } } -StartScript $script:StubScript
+        $d = Start-YurunaHostServiceIfEnabled -Config @{ hostService = @{ enabled = $true; port = 8123 } } -StartScript $script:StubScript
         Assert-True $d.ShouldStart 'decision says start'
         Assert-True (Test-Path $script:StubMarker) 'start script was invoked'
         Assert-True ([bool]((Get-Content $script:StubMarker -Raw) -match 'port=8123')) 'port forwarded'
@@ -116,19 +153,19 @@ Describe 'Start-YurunaStatusServiceIfEnabled' {
     }
     It 'passes -Restart through when requested' {
         Remove-Item -LiteralPath $script:StubMarker -Force -ErrorAction SilentlyContinue
-        $null = Start-YurunaStatusServiceIfEnabled -Config @{ statusService = @{ enabled = $true } } -StartScript $script:StubScript -Restart
+        $null = Start-YurunaHostServiceIfEnabled -Config @{ hostService = @{ enabled = $true } } -StartScript $script:StubScript -Restart
         Assert-True ([bool]((Get-Content $script:StubMarker -Raw) -match 'restart=True')) '-Restart forwarded'
     }
-    It 'does NOT invoke the start script when disabled or -NoStatusService' {
+    It 'does NOT invoke the start script when disabled or -NoHostService' {
         Remove-Item -LiteralPath $script:StubMarker -Force -ErrorAction SilentlyContinue
-        $null = Start-YurunaStatusServiceIfEnabled -Config @{ statusService = @{ enabled = $false } } -StartScript $script:StubScript
+        $null = Start-YurunaHostServiceIfEnabled -Config @{ hostService = @{ enabled = $false } } -StartScript $script:StubScript
         Assert-True (-not (Test-Path $script:StubMarker)) 'disabled -> not invoked'
-        $null = Start-YurunaStatusServiceIfEnabled -Config @{ statusService = @{ enabled = $true } } -StartScript $script:StubScript -NoStatusService
-        Assert-True (-not (Test-Path $script:StubMarker)) '-NoStatusService -> not invoked'
+        $null = Start-YurunaHostServiceIfEnabled -Config @{ hostService = @{ enabled = $true } } -StartScript $script:StubScript -NoHostService
+        Assert-True (-not (Test-Path $script:StubMarker)) '-NoHostService -> not invoked'
     }
 
     It 'aborts the entry point when the start script reports a tagged port conflict' {
-        # Start-StatusService.ps1 throws a YurunaPortConflict-tagged exception
+        # Start-HostService.ps1 throws a YurunaPortConflict-tagged exception
         # when the status port is held by another user / checkout; the gate must
         # `exit` so the cycle refuses instead of running blind. `exit` cannot be
         # asserted in-process (it would kill the test host), so drive it through
@@ -144,13 +181,13 @@ Describe 'Start-YurunaStatusServiceIfEnabled' {
 
         Set-Content -LiteralPath $conflictStub -Value @'
 param([int]$Port,[switch]$Restart)
-$ex = [System.InvalidOperationException]::new("Status-service port $Port held; refusing to start.")
+$ex = [System.InvalidOperationException]::new("Host-service port $Port held; refusing to start.")
 $ex.Data['YurunaPortConflict'] = $true
 throw $ex
 '@
         Set-Content -LiteralPath $childScript -Value @"
 Import-Module '$preludePath' -Force -DisableNameChecking
-`$null = Start-YurunaStatusServiceIfEnabled -Config @{ statusService = @{ enabled = `$true; port = 8123 } } -StartScript '$conflictStub' -Restart
+`$null = Start-YurunaHostServiceIfEnabled -Config @{ hostService = @{ enabled = `$true; port = 8123 } } -StartScript '$conflictStub' -Restart
 Set-Content -LiteralPath '$continuedFlag' -Value 'CONTINUED'
 "@
         try {
@@ -277,7 +314,7 @@ Describe 'Assert-NoOtherRunner returns exactly one boolean' {
     }
 }
 
-# The one-shot entry points ran their checkout swap and status-service restart
+# The one-shot entry points ran their checkout swap and host-service restart
 # before they looked for another runner, and held nothing while they ran.
 Describe 'Initialize-YurunaOneShotEntryPoint' {
     BeforeAll {
@@ -341,7 +378,7 @@ Describe 'Initialize-YurunaOneShotEntryPoint' {
         $commands = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
         $claim = @($commands | Where-Object { $_.GetCommandName() -eq 'Initialize-YurunaOneShotEntryPoint' })
         Assert-Equal -Expected 1 -Actual $claim.Count -Because "$Script claims the runtime once"
-        foreach ($effect in 'Invoke-CycleCheckoutStep', 'Start-YurunaStatusServiceIfEnabled', 'Invoke-GitSourceGate', 'Clear-StaleControlState', 'Invoke-OuterCycleDispatch') {
+        foreach ($effect in 'Invoke-CycleCheckoutStep', 'Start-YurunaHostServiceIfEnabled', 'Invoke-GitSourceGate', 'Clear-StaleControlState', 'Invoke-OuterCycleDispatch') {
             foreach ($call in @($commands | Where-Object { $_.GetCommandName() -eq $effect })) {
                 Assert-True ($call.Extent.StartOffset -gt $claim[0].Extent.EndOffset) "$Script claims the runtime before $effect (line $($call.Extent.StartLineNumber))"
             }

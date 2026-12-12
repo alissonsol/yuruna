@@ -49,7 +49,7 @@ code/n8n/openclaw/postgresql, and [kubernetes.md](../docs/kubernetes.md).
 ### Supplying the digest by hand
 
 The Linux fetcher hands whatever it downloads straight to `bash`. The download
-comes from the host status service over plain HTTP, or from GitHub when the
+comes from the host service over plain HTTP, or from GitHub when the
 host is unreachable, so the bytes alone prove nothing: the fetcher refuses to
 run a script unless it is also given that script's expected SHA-256 through a
 channel other than the download. Test cycles supply the digest themselves; a
@@ -75,7 +75,7 @@ EXEC_ALLOW_UNVERIFIED=1 /usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.
 ```
 
 - Hash the file the guest will actually fetch: your working tree while the host
-  status service is serving it, or the commit named by `E_FB_REF` when the
+  host service is serving it, or the commit named by `E_FB_REF` when the
   guest falls back to GitHub (`git show <commit>:<path> | sha256sum`). Pin that
   fallback with `E_FB_REPO=<owner>/<repo> E_FB_REF=<full commit hash>`; without
   them the guest uses the commit baked into `/etc/yuruna/host.env`.
@@ -97,6 +97,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

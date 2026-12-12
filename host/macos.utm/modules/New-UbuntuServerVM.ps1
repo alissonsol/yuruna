@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420eae9d-b5a9-4ca6-af97-df678c83b820
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -311,10 +311,10 @@ To intentionally skip the cache:
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
-    # Bake the status-service address reachable through the selected guest network.
+    # Bake the host-service address reachable through the selected guest network.
     $YurunaHostIp = Get-GuestReachableHostIp
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) 'test/modules/Test.Config.psm1') -Global -Force
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir)))
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir)))
     $YurunaHostPort = $_statusSeed.Port
 
     # --- REGION: Fetch caching-proxy-service CA cert
@@ -361,8 +361,8 @@ To intentionally skip the cache:
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
             CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyServiceUrl
             CA_CERT_BASE64_PLACEHOLDER     = $CaCertBase64
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
     $MetaData = (Get-Content -Raw $MetaDataTemplate) `
         -replace 'INSTANCE_ID_PLACEHOLDER', $VMName `
@@ -468,7 +468,7 @@ Write-Verbose "Boot sequence:"
 Write-Verbose "  1. Ubuntu Server autoinstalls via subiquity (~5-10 min)."
 Write-Verbose "  2. The install powers the VM off; the next start lands at the text-mode login prompt."
 Write-Verbose ""
-Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: test/status/extension/authentication/vault.yml"
+Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: vault/current/vault.yml"
 
 # --- REGION: Completion
 # Clear a successful native probe's stale exit code before returning to the wrapper.

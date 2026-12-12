@@ -11,7 +11,7 @@ it.
 HTTP download itself carries. That protects the launched script and nothing it
 fetches afterwards. A script that downloads an archive and extracts it, feeds a
 SQL file to a database, or installs a binary is trusting a plain HTTP answer from
-a status service on a LAN: whoever can answer that request decides the bytes.
+a host service on a LAN: whoever can answer that request decides the bytes.
 
 The fix is the same channel. The sequence puts the digests of those nested inputs
 in the command text, computed on the host at step time, and the guest script
@@ -27,8 +27,8 @@ command: "AMISAD_SCHEMA_SHA256='${ext:digest.GetFileSha256(project/poc/db/schema
 
 | Expression | Value |
 | --- | --- |
-| `${ext:digest.GetFileSha256(<path>)}` | SHA-256 of a file under the checkout root, the base the status service serves at `/yuruna-repo/`. Byte for byte, line endings included. Only a plain relative path is accepted: no leading slash, `..`, wildcard or colon. |
-| `${ext:digest.GetArchiveSha256(project)}` / `(framework)` | SHA-256 of the committed-content tarball the status service serves at `/yuruna-project-archive.tar.gz` / `/yuruna-archive.tar.gz`. |
+| `${ext:digest.GetFileSha256(<path>)}` | SHA-256 of a file under the checkout root, the base the host service serves at `/yuruna-repo/`. Byte for byte, line endings included. Only a plain relative path is accepted: no leading slash, `..`, wildcard or colon. |
+| `${ext:digest.GetArchiveSha256(project)}` / `(framework)` | SHA-256 of the committed-content tarball the host service serves at `/yuruna-project-archive.tar.gz` / `/yuruna-archive.tar.gz`. |
 | `${ext:digest.GetPublishedSha256(<name>)}` | The digest a `callExtension` step published under `<name>`. |
 | `callExtension` `digest.PublishGuestFileSha256` | Reads `sha256sum` of a file inside a guest over the harness SSH channel and records it under `<name>` in `<runtime>/digest/<name>.json`. Arguments: `name`, `vmName`, `path` (absolute, one `*` allowed, must match exactly one file), `user`, `guestKey`. |
 
@@ -42,7 +42,7 @@ so a stale digest is never mistaken for the new artifact's.
 ## The archive digest
 
 The tarball is cut on demand from the clone's HEAD, so there is no file to hash.
-`GetArchiveSha256` therefore asks the status service for it over loopback and
+`GetArchiveSha256` therefore asks the host service for it over loopback and
 hashes what comes back. That removes any second implementation of how the tarball
 is cut that could drift from the one that serves it. Two properties make the later
 guest download match:
@@ -85,6 +85,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Extensions API](../../../docs/extensions-api.md)

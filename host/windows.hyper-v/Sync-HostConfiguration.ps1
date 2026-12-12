@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42670b9e-4ecd-4c4f-b0e0-628a4e11334c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -31,8 +31,9 @@
     Network name or IP address of the host to copy from. Any host type
     (macos.utm / ubuntu.kvm / windows.hyper-v).
 
-.PARAMETER StatusPort
-    The reference host's status-service port. Default 8080.
+.PARAMETER ReferencePort
+    The reference host's service port: the host service (8080, the default)
+    of a pool host, or the Syzygy service (8081) of a Syzygy reference host.
 
 .PARAMETER InternalAuthKey
     The internal authentication key used to fetch missing vault credentials.
@@ -67,7 +68,7 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$ReferenceHost,
 
-    [Parameter()][int]$StatusPort = 8080,
+    [Parameter()][int]$ReferencePort = 8080,
     [Parameter()][Alias('SharedToken')][string]$InternalAuthKey = '',
     [switch]$NonInteractive,
     [switch]$SkipValidation,
@@ -105,6 +106,6 @@ Initialize-HostSetupModule -RepoRoot $RepoRoot -BoundParameters $bootstrapParams
 # --- REGION: Synchronize host configuration
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.ConfigServiceSync.psm1') -Force -DisableNameChecking
 
-Sync-HostConfiguration -ReferenceHost $ReferenceHost -StatusPort $StatusPort -RepoRoot $RepoRoot `
+Sync-HostConfiguration -ReferenceHost $ReferenceHost -ReferencePort $ReferencePort -RepoRoot $RepoRoot `
     -InternalAuthKey $InternalAuthKey -NonInteractive:$NonInteractive -SkipValidation:$SkipValidation -NoPool:$NoPool `
     -AllowStaleReference:$AllowStaleReference -AcceptMirrorKey:$AcceptMirrorKey -RequireReferenceCredential:$RequireReferenceCredential

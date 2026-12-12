@@ -379,7 +379,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_38a152014944599f": {
-      "message": "Inspect test/status/extension/authentication/vault.yml for the affected guest",
+      "message": "Inspect vault/current/vault.yml for the affected guest",
       "description": "Recovery guidance from test/modules/Test.Remediation.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -421,7 +421,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_424dd8ef292c44da": {
-      "message": "  Resolve by ONE of:\n    - stop the other owner's status service (it may belong to another user account); or\n    - give this checkout its own port in test/test.config.yml (statusService.port) and rerun.",
+      "message": "  Resolve by ONE of:\n    - stop the other owner's host service (it may belong to another user account); or\n    - give this checkout its own port in config/current/test.config.yml (hostService.port) and rerun.",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -482,7 +482,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_5c64242438df86ec": {
-      "message": "A Yuruna status service is already answering on port {port}{suffix} -- started by another checkout or user.",
+      "message": "A Yuruna host service is already answering on port {port}{suffix} -- started by another checkout or user.",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -716,7 +716,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_7fb881306771c597": {
-      "message": "  Refusing to start: a second status service cannot bind the same port, and running the\n  cycle without one hides the live dashboard / breakpoint controls (a hard-to-debug state).",
+      "message": "  Refusing to start: a second host service cannot bind the same port, and running the\n  cycle without one hides the live dashboard / breakpoint controls (a hard-to-debug state).",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -952,7 +952,7 @@
       "lifecycle": "active"
     },
     "remediation.operator_ba08eed1519e3ec9": {
-      "message": "Status-service port {port} is still held after stopping the orphan pwsh holder(s) ({join}).",
+      "message": "Host-service port {port} is still held after stopping the orphan pwsh holder(s) ({join}).",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -1177,7 +1177,7 @@
       }
     },
     "remediation.operator_e12111b50564c2b8": {
-      "message": "Status-service port {port} is in use but no owning PID is visible to this user.",
+      "message": "Host-service port {port} is in use but no owning PID is visible to this user.",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -1257,7 +1257,7 @@
       }
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "message": "  Refusing to start so the cycle does not run without its status dashboard / breakpoint controls.\n  Resolve by stopping that process (it may belong to another user), or set a different\n  statusService.port in test/test.config.yml and rerun.",
+      "message": "  Refusing to start so the cycle does not run without its status dashboard / breakpoint controls.\n  Resolve by stopping that process (it may belong to another user), or set a different\n  hostService.port in config/current/test.config.yml and rerun.",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active"
     },
@@ -1314,7 +1314,7 @@
       }
     },
     "remediation.operator_fc7632bc7d328be6": {
-      "message": "Status-service port {port} is FREE, but this process may not reserve http://*:{port}/.\n  That is an HTTP.sys URL reservation: making one needs elevation. Nothing is holding\n  the port -- this is a privilege problem, not a port conflict.\n  Refusing to start: the status service binds the same wildcard prefix (so that guests\n  can reach it on the host's LAN IP, not just localhost) and would fail identically.\n  Resolve by ONE of:\n    - run this shell as Administrator; or\n    - reserve the URL once, then rerun unelevated:",
+      "message": "Host-service port {port} is FREE, but this process may not reserve http://*:{port}/.\n  That is an HTTP.sys URL reservation: making one needs elevation. Nothing is holding\n  the port -- this is a privilege problem, not a port conflict.\n  Refusing to start: the host service binds the same wildcard prefix (so that guests\n  can reach it on the host's LAN IP, not just localhost) and would fail identically.\n  Resolve by ONE of:\n    - run this shell as Administrator; or\n    - reserve the URL once, then rerun unelevated:",
       "description": "Recovery guidance from test/modules/Test.PortOwner.psm1. Preserve failure codes, file paths, configuration keys and command tokens; values are untrusted display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -1348,7 +1348,7 @@
       }
     },
     "remediation.port_holder": {
-      "message": "Status-service port {port} is held by PID {pid} ({process}).",
+      "message": "Host-service port {port} is held by PID {pid} ({process}).",
       "description": "Whole port recovery message. Preserve exact command tokens and configuration field names; values are display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -1370,7 +1370,7 @@
       }
     },
     "remediation.port_holder_owned": {
-      "message": "Status-service port {port} is held by PID {pid} ({process}) owned by '{owner}'.",
+      "message": "Host-service port {port} is held by PID {pid} ({process}) owned by '{owner}'.",
       "description": "Whole port recovery message. Preserve exact command tokens and configuration field names; values are display data.",
       "lifecycle": "active",
       "placeholders": {
@@ -1421,12 +1421,12 @@
       "lifecycle": "active"
     },
     "remediation.port_root_listener": {
-      "message": "  Most often this is a status service left running as ROOT by an earlier sudo run of a\n  setup or runner script. Confirm and clear it with:",
+      "message": "  Most often this is a host service left running as ROOT by an earlier sudo run of a\n  setup or runner script. Confirm and clear it with:",
       "description": "Whole port recovery message. Preserve exact command tokens and configuration field names; values are display data.",
       "lifecycle": "active"
     },
     "remediation.port_still_held_help": {
-      "message": "  Refusing to start. Inspect with 'lsof -iTCP:{port} -sTCP:LISTEN' (or 'netsh http show servicestate'),\n  free the port, or set a different statusService.port in test/test.config.yml and rerun.",
+      "message": "  Refusing to start. Inspect with 'lsof -iTCP:{port} -sTCP:LISTEN' (or 'netsh http show servicestate'),\n  free the port, or set a different hostService.port in config/current/test.config.yml and rerun.",
       "description": "Whole port recovery message. Preserve exact command tokens and configuration field names; values are display data.",
       "lifecycle": "active",
       "placeholders": {

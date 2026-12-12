@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fd45e3-d490-4fe2-a3d8-49d6577c6a35
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,14 +20,14 @@
 .SYNOPSIS
     Guards the durable fix for the SSL-bump empty-CA amplifier: the CA-source
     helpers in Test.CachingProxyService.psm1, the guest CA self-heal in the shared
-    retry lib and the callers that invoke it, and the /ca.crt status-service endpoint.
+    retry lib and the callers that invoke it, and the /ca.crt host-service endpoint.
 .DESCRIPTION
     Behavioral tests exercise Test-CachingProxyServiceCaPem / the caCert state
     round-trip / Resolve-CachingProxyServiceCaCertPem / Get-CachingProxyServiceCaCertBase64
     against a temp YURUNA_RUNTIME_DIR (never the live runtime file). Structural
     guards assert the self-heal SHAPE in the bash update scripts (bump-port
     boundary, --no-proxy fetch, non-lying re-probe) and the /ca.crt HEAD-body
-    guard in Invoke-StatusServiceRuntime.ps1 -- shape, so a comment cannot satisfy them.
+    guard in Invoke-HostServiceRuntime.ps1 -- shape, so a comment cannot satisfy them.
 
     The throw-based Assert-* helpers come from Test.Assert.psm1, imported
     globally at script scope so the It blocks reach them under Pester 6.x.
@@ -72,8 +72,8 @@ function Get-TestCaPem {
 # as test-case data and reads the file itself, so nothing has to survive the phase change.
 $script:retryLibBody = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'automation/yuruna-retry.sh')
 $script:fetchExecBody = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'automation/fetch-and-execute.sh')
-$statusServicePath = Join-Path $repoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'
-$script:statusServiceBody = Get-Content -Raw -LiteralPath $statusServicePath
+$hostServicePath = Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
+$script:hostServiceBody = Get-Content -Raw -LiteralPath $hostServicePath
 
 }
 
@@ -218,17 +218,17 @@ Describe 'CA re-anchor runs at every fetched-script boundary' {
     }
 }
 
-Describe '/ca.crt status-service endpoint shape' {
+Describe '/ca.crt host-service endpoint shape' {
     It 'defines the /ca.crt route' {
-        Assert-True ($script:statusServiceBody -match "path -eq 'ca\.crt'") 'route present'
+        Assert-True ($script:hostServiceBody -match "path -eq 'ca\.crt'") 'route present'
     }
     It 'resolves the CA via the live-read-first resolver' {
-        Assert-True ($script:statusServiceBody -match 'Resolve-CachingProxyServiceCaCertPem') 'uses the shared resolver'
+        Assert-True ($script:hostServiceBody -match 'Resolve-CachingProxyServiceCaCertPem') 'uses the shared resolver'
     }
     It 'guards HEAD so no body is written (HTTP.sys RST trap)' {
-        Assert-True ($script:statusServiceBody -match "ca\.crt[\s\S]*?HttpMethod -ne 'HEAD'[\s\S]*?OutputStream\.Write") 'HEAD body guard'
+        Assert-True ($script:hostServiceBody -match "ca\.crt[\s\S]*?HttpMethod -ne 'HEAD'[\s\S]*?OutputStream\.Write") 'HEAD body guard'
     }
     It '404s when no CA is resolvable' {
-        Assert-True ($script:statusServiceBody -match "ca\.crt[\s\S]*?StatusCode = 404") 'diagnosed degrade, not a silent pass'
+        Assert-True ($script:hostServiceBody -match "ca\.crt[\s\S]*?StatusCode = 404") 'diagnosed degrade, not a silent pass'
     }
 }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e7a1d5-3b90-4c68-8f24-05c6b93e1a7d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -245,9 +245,12 @@ Describe 'localized transcript notification and MCP boundaries' {
     }
     It 'globalization acceptance: generated accessibility and external detail escaping' {
         $hostile = "`u{5916}`u{90e8} <script>alert(`"x`")</script> & caf`u{e9}"
+        Mock -ModuleName 'default' -CommandName 'Get-YurunaConfigValue' -MockWith {
+            [pscustomobject]@{ Value = 're_fixture' }
+        } -ParameterFilter { $Id -eq 'transports' -and $Key -eq 'transports.resend.apiKey' -and $ResolveSecret }
         Mock -ModuleName 'default' -CommandName Invoke-RestMethod -MockWith { $script:AcceptanceEmailBody = $Body }
         InModuleScope 'default' -Parameters @{ hostile = $hostile } {
-            Send-EmailViaResend -ResendCfg @{ apiKey = 'fixture'; fromEmail = 'from@example.invalid' } -ToAddress 'to@example.invalid' -Subject 'fixture' -BodyText $hostile
+            Send-EmailViaResend -ResendCfg @{ fromEmail = 'from@example.invalid' } -ToAddress 'to@example.invalid' -Subject 'fixture' -BodyText $hostile
         }
         $email = $script:AcceptanceEmailBody | ConvertFrom-Json
         $email.text | Should -BeExactly $hostile

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42475b3f-e79e-40ac-8114-ff6104d9b316
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,7 @@
 # See https://yuruna.link/4213a0b3-0074
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostAutomationState.psm1') -Global -DisableNameChecking
 # Invoke-BoundedNativeCommand bounds the powercfg reads below. Imported -Global
 # and without -Force so an already-loaded copy, whose commands other modules
@@ -1387,7 +1388,7 @@ function Set-WindowsHostConditionSet {
     .SYNOPSIS
     Configures Windows for unattended VM testing: starts Hyper-V service,
     disables display timeout, disables inactivity lock, opens ICMPv4 +
-    the status-service TCP port, and -- only when YURUNA_VIRTUAL_DISPLAY is
+    the host-service TCP port, and -- only when YURUNA_VIRTUAL_DISPLAY is
     set -- resets display/text scale to 100% (so HiDPI up-scaling doesn't
     defeat OCR on VM screenshots). Requires Admin. Idempotent. Scale changes
     take effect on next sign-in.
@@ -1588,33 +1589,33 @@ function Set-WindowsHostConditionSet {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_728ccee85989e53f')
     }
 
-    # --- REGION: Allow inbound TCP on the status-service port
-    # Start-StatusService.ps1 binds HttpListener to http://*:$Port/ which
+    # --- REGION: Allow inbound TCP on the host-service port
+    # Start-HostService.ps1 binds HttpListener to http://*:$Port/ which
     # covers every interface at the socket level -- but Windows Firewall
     # drops inbound TCP on non-loopback interfaces without an Allow
     # rule. On a fresh install localhost works (loopback is never
     # filtered) while a LAN browser on http://<host-ip>:8080/ hangs.
-    # Port is read from test.config.yml (same source as Start-StatusService),
+    # Port is read from test.config.yml (same source as Start-HostService),
     # default 8080 when missing/unset.
-    $statusPort = 8080
-    $configPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml'
+    $hostServicePort = 8080
+    $configPath = Get-YurunaConfigPath -Id test-config
     if (Test-Path -LiteralPath $configPath) {
         try {
-            $cfg = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Yaml -Ordered
-            if ($cfg.statusService -and $cfg.statusService.port) { $statusPort = [int]$cfg.statusService.port }
+            $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
+            if ($cfg.hostService -and $cfg.hostService.port) { $hostServicePort = [int]$cfg.hostService.port }
         } catch {
             Write-Verbose "test.config.yml parse failed: $($_.Exception.Message)"
         }
     }
 
     # Ensure the inbound-allow rule through the shared cross-platform helper --
-    # the SAME code the status service self-heals with at start, so host setup
+    # the SAME code the host service self-heals with at start, so host setup
     # and the service address one rule with one shape (create / enable / rebuild
     # on a stale port or profile). The Windows branch needs admin, already gated
     # at the top of this function; -WhatIf flows in through $WhatIfPreference.
     # $changed folds in whatever it applied.
     Import-Module (Join-Path $PSScriptRoot 'Test.StatusFirewall.psm1') -Force
-    if ((Set-YurunaStatusFirewallRule -Port $statusPort).Changed) { $changed = $true }
+    if ((Set-YurunaStatusFirewallRule -Port $hostServicePort).Changed) { $changed = $true }
 
     # 6b. Diagnostic: any enabled TCP Block rule covering this port
     # vetoes the Allow above -- surface it instead of leaving the user
@@ -1624,7 +1625,7 @@ function Set-WindowsHostConditionSet {
         Where-Object {
             $f = $_ | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue
             $null -ne $f -and $f.Protocol -eq 'TCP' -and (
-                $f.LocalPort -eq "$statusPort" -or $f.LocalPort -eq 'Any'
+                $f.LocalPort -eq "$hostServicePort" -or $f.LocalPort -eq 'Any'
             )
         }
     if ($tcpBlockRules) {
@@ -1632,11 +1633,11 @@ function Set-WindowsHostConditionSet {
         foreach ($r in $tcpBlockRules) {
             Write-Warning "  $($r.DisplayName) [profile: $($r.Profile)]"
         }
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bdf3488a7845a3ea' -Arguments @{ statusPort = "$statusPort" })
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bdf3488a7845a3ea' -Arguments @{ hostServicePort = "$hostServicePort" })
         # A Block rule wins over the Allow rule just ensured, and removing one
         # pushed by policy is not this process's call, so the status port stays
         # closed to the LAN until an operator or their admin acts.
-        $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_025b1d211de4d9b7' -Arguments @{ statusPort = "$statusPort" }))
+        $unmet.Add((Format-YurunaOperatorMessage -Key 'runner.operator_025b1d211de4d9b7' -Arguments @{ hostServicePort = "$hostServicePort" }))
     }
 
     # --- REGION: Host metrics exporter
@@ -1647,7 +1648,7 @@ function Set-WindowsHostConditionSet {
     $metricsScrapeIp = ''
     if (Test-Path -LiteralPath $configPath) {
         try {
-            $metricsConfig = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Yaml -Ordered
+            $metricsConfig = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
             if ($metricsConfig.vmStart -and $metricsConfig.vmStart.cachingProxyIp) {
                 $metricsScrapeIp = "$($metricsConfig.vmStart.cachingProxyIp)".Trim()
             }
@@ -2330,7 +2331,7 @@ function Initialize-WindowsHostMetricsExporter {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [string]$ConfigPath = (Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath 'test.config.yml')
+        [string]$ConfigPath = (Get-YurunaConfigPath -Id test-config)
     )
     if (-not $IsWindows) {
         return [pscustomobject]@{ Status = 'Skipped'; Reason = (Format-YurunaOperatorMessage -Key 'runner.operator_7da85baa92a16593') }
@@ -2356,7 +2357,7 @@ function Initialize-WindowsHostMetricsExporter {
         $scrapeIp = ''
         if ($ConfigPath -and (Test-Path -LiteralPath $ConfigPath)) {
             try {
-                $metricsConfig = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
+                $metricsConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
                 if ($metricsConfig.vmStart -and $metricsConfig.vmStart.cachingProxyIp) {
                     $scrapeIp = "$($metricsConfig.vmStart.cachingProxyIp)".Trim()
                 }

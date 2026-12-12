@@ -18,10 +18,9 @@ Hardware floor (enforced by `host/macos.utm/guest.macos.26/New-VM.ps1`):
   the same `VZMacOSRestoreImage` / `VZMacOSInstaller` API the other
   guests' host scripts already depend on).
 * Apple Silicon **M4** or later. macOS guests technically run on M1+,
-  but Yuruna pins to M4+ for one chip floor across the macos.utm guest
-  set -- `guest.ubuntu.server.24` and friends already require M3+ for
-  nested virt, and M4+ avoids "works for OS guest X but not OS guest Y
-  on the same host" support matrices.
+  but Yuruna pins this guest to M4+. The other macOS UTM guests accept
+  any Apple M chip: they run on the QEMU+HVF backend, which does not
+  expose nested virtualization, so no chip floor applies to them.
 * UTM 4.6 or later (Apple backend, `ConfigurationVersion 4`).
 
 ## Setup Assistant is not automated yet
@@ -61,6 +60,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

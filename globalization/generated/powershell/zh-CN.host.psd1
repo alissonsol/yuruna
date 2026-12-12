@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42367dc8-87ed-6a22-76cb-f406abe4051a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2441,7 +2441,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`”）。凡是通过先前代理注册的宿主机仍持有旧密钥，因此在Yuruna宿主机仪表板上显示为`“onsite (token mismatch)`”，其宿主机链接返回403，其池CA注册也保持待处理状态。要重新注册此类宿主机，请在该宿主机上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService，并使用此代理的地址及其Yuruna宿主机仪表板上`“实验室令牌`”磁贴上的6字符代码。重新注册这些宿主机后，请在此宿主机上运行当初构建此代理的启动命令，以完成它们的池CA注册：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
+        "`”）。凡是通过先前代理注册的宿主机仍持有旧密钥，因此在Yuruna宿主机仪表板上显示为`“onsite (token mismatch)`”，其宿主机链接返回403，其池CA注册也保持待处理状态。要重新注册此类宿主机，请在该宿主机上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService，并使用此代理的地址及其Yuruna宿主机仪表板上`“实验室令牌`”磁贴上的6字符代码。重新注册这些宿主机后，请在此宿主机上运行当初构建此代理的启动命令，以完成它们的池CA注册：对于Syzygy，运行pwsh test/lab/Start-Syzygy.ps1；对于其他任何代理，运行pwsh test/service/Start-CachingProxyServiceVM.ps1（如果该代理是由install/setup.ps1为实验室构建的，请添加-Lab）。"
     )
     'host.operator_20be2f035272a5ea' = @(
         '  正在启动用户空间转发器：'
@@ -2753,7 +2753,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_29aa1547e4e4c25c' = '现在使用apt-get安装它们吗？[y/N]'
+    'host.operator_29aa1547e4e4c25c' = '现在使用apt-get安装它们吗？'
     'host.operator_29c6b97f1b20760c' = "代理）。请使用`“squidclient mgr:storedir`”确认完成"
     'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY未启用。如果此宿主机在测试运行期间始终`n连接显示器，请保持关闭。如果运行时不会连接显示器`n（无显示器设备、合上笔记本电脑屏幕，或KVM切换器可能在运行中`n断开显示器），请启用此设置，让每个测试周期连接虚拟显示器，`n避免屏幕捕获/OCR得到全黑画面：`n`n  # 跨会话保留（此脚本以提升权限运行）。运行器直接读取此`n  # 作用域，因此即使从当前shell启动，也会在下一个周期生效`n  # 但`“dir env:`”要在打开新终端后才会显示它：`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # 或仅用于当前shell的一次性运行（不持久保存）：`n  `$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`n有关所连接的显示器（通过校验和锁定版本的usbmmidd_v2）及手动回退方案，请参见docs/host-hyperv.md。"
     'host.operator_2a896884b1a21323' = @(
@@ -2958,7 +2958,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "`”，但未解析出缓存IP；客户机将不带CA启动，并依靠宿主机status-service的CA自动修复。"
+        "`”，但未解析出缓存IP；客户机将不带CA启动，并依靠宿主机host-service的CA自动修复。"
     )
     'host.operator_3127c22c5596f553' = @(
         "Hostname`“"
@@ -3998,7 +3998,7 @@
     'host.operator_4fcc5a4693566633' = '  要避免此问题重复出现，请设置YURUNA_EXTERNAL_BRIDGE_SKIP=1并重新运行，'
     'host.operator_4ffbf7056dde8493' = 'Send-Key -Mechanism ssh：对SSH无意义（请使用Send-Text发送输入的命令）。'
     'host.operator_500559b43c00e9b5' = ' 当前有一个或多个UTM虚拟机正在运行：'
-    'host.operator_503158d3bf5fcbd6' = '删除Yuruna添加的status-service规则'
+    'host.operator_503158d3bf5fcbd6' = '删除Yuruna添加的host-service规则'
     'host.operator_50978cbbff00be18' = @(
         'Rename-VM：PlistBuddy无法更新UUID为'
         @{
@@ -4835,7 +4835,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_67b2df91dc3bcc59' = '将删除所有列出的项目，输入YES确认，或输入其他内容取消'
+    'host.operator_67b2df91dc3bcc59' = '删除所有列出的项目吗？'
     'host.operator_67dd1ec8d0469702' = 'libvirt默认网络，以及此宿主机上定义的所有客户机'
     'host.operator_67f1fe22f87fb1a8' = 'Restore-VMDiskSnapshot：PATH中没有qemu-img（brew install qemu）。'
     'host.operator_681c2451182fe9d4' = @(
@@ -5860,7 +5860,7 @@
     'host.operator_88043c49f7b71195' = @(
         '执行ufw allow '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -9223,7 +9223,7 @@
         }
         '）；该网络仍在不可用的网桥上处于ACTIVE状态，连接到它的客户机将无法通过DHCP获取地址。'
     )
-    'host.operator_f2bb24df290cd0c1' = '  客户机启动时没有CA证书；更新时将从宿主机的status service自动恢复CA证书。通过:3128提供的HTTP缓存不受影响。'
+    'host.operator_f2bb24df290cd0c1' = '  客户机启动时没有CA证书；更新时将从宿主机的host service自动恢复CA证书。通过:3128提供的HTTP缓存不受影响。'
     'host.operator_f303b03da5066386' = @(
         "自动修复：正在解除NetworkManager对`“"
         @{
@@ -10490,5 +10490,28 @@
             'trust' = 'internal'
         }
         ' 秒内未接受 Windows 安装程序启动按键。'
+    )
+    'host.windows_iso_agent_manual_folder' = @(
+        '     （或将 ISO 保存到下载代理的文件夹，以便所有主机都能使用：'
+        @{
+            'arg' = 'folder'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '）'
+    )
+    'host.windows_iso_agent_unavailable' = @(
+        '  位于 '
+        @{
+            'arg' = 'agentBaseUrl'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的下载代理无法下载 Windows 11 ISO：'
+        @{
+            'arg' = 'reason'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
 }

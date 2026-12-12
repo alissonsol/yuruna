@@ -110,11 +110,15 @@ function configurationInputSafety() {
     select.onChange('Debug');
     assert.strictEqual(parent.logLevel, 'Debug');
   }
-  const start = source.indexOf("document.getElementById('config-discard').addEventListener('click', discardAndExit);");
+  const start = source.indexOf("discardBtn.addEventListener('click', discardAndExit);");
   const handler = source.slice(start).match(/document.addEventListener\('keydown', function\(e\) \{[\s\S]*?\n    \}\);/)[0];
   let keydown;
   let discarded = 0;
-  new Function('document', 'discardAndExit', handler)({addEventListener: (_, fn) => {keydown = fn;}}, () => {discarded++;});
+  new Function('document', 'discardAndExit', 'confirmationAction', handler)(
+    {addEventListener: (_, fn) => {keydown = fn;}},
+    () => {discarded++;},
+    null
+  );
   for (const override of [{defaultPrevented: true}, {isComposing: true}, {keyCode: 229}]) {
     keydown(Object.assign({key: 'Escape', stopPropagation() {}}, override));
   }

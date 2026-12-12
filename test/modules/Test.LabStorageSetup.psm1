@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42282983-fe3e-4d13-9f88-6b2326f5449c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,7 +23,12 @@
 # Import-LabStorageDependency loads) from the caller's session and import none
 # here: setup.ps1 loads them itself, and its suite replaces them with recording
 # stand-ins that an import in this module would shadow. Initialize-LabStorage and
-# Confirm-LabServiceStorage import them for callers that have not.
+# Confirm-LabServiceStorage import them for callers that have not. The operator
+# question helpers are the exception: the continue and storage questions run
+# before any of those imports, from callers such as Start-Syzygy that never load
+# them, so this module imports them itself.
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 function Read-SyzygyContinueChoice {
     [CmdletBinding()]
@@ -33,6 +38,9 @@ function Read-SyzygyContinueChoice {
 
     try { $null = [Console]::KeyAvailable } catch { return $true }
 
+    # Answered by number like every other question: 1 continues, 2 stops.
+    $yes = Format-YurunaOperatorMessage -Key 'automation.prompt_default_option' -Arguments @{ label = (Format-YurunaOperatorMessage -Key 'automation.prompt_yes') }
+    $no = Format-YurunaOperatorMessage -Key 'automation.prompt_no'
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $answer = ''
     $previousPrompt = ''
@@ -42,7 +50,7 @@ function Read-SyzygyContinueChoice {
             if ($remaining -le 0) { return $true }
 
             $unit = if ($remaining -eq 1) { 'second' } else { 'seconds' }
-            $prompt = "Continue with current settings [Y/n] (continuing in $remaining $unit)"
+            $prompt = "Continue with current settings? [1] $yes  [2] $no (continuing in $remaining $unit)"
             if ($answer) { $prompt += " $answer" }
             if ($prompt -cne $previousPrompt) {
                 Write-Host ("`r" + $prompt.PadRight($previousPrompt.Length)) -NoNewline
@@ -60,9 +68,9 @@ function Read-SyzygyContinueChoice {
                 continue
             }
 
-            if ($key.Key -eq [ConsoleKey]::Enter) { return $answer -ne 'n' }
+            if ($key.Key -eq [ConsoleKey]::Enter) { return $answer -ne '2' }
             if ($key.Key -eq [ConsoleKey]::Backspace) { $answer = '' }
-            elseif ($key.KeyChar -in 'y', 'n') { $answer = [string]$key.KeyChar }
+            elseif ($key.KeyChar -in '1', '2') { $answer = [string]$key.KeyChar }
         }
     } finally {
         if ($previousPrompt) { Write-Host '' }
@@ -133,14 +141,9 @@ function Set-LabNasStorageConfig {
     Apply the selected NAS coordinates without rewriting unrelated YAML or comments.
 .DESCRIPTION
     Only the six storage coordinates and explicitly selected lab folder are
-    edited. The read and write hold the config's write lock (Use-TestConfigLock), so a runner or the status
-    page's editor writing at the same time cannot have its change dropped by
-    this one, and the bytes being replaced go to the config's journal under
-    the writer name setup-storage, beside the complete .setup-storage.backup
-    copy. The previous -> new reports precede the atomic write, so an operator
-    can recover an explicit change and compare it with the configuration they
-    already had. The lock, journal and writer come from Test.ConfigSync, which
-    the config step imports before calling this.
+    edited. The document lock serializes the read and write with runner and
+    status edits. The previous -> new reports precede the atomic write, and
+    the previous version stays recoverable under the writer name setup-storage.
 .PARAMETER LabFolder
     The folder selected for this NAS lab. Records the folder and clears any
     local backing root in the same write as the two storage tiers.
@@ -151,10 +154,11 @@ function Set-LabNasStorageConfig {
 #>
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-TestConfigLock, which the rule does not follow.')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'Read inside the block handed to Use-YurunaConfigLock, which the rule does not follow.')]
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
         [Parameter(Mandatory)][object[]]$Tier,
+        [string]$RepoRoot = (Join-Path $PSScriptRoot '../..'),
         [string]$LabFolder,
         [scriptblock]$Report = { param([string]$Message) Write-Information $Message -InformationAction Continue },
         [scriptblock]$Detail
@@ -162,9 +166,10 @@ function Set-LabNasStorageConfig {
     $writeLabFolder = $PSBoundParameters.ContainsKey('LabFolder')
     if (-not $Detail) { $Detail = if ($PSBoundParameters.ContainsKey('Report')) { $Report } else { { param([string]$Message) Write-Verbose $Message } } }
     $cmdlet = $PSCmdlet
-    return Use-TestConfigLock -Path $ConfigPath -Action {
-        $text = [string](Get-Content -LiteralPath $ConfigPath -Raw)
-        $doc = $text | ConvertFrom-Yaml -Ordered
+    return Use-YurunaConfigLock -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Action {
+        $snapshot = Get-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache
+        $text = [string]$snapshot.Text
+        $doc = $snapshot.Content
         $storage = if ($doc -is [Collections.IDictionary] -and $doc['networkStorage'] -is [Collections.IDictionary]) {
             $doc['networkStorage']
         } else { @{} }
@@ -236,9 +241,6 @@ function Set-LabNasStorageConfig {
             if ([string]$check['networkStorage'][$key] -cne $changes[$key].Value) { throw "NAS configuration did not round-trip for networkStorage.$key; no file was written." }
         }
         if ($cmdlet.ShouldProcess($ConfigPath, 'Apply the selected NAS storage coordinates')) {
-            $backup = "$ConfigPath.setup-storage.backup"
-            Copy-Item -LiteralPath $ConfigPath -Destination $backup -Force
-            $null = Save-TestConfigJournalEntry -ConfigPath $ConfigPath -Writer 'setup-storage' -NewContent $updated
             $replaced = $false
             foreach ($key in $changes.Keys) {
                 if ($changes[$key].Previous) {
@@ -247,9 +249,13 @@ function Set-LabNasStorageConfig {
                     & $Report "networkStorage.${key}: $($changes[$key].Previous) -> $value"
                 } else { & $Detail "networkStorage.${key}: (blank) -> $($changes[$key].Value)" }
             }
-            $backupReport = if ($replaced) { $Report } else { $Detail }
-            & $backupReport "Previous storage configuration is recoverable at $backup"
-            if (-not (Write-YurunaStateFile -Path $ConfigPath -Content $updated -Confirm:$false)) { throw "Could not write NAS storage configuration to $ConfigPath; the previous file is at $backup." }
+            if ($snapshot.Exists) {
+                $previousDirectory = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $snapshot.Path -Previous
+                $backupReport = if ($replaced) { $Report } else { $Detail }
+                & $backupReport "Previous storage configuration is recoverable in $previousDirectory"
+            }
+            $null = Set-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Text $updated `
+                -Writer 'setup-storage' -Confirm:$false
             if (Get-Command Clear-TestConfigCache -ErrorAction SilentlyContinue) { Clear-TestConfigCache }
         }
         return $true
@@ -503,7 +509,7 @@ function Get-LabNasConfiguredTier {
     param([Parameter(Mandatory)][string]$ConfigPath)
     if (-not (Test-Path -LiteralPath $ConfigPath)) { return }
     # An unreadable file is reported by Get-LabStorageGap.
-    try { $config = Read-TestConfig -Path $ConfigPath -NoCache } catch { return }
+    try { $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache } catch { return }
     $storage = if ($config -is [Collections.IDictionary] -and $config['networkStorage'] -is [Collections.IDictionary]) { $config['networkStorage'] } else { return }
     foreach ($tier in @(@{ Kind = 'pool'; Prefix = 'poolStorage' }, @{ Kind = 'stash'; Prefix = 'stashStorage' })) {
         $path = [string]$storage["$($tier.Prefix)NetworkPath"]
@@ -645,7 +651,7 @@ function Read-LabNasTier {
         [string]$LabFolder,
         [pscustomobject]$PreparedTier
     )
-    $existing = Read-TestConfig -Path $ConfigPath -NoCache
+    $existing = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache
     $current = @(Resolve-LabNasStorageTier -Config $existing -HostType $HostType) | Where-Object Kind -eq $Kind
     $previousMount = if (($Redefine -or $LabFolder) -and $existing) {
         if ($Kind -eq 'pool') { Get-YurunaPoolStorageConfig -Config $existing }
@@ -740,6 +746,7 @@ function Read-LabNasTier {
                     }
                     return $tier
                 }
+                if ($result.stage -eq 'tag') { throw $result.error }
                 if ($result.stage -eq 'copy') { throw "Could not copy the previous $Kind data to '$share'. $($result.error)" }
                 $failure = $result.error
                 $releaseFailed = $result.stage -eq 'unmount'
@@ -756,9 +763,9 @@ function Read-LabNasTier {
                     throw "Could not release the $Kind share at $($previousMount.LocalPath). Close any files on that share and try again. $($released.Detail)"
                 }
             }
-            [void](Set-LabNasStorageConfig -ConfigPath $ConfigPath -Tier @($tier) -Confirm:$false)
+            [void](Set-LabNasStorageConfig -ConfigPath $ConfigPath -RepoRoot $RepoRoot -Tier @($tier) -Confirm:$false)
             # The sudo rule grants every configured tier, not only the one tested.
-            $saved = Read-TestConfig -Path $ConfigPath -NoCache
+            $saved = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache
             if (-not $saved) { $saved = @{} }
             $sudoTier = @((Get-YurunaPoolStorageConfig -Config $saved), (Get-YurunaStashStorageConfig -Config $saved) | Where-Object { $_ })
             $failure = Test-LabNasLogin -Tier $tier -Password $password -SudoTier $sudoTier
@@ -1079,7 +1086,7 @@ function Confirm-LabServiceStorage {
         [switch]$SkipCredentialPrompt
     )
     Import-LabServiceCheckDependency -RepoRoot $RepoRoot
-    $configPath = Join-Path $RepoRoot 'test/test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
     $checked = [Collections.Generic.List[object]]::new()
     foreach ($service in @(Get-LabServiceShareTable)) {
         $marker = Read-ExtensionServiceMarker -Area $service.Area
@@ -1135,7 +1142,7 @@ function Confirm-LabServiceStorage {
     $restart = [bool]@($failed | Where-Object { $_.State.Cause.Cause -eq 'credential-unavailable' }).Count
     $reask = @($failed | Where-Object { $_.State.Cause.Cause -in @('login-refused', 'share-missing') } | ForEach-Object { $_.Service.Kind } | Sort-Object -Unique)
     if ($reask.Count -gt 0 -and -not $SkipCredentialPrompt -and (Test-YurunaCanPrompt)) {
-        $current = Read-TestConfig -Path $configPath -NoCache
+        $current = Get-YurunaConfigContent -Id test-config -Path $configPath -NoCache
         $storage = if ($current -is [Collections.IDictionary] -and $current['networkStorage'] -is [Collections.IDictionary]) { $current['networkStorage'] } else { @{} }
         # A lab with a LabFolder keeps both shares under it. A NAS lab asks
         # only for the NAS parent again, as in its first setup. Local lab
@@ -1168,7 +1175,7 @@ function Confirm-LabServiceStorage {
     # such as one left running from a removed runtime tree.
     $ensure = [bool]@($failed | Where-Object { $_.State.Cause.Cause -eq 'config-service-unreachable' -or ($_.Service.ShareRoute -and $_.State.Mounted -eq $false) }).Count
     if ($restart -or $ensure) {
-        [void](Start-YurunaConfigServiceIfEnabled -Config (Read-TestConfig -Path $configPath -NoCache) -StartScript (Join-Path $RepoRoot 'test/service/Start-ConfigService.ps1') -Restart:$restart)
+        [void](Start-YurunaConfigServiceIfEnabled -Config (Get-YurunaConfigContent -Id test-config -Path $configPath -NoCache) -StartScript (Join-Path $RepoRoot 'test/service/Start-ConfigService.ps1') -Restart:$restart)
     }
     $remaining = foreach ($entry in $failed) {
         if ($entry.State.Mounted -eq $false -and $entry.Service.ShareRoute -and -not $entry.UsesGuestAgent) {
@@ -1202,7 +1209,7 @@ function Confirm-LabServiceStorage {
         if ($unreported.Count -eq 0) { Write-Information $everyMounted -InformationAction Continue }
         return $true
     }
-    $config = Read-TestConfig -Path $configPath -NoCache
+    $config = Get-YurunaConfigContent -Id test-config -Path $configPath -NoCache
     $localLabFolder = ''
     if ($config -is [Collections.IDictionary] -and $config['networkStorage'] -is [Collections.IDictionary] -and
         -not [string]::IsNullOrWhiteSpace([string]$config['networkStorage']['labStorageRoot'])) {
@@ -1340,7 +1347,7 @@ function Get-LabStorageGap {
     param([Parameter(Mandatory)][string]$ConfigPath)
     $config = $null
     if (Test-Path -LiteralPath $ConfigPath) {
-        try { $config = Read-TestConfig -Path $ConfigPath -NoCache }
+        try { $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache }
         catch { return "$ConfigPath could not be read: $($_.Exception.Message)" }
     }
     foreach ($tier in @(
@@ -1368,11 +1375,10 @@ function Read-LabStorageChoice {
     [OutputType([string])]
     param()
     Assert-YurunaPromptable -Question 'Where should pool and stash storage live?' -ConfigKey 'networkStorage'
-    $options = [Management.Automation.Host.ChoiceDescription[]]@(
-        [Management.Automation.Host.ChoiceDescription]::new('&This machine', 'Stand up local SMB shares here (New-LocalLabStorage.ps1).'),
-        [Management.Automation.Host.ChoiceDescription]::new('&An existing NAS share', 'Name the pool and stash shares, their accounts and passwords.'))
-    $answer = $Host.UI.PromptForChoice('Lab storage', 'Where should pool and stash storage live?', $options, 1)
-    if ($answer -eq 0) { return 'local' }
+    $answer = Read-YurunaChoice -Question 'Where should pool and stash storage live?' -Default 2 -Option @(
+        'This machine: stand up local SMB shares here (New-LocalLabStorage.ps1)'
+        'An existing NAS share: name the pool and stash shares, their accounts and passwords')
+    if ($answer -eq 1) { return 'local' }
     return 'nas'
 }
 
@@ -1474,7 +1480,7 @@ function Initialize-LabNasNamespace {
     )
     $typed = @{}
     $addresses = [ordered]@{}
-    $old = Read-TestConfig -Path $ConfigPath -NoCache
+    $old = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache
     $released = [Collections.Generic.List[object]]::new()
     $recorded = $false
     try {
@@ -1500,7 +1506,7 @@ function Initialize-LabNasNamespace {
             $released.Add($previous)
         }
         $tiers = @($pool, $stash)
-        $recorded = Set-LabNasStorageConfig -ConfigPath $ConfigPath -Tier $tiers -LabFolder $LabFolder -Confirm:$false
+        $recorded = Set-LabNasStorageConfig -ConfigPath $ConfigPath -RepoRoot $RepoRoot -Tier $tiers -LabFolder $LabFolder -Confirm:$false
         if (-not $recorded) { throw 'The selected lab storage settings could not be recorded. Nothing was started.' }
         foreach ($user in @($pool.NetworkUser, $stash.NetworkUser) | Sort-Object -Unique) {
             if ($typed[$user]) { Save-LabNasCredential -User $user -Password $typed[$user] -Confirm:$false }
@@ -1528,7 +1534,7 @@ function Confirm-LabNasNamespaceMount {
     [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$ConfigPath, [Parameter(Mandatory)][string]$HostType)
     if ($WhatIfPreference) { return }
-    $current = Read-TestConfig -Path $ConfigPath -NoCache
+    $current = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache
     if (-not $current.networkStorage.labFolder -or $current.networkStorage.labStorageRoot) { return }
     $mounts = @((Get-YurunaPoolStorageConfig -Config $current), (Get-YurunaStashStorageConfig -Config $current))
     $missing = @($mounts | Where-Object { $_ -and -not (Test-PoolStorageMountEntry -Config $_) })
@@ -1586,7 +1592,7 @@ function Initialize-LabStorage {
     answer (Test-YurunaCanPrompt), it throws one message naming every gap.
     Either way this happens before any service VM is built.
 .PARAMETER RepoRoot
-    The checkout whose test/test.config.yml the services read.
+    The checkout whose config/current/test.config.yml the services read.
 .PARAMETER HostType
     This host's type, for the NAS mount points' defaults.
 .PARAMETER Redefine
@@ -1611,7 +1617,7 @@ function Initialize-LabStorage {
         [string]$LabFolder
     )
     Import-LabStorageDependency -RepoRoot $RepoRoot
-    $configPath = Join-Path $RepoRoot 'test/test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
     $settingGaps = @(Get-LabStorageGap -ConfigPath $configPath)
     $gaps = @($settingGaps) + @(Get-LabNasUnresolvedServer -Tier @(Get-LabNasConfiguredTier -ConfigPath $configPath) | ForEach-Object { $_.Gap })
     $defineNamespace = $DefineLabFolder -or $PSBoundParameters.ContainsKey('LabFolder')
@@ -1639,7 +1645,7 @@ function Initialize-LabStorage {
         Set-LabNasHostAlias -Address (Read-LabNasAddress -Tier @(Get-LabNasConfiguredTier -ConfigPath $configPath)) -RepoRoot $RepoRoot -Confirm:$false
     } elseif ($defineNamespace) {
         $folder = if ($PSBoundParameters.ContainsKey('LabFolder')) { Resolve-YurunaLabFolder -LabFolder $LabFolder } else {
-            $current = Read-TestConfig -Path $configPath -NoCache
+            $current = Get-YurunaConfigContent -Id test-config -Path $configPath -NoCache
             Read-LabFolder -HostType $HostType -ExistingLabFolder $current.networkStorage.labFolder
         }
         if ((Read-LabStorageChoice) -eq 'local') {
@@ -1647,7 +1653,7 @@ function Initialize-LabStorage {
             if ($exitCode -ne 0) { throw "New-LocalLabStorage.ps1 exited with code $exitCode; the lab's storage is not ready. Nothing was started." }
         } else {
             if (-not (Test-Path -LiteralPath $configPath)) {
-                [void](Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath (Join-Path $RepoRoot 'test/test.config.yml.template'))
+                $null = Update-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot -Writer 'lab-storage-setup' -Confirm:$false
             }
             Initialize-LabNasNamespace -ConfigPath $configPath -RepoRoot $RepoRoot -HostType $HostType -LabFolder $folder
         }
@@ -1656,7 +1662,7 @@ function Initialize-LabStorage {
         if ($exitCode -ne 0) { throw "New-LocalLabStorage.ps1 exited with code $exitCode; the lab's storage is not ready. Nothing was started." }
     } else {
         if (-not (Test-Path -LiteralPath $configPath)) {
-            [void](Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath (Join-Path $RepoRoot 'test/test.config.yml.template'))
+            $null = Update-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $RepoRoot -Writer 'lab-storage-setup' -Confirm:$false
         }
         $typed = @{}
         $addresses = [ordered]@{}
@@ -1703,11 +1709,11 @@ function Initialize-SyzygyConfiguration {
 
     Import-LabStorageDependency -RepoRoot $RepoRoot
     Import-Module (Join-Path $RepoRoot 'test/modules/Test.CachingProxyService.psm1') -DisableNameChecking -Verbose:$false
-    $configPath = Join-Path $RepoRoot 'test/test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
     $configured = @(Get-LabStorageGap -ConfigPath $configPath).Count -eq 0
     $keepSettings = $configured
     if ($configured) {
-        $storage = (Read-TestConfig -Path $configPath -NoCache)['networkStorage']
+        $storage = (Get-YurunaConfigContent -Id test-config -Path $configPath -NoCache)['networkStorage']
         if ($storage['labFolder']) { Write-Information "LabFolder: $($storage['labFolder'])" -InformationAction Continue }
         Write-Information "Pool share: $($storage['poolStorageNetworkPath'])" -InformationAction Continue
         Write-Information "Pool share account: $($storage['poolStorageNetworkUser'])" -InformationAction Continue

@@ -50,7 +50,7 @@ const backfillStateVersion = 1
 // again only hostListingInterval later; the passes between work from the folders
 // the cycle index recorded and from the pool share. ListingDeferredUntil is set
 // when a listing request was slow or timed out, and until then the host is asked
-// for nothing at all: the request that was slow held its status service, and
+// for nothing at all: the request that was slow held its host service, and
 // every guest livecheck of that host behind it. An older file without these
 // fields reads as a host never listed, which is what it is to this job.
 type backfillHostState struct {

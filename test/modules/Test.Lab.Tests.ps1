@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d9232d-ca85-4467-9819-14ed428ab4b9
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,10 +68,12 @@ function global:Get-EffectiveUser {
 
 # Helpers sit at file scope, above the first Describe: a Describe body runs during
 # the discovery pass and everything it declares is discarded before the first It.
-function Write-TestLabVault {
-    param([string]$Dir, [string]$Name, [string]$PoolPath)
-    $body = "schemaVersion: 1`nlab:`n  name: $Name`n  poolPath: '$PoolPath'`nusers: {}`n"
-    $path = Join-Path $Dir "lab.$Name.vault.yml"
+function Write-TestLabDocument {
+    param([string]$Root, [string]$Name, [string]$PoolPath)
+    $body = "schemaVersion: 3`nlab:`n  name: $Name`n  createdUtc: '2026-01-01T00:00:00Z'`n  poolPath: '$PoolPath'`n"
+    $current = Join-Path $Root 'config/current'
+    $null = [IO.Directory]::CreateDirectory($current)
+    $path = Join-Path $current "lab.$Name.yml"
     [IO.File]::WriteAllText($path, $body, [Text.UTF8Encoding]::new($false))
     return $path
 }
@@ -119,86 +121,116 @@ Describe 'New-YurunaPoolConfigurationStore' {
     }
 }
 
-Describe 'New-Lab writes a usable lab vault' {
+Describe 'New-Lab writes usable lab settings and credentials' {
     BeforeAll {
-    $stamp = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-    $script:workRoot = New-YurunaTestTempDir -Prefix 'yuruna-lab-v'
-    $script:work = Join-Path $script:workRoot 'root'
-    $labName = "pester-lab-$stamp"
-    $script:vault = Join-Path $script:testRoot "status/extension/authentication/lab.$labName.vault.yml"
-    # Credential names unique to this run. The subject here is what New-Lab
-    # GENERATES, and the default names (yuruna-pool / yuruna-stash) are exactly
-    # the ones a machine that already serves storage holds a credential for --
-    # which New-Lab reuses by design, so those assertions would be measuring an
-    # operator's existing password instead of the generator. Unique names cannot
-    # collide with anything on the machine, and touch no real vault entry.
-    $u1 = "pester-cred-a-$stamp"
-    $u2 = "pester-cred-b-$stamp"
-    $labScript = Join-Path $script:testRoot 'lab/New-Lab.ps1'
-    # Invoked through -Command, not -File: with -File every argument arrives as a
-    # literal string, so a comma-separated -User would bind as ONE name.
-    & pwsh -NoProfile -Command "& `"$labScript`" -Name `"$labName`" -Root `"$work`" -User `"$u1`",`"$u2`"" 2>&1 | Out-Null
+        $script:workRoot = New-YurunaTestTempDir -Prefix 'yuruna-lab-v'
+        $script:work = Join-Path $script:workRoot 'root'
+        $script:labRepo = Join-Path $script:workRoot 'repo'
+        $sourceRepo = Split-Path -Parent $script:testRoot
+        foreach ($folder in @('automation', 'test/lab', 'test/modules', 'test/schemas',
+                'test/extension/authentication', 'config/template', 'globalization')) {
+            $null = [IO.Directory]::CreateDirectory((Join-Path $labRepo $folder))
+        }
+        foreach ($source in @('automation', 'test/modules', 'test/schemas')) {
+            Copy-Item -Path (Join-Path -Path $sourceRepo -ChildPath $source -AdditionalChildPath '*') -Include '*.psm1', '*.yml' -Destination (Join-Path $labRepo $source)
+        }
+        foreach ($source in @('test/Start-TestRunner.ps1', 'test/lab/New-Lab.ps1',
+                'test/extension/authentication/default.psm1', 'config/template/users.yml.template',
+                'globalization/locale-manifest.json')) {
+            Copy-Item -LiteralPath (Join-Path $sourceRepo $source) -Destination (Join-Path $labRepo $source)
+        }
+        Copy-Item -LiteralPath (Join-Path $sourceRepo 'globalization/generated') -Recurse -Destination (Join-Path $labRepo 'globalization')
+        Copy-Item -LiteralPath (Join-Path $sourceRepo 'globalization/manifests') -Recurse -Destination (Join-Path $labRepo 'globalization')
+
+        $labName = 'pester-lab'
+        $u1 = 'fixture-credential-a'
+        $u2 = 'fixture-credential-b'
+        $script:settings = Join-Path $labRepo "config/current/lab.$labName.yml"
+        $script:vault = Join-Path $labRepo "vault/current/lab.$labName.vault.yml"
+        $labScript = Join-Path $labRepo 'test/lab/New-Lab.ps1'
+        # -File would bind a comma-separated -User argument as a single name.
+        $result = & pwsh -NoProfile -Command "& `"$labScript`" -Name `"$labName`" -Root `"$work`" -User `"$u1`",`"$u2`"" 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
     }
 
-    It 'writes the vault where the gitignore and the status-service deny-list already cover it' {
-        # test/status/*/ is gitignored and 'extension/*' is denied over HTTP. The
-        # same file placed elsewhere under test/status/ would be SERVED.
-        (Test-Path $vault) | Should -Be $true
+    It 'writes both halves in their respective current directories' {
+        Test-Path -LiteralPath $settings | Should -BeTrue
+        Test-Path -LiteralPath $vault | Should -BeTrue
     }
-    It 'produces a parseable document carrying the lab identity' {
-        $doc = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
-        $doc.schemaVersion | Should -Be 2
-        $doc.lab.name      | Should -Be $labName
-        $doc.users.Keys.Count | Should -BeGreaterThan 0
+    It 'produces schema-valid halves carrying the same lab identity' {
+        foreach ($pair in @(@($settings, 'lab.schema.yml'), @($vault, 'lab.vault.schema.yml'))) {
+            $doc = Get-Content -Raw -LiteralPath $pair[0] | ConvertFrom-Yaml -Ordered
+            $schema = Get-Content -Raw -LiteralPath (Join-Path -Path $script:testRoot -ChildPath 'schemas' -AdditionalChildPath $pair[1]) |
+                ConvertFrom-Yaml -Ordered | ConvertTo-Json -Depth 32
+            $doc.lab.name | Should -BeExactly $labName
+            $doc.schemaVersion | Should -Be 3
+            Test-Json -Json ($doc | ConvertTo-Json -Depth 32) -Schema $schema | Should -BeTrue
+            $doc.schemaVersion = 2
+            Test-Json -Json ($doc | ConvertTo-Json -Depth 32) -Schema $schema -ErrorAction SilentlyContinue | Should -BeFalse
+        }
+        $settingsDoc = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Yaml -Ordered
+        $vaultDoc = Get-Content -Raw -LiteralPath $vault | ConvertFrom-Yaml -Ordered
+        $settingsDoc.Contains('users') | Should -BeFalse
+        $vaultDoc.lab.Keys | Should -BeExactly 'name'
+        $vaultDoc.users.Keys.Count | Should -Be 2
     }
     It 'records the storage root it was given, so a later lab can adopt it' {
-        $doc = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
-        # @() around the call: PowerShell unrolls a single-element array on
-        # return, so an unwrapped [0] would index the first CHARACTER of the
-        # root string instead of the first root.
-        $roots = @(Select-YurunaLabStorageRoot -PoolPath @([string]$doc.lab.poolPath))
-        $roots[0] | Should -Be $work
+        Get-YurunaLabStorageRoot -RepoRoot $labRepo | Should -BeExactly $work
     }
     It 'never generates a password starting with a YAML indicator' {
-        # Such a value forces the serializer to quote the scalar, and the cloud-init
-        # seed substitutes it UNQUOTED -- which mangles the guest's chpasswd and can
-        # abort the cloud-config stage so the VM never gets an IP.
-        $doc = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
+        # A leading indicator forces YAML quoting that the cloud-init substitution cannot use.
+        $doc = Get-Content -Raw -LiteralPath $vault | ConvertFrom-Yaml -Ordered
         foreach ($k in $doc.users.Keys) {
             $doc.users[$k].password | Should -Not -Match '^[!@#%&*\-?:,\[\]{}|>''"`]'
             $doc.users[$k].password.Length | Should -BeGreaterThan 8
         }
     }
     It 'gives each credential a distinct password' {
-        $doc = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
+        $doc = Get-Content -Raw -LiteralPath $vault | ConvertFrom-Yaml -Ordered
         $pw = @($doc.users.Keys | ForEach-Object { $doc.users[$_].password })
         ($pw | Select-Object -Unique).Count | Should -Be $pw.Count
     }
 
-    It 'adopts a legacy managed store and vault metadata without changing credentials or Git history' {
-        $doc = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
-        $passwords = $doc.users | ConvertTo-Json -Depth 10 -Compress
+    It 'adopts a legacy pool repository while leaving combined vault bytes and live lab documents intact' {
+        $settingsBytes = [IO.File]::ReadAllText($settings)
+        $vaultBytes = [IO.File]::ReadAllText($vault)
+        $doc = $settingsBytes | ConvertFrom-Yaml -Ordered
         $canonical = [string]$doc.lab.configurationGitPath
         $legacy = Join-Path (Split-Path -Parent $canonical) 'pool-intent.git'
         $head = & git -C $canonical rev-parse HEAD
         Move-Item -LiteralPath $canonical -Destination $legacy
-        $doc.schemaVersion = 1
-        $doc.lab.intentGitPath = $legacy
-        $doc.lab.Remove('configurationGitPath')
-        $doc | ConvertTo-Yaml | Set-Content -LiteralPath $vault
-        & pwsh -NoProfile -File $labScript -Name $labName -Root $work -User $u1 2>&1 | Out-Null
-        $LASTEXITCODE | Should -Be 0
-        $updated = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
-        $updated.schemaVersion | Should -Be 2
-        $updated.lab.configurationGitPath | Should -Be $canonical
-        $updated.lab.Contains('intentGitPath') | Should -BeFalse
-        ($updated.users | ConvertTo-Json -Depth 10 -Compress) | Should -Be $passwords
+        $combinedPath = Join-Path $labRepo "test/status/extension/authentication/lab.$labName.vault.yml"
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $combinedPath))
+        $combined = "schemaVersion: 1`nlab: { intentGitPath: '$legacy' }`nusers: {}`n"
+        [IO.File]::WriteAllText($combinedPath, $combined)
+
+        $result = & pwsh -NoProfile -File $labScript -Name $labName -Root $work -User $u1 2>&1
+        $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+        [IO.File]::ReadAllText($settings) | Should -BeExactly $settingsBytes
+        [IO.File]::ReadAllText($vault) | Should -BeExactly $vaultBytes
+        [IO.File]::ReadAllText($combinedPath) | Should -BeExactly $combined
         (& git -C $canonical rev-parse HEAD) | Should -Be $head
     }
 
+    It 'retains an existing settings half when the secrets half is missing' {
+        $backup = "$vault.fixture"
+        Move-Item -LiteralPath $vault -Destination $backup
+        try {
+            $prior = [IO.File]::ReadAllText($settings)
+            $result = & pwsh -NoProfile -File $labScript -Name $labName -Root $work -User $u1 2>&1
+            $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+            [IO.File]::ReadAllText($settings) | Should -BeExactly $prior
+            Test-Path -LiteralPath $vault | Should -BeFalse
+            (Get-YurunaLabVaultPassword -Path $vault -RepoRoot $labRepo).Count | Should -Be 0
+        } finally {
+            Move-Item -LiteralPath $backup -Destination $vault
+        }
+    }
+
     It 'copies data before seeding and preserves credentials when provisioning records the mounted paths' {
-        $prior = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
-        $passwords = $prior.users | ConvertTo-Json -Depth 10 -Compress
+        $previousSettings = [IO.File]::ReadAllText($settings)
+        $previousVault = [IO.File]::ReadAllText($vault)
+        $prior = $previousSettings | ConvertFrom-Yaml -Ordered
         $pool = [string]$prior.lab.poolPath
         $stash = [string]$prior.lab.stashPath
         $head = & git -C $prior.lab.configurationGitPath rev-parse HEAD
@@ -208,25 +240,56 @@ Describe 'New-Lab writes a usable lab vault' {
         $result = & pwsh -NoProfile -File $labScript -Name $labName -Root $next -User $u1 `
             -CopyPoolFrom $pool -CopyStashFrom $stash 2>&1
         $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
-        $copied = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
-        $copied.lab.poolPath | Should -BeExactly $pool
+        [IO.File]::ReadAllText($settings) | Should -BeExactly $previousSettings
 
         Import-Module (Join-Path $PSScriptRoot 'Test.LocalLabStorage.psm1') -Force -DisableNameChecking
         $messages = @()
-        Set-LocalLabStorageVaultPath -Path $vault -Root $next -Confirm:$false -InformationVariable messages 6>$null
+        Set-LocalLabStorageVaultPath -Path $settings -Root $next -RepoRoot $labRepo -Confirm:$false -WarningVariable messages 3>$null
 
-        $updated = Get-Content -Raw $vault | ConvertFrom-Yaml -Ordered
+        $updated = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Yaml -Ordered
         $updated.lab.poolPath | Should -BeExactly (Join-Path $next 'yuruna.pool')
         $updated.lab.stashPath | Should -BeExactly (Join-Path $next 'yuruna.stash')
         (& git -C $updated.lab.configurationGitPath rev-parse HEAD) | Should -BeExactly $head
         (Get-Content -LiteralPath (Join-Path $updated.lab.stashPath 'prior-attachment.txt')) | Should -BeExactly 'preserved attachment'
         (Get-Content -LiteralPath (Join-Path $stash 'prior-attachment.txt')) | Should -BeExactly 'preserved attachment'
-        ($updated.users | ConvertTo-Json -Depth 10 -Compress) | Should -BeExactly $passwords
+        [IO.File]::ReadAllText($vault) | Should -BeExactly $previousVault
         ($messages -join "`n") | Should -Match ([regex]::Escape("lab.poolPath: $pool -> $($updated.lab.poolPath)"))
+        $historyPath = Join-Path $labRepo "config/previous/lab.$labName.yml"
+        $history = @(Get-ChildItem -LiteralPath $historyPath -File)
+        $history.Count | Should -Be 1
+        [IO.File]::ReadAllText($history[0].FullName) | Should -BeExactly $previousSettings
+    }
+
+    It 'tags only newly created Syzygy storage roots and preserves their tags on a rerun' {
+        $root = Join-Path $workRoot 'syzygy/ownership'
+        $pool = Join-Path $root 'yuruna.pool'
+        $stash = Join-Path $root 'yuruna.stash'
+        [void][IO.Directory]::CreateDirectory($pool)
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
+        try {
+            $env:YURUNA_RUNTIME_DIR = Join-Path $workRoot 'ownership-runtime'
+            [void][IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
+            $hostId = '42' + ('9' * 30)
+            [IO.File]::WriteAllText((Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'), $hostId)
+            $expectedTag = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($hostId))).ToLowerInvariant()
+
+            $result = & pwsh -NoProfile -File $labScript -Name 'ownership' -Root $root -User $u1 -SyzygyStorage 2>&1
+            $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+            Test-Path -LiteralPath (Join-Path $pool 'syzygy.tag') | Should -BeFalse
+            Test-Path -LiteralPath (Join-Path $root 'syzygy.tag') | Should -BeFalse
+            $tagPath = Join-Path $stash 'syzygy.tag'
+            [IO.File]::ReadAllText($tagPath) | Should -BeExactly $expectedTag
+
+            $foreignTag = 'b' * 64
+            [IO.File]::WriteAllText($tagPath, $foreignTag)
+            $result = & pwsh -NoProfile -File $labScript -Name 'ownership' -Root $root -User $u1 -SyzygyStorage 2>&1
+            $LASTEXITCODE | Should -Be 0 -Because ($result -join "`n")
+            [IO.File]::ReadAllText($tagPath) | Should -BeExactly $foreignTag
+            Test-Path -LiteralPath (Join-Path $pool 'syzygy.tag') | Should -BeFalse
+        } finally { Restore-YurunaTestEnvironment -Saved $saved }
     }
 
     AfterAll {
-        Remove-Item $vault -Force -ErrorAction SilentlyContinue
         Remove-YurunaTestTempDir $script:workRoot
     }
 }
@@ -287,8 +350,10 @@ Describe 'Get-YurunaLabVaultPassword' {
     $script:dir = New-YurunaTestTempDir -Prefix 'yuruna-labtest'
     $script:good = Join-Path $dir 'lab.good.vault.yml'
     [IO.File]::WriteAllText($good,
-        "schemaVersion: 1`nlab:`n  name: good`nusers:`n  yuruna-pool:`n    password: p1`n  yuruna-stash:`n    password: s1`n",
+        "schemaVersion: 3`nlab:`n  name: good`nusers:`n  yuruna-pool:`n    password: p1`n  yuruna-stash:`n    password: s1`n",
         [Text.UTF8Encoding]::new($false))
+    $script:combined = Join-Path $dir 'lab.combined.vault.yml'
+    [IO.File]::WriteAllText($combined, "schemaVersion: 2`nlab: { name: combined, poolPath: /srv/yuruna.pool }`nusers:`n  yuruna-pool:`n    password: p1`n")
     $script:notAVault = Join-Path $dir 'lab.plain.vault.yml'
     [IO.File]::WriteAllText($notAVault, "just: a scalar`n", [Text.UTF8Encoding]::new($false))
     }
@@ -305,6 +370,10 @@ Describe 'Get-YurunaLabVaultPassword' {
         (Get-YurunaLabVaultPassword -Path $notAVault).Count | Should -Be 0
     }
 
+    It 'returns an empty map for a combined lab vault' {
+        (Get-YurunaLabVaultPassword -Path $combined).Count | Should -Be 0
+    }
+
     AfterAll {
         Remove-YurunaTestTempDir $dir
     }
@@ -314,43 +383,46 @@ Describe 'Get-YurunaLabStorageRoot' {
     It 'adopts the root when every lab on the machine agrees' {
         $d = New-YurunaTestTempDir -Prefix 'yuruna-labtest'
         try {
-            $null = Write-TestLabVault -Dir $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
-            $null = Write-TestLabVault -Dir $d -Name 'lab-b' -PoolPath '/srv/yuruna/yuruna.pool'
-            Get-YurunaLabStorageRoot -VaultDir $d | Should -Be '/srv/yuruna'
+            $null = Write-TestLabDocument -Root $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
+            $null = Write-TestLabDocument -Root $d -Name 'lab-b' -PoolPath '/srv/yuruna/yuruna.pool'
+            Get-YurunaLabStorageRoot -RepoRoot $d | Should -Be '/srv/yuruna'
         } finally { Remove-YurunaTestTempDir $d }
     }
     It 'refuses to guess when the labs disagree' {
         $d = New-YurunaTestTempDir -Prefix 'yuruna-labtest'
         try {
-            $null = Write-TestLabVault -Dir $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
-            $null = Write-TestLabVault -Dir $d -Name 'lab-b' -PoolPath '/data/lab/yuruna.pool'
-            Get-YurunaLabStorageRoot -VaultDir $d -WarningAction SilentlyContinue | Should -Be ''
+            $null = Write-TestLabDocument -Root $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
+            $null = Write-TestLabDocument -Root $d -Name 'lab-b' -PoolPath '/data/lab/yuruna.pool'
+            Get-YurunaLabStorageRoot -RepoRoot $d -WarningAction SilentlyContinue | Should -Be ''
         } finally { Remove-YurunaTestTempDir $d }
     }
     It 'returns nothing when the machine has no lab yet' {
         $d = New-YurunaTestTempDir -Prefix 'yuruna-labtest'
-        try { Get-YurunaLabStorageRoot -VaultDir $d | Should -Be '' }
+        try { Get-YurunaLabStorageRoot -RepoRoot $d | Should -Be '' }
         finally { Remove-YurunaTestTempDir $d }
     }
-    It 'returns nothing when the vault directory does not exist' {
-        Get-YurunaLabStorageRoot -VaultDir (Join-Path ([IO.Path]::GetTempPath()) 'yuruna-no-such-dir-42') | Should -Be ''
+    It 'returns nothing when the settings directory does not exist' {
+        Get-YurunaLabStorageRoot -RepoRoot (Join-Path ([IO.Path]::GetTempPath()) 'yuruna-no-such-dir-42') | Should -Be ''
     }
-    It 'still answers when one vault file is corrupt' {
+    It 'still answers when one settings file is corrupt' {
         # One unreadable file must not block a machine whose other labs answer.
         $d = New-YurunaTestTempDir -Prefix 'yuruna-labtest'
         try {
-            $null = Write-TestLabVault -Dir $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
-            [IO.File]::WriteAllText((Join-Path $d 'lab.bad.vault.yml'), "lab:`n  - [broken`n", [Text.UTF8Encoding]::new($false))
-            Get-YurunaLabStorageRoot -VaultDir $d | Should -Be '/srv/yuruna'
+            $null = Write-TestLabDocument -Root $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
+            [IO.File]::WriteAllText((Join-Path $d 'config/current/lab.bad.yml'), "lab:`n  - [broken`n", [Text.UTF8Encoding]::new($false))
+            Get-YurunaLabStorageRoot -RepoRoot $d | Should -Be '/srv/yuruna'
         } finally { Remove-YurunaTestTempDir $d }
     }
-    It 'ignores files that are not lab vaults' {
-        # The host vault lives in the same folder and must never be mistaken for one.
+    It 'ignores other documents and combined lab vaults' {
         $d = New-YurunaTestTempDir -Prefix 'yuruna-labtest'
         try {
-            $null = Write-TestLabVault -Dir $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
-            [IO.File]::WriteAllText((Join-Path $d 'vault.yml'), "users:`n  x:`n    password: p`n", [Text.UTF8Encoding]::new($false))
-            Get-YurunaLabStorageRoot -VaultDir $d | Should -Be '/srv/yuruna'
+            $null = Write-TestLabDocument -Root $d -Name 'lab-a' -PoolPath '/srv/yuruna/yuruna.pool'
+            [IO.File]::WriteAllText((Join-Path $d 'config/current/users.yml'), 'users: {}')
+            $legacyDir = Join-Path $d 'test/status/extension/authentication'
+            $null = [IO.Directory]::CreateDirectory($legacyDir)
+            [IO.File]::WriteAllText((Join-Path $legacyDir 'lab.legacy.vault.yml'), "schemaVersion: 2`nlab: { poolPath: /other/root/yuruna.pool }`nusers: {}")
+            [IO.File]::WriteAllText((Join-Path $d 'config/current/lab.legacy.yml'), "schemaVersion: 2`nlab: { poolPath: /other/root/yuruna.pool }`nusers: {}")
+            Get-YurunaLabStorageRoot -RepoRoot $d | Should -Be '/srv/yuruna'
         } finally { Remove-YurunaTestTempDir $d }
     }
 }

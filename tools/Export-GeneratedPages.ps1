@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42df925f-3353-4a16-aae2-7e8a097c522c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,7 +27,7 @@
       - two service UIs that live as Go raw-string constants,
       - the per-cycle test transcript, assembled by a PowerShell module,
       - the log directory listing, built by a string builder inside the
-        status-service template,
+        host-service template,
       - the html part of the cycle-failure notification email.
 
     There is no file to find, so any gate that only reads files misses these
@@ -370,7 +370,7 @@ try {
         # token. Spelling the location out instead would record one machine's
         # directory as content, and match only on that machine.
         Write-Information ('A line long enough to need wrapping: /usr/bin/env pwsh -NoProfile -File ' +
-            (Join-Path $RepoRoot 'test/service/Start-StatusService.ps1') + ' -Port 8080 -RuntimeDir /var/lib/yuruna/runtime')
+            (Join-Path $RepoRoot 'test/service/Start-HostService.ps1') + ' -Port 8080 -RuntimeDir /var/lib/yuruna/runtime')
         Write-Information '----- [2/3] workload.guest.ubuntu.server.26.amisad-core.s001 : PASS -----'
         Write-Information '----- [3/3] finalize -----'
         Write-Error 'guest did not answer within 300 s' -ErrorAction SilentlyContinue
@@ -386,14 +386,14 @@ try {
 Write-Line '  wrote cycle-transcript.html  <- Test.Log.psm1 + Yuruna.Log.psm1'
 
 # --- REGION: Log directory listing
-# The builder lives inside the status-service runtime. Extracting the block runs
+# The builder lives inside the host-service runtime. Extracting the block runs
 # the CHARACTERS THAT DEPLOY -- a re-implementation here would certify markup no
 # service emits.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.Catalog.psm1') -Force -DisableNameChecking
-$serviceSource = [IO.File]::ReadAllText((Join-Path $RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'))
+$serviceSource = [IO.File]::ReadAllText((Join-Path $RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'))
 $blockStart = $serviceSource.IndexOf('$sb = [System.Text.StringBuilder]::new()', [StringComparison]::Ordinal)
 $blockEnd = $serviceSource.IndexOf("'</main></body></html>')", [StringComparison]::Ordinal)
-if ($blockStart -lt 0 -or $blockEnd -lt 0) { throw 'directory-listing block not found in the status-service runtime' }
+if ($blockStart -lt 0 -or $blockEnd -lt 0) { throw 'directory-listing block not found in the host-service runtime' }
 $block = $serviceSource.Substring($blockStart, ($blockEnd - $blockStart) + "'</main></body></html>')".Length)
 
 $listingDir = Join-Path ([IO.Path]::GetTempPath()) ('yuruna-listing-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -426,7 +426,7 @@ try {
 } finally {
     Remove-Item -LiteralPath $listingDir -Recurse -Force -ErrorAction SilentlyContinue
 }
-Write-Line '  wrote log-directory-index.html  <- Invoke-StatusServiceRuntime.ps1 listing block'
+Write-Line '  wrote log-directory-index.html  <- Invoke-HostServiceRuntime.ps1 listing block'
 
 # The listing links a stylesheet at the site root, and the gate serves this
 # directory as the root, so the real stylesheet has to be here or every color
@@ -457,6 +457,14 @@ Full transcript: http://192.168.7.44/log/000200.2026-08-19.08-20-48.422dd0cac87e
     $payload = & (Get-Module 'default') {
         param($Text)
         $script:__capturedBody = $null
+        function Get-YurunaConfigValue {
+            param([string]$Id, [string]$Key, [string]$Path, [string]$RepoRoot, [switch]$ResolveSecret)
+            $null = $Path, $RepoRoot
+            if ($Id -ne 'transports' -or $Key -ne 'transports.resend.apiKey' -or -not $ResolveSecret) {
+                throw 'Unexpected configuration lookup while exporting the notification fixture.'
+            }
+            [pscustomobject]@{ Value = 're_fixture' }
+        }
         function Invoke-RestMethod {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
                 Justification = 'Shadowing the transport inside the module scope IS the capture technique; the sender is private and pipes its result to Out-Null.')]
@@ -465,7 +473,7 @@ Full transcript: http://192.168.7.44/log/000200.2026-08-19.08-20-48.422dd0cac87e
             $null = $Ignored
             $script:__capturedBody = $Body
         }
-        Send-EmailViaResend -ResendCfg @{ apiKey = 'fixture'; fromEmail = 'lab@example.com' } `
+        Send-EmailViaResend -ResendCfg @{ fromEmail = 'lab@example.com' } `
             -ToAddress 'operator@example.com' -Subject 'Cycle 000200 FAILED' -BodyText $Text
         $script:__capturedBody
     } $bodyText

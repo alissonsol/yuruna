@@ -176,7 +176,7 @@ func TestRefusalReasonBecomesTheFix(t *testing.T) {
 }
 
 // A refusal with no reason still reports the host's own message rather than a
-// bare status: an older status service predating the reason field is the case.
+// bare status: an older host service predating the reason field is the case.
 func TestRefusalWithoutReasonKeepsTheMessage(t *testing.T) {
 	host := newHostStub(t)
 	host.status = http.StatusForbidden

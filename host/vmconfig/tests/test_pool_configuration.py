@@ -113,6 +113,12 @@ if value is not None and value is not False:
         if os.name == 'nt':
             # Native jq otherwise writes CRLF instead of the guest's LF values.
             body = 'jq() { command jq --binary "$@"; }\n' + body
+            # Git for Windows sh cuts a quoted command-line argument near 8 KiB,
+            # mid-statement in a shipped seed script. Sourcing a file runs the
+            # same body and keeps the positional parameters of -c.
+            script = self.root / 'shell-body.sh'
+            script.write_text(body, encoding='utf-8', newline='\n')
+            body = '. ' + shlex.quote(script.as_posix())
         return subprocess.run(['sh', '-c', body, *args], env=env or self.env,
                               capture_output=True, text=True, timeout=timeout)
 
@@ -339,7 +345,7 @@ $pool.configuredState | ConvertTo-Json -Compress
         self.stub('getent', 'exit ' + ('0' if resolve else '1'))
         self.stub('mount', 'printf "%s\\n" "$@" > ' + shlex.quote((self.root / 'mount-args').as_posix()) + '\n'
                   + ('touch ' + shlex.quote((self.root / 'mounted').as_posix()) if mount_exit == 0 else 'exit ' + str(mount_exit)))
-        result = self.shell(body, 'fetch', 'pool', env=dict(self.env, YURUNA_STATUS_SERVICE_IP='192.0.2.1'), timeout=10)
+        result = self.shell(body, 'fetch', 'pool', env=dict(self.env, YURUNA_SYZYGY_SERVICE_IP='192.0.2.1'), timeout=10)
         return result
 
     @unittest.skipUnless(os.name == 'posix', 'Credential and diagnostic mode assertions require POSIX file modes')

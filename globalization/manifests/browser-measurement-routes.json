@@ -12,7 +12,7 @@
         "/runtime/status.json"
       ],
       "preconditions": [
-        "The live status service has the identified completed-cycle dataset and runtime status document."
+        "The live host service has the identified completed-cycle dataset and runtime status document."
       ]
     },
     {

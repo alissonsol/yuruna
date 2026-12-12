@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ed1667-e5c7-4bea-b28b-0e6c1706de72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -1050,7 +1050,7 @@ function Initialize-SudoCache {
     # See https://yuruna.link/4213a0b3-0068
     $script:MacSudoAsked = $true
     Write-MacSudoNotice -Reasons $Reasons -Prompting
-    & sudo -v
+    & sudo -p (Get-YurunaSudoPrompt -Reason 'make the changes listed above') -v
     return ($LASTEXITCODE -eq 0)
 }
 
@@ -1065,19 +1065,19 @@ function Write-MacSudoNotice {
     [CmdletBinding()]
     param([string[]]$Reasons = @(), [switch]$Prompting)
     Write-Host ""
-    Write-Host "  +---------------------------------------------------------------+"
-    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_c88e562e75b59971')
+    Write-Host "  +---------------------------------------------------------------+" -ForegroundColor Yellow
+    Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_c88e562e75b59971') -ForegroundColor Yellow
     if ($Reasons.Count -gt 0) {
         foreach ($r in $Reasons) {
             $line = "    * $r"
             if ($line.Length -gt 63) { $line = $line.Substring(0, 60) + '...' }
-            Write-Host ("  | {0,-61} |" -f $line)
+            Write-Host ("  | {0,-61} |" -f $line) -ForegroundColor Yellow
         }
     } else {
-        Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_83d80b6c49723386')
+        Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_83d80b6c49723386') -ForegroundColor Yellow
     }
-    if ($Prompting) { Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_5c7f305d982ab7e1') }
-    Write-Host "  +---------------------------------------------------------------+"
+    if ($Prompting) { Write-Host (Format-YurunaOperatorMessage -Key 'runner.operator_5c7f305d982ab7e1') -ForegroundColor Yellow }
+    Write-Host "  +---------------------------------------------------------------+" -ForegroundColor Yellow
     Write-Host ""
 }
 

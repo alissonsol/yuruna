@@ -153,8 +153,8 @@ func main() {
 
 	// Presence beacon (https://yuruna.link/429e934f-0006): self-announce to the pool-aggregator-service on boot,
 	// every --presence-interval, and (best-effort) at shutdown, so the
-	// dashboard's Extension hosts row exists WITHOUT the owning host's status
-	// server. The announce carries only the UI PORT; the aggregator derives the
+	// dashboard's Extension hosts row exists WITHOUT the owning host's host
+	// service. The announce carries only the UI PORT; the aggregator derives the
 	// service URL from the connection's source address, so the daemon never has
 	// to know its own IP.
 	bcn := beacon.New(*aggregatorURL, *hostID, config.PresenceArea, uiPort(*httpAddr), *presenceInterval)

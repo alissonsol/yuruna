@@ -23,7 +23,7 @@ names and systemd units say `<name>-service`. Syzygy service VMs follow
 | Fleet telemetry aggregator | the pool-aggregator service | `pool-aggregator-service` |
 | Artifact store daemon | the stash service | `stash-service` |
 | Pool-wide guest-image downloader | the download-agent service | `download-agent-service` (`downloadAgentService` config key) |
-| Per-host status HTTP daemon | the status service | `statusService` (config key) |
+| Per-host status HTTP daemon | the host service | `hostService` (config key) |
 | Per-host mTLS credential daemon | the config service | `configService` (config key) |
 
 Two words keep a narrower meaning: **the stash** is the artifact store as a
@@ -90,7 +90,7 @@ keys and JSON fields always use `Vm` (`testVmNamePrefix`,
   *runs* a sequence is `Debug-TestSequence.ps1`.
 - `Invoke-` runs something to completion and returns; `Start-` launches a
   long-running process that owns the host until it is stopped -- whether it
-  detaches (`Start-StatusService.ps1`) or holds the terminal until Ctrl+C
+  detaches (`Start-HostService.ps1`) or holds the terminal until Ctrl+C
   (`Start-TestRunner.ps1`); `Debug-` also runs to completion but is built for
   a human in the loop -- it reuses existing state and takes a step window so a
   failure can be re-entered, which is why the sequence dev helper is
@@ -187,6 +187,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

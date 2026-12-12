@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c40d2c-52f3-f14f-800e-6b343505b865
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2437,7 +2437,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''). Todo hospedeiro inscrito por meio de um proxy anterior ainda guarda a chave ANTIGA; por isso, ele aparece como ''onsite (token mismatch)'' no painel de hospedeiros Yuruna, os links Host dele respondem 403 e o registro da CA do grupo nele fica pendente. Para inscrever novamente um hospedeiro assim, execute nele: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService, com o endereço deste proxy e o código de 6 caracteres do bloco do token do laboratório no painel de hospedeiros Yuruna dele. Depois de inscrevê-los novamente, execute neste hospedeiro a inicialização que criou este proxy para concluir o registro da CA do grupo neles: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório).'
+        '''). Todo hospedeiro inscrito por meio de um proxy anterior ainda guarda a chave ANTIGA; por isso, ele aparece como ''onsite (token mismatch)'' no painel de hospedeiros Yuruna, os links Host dele respondem 403 e o registro da CA do grupo nele fica pendente. Para inscrever novamente um hospedeiro assim, execute nele: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService, com o endereço deste proxy e o código de 6 caracteres do bloco do token do laboratório no painel de hospedeiros Yuruna dele. Depois de inscrevê-los novamente, execute neste hospedeiro a inicialização que criou este proxy para concluir o registro da CA do grupo neles: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório).'
     )
     'host.operator_20be2f035272a5ea' = @(
         'Iniciando o encaminhamento do espaço de usuário: '
@@ -2749,7 +2749,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_29aa1547e4e4c25c' = 'Instalá-los agora com o apt-get? [y/N]'
+    'host.operator_29aa1547e4e4c25c' = 'Instalá-los agora com o apt-get?'
     'host.operator_29c6b97f1b20760c' = 'Confirmar a conclusão com ''squidclient mgr:storedir'''
     'host.operator_29fdf0ffc1344091' = "O YURUNA_VIRTUAL_DISPLAY não está activo. Deixe-o desligado se esta máquina tiver sempre uma`nmonitor conectado enquanto os testes são executados. Se ele funcionar SEM uma conexão`ndisplay (caixa sem cabeça, tampa de laptop fechada, ou um interruptor KVM que pode soltar o`nmonitor do meio de execução), habilitá-lo para que cada ciclo de teste acoples um display virtual e`nCaptura de tela/OCR não é totalmente preto:`n`n# persistir nas sessões (este programa corre elevado). O corredor lê isto`n# escopo diretamente, então ele faz efeito no próximo ciclo mesmo quando lançado a partir`n# esta shell -- embora 'dir env:' não a mostre até abrir um novo terminal:`n[Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n# ou apenas nesta sessão, para uma execução única (não persistente):`n`$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`nVeja docs/host-hyperv.md para o que ele atribui (check-sum-pined usbmmidd_v2) e os retrocessos manuais."
     'host.operator_2a896884b1a21323' = @(
@@ -2954,7 +2954,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' é definido, mas nenhum cache IP resolvido; guest boots CA-less e vai contar com o host status-service CA auto-cura.'
+        ''' é definido, mas nenhum cache IP resolvido; guest boots CA-less e vai contar com a auto-cura do CA pelo serviço do hospedeiro.'
     )
     'host.operator_3127c22c5596f553' = @(
         'Nome de máquina inválido '''
@@ -3991,7 +3991,7 @@
     'host.operator_4fcc5a4693566633' = 'Para parar esta recorrente: re-run com YURUNA_EXTERNAL_BRIDGE_SKIP=1,'
     'host.operator_4ffbf7056dde8493' = 'Send-Key -Mechanism ssh: não é significativo para SSH (use Send-Text com o comando digitado).'
     'host.operator_500559b43c00e9b5' = 'Uma ou mais VMs UTM estão em execução atualmente:'
-    'host.operator_503158d3bf5fcbd6' = 'Excluir a regra de serviço de status Yuruna adicionada'
+    'host.operator_503158d3bf5fcbd6' = 'Excluir a regra de serviço do hospedeiro Yuruna adicionada'
     'host.operator_50978cbbff00be18' = @(
         'Rename-VM: PlistBuddy não pôde atualizar o registro UTM para UUID '
         @{
@@ -4829,7 +4829,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_67b2df91dc3bcc59' = 'Digite SIM para excluir todos os itens listados, ou qualquer outra coisa para cancelar'
+    'host.operator_67b2df91dc3bcc59' = 'Excluir todos os itens listados?'
     'host.operator_67dd1ec8d0469702' = 'A rede padrão libvirt e quaisquer convidados definidos nesta máquina'
     'host.operator_67f1fe22f87fb1a8' = 'Restore-VMDiskSnapshot: qemu-img não no PATH (brew install qemu).'
     'host.operator_681c2451182fe9d4' = @(
@@ -5853,7 +5853,7 @@
     'host.operator_88043c49f7b71195' = @(
         'ufw permite '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -9209,7 +9209,7 @@
         }
         ') -- ela permanece ativa em uma ponte inutilizável, e os convidados ligados a ela não obterão DHCP.'
     )
-    'host.operator_f2bb24df290cd0c1' = 'O cliente inicia o CA-less; ele vai auto-curar o CA do serviço de status do host no momento da atualização.'
+    'host.operator_f2bb24df290cd0c1' = 'O cliente inicia o CA-less; ele vai auto-curar o CA do serviço do hospedeiro no momento da atualização.'
     'host.operator_f303b03da5066386' = @(
         'Auto-cura: liberando '''
         @{
@@ -10473,5 +10473,28 @@
             'trust' = 'internal'
         }
         ' segundos.'
+    )
+    'host.windows_iso_agent_manual_folder' = @(
+        '     (ou salve a ISO na pasta do agente de download, para que todos os hosts possam usá-la: '
+        @{
+            'arg' = 'folder'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ')'
+    )
+    'host.windows_iso_agent_unavailable' = @(
+        '  O agente de download no '
+        @{
+            'arg' = 'agentBaseUrl'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' não consegue baixar a ISO do Windows 11: '
+        @{
+            'arg' = 'reason'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
 }

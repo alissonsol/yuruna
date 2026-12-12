@@ -9,6 +9,15 @@ package catalog
 // DataenUSautomation is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DataenUSautomation = `{
+  "automation.config_github_token_unreadable": [
+    "Could not resolve the GitHub token in ",
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "external"
+    },
+    ". The guest seed will carry no token."
+  ],
   "automation.deploy_phase_reused": [
     "The ",
     {
@@ -953,7 +962,7 @@ const DataenUSautomation = `{
     " step(s) failed -- this machine is NOT fully set up. The Failed list above names each one."
   ],
   "automation.operator_2cf639068f11200e": [
-    "downloadAgentService.enabled: false in test/test.config.yml skips the download agent alone",
+    "downloadAgentService.enabled: false in config/current/test.config.yml skips the download agent alone",
     {
       "arg": "daSize",
       "type": "detail",
@@ -1214,7 +1223,7 @@ const DataenUSautomation = `{
     "s; results below may be incomplete."
   ],
   "automation.operator_3a9c0f6767b77dc5": [
-    "YURUNA_STATUS_SERVICE_IP missing or empty in ",
+    "YURUNA_HOST_SERVICE_IP missing or empty in ",
     {
       "arg": "hostEnvFile",
       "type": "detail",
@@ -1223,13 +1232,13 @@ const DataenUSautomation = `{
   ],
   "automation.operator_3ae794313d668573": "  compile probe: OK (binary produced; Vision OCR fast path can build)",
   "automation.operator_3afa1715b4f04e1b": [
-    "host.env: YURUNA_STATUS_SERVICE_IP=",
+    "host.env: YURUNA_HOST_SERVICE_IP=",
     {
       "arg": "hostIp",
       "type": "detail",
       "trust": "external"
     },
-    " YURUNA_STATUS_SERVICE_PORT=",
+    " YURUNA_HOST_SERVICE_PORT=",
     {
       "arg": "hostPort",
       "type": "detail",
@@ -1761,7 +1770,7 @@ const DataenUSautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " but YURUNA_STATUS_SERVICE_IP is ",
+    " but YURUNA_HOST_SERVICE_IP is ",
     {
       "arg": "hostIp",
       "type": "detail",
@@ -1787,7 +1796,7 @@ const DataenUSautomation = `{
     }
   ],
   "automation.operator_55a6da533049c54d": [
-    "/livecheck JSON does not identify as yuruna-status-service (service='",
+    "/livecheck JSON does not identify as yuruna-host-service (service='",
     {
       "arg": "service",
       "type": "detail",
@@ -2100,7 +2109,7 @@ const DataenUSautomation = `{
     }
   ],
   "automation.operator_655a3cbad32833be": "This setup needs sudo once, now, for:",
-  "automation.operator_657d36ac7fd4580a": "Make sure the status service is running on the host first:",
+  "automation.operator_657d36ac7fd4580a": "Make sure the host service is running on the host first:",
   "automation.operator_659703929bd102c5": [
     {
       "arg": "nameUrl",
@@ -2328,7 +2337,7 @@ const DataenUSautomation = `{
       "trust": "external"
     }
   ],
-  "automation.operator_74cd64678d9ced5d": "host status service is not reachable. The supported fix is to rebuild",
+  "automation.operator_74cd64678d9ced5d": "host service is not reachable. The supported fix is to rebuild",
   "automation.operator_74de2e28a089729b": "libvirt guest networks (leases, bridges, dnsmasq)",
   "automation.operator_7547f4a3d66ac1fb": [
     "REGISTRY: the cache's own manifest probe got no answer within ",
@@ -2538,7 +2547,7 @@ const DataenUSautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " (matches YURUNA_STATUS_SERVICE_IP)."
+    " (matches YURUNA_HOST_SERVICE_IP)."
   ],
   "automation.operator_806ec1c40ae4b734": "DOCKER: daemon unreachable (docker info failed).",
   "automation.operator_80a91c7136b5ea24": [
@@ -2589,7 +2598,7 @@ const DataenUSautomation = `{
   ],
   "automation.operator_82c987150223392e": "DOCKER: Docker is not running or is unhealthy.",
   "automation.operator_83e94a134a825b6e": [
-    "YURUNA_STATUS_SERVICE_PORT missing or empty in ",
+    "YURUNA_HOST_SERVICE_PORT missing or empty in ",
     {
       "arg": "hostEnvFile",
       "type": "detail",
@@ -5181,6 +5190,27 @@ const DataenUSautomation = `{
       "trust": "external"
     }
   ],
+  "automation.prompt_choice": "Choice",
+  "automation.prompt_default_option": [
+    {
+      "arg": "label",
+      "type": "text",
+      "trust": "internal"
+    },
+    " (default)"
+  ],
+  "automation.prompt_destructive_confirm": [
+    "Please confirm this destructive action typing ",
+    {
+      "arg": "word",
+      "type": "token",
+      "trust": "internal"
+    }
+  ],
+  "automation.prompt_destructive_confirmed": "Confirmed. Proceeding; this can take a while.",
+  "automation.prompt_destructive_word": "CONFIRM",
+  "automation.prompt_no": "No",
+  "automation.prompt_yes": "Yes",
   "automation.retry_already_applied": [
     {
       "arg": "label",
@@ -5533,7 +5563,7 @@ const DataenUSautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " probe image(s) refused). A re-run does not help. Fixes that need no code change: on the cache, run sudo /usr/local/bin/zot-sync-selftest.py --heal; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in test/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: ",
+    " probe image(s) refused). A re-run does not help. Fixes that need no code change: on the cache, run sudo /usr/local/bin/zot-sync-selftest.py --heal; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in config/current/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: ",
     {
       "arg": "healthUrl",
       "type": "detail",
@@ -5565,7 +5595,7 @@ const DataenUSautomation = `{
       "type": "detail",
       "trust": "external"
     },
-    " probe image(s) refused). A re-run does not help. Fixes that need no code change: change /etc/zot/config.json on the cache as zot's log line on the health page says, restart zot and run sudo /usr/local/bin/zot-sync-selftest.py; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in test/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: ",
+    " probe image(s) refused). A re-run does not help. Fixes that need no code change: change /etc/zot/config.json on the cache as zot's log line on the health page says, restart zot and run sudo /usr/local/bin/zot-sync-selftest.py; or set vmStart.cachingProxyZotVersion and vmStart.cachingProxyZotSha256 in config/current/test.config.yml to a zot release that works and rebuild the cache; or update Yuruna and rebuild the cache. Details: ",
     {
       "arg": "healthUrl",
       "type": "detail",

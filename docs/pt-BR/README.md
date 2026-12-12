@@ -10,6 +10,7 @@ Três capacidades: configurações reproduzíveis de VMs hospedeiro/convidado pa
 espaços de trabalho de desenvolvimento, implantação de Kubernetes em
 múltiplas nuvens e uma estrutura de testes baseada em VMs. Arquitetura e
 convenções: [Arquitetura do Yuruna](../architecture.md).
+Veja [arquivos de configuração e cofre](../../config/README.md) para as configurações e o histórico do hospedeiro.
 
 <a id="42913bde-0002"></a>
 
@@ -29,7 +30,7 @@ sistema operacional a partir dos
 você mesmo o script correspondente em `install/`. Ele instala as
 dependências, clona o framework em `~/git/yuruna`
 (`%USERPROFILE%\git\yuruna` no Windows) e cria o
-`test/test.config.yml` inicial. Reinicie a máquina se aparecer RESTART
+`config/current/test.config.yml` inicial. Reinicie a máquina se aparecer RESTART
 REQUIRED e execute o restante a partir da pasta `yuruna`.
 
 **2 -- Configure o hospedeiro.**
@@ -40,8 +41,8 @@ pwsh install/setup.ps1
 
 Um único comando guiado ([detalhes](../../install/README.md#guided-setup)):
 ele desativa a suspensão e o bloqueio de tela, prepara o armazenamento,
-compila as VMs do caching-proxy-service e do serviço stash e termina no
-portão de validação `Test-Config`. No Windows, ele se reinicia uma vez
+cria as VMs do caching-proxy-service e do serviço stash e termina com a
+validação do `Test-Config`. No Windows, o script é executado novamente uma vez
 com privilégios elevados.
 
 **3 -- Execute seu primeiro teste.**
@@ -88,8 +89,8 @@ máquinas como um único laboratório.
   [Ubuntu Server 26.04](../../host/ubuntu.kvm/guest.ubuntu.server.26/README.md) -
   [Windows 11](../../host/ubuntu.kvm/guest.windows.11/README.md)
 
-Depois que o sistema operacional convidado estiver no ar, cargas de
-trabalho de teste:
+Depois que o sistema operacional convidado estiver em execução, teste as
+cargas de trabalho:
   - [Amazon Linux 2023](../../guest/amazon.linux.2023/README.md)
   - [macOS 26](../../guest/macos.26/README.md)
   - [Ubuntu Server 24.04](../../guest/ubuntu.server.24/README.md)
@@ -118,4 +119,4 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11

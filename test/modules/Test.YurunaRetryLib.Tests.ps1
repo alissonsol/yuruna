@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421b43ea-86ef-4745-ba78-cc02250870e2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -114,6 +114,32 @@ exit "$rc"
             $expectedFailures = if ($ExpectedCode -eq 0) { $ExpectedCalls - 1 } else { $ExpectedCalls }
             Assert-Equal -Expected $expectedFailures -Actual $failedAttempts.Count -Because 'child retries must retain structured failure telemetry'
         }
+    }
+
+    It 'exports every library helper that an exported function calls' {
+        if (-not $script:bash) { Set-ItResult -Skipped -Because 'bash is not available on this host'; return }
+        # A payload inherits only exported functions: an exported function whose
+        # helper stays unexported fails there with "command not found", while
+        # every caller that sources the library still passes.
+        $driver = @'
+library_functions=$(declare -F | while read -r _ _ name; do printf '%s ' "$name"; done)
+export library_functions
+bash -c '
+missing=""
+while read -r _ _ caller; do
+    body=$(declare -f "$caller")
+    for callee in $library_functions; do
+        [ "$callee" = "$caller" ] && continue
+        if [[ "$body" =~ (^|[^A-Za-z0-9_])$callee([^A-Za-z0-9_]|$) ]] && ! declare -F "$callee" >/dev/null; then
+            missing="$missing $caller->$callee"
+        fi
+    done
+done < <(declare -F)
+printf "MISSING:%s\n" "${missing# }"
+'
+'@
+        Assert-StringEqual -Actual (Invoke-RetryLibDriver -Driver $driver) -Expected 'MISSING:' `
+            -Because 'every helper an exported function calls must reach a child Bash with it'
     }
 }
 
@@ -570,7 +596,7 @@ sudo() {
   if [ "$1" = update-ca-certificates ] && [ "$HEAL_WORKS" = yes ]; then TRUSTED=yes; fi
   return 0
 }
-YURUNA_STATUS_SERVICE_IP=10.0.0.2; YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=10.0.0.2; YURUNA_HOST_SERVICE_PORT=8080
 # no bump in front of the guest -> nothing to repair, so a cert failure is the
 # far end's certificate and retrying it is pointless
 https_proxy=""
@@ -580,7 +606,7 @@ _yuruna_classify_curl 60 >/dev/null 2>&1; r="$r$? "                 # 1 permanen
 https_proxy="http://10.0.0.1:3129/"; TRUSTED=yes
 yuruna_ca_selfheal >/dev/null 2>&1; r="$r$? "                       # 1
 _yuruna_classify_curl 60 >/dev/null 2>&1; r="$r$? "                 # 1 permanent
-# stale CA the status service can replace -> repaired, so spend a retry
+# stale CA the host service can replace -> repaired, so spend a retry
 TRUSTED=no
 yuruna_ca_selfheal >/dev/null 2>&1; r="$r$? "                       # 0
 TRUSTED=no; _yuruna_classify_curl 60 >/dev/null 2>&1; r="$r$? "     # 0 transient

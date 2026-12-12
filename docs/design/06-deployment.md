@@ -18,23 +18,24 @@ flowchart LR
     subgraph host["Hypervisor host"]
         start-test-runner-ps1["Runner processes"]
         yuruna-host-psm1["Hyper-V KVM UTM"]
-        start-status-service-ps1["Status service"]
+        start-host-service-ps1["Host service"]
         yuruna-host-controller-service["Host controller"]
     end
     subgraph guest["Workload guest VM"]
     end
-    operator-host -->|HTTP pages 8080| start-status-service-ps1
+    operator-host -->|HTTP pages 8080| start-host-service-ps1
     start-test-runner-ps1 -->|local provider calls| yuruna-host-psm1
     yuruna-host-psm1 -->|console and VM state| guest
     %% optional: SSH sequences, page-step browser tunnels, GUI launcher probes, and guest evidence capture.
     start-test-runner-ps1 -.->|SSH commands, evidence 22| guest
-    guest -->|HTTP scripts, uploads 8080| start-status-service-ps1
+    guest -->|HTTP scripts, uploads 8080| start-host-service-ps1
     %% optional: a host runs the host controller once Enable-TestAutomation has set it up (on macOS, after a runner start).
-    start-status-service-ps1 -.->|queued update journal| yuruna-host-controller-service
+    start-host-service-ps1 -.->|queued update journal| yuruna-host-controller-service
     yuruna-host-controller-service -.->|stop, update, restart| start-test-runner-ps1
 ```
 
-Sources: [Start-TestRunner](../../test/Start-TestRunner.ps1),
+Sources: [Start-Runner](../../test/Start-Runner.ps1),
+[Start-TestRunner](../../test/Start-TestRunner.ps1),
 [outer runner](../../test/modules/Test.RunnerOuterLoop.psm1),
 [cycle entry point](../../test/modules/Invoke-TestCycleRunner.ps1),
 [inner entry point](../../test/modules/Invoke-TestRunnerInnerLoop.ps1),
@@ -44,17 +45,19 @@ Sources: [Start-TestRunner](../../test/Start-TestRunner.ps1),
 [host controller](../../test/modules/Test.HostUpdate.psm1),
 [controller unit](../../host/ubuntu.kvm/host-controller/yuruna-host-controller.service),
 [controller task](../../host/windows.hyper-v/host-controller/yuruna-host-controller.task.xml),
-[Start-StatusService](../../test/service/Start-StatusService.ps1), and
+[Start-HostService](../../test/service/Start-HostService.ps1), and
 [fetch-and-execute.sh](../../automation/fetch-and-execute.sh).
 
-The outer, cycle, and inner runners are host processes. The selected driver
-controls the guest through its native hypervisor interface, including console
+`Start-Runner.ps1` forwards its arguments to `Start-TestRunner.ps1` in a
+foreground PowerShell process. The outer, cycle, and inner runners are host
+processes. The selected driver controls the guest through its native
+hypervisor interface, including console
 input, screenshots, and the VM state used to observe shutdown; Hyper-V also
 captures COM1 through a named pipe, and UTM the guest's UART through a loopback
 TCP port. On KVM, pointer clicks reach the guest as QEMU monitor input events
 through `virsh qemu-monitor-command` on the local libvirt connection; see
 [Test.Transport](../../test/modules/Test.Transport.psm1).
-The status service is another host process,
+The host service is another host process,
 serving operator pages, controls, runtime evidence, repository script fetches,
 and bounded guest diagnostic and log uploads. A file under its runtime directory
 is served only when it is one of the allow-listed status records, whichever path
@@ -66,7 +69,7 @@ records how it was started in `runner.session.json`, its SIGHUP and SIGTERM
 handlers write the caught signal to `runner.exit.json`, and the route joins the
 two as `lastExit`, dropping a record that names a different process than
 `runner.pid`; see [Test.SingleInstance](../../test/modules/Test.SingleInstance.psm1)
-and [Invoke-StatusServiceRuntime](../../test/service/Invoke-StatusServiceRuntime.ps1).
+and [Invoke-HostServiceRuntime](../../test/service/Invoke-HostServiceRuntime.ps1).
 Sequences selecting SSH connect directly from the runner to the guest. Console
 fetches also use SSH for launcher capability checks, refusal records, payload
 state, and execution evidence when the guest is reachable; the payload itself
@@ -75,34 +78,30 @@ Page steps start a headless browser inside the guest over SSH and reach its
 loopback DevTools port through an SSH tunnel from a host loopback port, so the
 browser adds no network listener; see [Test.WebSession](../../test/modules/Test.WebSession.psm1)
 and [yuruna-web-browser.sh](../../automation/yuruna-web-browser.sh).
-The status service can remain available while tests are idle. A browser can run on this same host;
+The host service can remain available while tests are idle. A browser can run on this same host;
 the operator frame shows the separate-machine case. Seven boxes include all four
 host processes/families and the two other network nodes.
 
 On KVM hosts, [Enable-TestAutomation](../../host/ubuntu.kvm/Enable-TestAutomation.ps1)
 registers the system unit `yuruna-host-controller.service`, which runs the host
-controller beside the runner and the status service; on Windows hosts,
+controller beside the runner and the host service; on Windows hosts,
 [Enable-TestAutomation](../../host/windows.hyper-v/Enable-TestAutomation.ps1)
 registers the scheduled task `Yuruna Host Controller` for the same purpose; and
 on macOS hosts, [Enable-TestAutomation](../../host/macos.utm/Enable-TestAutomation.ps1)
 only deploys the controller, which an ordinary runner start from the desktop
-session starts in a session of its own. The status service's
+session starts in a session of its own. The host service's
 **Update host** control, `POST /control/host-update`, only queues a request in
 the host's private request journal; the controller claims it, stops the runner,
 runs the framework update shown under [Git mirror source endpoints](#git-mirror-source-endpoints)
 (and, for the `full` scope, the checkout's installer unattended, the PowerShell 7
-upgrade on Windows, and Enable-TestAutomation), starts the status service again
+upgrade on Windows, and Enable-TestAutomation), starts the host service again
 when it is down or wedged, and starts the runner again. The
 route accepts a loopback caller whose `Host` header names `localhost`,
 `127.0.0.1`, or `[::1]` at the listener's port, and any other caller only with a
 `yup1` update proof that pool-control signs and the host verifies with the
-public key in its `pool-control.record`, so a separate operator machine queues
-an update through pool-control; the controller itself reads no network input. Its lock stays under
-`~/.yuruna/host-repair/`, as do its code snapshots and runner console socket
-except on Windows, where the snapshots sit under
-`%ProgramData%\yuruna\host-controller` and the runner gets a console window of
-its own; all of them are outside every served tree; see
-[POST /control/host-update](../control-routes.md#42185271-0014).
+public key in its `pool-control.record`. A separate operator machine queues
+an update through pool-control. The controller reads the local journal and
+keeps its lock and code snapshots outside the served trees. [POST /control/host-update](../control-routes.md#42185271-0014)
 [Start-McpServer](../../test/service/Start-McpServer.ps1) serves the framework's
 MCP tools over the standard input and output of a client-started process, so it
 adds no network endpoint.
@@ -165,7 +164,7 @@ Sources: [host download client](../../host/modules/Yuruna.HostDownload.psm1),
 
 Squid handles package/file requests, and Zot handles OCI pulls on the cache VM.
 Hosts also fetch the cache CA from Apache on port 80. The copy a host seeds
-into guests, serves at its status service's `/ca.crt`, pins for pool event
+into guests, serves at its host service's `/ca.crt`, pins for pool event
 push and trusts for its own HTTPS downloads is accepted only when it is a root
 the host trusts for that proxy: the CA it seeds into the proxies it builds, the
 root pinned for that address, a matching legacy cached root, or a root named
@@ -174,7 +173,7 @@ by a builder-signed statement that verifies with an enrolled mirror public key
 that enrolls that key never trusts a CA on first use; one that enrolls none
 pins the first root it sees. A builder that is handed an untrusted root stops
 with the `source_integrity` class, and a host download sends HTTPS direct. The
-download agent receives the CA in its seed instead. The cache builders seed an ssl-bump CA that
+download-agent receives the CA in its seed instead. The cache builders seed an ssl-bump CA that
 the building host keeps in its private state, so a rebuilt proxy keeps its root,
 and the Linux guest and service seeds name that root's SHA-256 in `host.env`; a
 guest's CA self-heal installs a CA from the host's `/ca.crt` only when it
@@ -189,12 +188,13 @@ each URL selects an independent external endpoint. Stash runs its SCP/SFTP liste
 [stash guest installer](../../guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh)
 frees port 22 from the ordinary SSH daemon before starting the stash daemon.
 
-[setup.ps1](../../install/setup.ps1) prepares storage before these guests. It
-always brings up the cache, and the stash when storage is configured. The
-download agent also needs storage; it defaults off in standalone mode and on in
-lab mode, unless `downloadAgentService.enabled` says otherwise; lab mode also
-adds pool-control
-and the Syzygy's pool. [Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
+[setup.ps1](../../install/setup.ps1) prepares storage before provisioning
+service VMs in standalone and lab modes. Both modes bring up the cache and
+start stash when storage is configured. The download-agent also needs storage
+and defaults to enabled in lab mode and disabled in standalone mode.
+`downloadAgentService.enabled` overrides those defaults. Lab mode also adds
+pool-control and the Syzygy's pool. Joining workers use the existing lab's
+service VMs. [Start-CachingProxyServiceVM.ps1](../../test/service/Start-CachingProxyServiceVM.ps1)
 defaults to a full rebuild and authenticated enrollment of the builder's public
 signing key on discovered pool hosts, preserving their CA pins. Pending host
 enrollment warns after a ready rebuild; explicitly requesting
@@ -202,10 +202,9 @@ enrollment warns after a ready rebuild; explicitly requesting
 `-RepairPoolCaTrust:$false`, startup can instead adopt a healthy existing cache
 and reassert its host services and forwarding. Ordinary runner hosts use the
 configured cache address without launching this builder. They find the lab's
-stash and download agent through the aggregator's extension-host discovery.
-Each service seed fetches Yuruna source from its building host's
-status service on port 8080; [Git mirror source endpoints](#git-mirror-source-endpoints)
-shows the fallbacks.
+stash and download-agent through the aggregator's extension-host discovery.
+Each service seed first fetches Yuruna source from the building host's Syzygy
+service on port 8081. [Git mirror source endpoints](#git-mirror-source-endpoints)
 
 [Start-Syzygy.ps1](../../test/lab/Start-Syzygy.ps1) names the four service
 VMs `yuruna-<service>-N`, where `N` is the last octet of the host's LAN IPv4
@@ -234,7 +233,7 @@ pinned release at build time.
 | --- | --- |
 | [Hyper-V](../../host/windows.hyper-v/modules/Yuruna.Host.psm1) | Uses an External vSwitch on a wired PCI uplink. A Wi-Fi or USB-Ethernet uplink, or no External switch, builds on the Default Switch (NAT and DHCP); the cache launcher then installs `netsh portproxy` forwarders, and other service VMs get none. |
 | [KVM](../../host/ubuntu.kvm/modules/Yuruna.Host.psm1) | Prefers the external bridge and can fall back to libvirt NAT. It checks the VM's actual interface and named network forwarding mode; a host-only fallback does not by itself expose the guest to the LAN. On the NAT fallback the cache launcher installs `systemd-socket-proxyd` forwarders, which re-originate connections, so the aggregator sees one client and the pool view needs a bridged cache. |
-| [UTM](../../host/macos.utm/modules/Yuruna.Host.psm1) | `Start-Syzygy.ps1` defaults all four service VMs to Bridged. A standalone service start uses Bridged on Ethernet or Shared NAT on Wi-Fi when no mode is set. Shared NAT uses host TCP forwarders: the cache launcher maps 80, 3000, 9302, 9400, 3128, 3129, and 8022 to 22 without PROXY headers; the status service and runner then carry 3128 and 3129 to 3138 and 3139 with PROXY headers and leave the other forwarders running; stash maps 2222 to 22, download-agent 8082 to 80, and pool-control 8081 to 80. |
+| [UTM](../../host/macos.utm/modules/Yuruna.Host.psm1) | `Start-Syzygy.ps1` defaults all four service VMs to Bridged. A standalone service start uses Bridged on Ethernet or Shared NAT on Wi-Fi when no mode is set. With Shared NAT, the cache launcher forwards host ports 80, 3000, 9302, 9400, 3128, and 3129 to the guest and maps host 8022 to guest 22. The host service and runner can forward host proxy ports 3128 and 3129 to guest 3138 and 3139 with PROXY headers. Stash maps host 2222 to guest 22, download-agent maps 8082 to 80, and pool-control maps 8091 to 80. [Pool-control forwarder](../../test/service/Start-ExtensionService.pool-control.ps1) |
 
 The [cache launcher](../../test/service/Start-CachingProxyServiceVM.ps1) checks
 the built VM's attachment before deciding whether port maps are needed. Hyper-V
@@ -253,8 +252,9 @@ the forwarder without routing it back to the host listener.
 ```mermaid
 flowchart LR
     subgraph host["Hypervisor host"]
-        start-status-service-ps1["Status service"]
-        test-host-git-psm1["Host Git updates"]
+        start-host-service-ps1["Host service"]
+    end
+    subgraph syzygy-host["Syzygy builder host"]
     end
     subgraph guest["Workload guest VM"]
     end
@@ -264,18 +264,18 @@ flowchart LR
     end
     subgraph github["GitHub"]
     end
-    test-host-git-psm1 -->|HTTP resolve, Git 80| caching-proxy-service
-    guest -->|HTTP repository 8080| start-status-service-ps1
-    extension-service-vms -->|HTTP archive 8080| start-status-service-ps1
-    caching-proxy-service -->|HTTP build source 8080| start-status-service-ps1
+    host -->|HTTP resolve, Git 80| caching-proxy-service
+    guest -->|HTTP repository 8080| start-host-service-ps1
+    extension-service-vms -->|HTTP archive 8081| syzygy-host
+    caching-proxy-service -->|HTTP build source 8081| syzygy-host
     caching-proxy-service -->|HTTPS mirror refresh 443| github
-    %% optional: build source fallback when the status service does not answer.
+    %% optional: build source fallback when the Syzygy service does not answer.
     caching-proxy-service -.->|HTTPS raw source 443| github
-    %% optional: pinned LAN mirror fallback when the status service does not answer.
+    %% optional: pinned LAN mirror fallback when the corresponding host endpoint provides no source.
     guest -.->|HTTP Git, git-raw 80| caching-proxy-service
     extension-service-vms -.->|HTTP Git fetch 80| caching-proxy-service
     %% optional: GitHub fallback when no local source supplies the commit.
-    test-host-git-psm1 -.->|HTTPS origin 443| github
+    host -.->|HTTPS origin 443| github
     guest -.->|HTTPS raw, clone 443| github
     extension-service-vms -.->|HTTPS clone 443| github
 ```
@@ -285,7 +285,10 @@ Sources: [source selection](../../test/modules/Test.SourceSelection.psm1),
 [mirror seed settings](../../test/modules/Test.CachingProxyService.psm1),
 [fetch-and-execute.sh](../../automation/fetch-and-execute.sh),
 [shared guest updater](../../guest/shared/ubuntu.update.sh),
+[Syzygy service](../../test/service/Start-SyzygyService.ps1),
 [download-agent seed](../../host/vmconfig/download-agent-service.base.user-data),
+[pool-control seed](../../host/vmconfig/pool-control-service.base.user-data),
+[stash seed](../../host/vmconfig/stash-service.base.user-data),
 [cache seed](../../host/vmconfig/caching-proxy-service.base.user-data),
 [archive construction](../../test/modules/Test.HostGit.psm1),
 [seed digests](../../automation/Yuruna.CloudInitTemplate.psm1),
@@ -318,28 +321,29 @@ the mirror only after a network timeout; `off` uses the configured origin.
 Setup enrolls the key of the host's own cache, and configuration sync asks the
 operator before accepting a reference host's key.
 
-Guests take source from the building host's status service first:
+Workload guests first take source from their runner's host service.
 `fetch-and-execute.sh` reads files under `/yuruna-repo/` against a
 runner-supplied digest. For guest updaters, the host's command context also
 carries the framework and project archive commits and SHA-256 values when it
 can compute them. The updater requests `/yuruna-archive.tar.gz?commit=<sha>`
 and `/yuruna-project-archive.tar.gz?commit=<sha>` and extracts only bytes matching
 the supplied digest. Without an archive identity pair, the legacy current
-archive path still applies. See
-[Guest checkout archives](03-data-flows.md#guest-checkout-archives). The
-download-agent, pool-control, and stash seeds request
+archive path still applies. [Guest checkout archives](03-data-flows.md#guest-checkout-archives)
+
+The download-agent, pool-control, and stash seeds use the builder's Syzygy
+service. They request
 `/yuruna-archive.tar.gz?commit=<sha>` for the commit the seed names and extract
 it only when its bytes match the SHA-256 seeded beside that commit; a seed
-without the digest skips the host archive. When the host supplies no source,
-guests read the pinned commit from the mirror and then from GitHub:
-`fetch-and-execute.sh` from `/git-raw/`, and guest updaters through a shallow
-`/git/` fetch. The service seeds make the same pinned `/git/` fetch, then clone
-the public GitHub repository, whose code can be older than the host's. The cache
-seed builds its own daemons from the status service and falls back to GitHub raw
-content at the build commit, because its mirror is not yet running; every file
-it fetches must match the seeded per-file SHA-256 manifest, and a missing or
-different file skips that daemon's build. The service-VM frame aggregates those
-three VMs, whose seeds share this order.
+without the digest skips the archive. When the corresponding host endpoint
+provides no source, `fetch-and-execute.sh` tries pinned files under `/git-raw/`
+and guest updaters try a pinned shallow `/git/` fetch, with GitHub fallbacks.
+The extension service seeds try the same pinned `/git/` fetch before cloning
+the public GitHub repository. The cache seed builds its own daemons from the
+Syzygy service and falls back to GitHub raw content at the build commit while
+its mirror is starting. Each file must match the seeded per-file SHA-256
+manifest for that daemon to build. The extension frame groups the three VMs
+that follow the same source order. The builder and runner roles can share one
+machine.
 
 ## Pool coordination endpoints
 
@@ -395,7 +399,7 @@ is specific to each client, rather than a separate aggregator process. Service
 VMs bake `https://<cache>:9400` and try TLS without certificate verification
 first, then plain HTTP. Hosts also announce themselves to the aggregator over
 plain HTTP from the [host address beacon](../../test/modules/Invoke-HostAddressBeacon.ps1),
-a detached sidecar the status service starts, which records each move of the
+a detached sidecar the host service starts, which records each move of the
 host's own address. Prometheus on the cache scrapes the reachable hosts that the
 aggregator lists as scrape targets: `windows_exporter` on port 9182 for Windows
 hosts, and memory gauges at `/metrics` on the status listener for Ubuntu and
@@ -465,7 +469,7 @@ operator credential checks are implemented in
 [hostrepair.go](../../test/extension/pool-control-service/server/internal/httpsrv/hostrepair.go).
 Its `POST /api/host/repair` mints a repair proof bound to one host and request,
 and [hostctl.go](../../test/extension/pool-control-service/server/internal/hostctl/hostctl.go)
-sends it to that host's `POST /control/host-repair`; the status service refuses
+sends it to that host's `POST /control/host-repair`; the host service refuses
 a non-loopback repair without that proof. Pool-control's remote update path is
 optional as well: with the operator credential and an update signing key, its
 `POST /api/host/update` reads the host's `/control/control-status`, signs a
@@ -474,6 +478,65 @@ optional as well: with the operator credential and an update signing key, its
 [hostupdate.go](../../test/extension/pool-control-service/server/internal/httpsrv/hostupdate.go).
 The diagram shows one runner host; other pool members repeat that node and its
 links, independently of where the service fleet is hosted.
+
+## Syzygy discovery and services
+
+```mermaid
+flowchart LR
+    subgraph worker-host["Joining worker host"]
+    end
+    subgraph syzygy-host["Syzygy builder host"]
+        start-syzygy-service-ps1["Syzygy service"]
+    end
+    subgraph caching-proxy-service["Caching proxy VM"]
+    end
+    subgraph pool-control-service["Pool control VM"]
+    end
+    subgraph download-agent-service["Download agent VM"]
+    end
+    subgraph stash-service["Stash VM"]
+    end
+    worker-host -->|HTTPS discovery 9400| caching-proxy-service
+    %% optional: discovery retries over HTTP when HTTPS is unavailable.
+    worker-host -.->|HTTP discovery 9400| caching-proxy-service
+    %% optional: the 9310 request is attempted, but a single live registry identity can supply the builder ID if management is unavailable.
+    worker-host -.->|HTTP identity 9310| caching-proxy-service
+    worker-host -->|HTTP dashboard code 3000| caching-proxy-service
+    worker-host -->|HTTP settings 8081| start-syzygy-service-ps1
+    worker-host -->|HTTP membership 80| pool-control-service
+    caching-proxy-service -->|HTTP identity 8081| start-syzygy-service-ps1
+    pool-control-service -->|HTTP source 8081| start-syzygy-service-ps1
+    download-agent-service -->|HTTP source 8081| start-syzygy-service-ps1
+    stash-service -->|HTTP source 8081| start-syzygy-service-ps1
+```
+
+The worker reads pool status and the service registry on port 9400. It probes
+cache management on port 9310 for the builder's host ID and falls back to a
+single live cache identity in the registry if management does not supply one.
+The aggregator polls `/syzygy.json` on the builder. The worker checks that the
+resulting Syzygy entry names the cache builder before reading configuration
+from the advertised Syzygy address. Setup reads the lab code through Grafana
+on port 3000, exchanges it with the aggregator, and uses pool-control to
+assign an unassigned worker. After the join, setup offers host automation
+and validates the joined configuration. The interactive runner handoff
+requires enabled automation and no failures or unmet setup conditions. The Syzygy service and the runner's host service share an HTTP
+runtime implementation with separate ports, state, and route sets. Syzygy
+serves read-only enrollment and build data. The runner host serves status and
+live controls.
+[Worker discovery](../../test/modules/Test.SyzygyDiscovery.psm1),
+[worker enrollment](../../test/modules/Test.SyzygyWorker.psm1),
+[worker membership](../../test/modules/Test.SyzygyMembership.psm1),
+[setup](../../install/setup.ps1),
+[aggregator polling](../../test/extension/pool-aggregator-service/internal/poll/poll.go),
+[Syzygy service launcher](../../test/service/Start-SyzygyService.ps1),
+[HTTP runtime](../../test/service/Invoke-HostServiceRuntime.ps1)
+
+The four service VMs shown here belong to the complete lab built by
+`Start-Syzygy.ps1`. The launchers resolve the Syzygy endpoint for each seed and
+the discovery client uses the advertised port if it differs from the default.
+[Lab launcher](../../test/lab/Start-Syzygy.ps1),
+[cache launcher](../../test/service/Start-CachingProxyServiceVM.ps1),
+[extension launcher](../../test/service/Start-ExtensionService.ps1)
 
 ## Storage nodes
 
@@ -515,6 +578,16 @@ holds uploaded files. The cache mounts the pool share whenever the host serves i
 credential; replication is a separate option. Its aggregator and history backfill
 also read host archives there. Exact
 path ownership is expanded in [Data flows](03-data-flows.md).
+
+New Syzygy `yuruna.pool` and `yuruna.stash` roots under the LabFolder hold a
+`syzygy.tag` with the SHA-256 of the creating host's stable ID. Removal uses
+the saved storage paths. An existing tier with a missing tag or a tag from
+another host requires a second destructive confirmation before teardown.
+An unreadable or malformed tag blocks removal.
+[Local lab creation](../../test/lab/New-Lab.ps1),
+[NAS storage provisioning](../../test/modules/Test.PoolStorage.psm1),
+[host tag computation](../../test/modules/Test.Lab.psm1), and
+[Remove-Syzygy](../../test/lab/Remove-Syzygy.ps1).
 
 Stash buffers uploads locally when its configured share is unavailable. A
 service's local buffer or working state is distinct from the durable SMB data.
@@ -585,6 +658,13 @@ runs read-only smart HTTP for Apache. Prometheus scrapes the mirror's metrics
 from the management daemon, and Alloy tails the worker's journal. These
 processes communicate locally inside this VM.
 
+The Grafana family includes `yuruna-fit-pool-dashboard.timer`. The fitter reads
+the count of `yuruna_pool_host_extension` series independently of the pool worker
+count, so the Extension hosts panel can resize in a lab with extensions and no
+workers. Pool worker and timeline heights update when the worker count is
+positive. The fitter keeps the extension height when the count is unavailable or
+empty with no worker rows and no live collector. [Dashboard fitter seed](../../host/vmconfig/caching-proxy-service.base.user-data).
+
 | Endpoint | Default role |
 | --- | --- |
 | Squid 3128/3129 | HTTP proxy/CONNECT and the TLS inspection path. The latter needs the cache CA trusted by the client. |
@@ -624,14 +704,14 @@ flowchart LR
 Sources: [Start-ConfigService](../../test/service/Start-ConfigService.ps1),
 [ConfigServiceCA](../../test/modules/Test.ConfigServiceCA.psm1),
 [authentication provider](../../test/extension/authentication/default.psm1),
-[configuration template](../../test/test.config.yml.template),
+[configuration template](../../config/template/test.config.yml.template),
 [cache builder](../../host/ubuntu.kvm/guest.caching-proxy-service/New-VM.ps1),
 [cache seed](../../host/vmconfig/caching-proxy-service.base.user-data),
 [stash seed](../../host/vmconfig/stash-service.base.user-data),
 [credential helper](../../automation/yuruna-nas-credential.sh), and the
 [service-VM start pipeline](../../test/modules/Test.ServiceVm.psm1).
 
-The configuration listener is a host process distinct from the HTTP status
+The configuration listener is a host process distinct from the HTTP host
 service. ConfigService is enabled in the template, and each provider's service
 builders bake the host CA and a client certificate for the VM they build. The
 shared service-VM start pipeline ensures the listener before it builds a stash,
@@ -658,12 +738,13 @@ implements /v1/nas/stash for the cache helper as well, but the current cache
 seed does not activate a stash mount. The cache seed also bakes the internal
 authentication key, an optional Docker Hub token for Zot sync, the Git mirror's
 signing key and optional GitHub token from the host's vault, and the ssl-bump
-CA from the host's private state. A host synchronizing configuration from a
-reference pool host can fetch a missing storage credential from that host's
-status service at `/control/vault-credential`; the route is gated by the
-internal authentication key and returns the password encrypted with a key
-derived from it. See
-[Test.ConfigServiceSync](../../test/modules/Test.ConfigServiceSync.psm1).
+CA from the host's private state. During host-to-host configuration sync,
+`/control/vault-credential` can supply a missing storage credential. The
+client uses the reference host's host service or the advertised Syzygy service
+for a joining worker. The route requires the internal authentication key and
+returns the password encrypted with a key derived from it.
+[Configuration sync](../../test/modules/Test.ConfigServiceSync.psm1),
+[sync entry point](../../test/lab/Sync-HostConfiguration.ps1)
 
 ## Deep diagnostics netconsole
 
@@ -832,6 +913,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 [Architecture](../architecture.md) | [Design overview](README.md)

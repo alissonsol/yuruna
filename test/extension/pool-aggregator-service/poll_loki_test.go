@@ -758,8 +758,8 @@ func TestPollNamesTheCycleOfALostRunnerOnlyWhileOneIsInProgress(t *testing.T) {
 }
 
 // A host the collector reached that stops answering -- shut down, rebooting, or
-// its status service gone with its runner -- is recorded once per stretch
-// without an answer, after a grace that covers a status service restart, with
+// its host service gone with its runner -- is recorded once per stretch
+// without an answer, after a grace that covers a host service restart, with
 // the reason the last probe failed. When the host TTL drops it from the view,
 // that is recorded too. A host only seeded from Loki and never reached in this
 // run was never seen by this collector: it writes no host_unreachable, and its

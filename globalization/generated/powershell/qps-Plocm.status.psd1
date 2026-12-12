@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42791443-b111-06db-2e8f-da567ccaa7e7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,6 +82,9 @@
     'status.api_another_start_cycle_request_is_in_progress_3f51d139' = '[!‮áñóţħéř šţářţ-çýçļé řéʠúéšţ íš íñ ƥřóğřéšš‬ ~~~~~~~~~~~~~~~~~]'
     'status.api_authentication_extension_unavailable_2ece9896' = '[!‮áúţħéñţíçáţíóñ éẋţéñšíóñ úñáṽáíļáƀļé‬ ~~~~~~~~~~~~~~~]'
     'status.api_body_must_be_a_json_object_831ab327' = '[!‮ƀóďý ɱúšţ ƀé á ĴŠÓÑ óƀĵéçţ‬ ~~~~~~~~~~~]'
+    'status.api_config_leaf_readonly' = '[!‮Çħáñğé ţħíš çóñƒíğúřáţíóñ šéţţíñğ óñ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~]'
+    'status.api_config_revision_conflict' = '[!‮Ţħíš çóñƒíğúřáţíóñ çħáñğéď áƒţéř íţ ŵáš řéáď. Řéļóáď ţħé ďóçúɱéñţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'status.api_config_revision_required' = '[!‮Á çóñƒíğúřáţíóñ řéṽíšíóñ íš řéʠúířéď. Řéļóáď ţħé ďóçúɱéñţ ƀéƒóřé šáṽíñğ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.api_could_not_pack_folder_detail_268ee848' = @(
         '[!‮Çóúļď ñóţ ƥáçķ '
         @{
@@ -368,7 +371,23 @@
     'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65' = '[!‮Çáçħíñğ-ƥřóẋý ţéšţ ţíɱéď óúţ (15 š) — ñóţ řéáçħáƀļé ƒřóɱ ţħíš ħóšţ?‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.commit' = '[!‮Çóɱɱíţ‬ ~~~]'
     'status.config' = '[!‮Çóñƒíğ‬ ~~~]'
+    'status.config_add_user' = '[!‮Áďď úšéř‬ ~~~~]'
+    'status.config_conflict_title' = '[!‮Ţħíš ďóçúɱéñţ çħáñğéď óñ ţħé ħóšţ‬ ~~~~~~~~~~~~~~]'
+    'status.config_document_picker' = '[!‮Çóñƒíğúřáţíóñ ďóçúɱéñţ‬ ~~~~~~~~~]'
+    'status.config_documents_title' = '[!‮Çóñƒíğúřáţíóñ — Ýúřúñá‬ ~~~~~~~~~]'
+    'status.config_edits_at_risk' = @(
+        '[!‮Çóñţíñúíñğ ŵóúļď ďíšçářď '
+        @{
+            'arg' = 'count'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' éďíţéď ṽáļúéš.‬ ~~~~~~~~~~~~~~~~~~~]'
+    )
+    'status.config_field_active' = '[!‮Áçţíṽé éẋţéñšíóñ‬ ~~~~~~~]'
+    'status.config_field_address' = '[!‮Šúƀšçříƀéř áďďřéšš‬ ~~~~~~~~]'
     'status.config_field_alwaysredownload' = '[!‮áļŵáýšŘéďóŵñļóáď‬ ~~~~~~~]'
+    'status.config_field_apikey' = '[!‮ÁƤÍ ķéý‬ ~~~]'
     'status.config_field_armwindowhours' = '[!‮ářɱŴíñďóŵĦóúřš‬ ~~~~~~]'
     'status.config_field_autoremediation' = '[!‮áúţóŘéɱéďíáţíóñ‬ ~~~~~~]'
     'status.config_field_autorepairafterstalls' = '[!‮áúţóŘéƥáířÁƒţéřŠţáļļš‬ ~~~~~~~~~]'
@@ -378,32 +397,43 @@
     'status.config_field_chardelayms' = '[!‮çħářĎéļáýⱮš‬ ~~~~~]'
     'status.config_field_cleanupvmnameprefixes' = '[!‮çļéáñúƥṼɱÑáɱéƤřéƒíẋéš‬ ~~~~~~~~~]'
     'status.config_field_configservice' = '[!‮çóñƒíğŠéřṽíçé‬ ~~~~~~]'
+    'status.config_field_configurationgitpath' = '[!‮Çóñƒíğúřáţíóñ Ğíţ řéƥóšíţóřý ƥáţħ‬ ~~~~~~~~~~~~~~]'
     'status.config_field_configurationgiturl' = '[!‮çóñƒíğúřáţíóñĞíţÚřļ‬ ~~~~~~~~]'
+    'status.config_field_corporate' = '[!‮Çóřƥóřáţé íďéñţíţý‬ ~~~~~~~~]'
+    'status.config_field_createdutc' = '[!‮Çřéáţéď áţ (ÚŢÇ)‬ ~~~~~~~]'
     'status.config_field_cycledelayseconds' = '[!‮çýçļéĎéļáýŠéçóñďš‬ ~~~~~~~]'
     'status.config_field_discoveryintervalseconds' = '[!‮ďíšçóṽéřýÍñţéřṽáļŠéçóñďš‬ ~~~~~~~~~~]'
+    'status.config_field_domain' = '[!‮Ďóɱáíñ‬ ~~~]'
     'status.config_field_downloadagentservice' = '[!‮ďóŵñļóáďÁğéñţŠéřṽíçé‬ ~~~~~~~~]'
     'status.config_field_enabled' = '[!‮éñáƀļéď‬ ~~~]'
     'status.config_field_failuresbeforealert' = '[!‮ƒáíļúřéšɃéƒóřéÁļéřţ‬ ~~~~~~~~]'
     'status.config_field_failurestoquarantine' = '[!‮ƒáíļúřéšŢóʠúářáñţíñé‬ ~~~~~~~~]'
     'status.config_field_frameworkurl' = '[!‮ƒřáɱéŵóřķÚřļ‬ ~~~~~]'
     'status.config_field_freshnessseconds' = '[!‮ƒřéšħñéššŠéçóñďš‬ ~~~~~~~]'
+    'status.config_field_fromemail' = '[!‮Šéñďéř éɱáíļ‬ ~~~~~]'
     'status.config_field_ghtoken' = '[!‮ğħŢóķéñ‬ ~~~]'
     'status.config_field_guestquarantine' = '[!‮ğúéšţʠúářáñţíñé‬ ~~~~~~]'
     'status.config_field_guestsequence' = '[!‮ğúéšţŠéʠúéñçé‬ ~~~~~~]'
+    'status.config_field_hostservice' = '[!‮ħóšţŠéřṽíçé‬ ~~~~~]'
+    'status.config_field_lab' = '[!‮Ļáƀ‬ ~~]'
     'status.config_field_labhealth' = '[!‮ļáƀĦéáļţħ‬ ~~~~]'
     'status.config_field_language' = '[!‮ļáñğúáğé‬ ~~~~]'
     'status.config_field_localclonepath' = '[!‮ļóçáļÇļóñéƤáţħ‬ ~~~~~~]'
+    'status.config_field_localospasswordref' = '[!‮Ļóçáļ ÓŠ ƥáššŵóřď řéƒéřéñçé‬ ~~~~~~~~~~~]'
+    'status.config_field_localosuser' = '[!‮Ļóçáļ ÓŠ úšéř‬ ~~~~~~]'
     'status.config_field_loglevel' = '[!‮ļóğĻéṽéļ‬ ~~~~]'
     'status.config_field_maxattempts' = '[!‮ɱáẋÁţţéɱƥţš‬ ~~~~~]'
     'status.config_field_maxattemptspercycle' = '[!‮ɱáẋÁţţéɱƥţšƤéřÇýçļé‬ ~~~~~~~~]'
     'status.config_field_maxholdattempts' = '[!‮ɱáẋĦóļďÁţţéɱƥţš‬ ~~~~~~]'
     'status.config_field_minintervalseconds' = '[!‮ɱíñÍñţéřṽáļŠéçóñďš‬ ~~~~~~~~]'
     'status.config_field_movelogstopoolstorage' = '[!‮ɱóṽéĻóğšŢóƤóóļŠţóřáğé‬ ~~~~~~~~~]'
+    'status.config_field_name' = '[!‮Ñáɱé‬ ~~]'
     'status.config_field_networkstorage' = '[!‮ñéţŵóřķŠţóřáğé‬ ~~~~~~]'
     'status.config_field_notification' = '[!‮ñóţíƒíçáţíóñ‬ ~~~~~]'
     'status.config_field_perflog' = '[!‮ƥéřƒĻóğ‬ ~~~]'
     'status.config_field_pollseconds' = '[!‮ƥóļļŠéçóñďš‬ ~~~~~]'
     'status.config_field_pool' = '[!‮ƥóóļ‬ ~~]'
+    'status.config_field_poolpath' = '[!‮Ƥóóļ ƥáţħ‬ ~~~~]'
     'status.config_field_poolstoragelocalpath' = '[!‮ƥóóļŠţóřáğéĻóçáļƤáţħ‬ ~~~~~~~~]'
     'status.config_field_poolstoragenetworkpath' = '[!‮ƥóóļŠţóřáğéÑéţŵóřķƤáţħ‬ ~~~~~~~~~]'
     'status.config_field_poolstoragenetworkuser' = '[!‮ƥóóļŠţóřáğéÑéţŵóřķÚšéř‬ ~~~~~~~~~]'
@@ -416,26 +446,101 @@
     'status.config_field_refreshseconds' = '[!‮řéƒřéšħŠéçóñďš‬ ~~~~~~]'
     'status.config_field_repositories' = '[!‮řéƥóšíţóříéš‬ ~~~~~]'
     'status.config_field_require' = '[!‮řéʠúířé‬ ~~~]'
+    'status.config_field_resend' = '[!‮Řéšéñď‬ ~~~]'
+    'status.config_field_sam' = '[!‮ŠÁⱮ áççóúñţ ñáɱé‬ ~~~~~~~]'
     'status.config_field_scanintervalseconds' = '[!‮šçáñÍñţéřṽáļŠéçóñďš‬ ~~~~~~~~]'
+    'status.config_field_schemaversion' = '[!‮Šçħéɱá ṽéřšíóñ‬ ~~~~~~]'
     'status.config_field_screenhistorysize' = '[!‮šçřééñĦíšţóřýŠížé‬ ~~~~~~~]'
+    'status.config_field_secrets' = '[!‮Šéçřéţš‬ ~~~]'
+    'status.config_field_service' = '[!‮Šéřṽíçé‬ ~~~]'
     'status.config_field_skipcycles' = '[!‮šķíƥÇýçļéš‬ ~~~~]'
     'status.config_field_starttimeoutseconds' = '[!‮šţářţŢíɱéóúţŠéçóñďš‬ ~~~~~~~~]'
+    'status.config_field_stashpath' = '[!‮Šţášħ ƥáţħ‬ ~~~~]'
     'status.config_field_stashstoragelocalpath' = '[!‮šţášħŠţóřáğéĻóçáļƤáţħ‬ ~~~~~~~~~]'
     'status.config_field_stashstoragenetworkpath' = '[!‮šţášħŠţóřáğéÑéţŵóřķƤáţħ‬ ~~~~~~~~~~]'
     'status.config_field_stashstoragenetworkuser' = '[!‮šţášħŠţóřáğéÑéţŵóřķÚšéř‬ ~~~~~~~~~~]'
-    'status.config_field_statusservice' = '[!‮šţáţúšŠéřṽíçé‬ ~~~~~~]'
     'status.config_field_steptimeoutseconds' = '[!‮šţéƥŢíɱéóúţŠéçóñďš‬ ~~~~~~~~]'
     'status.config_field_stoponfailure' = '[!‮šţóƥÓñƑáíļúřé‬ ~~~~~~]'
+    'status.config_field_strict' = '[!‮Řéʠúířé ďéçļářéď úšéřš‬ ~~~~~~~~~]'
+    'status.config_field_subscribers' = '[!‮Šúƀšçříƀéřš‬ ~~~~~]'
     'status.config_field_successesbeforerearm' = '[!‮šúççéššéšɃéƒóřéŘéářɱ‬ ~~~~~~~~]'
     'status.config_field_testcycle' = '[!‮ţéšţÇýçļé‬ ~~~~]'
     'status.config_field_testvmnameprefix' = '[!‮ţéšţṼɱÑáɱéƤřéƒíẋ‬ ~~~~~~~]'
     'status.config_field_timeoutseconds' = '[!‮ţíɱéóúţŠéçóñďš‬ ~~~~~~]'
+    'status.config_field_transport' = '[!‮Ţřáñšƥóřţ‬ ~~~~]'
+    'status.config_field_transports' = '[!‮Ţřáñšƥóřţš‬ ~~~~]'
+    'status.config_field_upn' = '[!‮Úšéř ƥříñçíƥáļ ñáɱé‬ ~~~~~~~~]'
+    'status.config_field_users' = '[!‮Úšéřš‬ ~~]'
+    'status.config_field_vaultkey' = '[!‮Ṽáúļţ ķéý‬ ~~~~]'
     'status.config_field_vmcommunication' = '[!‮ṽɱÇóɱɱúñíçáţíóñ‬ ~~~~~~]'
     'status.config_field_vmimage' = '[!‮ṽɱÍɱáğé‬ ~~~]'
     'status.config_field_vmstart' = '[!‮ṽɱŠţářţ‬ ~~~]'
     'status.config_field_vncport' = '[!‮ṽñçƤóřţ‬ ~~~]'
     'status.config_field_warmresume' = '[!‮ŵářɱŘéšúɱé‬ ~~~~]'
+    'status.config_host_only' = '[!‮Éďíţ óñ ţħé ħóšţ‬ ~~~~~~~]'
+    'status.config_invalid_response' = '[!‮Ţħé ħóšţ řéţúřñéď áñ íñṽáļíď çóñƒíğúřáţíóñ řéšƥóñšé.‬ ~~~~~~~~~~~~~~~~~~~~~]'
+    'status.config_keep_edits' = '[!‮2 Ķééƥ ɱý éďíţš‬ ~~~~~~]'
     'status.config_loading' = '[!‮Ļóáďíñğ…‬ ~~~~]'
+    'status.config_not_created' = '[!‮Ţħíš ďóçúɱéñţ ħáš ñóţ ƀééñ çřéáţéď ýéţ.‬ ~~~~~~~~~~~~~~~~]'
+    'status.config_override' = @(
+        '[!‮'
+        @{
+            'arg' = 'source'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        ' óṽéřříďéš ţħíš ṽáļúé ŵíţħ '
+        @{
+            'arg' = 'value'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.‬ ~~~~~~~~~~~~~~~~~~]'
+    )
+    'status.config_override_launch_record' = '[!‮Ţħé řúññéř ļáúñçħ řéçóřď‬ ~~~~~~~~~~]'
+    'status.config_override_pool_manifest' = '[!‮Ţħé ƥóóļ ɱáñíƒéšţ‬ ~~~~~~~]'
+    'status.config_pool_overlays_hidden' = '[!‮Ƥóóļ óṽéřříďéš ƒóř ţéšţÇýçļé šéţţíñğš ářé ñóţ šħóŵñ.‬ ~~~~~~~~~~~~~~~~~~~~~]'
+    'status.config_read_only' = '[!‮Řéáď-óñļý‬ ~~~~]'
+    'status.config_reload_edits' = '[!‮1 Řéļóáď áñď ļóšé ɱý éďíţš‬ ~~~~~~~~~~~]'
+    'status.config_reload_required' = '[!‮Řéļóáď ţħíš ďóçúɱéñţ ƀéƒóřé šáṽíñğ áğáíñ.‬ ~~~~~~~~~~~~~~~~~]'
+    'status.config_revision_missing' = '[!‮Ţħé ħóšţ ďíď ñóţ ƥřóṽíďé á řéṽíšíóñ. Řéļóáď ƀéƒóřé šáṽíñğ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'status.config_secret_dangling' = '[!‮Ṽáúļţ éñţřý íš ɱíššíñğ‬ ~~~~~~~~~]'
+    'status.config_secret_host_steps' = @(
+        '[!‮1. Óñ ţħé ħóšţ, řúñ '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' áñď éñţéř ţħé šéçřéţ. 2. Šéţ '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' ţó '
+        @{
+            'arg' = 'reference'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    )
+    'status.config_secret_on_host' = '[!‮Éďíţ ţħíš šéçřéţ óñ ţħé ħóšţ.‬ ~~~~~~~~~~~~]'
+    'status.config_secret_reference' = @(
+        '[!‮Ṽáúļţ řéƒéřéñçé ƒóř '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '‬ ~~~~~~~~~~]'
+    )
+    'status.config_secret_reference_invalid' = '[!‮Éñţéř á ṽáúļţ: řéƒéřéñçé úšíñğ ļéţţéřš, ďíğíţš, ďóţš, úñďéřšçóřéš, óř ħýƥħéñš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'status.config_secret_set' = '[!‮Šéţ‬ ~~]'
+    'status.config_secret_unset' = '[!‮Ñóţ šéţ‬ ~~~]'
+    'status.config_switch_edits' = '[!‮1 Šŵíţçħ áñď ļóšé ɱý éďíţš‬ ~~~~~~~~~~~]'
+    'status.config_switch_title' = '[!‮Šŵíţçħ çóñƒíğúřáţíóñ ďóçúɱéñţš‬ ~~~~~~~~~~~~]'
     'status.config_type_array' = @(
         '[!‮ářřáý ('
         @{
@@ -481,6 +586,9 @@
         }
         ')‬ ~~~~~~~]'
     )
+    'status.config_user_name' = '[!‮Ļóğíçáļ úšéř ñáɱé‬ ~~~~~~~]'
+    'status.config_user_name_in_use' = '[!‮Ţħíš úšéř ñáɱé íš áļřéáďý íñ úšé.‬ ~~~~~~~~~~~~~~]'
+    'status.config_user_name_invalid' = '[!‮Úšé ļéţţéřš, ďíğíţš, ďóţš, úñďéřšçóřéš, óř ħýƥħéñš.‬ ~~~~~~~~~~~~~~~~~~~~~]'
     'status.control_host_token_missing' = '[!‮Ţħíš ħóšţ ħóļďš ñó íñţéřñáļ áúţħéñţíçáţíóñ ķéý ýéţ.‬ ~~~~~~~~~~~~~~~~~~~~~]'
     'status.control_instructions' = @(
         '[!‮Ţħíš ħóšţ áççéƥţš çóñţřóļ óñļý ƒřóɱ á ƀřóŵšéř óñ ţħé ħóšţ íţšéļƒ ('
@@ -533,7 +641,7 @@
         }
         '‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     )
-    'status.control_verifier_unavailable' = "[!‮Ţħíš ħóšţ`’š šţáţúš šéřṽíçé çóúļď ñóţ ļóáď íţš ţóķéñ ṽéříƒíéř (çħéçķ ţéšţ/status/runtime/server.err óñ ţħé ħóšţ).‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    'status.control_verifier_unavailable' = "[!‮Ţħíš ħóšţ`’š ħóšţ šéřṽíçé çóúļď ñóţ ļóáď íţš ţóķéñ ṽéříƒíéř (çħéçķ ţéšţ/status/runtime/server.err óñ ţħé ħóšţ).‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
     'status.could_not_check_the_cycle_folder_first' = '[!‮Çóúļď ñóţ çħéçķ ţħé çýçļé ƒóļďéř ƒířšţ. ‬ ~~~~~~~~~~~~~~~~]'
     'status.could_not_determine_runner_status_value1_save_and_start_cycle_any' = @(
         '[!‮Çóúļď ñóţ ďéţéřɱíñé řúññéř šţáţúš ('
@@ -1275,13 +1383,13 @@
         }
     }
     'status.host_update_countdown' = @(
-        '[!‮Ţħé šţáţúš šéřṽíçé íš řéšţářţíñğ; éẋƥéçţéď ƀáçķ íñ '
+        '[!‮Ţħé ħóšţ šéřṽíçé íš řéšţářţíñğ; éẋƥéçţéď ƀáçķ íñ '
         @{
             'arg' = 'seconds'
             'type' = 'integer'
             'trust' = 'external'
         }
-        ' šéçóñďš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+        ' šéçóñďš.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     )
     'status.host_update_cycle_time' = @(
         '[!‮Ţħé řúññíñğ çýçļé ħáš řúñ '
@@ -1473,7 +1581,7 @@
             )
             'host_type' = '[!‮Ħóšţ úƥďáţéš ářé ñóţ ýéţ áṽáíļáƀļé óñ ţħíš ħóšţ ţýƥé.‬ ~~~~~~~~~~~~~~~~~~~~~~]'
             'journal_unreadable' = '[!‮Ţħé ħóšţ çáññóţ řéáď íţš óƥéřáţíóñ ĵóúřñáļ; çħéçķ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~]'
-            'listener_dependency_missing' = '[!‮Ţħé šţáţúš šéřṽíçé çóúļď ñóţ ļóáď ŵħáţ ħóšţ úƥďáţéš ñééď; řéšţářţ íţ óñ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+            'listener_dependency_missing' = '[!‮Ţħé ħóšţ šéřṽíçé çóúļď ñóţ ļóáď ŵħáţ ħóšţ úƥďáţéš ñééď; řéšţářţ íţ óñ ţħé ħóšţ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
             'other' = @(
                 '[!‮Ħóšţ úƥďáţéš ářé ñóţ áṽáíļáƀļé óñ ţħíš ħóšţ ('
                 @{
@@ -1807,7 +1915,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' çýçļé ļáçķš ƥéř-šţéƥ ţíɱíñğ — ďřáŵñ áš á šíñğļé ğřáý ƀář. Ţħíš úšúáļļý ɱéáñš ţħé ďéţáçħéď šţáţúš-šéřṽíçé ƥřóçéšš ƥřéďáţéš ţħé ƥéř-šţéƥ ţíɱíñğ íñ '
+                ' çýçļé ļáçķš ƥéř-šţéƥ ţíɱíñğ — ďřáŵñ áš á šíñğļé ğřáý ƀář. Ţħíš úšúáļļý ɱéáñš ţħé ďéţáçħéď ħóšţ-šéřṽíçé ƥřóçéšš ƥřéďáţéš ţħé ƥéř-šţéƥ ţíɱíñğ íñ '
                 @{
                     'arg' = 'endpoint'
                     'type' = 'detail'
@@ -1828,7 +1936,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                ' çýçļéš ļáçķ ƥéř-šţéƥ ţíɱíñğ — ďřáŵñ áš á šíñğļé ğřáý ƀář. Ţħíš úšúáļļý ɱéáñš ţħé ďéţáçħéď šţáţúš-šéřṽíçé ƥřóçéšš ƥřéďáţéš ţħé ƥéř-šţéƥ ţíɱíñğ íñ '
+                ' çýçļéš ļáçķ ƥéř-šţéƥ ţíɱíñğ — ďřáŵñ áš á šíñğļé ğřáý ƀář. Ţħíš úšúáļļý ɱéáñš ţħé ďéţáçħéď ħóšţ-šéřṽíçé ƥřóçéšš ƥřéďáţéš ţħé ƥéř-šţéƥ ţíɱíñğ íñ '
                 @{
                     'arg' = 'endpoint'
                     'type' = 'detail'
@@ -1927,7 +2035,7 @@
     'status.pill_start_guestos' = '[!‮Šţářţ ÓŠ‬ ~~~~]'
     'status.pill_start_guestworkload' = '[!‮Ŵóřķļóáď‬ ~~~~]'
     'status.preflight_failed' = '[!‮Ƥřéƒļíğħţ ƒáíļéď‬ ~~~~~~~]'
-    'status.process_environment_value_the_status_service_inherited_at_startup' = '[!‮Ƥřóçéšš-éñṽířóñɱéñţ ṽáļúé ţħé šţáţúš šéřṽíçé íñħéříţéď áţ šţářţúƥ. Řéáď-óñļý ħéřé; ƒáļļƀáçķ šóúřçé óñļý: áţ çýçļé šţářţ ţħé vmStart.cachingProxyIp ƒíéļď áƀóṽé íš ƥřóƀéď ƒířšţ áñď ŵíñš ŵħéñ íţš :3128 áñšŵéřš. Éẋƥóřţ ţħíš íñ ţħé šħéļļ ţħáţ ļáúñçħéš Start-TestRunner.ps1 ƒóř ħóšţš ŵħóšé çóñƒíğ ƒíéļď íš éɱƥţý.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'status.process_environment_value_the_host_service_inherited_at_startup' = '[!‮Ƥřóçéšš-éñṽířóñɱéñţ ṽáļúé ţħé ħóšţ šéřṽíçé íñħéříţéď áţ šţářţúƥ. Řéáď-óñļý ħéřé; ƒáļļƀáçķ šóúřçé óñļý: áţ çýçļé šţářţ ţħé vmStart.cachingProxyIp ƒíéļď áƀóṽé íš ƥřóƀéď ƒířšţ áñď ŵíñš ŵħéñ íţš :3128 áñšŵéřš. Éẋƥóřţ ţħíš íñ ţħé šħéļļ ţħáţ ļáúñçħéš Start-TestRunner.ps1 ƒóř ħóšţš ŵħóšé çóñƒíğ ƒíéļď íš éɱƥţý.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.quarantine_pinned' = @(
         '[!‮ʠúářáñţíñéď áƒţéř řéƥéáţéď šáɱé-çļášš ƒáíļúřéš (šķíƥƥéď úñţíļ á ñéŵ çóɱɱíţ; ƥíññéď áţ '
         @{
@@ -2198,7 +2306,7 @@
     'status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this' = '[!‮Ţħé ářçħíṽé íš ƀúíļţ ƒřóɱ šéřṽéř ļóğš óñļý áñď ďóŵñļóáďéď ţó ţħíš ɱáçħíñé. Ñó ďáţá ƒřóɱ ţħíš ƀřóŵšíñğ šéššíóñ íš íñçļúďéď.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li' = '[!‮Ţħé çóñţřóļ ƥřóóƒ éẋƥířéď. Řé-óƥéñ ţħíš ħóšţ ƒřóɱ ţħé ďášħƀóářď ļíñķ ţó ğéţ á ƒřéšħ óñé.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif' = '[!‮Ţħé çóñţřóļ ƥřóóƒ ŵáš řéĵéçţéď. Íţ ɱáý ħáṽé ƀééñ ɱíñţéď ŵíţħ á ďíƒƒéřéñţ íñţéřñáļ áúţħéñţíçáţíóñ ķéý ţħáñ ţħíš ħóšţ ħóļďš; řé-éñřóļļíñğ ŵíţħ ţéšţ/lab/Set-LabToken.ps1 řéáļíğñš ţħéɱ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
-    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = '[!‮Ţħé ħóšţ çóúļď ñóţ ļóáď íţš çóñţřóļ-ƥřóóƒ ṽéříƒíéř; çħéçķ ţħé šţáţúš šéřṽíçé ļóğ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = '[!‮Ţħé ħóšţ çóúļď ñóţ ļóáď íţš çóñţřóļ-ƥřóóƒ ṽéříƒíéř; çħéçķ ţħé ħóšţ šéřṽíçé ļóğ.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.the_share_sheet_expired_while_the_host_packed_the_folder' = '[!‮Ţħé šħářé šħééţ éẋƥířéď ŵħíļé ţħé ħóšţ ƥáçķéď ţħé ƒóļďéř. ‬ ~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.this_browser_could_not_attach_the_file_to_a_message_itself' = '[!‮Ţħíš ƀřóŵšéř çóúļď ñóţ áţţáçħ ţħé ƒíļé ţó á ɱéššáğé íţšéļƒ. ‬ ~~~~~~~~~~~~~~~~~~~~~~~~]'
     'status.this_cycle_is_still_running_the_archive_will_hold_what_has_been_w' = '[!‮Ţħíš çýçļé íš šţíļļ řúññíñğ. Ţħé ářçħíṽé ŵíļļ ħóļď ŵħáţ ħáš ƀééñ ŵříţţéñ šó ƒář.‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'

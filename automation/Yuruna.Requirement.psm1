@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 425681a0-b84a-453d-9df2-fb0f85f547f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -146,7 +146,7 @@ function Get-RuntimeCapability {
     param([Parameter()][AllowNull()]$AesGcmSupported)
 
     # AES-GCM backs every credential envelope the lab exchanges: the Lab token
-    # an enrolling host redeems, and the config-sync credentials the status
+    # an enrolling host redeems, and the config-sync credentials the host
     # service seals for its peers. A runtime without it can neither join a lab
     # nor serve one, and both failures surface far from the cause -- as a
     # rejected code, and as a peer that cannot read what this host sent.

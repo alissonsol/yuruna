@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421157f0-4a70-494a-a09e-b13c89c002b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -952,6 +952,70 @@ Describe 'Yuruna.DownloadAgent image request' {
             Assert-StringEqual 'unavailable' (Request-DownloadAgentImage -BaseUrl '' -HostType 'ubuntu.kvm' `
                 -ImageKey 'guest.ubuntu.server.26' -Arch 'amd64' -StagingPath $staging).outcome -Because 'no endpoint is the commonest case of all'
             Assert-True (-not (Test-Path -LiteralPath $staging)) 'nothing was staged on any of those paths'
+        } finally {
+            Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
+            Close-FakeAgent -Agent $agent
+        }
+    }
+
+    It 'carries the agent''s reason and hand-download folder out of a 404 for a family it cannot resolve' {
+        # Ensure answers such a family exactly as it answers an unsupported
+        # one; only the plain image route's record says why, and where an
+        # operator can drop the artifact for every host.
+        $plan = Get-FakeAgentPlan
+        $agent = Get-FakeAgent -Plan $plan
+        $staging = Join-Path (Get-DownloadAgentScratchDir) 'reason.iso'
+        $folder = '//ypool-nas/work/pool/images/ubuntu.kvm/guest.windows.11/manual/amd64.stable'
+        $reason = 'Fido failed: exit status 3 (Error: Sentinel marked this request as rejected.)'
+        try {
+            [void]$plan.EnsureQueue.Add(@{ Status = 404; Json = '{"ok":false,"state":"unsupported","reason":"unsupported-image","image":{"hostType":"","imageKey":"","state":""}}' })
+            $plan.MetadataStatus = 404
+            $plan.MetadataJson = (@{ ok = $false; error = 'no pool entry for ubuntu.kvm/guest.windows.11/amd64/stable'; image = [ordered]@{
+                hostType = 'ubuntu.kvm'; imageKey = 'guest.windows.11'; arch = 'amd64'; variant = 'stable'
+                state = 'unavailable'; supported = $true; bestEffort = $true; unavailableReason = $reason
+                manualFallback = [ordered]@{
+                    pageUrl = 'https://www.microsoft.com/en-us/software-download/windows11'
+                    selections = @('Windows 11 (multi-edition ISO for x64 devices)', 'English')
+                    folder = $folder
+                }
+            } } | ConvertTo-Json -Depth 6 -Compress)
+
+            $result = Request-DownloadAgentImage -BaseUrl $agent.BaseUrl -HostType 'ubuntu.kvm' `
+                -ImageKey 'guest.windows.11' -Arch 'amd64' -StagingPath $staging -DeadlineSeconds 30
+
+            Assert-StringEqual 'unavailable' $result.outcome -Because 'the caller still takes its own path'
+            Assert-StringEqual $reason $result.unavailableReason -Because 'the agent''s own reason reaches the operator'
+            Assert-StringEqual $folder $result.manualFallbackFolder -Because 'the drop folder the agent adopts from reaches the operator'
+            Assert-True (@($plan.Requests) -contains 'GET /api/v1/images/ubuntu.kvm/guest.windows.11?arch=amd64&variant=stable') `
+                "the record is read from the plain image route; saw: $(@($plan.Requests) -join ' | ')"
+            Assert-True (-not (Test-Path -LiteralPath $staging)) 'nothing was staged'
+        } finally {
+            Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
+            Close-FakeAgent -Agent $agent
+        }
+    }
+
+    It 'leaves the reason and folder empty when the agent names neither' {
+        $plan = Get-FakeAgentPlan
+        $agent = Get-FakeAgent -Plan $plan
+        $staging = Join-Path (Get-DownloadAgentScratchDir) 'no-reason.iso'
+        try {
+            [void]$plan.EnsureQueue.Add(@{ Status = 404; Json = '{"ok":false,"state":"unsupported","reason":"unsupported-image"}' })
+            $plan.MetadataStatus = 404
+            $plan.MetadataJson = '{"ok":false,"error":"no pool entry","image":{"imageKey":"guest.windows.11","state":"absent"}}'
+            $named = Request-DownloadAgentImage -BaseUrl $agent.BaseUrl -HostType 'ubuntu.kvm' `
+                -ImageKey 'guest.windows.11' -Arch 'amd64' -StagingPath $staging -DeadlineSeconds 30
+            Assert-StringEqual 'unavailable' $named.outcome
+            Assert-True ($named.ContainsKey('unavailableReason') -and $named.ContainsKey('manualFallbackFolder')) 'the result keeps one shape'
+            Assert-StringEqual '' $named.unavailableReason -Because 'a record with no reason names none'
+            Assert-StringEqual '' $named.manualFallbackFolder -Because 'a record with no fallback names no folder'
+
+            $plan.MetadataJson = '{"ok":false,"error":"no route"}'
+            $bare = Request-DownloadAgentImage -BaseUrl $agent.BaseUrl -HostType 'ubuntu.kvm' `
+                -ImageKey 'guest.windows.11' -Arch 'amd64' -StagingPath $staging -DeadlineSeconds 30
+            Assert-StringEqual 'unavailable' $bare.outcome
+            Assert-StringEqual '' $bare.unavailableReason -Because 'an answer with no record names no reason'
+            Assert-StringEqual '' $bare.manualFallbackFolder -Because 'an answer with no record names no folder'
         } finally {
             Remove-Item -LiteralPath $staging -Force -ErrorAction SilentlyContinue
             Close-FakeAgent -Agent $agent

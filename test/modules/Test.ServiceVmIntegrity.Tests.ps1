@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4229d039-c021-419e-a736-76c0a2f58264
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -106,8 +106,8 @@ Describe 'the framework archive a service VM extracts is the seeded commit' {
         (Export-YurunaGitArchive -RepoDir $script:Repo -Commit ('0' * 40) -OutFile (Join-Path $TestDrive 'none.tar.gz') -Confirm:$false).Ok | Should -BeFalse
         Get-YurunaGitArchiveDigest -RepoDir $script:Repo -Commit ('0' * 40) | Should -Be ''
     }
-    It 'is the construction the status service streams, selected by ?commit=' {
-        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1')
+    It 'is the construction the host service streams, selected by ?commit=' {
+        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1')
         $fn = [regex]::Match($source, '(?ms)^function Send-GitArchive \{.*?^\}').Value
         $fn | Should -Match 'Export-YurunaGitArchive -RepoDir'
         $fn | Should -Match "QueryString\['commit'\]"
@@ -123,7 +123,7 @@ Describe 'the framework archive a service VM extracts is the seeded commit' {
         $rendered | Should -Match (Get-YurunaGitArchiveDigest -RepoDir $script:RepoRoot -Commit $ref -ExcludePath (Get-YurunaFrameworkArchiveExcludePath))
     }
     It 'hashes the paths the framework route leaves out' {
-        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1')
+        $source = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1')
         $route = [regex]::Match($source, "-ErrorLabel 'yuruna-archive' -ExcludePath @\(([^)]*)\)")
         $route.Success | Should -BeTrue
         $served = @([regex]::Matches($route.Groups[1].Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
@@ -673,7 +673,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $script:PreviousOperatorContext = & $script:OperatorModule { $script:OperatorContext }
         $null = Get-YurunaOperatorLocale
         & $script:OperatorModule { $script:OperatorContext = New-LocaleContext -ConfigLanguage 'en-US' -ProcessCulture 'en-US' }
-        # The error a status service's control gate answers a write with: an HTTP
+        # The error a host service's control gate answers a write with: an HTTP
         # status and, for a control refusal, the reason in the reply body. The
         # request and reply texts stand for secrets no report may carry.
         function New-ControlRefusal {
@@ -718,10 +718,54 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Get-Content -Raw ($env:CA_REPAIR_DOC+'.backup') | Should -BeExactly $before
         ($reports -join "`n") | Should -Match 'repositories.mirror.verificationPublicKeys:.*->'
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 1 -ParameterFilter {
-            $Method -eq 'POST' -and $Headers['X-Yuruna'] -eq '1' -and $Headers['X-Yuruna-Control'] -match ('\.'+('a'*32)+'\.')
+            $Method -eq 'POST' -and -not $Headers.ContainsKey('If-Match') -and $Headers['X-Yuruna'] -eq '1' -and $Headers['X-Yuruna-Control'] -match ('\.'+('a'*32)+'\.')
         }
         Should -Invoke -ModuleName Test.CachingProxyService Save-CachingProxyServiceState -Times 0
     }
+    It 'rebases enrollment on a freshly read document after a 409' {
+        $script:RepairReadCount = 0
+        $script:RepairPostHeaders = [Collections.Generic.List[hashtable]]::new()
+        $script:RepairConflict = New-ControlRefusal -Reason 'config_revision_conflict' -Status 409
+        Mock -ModuleName Test.CachingProxyService Get-CachingProxyEnrollmentConfig {
+            $script:RepairReadCount++
+            @{ Document = (Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable)
+                ETag = '"revision-' + $script:RepairReadCount + '"' }
+        }
+        Mock -ModuleName Test.CachingProxyService Invoke-RestMethod {
+            $script:RepairPostHeaders.Add($Headers)
+            if ($script:RepairPostHeaders.Count -eq 1) {
+                $concurrent = Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable
+                $concurrent.custom = 'edited by operator'
+                $concurrent | ConvertTo-Json -Depth 12 | Set-Content $env:CA_REPAIR_DOC
+                throw $script:RepairConflict
+            }
+            Set-Content $env:CA_REPAIR_DOC $Body
+            @{ ok = $true }
+        } -ParameterFilter { $Method -eq 'POST' }
+        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result.Hosts[0].Reason | Should -BeExactly 'enrolled'
+        $script:RepairPostHeaders.Count | Should -Be 2
+        $script:RepairPostHeaders[0]['If-Match'] | Should -BeExactly '"revision-1"'
+        $script:RepairPostHeaders[1]['If-Match'] | Should -BeExactly '"revision-2"'
+        $script:RepairPostHeaders[1]['X-Yuruna-Control'] | Should -Not -BeExactly $script:RepairPostHeaders[0]['X-Yuruna-Control']
+        $disk = Get-Content -Raw $env:CA_REPAIR_DOC | ConvertFrom-Json -AsHashtable
+        $disk.custom | Should -BeExactly 'edited by operator'
+        @($disk.repositories.mirror.verificationPublicKeys) | Should -HaveCount 1
+    }
+
+    It 'records an exhausted revision conflict without another write' {
+        $script:RepairConflict = New-ControlRefusal -Reason 'config_revision_conflict' -Status 409
+        Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $script:RepairConflict } -ParameterFilter { $Method -eq 'POST' }
+        $before = Get-Content -Raw $env:CA_REPAIR_DOC
+        $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
+        $result.Success | Should -BeFalse
+        $result.Hosts[0].Reason | Should -BeExactly 'config_revision_conflict'
+        $result.Hosts[0].HttpStatus | Should -Be 409
+        Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 3 -Exactly -ParameterFilter { $Method -eq 'POST' }
+        Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 3 -Exactly -ParameterFilter { $Method -ne 'POST' }
+        Get-Content -Raw $env:CA_REPAIR_DOC | Should -BeExactly $before
+    }
+
     It 'is idempotent after successful recovery' {
         $null = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false
         $before = Get-Content -Raw $env:CA_REPAIR_DOC
@@ -825,7 +869,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         ($reports -join "`n") | Should -Match ([regex]::Escape("[$($ids -join ',')] -> [$($ids -join ','),$($script:KeyId)] (requested at http://192.0.2.7:8080;"))
         ($reports -join "`n") | Should -Not -Match '\[,|,\]|,,'
     }
-    It 'reports the requested change before the write and the kept backup after it' {
+    It 'reports the requested change before the write and the retained version after it' {
         $script:RepairOrder = [Collections.Generic.List[string]]::new()
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod {
             if ($Method -eq 'POST') { $script:RepairOrder.Add('write'); Set-Content $env:CA_REPAIR_DOC $Body; return @{ok=$true} }
@@ -834,11 +878,11 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false 6>&1 |
             Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { $script:RepairOrder.Add("$_") }
         $requested = @($script:RepairOrder).IndexOf(@($script:RepairOrder | Where-Object { $_ -match 'verificationPublicKeys: \[\] -> ' })[0])
-        $enrolled = @($script:RepairOrder | Where-Object { $_ -match 'proxy CA trust enrolled' })
+        $enrolled = @($script:RepairOrder | Where-Object { $_ -match 'enrolled proxy CA trust' })
         $requested | Should -BeLessThan @($script:RepairOrder).IndexOf('write')
         $enrolled | Should -HaveCount 1
         @($script:RepairOrder).IndexOf($enrolled[0]) | Should -BeGreaterThan @($script:RepairOrder).IndexOf('write')
-        $enrolled[0] | Should -Match ([regex]::Escape('that host kept its previous file as test.config.yml.backup.'))
+        $enrolled[0] | Should -Match ([regex]::Escape('The host kept the previous version in its configuration history.'))
     }
     It 'states that a host which refused the write kept its file, and leaves the file as it was' {
         $before = Get-Content -Raw $env:CA_REPAIR_DOC
@@ -848,7 +892,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $result.Hosts[0].Cause | Should -BeExactly 'control-refused'
         @($warnings) | Should -HaveCount 1
         "$($warnings[0])" | Should -Match ([regex]::Escape(('a'*32) + ' refused the proxy CA trust change at http://192.0.2.7:8080 (host-config-write; HTTP 403; control=proof-invalid); its test.config.yml is unchanged.'))
-        ($reports -join "`n") | Should -Not -Match 'backup on host'
+        ($reports -join "`n") | Should -Not -Match ([regex]::Escape('The host kept the previous version in its configuration history.'))
         Get-Content -Raw $env:CA_REPAIR_DOC | Should -BeExactly $before
     }
     It 'says no change was requested from a host that did not answer the read' {
@@ -856,7 +900,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @(@{hostId=('b'*32);baseUrl='http://192.0.2.8:8080'}) -ControlToken fixture -Confirm:$false -WarningVariable warnings -InformationVariable reports
         $result.Hosts[0].Cause | Should -BeExactly 'unreachable'
         "$($warnings[0])" | Should -Match ('^b{32}: no proxy CA trust change was requested at http://192\.0\.2\.8:8080 \(host-config-read\); that host''s test\.config\.yml is unchanged\.')
-        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-StatusService.ps1'))
+        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-HostService.ps1'))
         "$($warnings[0])" | Should -Not -Match 'HTTP 0|control=|\(\)'
         @($reports | Where-Object { "$_" -match '^b{32} repositories' }) | Should -HaveCount 0
     }
@@ -891,7 +935,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'key-mismatch'
         $text = "$($warnings[0])"
-        $text | Should -Match ([regex]::Escape('pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService 192.0.2.42 -BounceStatusService'))
+        $text | Should -Match ([regex]::Escape('pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService 192.0.2.42 -BounceHostService'))
         # The retry names each start that rebuilds the proxy and repeats
         # recovery; a setup re-run adopts the healthy proxy instead.
         $text | Should -Match ([regex]::Escape('pwsh test/lab/Start-Syzygy.ps1'))
@@ -929,10 +973,10 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'key-missing'
-        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService 192.0.2.42 -BounceStatusService'))
+        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService 192.0.2.42 -BounceHostService'))
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { "$Uri" -like '*/control/control-status' }
     }
-    It 'names a host whose status service answers with another host id' {
+    It 'names a host whose host service answers with another host id' {
         $refusal = New-ControlRefusal -Reason 'proof-invalid'
         Mock -ModuleName Test.CachingProxyService Invoke-RestMethod { throw $refusal }.GetNewClosure() -ParameterFilter { $Method -eq 'POST' }
         $tag = $script:BuilderTag
@@ -940,7 +984,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $result = Repair-CachingProxyPoolCaTrust -CacheHost '192.0.2.42' -PublicKeyPath $script:RepairKeyPath -HostRecord @($script:RepairHost) -ControlToken fixture -Confirm:$false -WarningVariable warnings
         $result.Hosts[0].Cause | Should -BeExactly 'identity-mismatch'
         "$($warnings[0])" | Should -Match ('host id b{32}, not a{32}')
-        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-StatusService.ps1 -Restart'))
+        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-HostService.ps1 -Restart'))
     }
     It 'never prints a host id the status reply gives in another shape' {
         $refusal = New-ControlRefusal -Reason 'proof-invalid'
@@ -1084,7 +1128,7 @@ Describe 'rebuild recovery enrolls verified CA signing trust through host contro
         $result.Hosts[0].HttpStatus | Should -Be 0
         $result.Hosts[0].Cause | Should -BeExactly 'unconfirmed'
         "$($warnings[0])" | Should -Match ([regex]::Escape(('a'*32) + ": the proxy CA trust change requested at http://192.0.2.7:8080 is unconfirmed (host-config-write); that host's test.config.yml may not hold the new key."))
-        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-StatusService.ps1'))
+        "$($warnings[0])" | Should -Match ([regex]::Escape('pwsh test/service/Start-HostService.ps1'))
         "$($warnings[0])" | Should -Not -Match 'connection was reset|HTTP 0|control='
         Should -Invoke -ModuleName Test.CachingProxyService Invoke-RestMethod -Times 0 -Exactly -ParameterFilter { "$Uri" -like '*/control/control-status' }
     }
@@ -1254,7 +1298,7 @@ cp '$($script:Dir)/served.pem' "`$dest"
         function Invoke-SelfHeal {
             param([string]$Pin, [string]$ProbeAfterInstall = '0')
             $hostEnv = Join-Path $script:Dir 'host.env'
-            Set-Content -LiteralPath $hostEnv -Value "YURUNA_STATUS_SERVICE_IP=192.0.2.7`nYURUNA_STATUS_SERVICE_PORT=8080`nYURUNA_CA_SHA256=$Pin`n" -NoNewline
+            Set-Content -LiteralPath $hostEnv -Value "YURUNA_HOST_SERVICE_IP=192.0.2.7`nYURUNA_HOST_SERVICE_PORT=8080`nYURUNA_CA_SHA256=$Pin`n" -NoNewline
             $lib = Join-Path $script:RepoRoot 'automation/yuruna-retry.sh'
             $out = & env "PATH=$($script:BinDir):$($env:PATH)" "YURUNA_HOST_ENV_FILE=$hostEnv" "YURUNA_CA_ANCHOR_FILE=$($script:Anchor)" `
                 "PROBE_AFTER_INSTALL=$ProbeAfterInstall" "https_proxy=http://192.0.2.42:3129" bash -c ". '$lib'; yuruna_ca_selfheal; echo rc=`$?" 2>&1
@@ -1415,7 +1459,7 @@ Describe 'seed values cannot change the syntax around their placeholders' {
             PASSWORD = 'aB3!@#$%^&*()-_=+'; PLAINTEXT_PASSWORD = 'aB3!@#$%^&*()-_=+'; HASH = '$6$saltsalt$Hh0/.abcDEF123'
             USERNAME = 'yuruna'; HOSTNAME = 'yuruna-guest-01'; INSTANCE_ID = 'iid-yuruna-01'; GH_TOKEN = 'ghp_ABCdef0123456789'
             SSH_AUTHORIZED_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake+key/abc= yuruna'
-            YURUNA_STATUS_SERVICE_IP = '192.168.1.20'; YURUNA_STATUS_SERVICE_PORT = '8080'; YURUNA_HOST_ID = '42deadbeef0123456789abcdef012345'
+            YURUNA_HOST_SERVICE_IP = '192.168.1.20'; YURUNA_HOST_SERVICE_PORT = '8080'; YURUNA_HOST_ID = '42deadbeef0123456789abcdef012345'
             YURUNA_FRAMEWORK_URL = 'https://github.com/alissonsol/yuruna.git'; YURUNA_PROJECT_URL = 'file:///home/yuruna/git/yuruna-project'
             POOL_NAS_NETWORK_PATH = '\\192.168.1.10\share'; YPOOL_NAS_NETWORK_PATH = '//192.168.1.10/share'; YSTASH_NAS_NETWORK_PATH = '//nas/stash'
             CACHING_PROXY_URL = 'http://192.168.1.30:3128'; YURUNA_AGGREGATOR_URL = 'http://192.168.1.30:9400'

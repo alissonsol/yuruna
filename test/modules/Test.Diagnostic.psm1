@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a266d5-29ef-459f-9141-78b35e35cc6c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -47,7 +47,7 @@
          the bug we're trying to debug), we fall back to typing a one-
          liner into the guest's tty1 via the Yuruna.Host Send-Text
          contract. The one-liner curls Get-SystemDiagnostic.ps1 from
-         the host's status service, runs it locally, and POSTs the
+         the host's host service, runs it locally, and POSTs the
          result back to the host's /diagnostics/<folder>/<file>
          endpoint, which writes it directly into the per-guest folder.
          Precondition: an interactive shell is sitting at the guest's
@@ -63,15 +63,13 @@
 # keep their existing bindings -- same pattern Test.Ssh uses for its own
 # transitive imports.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.VMUtility.psm1') -Force -DisableNameChecking -Global
 Import-Module (Join-Path $PSScriptRoot 'Test.Ssh.psm1')        -Force -DisableNameChecking -Global
 # Test.Extension loads the active authentication extension; Get-Password
 # is exported by that extension and is the source of truth for the
 # stored per-user password.
 Import-Module (Join-Path $PSScriptRoot 'Test.Extension.psm1')  -Force -Global
-# Test.Config provides the mtime-keyed Read-TestConfig cache so
-# Resolve-StatusServiceEndpoint doesn't reparse test.config.yml on
-# every diagnostic call.
 Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1')     -Force -DisableNameChecking -Global
 
 # See https://yuruna.link/4213a0b3-004a
@@ -105,7 +103,7 @@ function Get-RemoteDiagnosticsCommand {
     watchdog fires mid-update.sh -- e.g. apt-get update stalled on UTM
     bridge networking before reaching the tarball-extract step -- so
     pwsh would otherwise exit 64 with its usage banner and the
-    captured artifact would be useless. The status service's
+    captured artifact would be useless. The host service's
     /yuruna-repo/ mount serves the host's working tree, so the
     downloaded script is the same one that would have been in the
     tarball.
@@ -130,7 +128,7 @@ function Get-RemoteDiagnosticsCommand {
             "pwsh -NoProfile -File $remote -CheckoutRoot `"`$HOME/yuruna`"; " +
             "elif curl -fsSL '$u/yuruna-repo/automation/Get-SystemDiagnostic.ps1' -o /tmp/yuruna-diag.ps1; then " +
             "pwsh -NoProfile -File /tmp/yuruna-diag.ps1 -CheckoutRoot `"`$HOME/yuruna`"; rc=`$?; rm -f /tmp/yuruna-diag.ps1; exit `$rc; " +
-            "else echo 'diag-bootstrap: yuruna not extracted and status service unreachable' >&2; exit 64; fi")
+            "else echo 'diag-bootstrap: yuruna not extracted and host service unreachable' >&2; exit 64; fi")
 }
 
 # The independent worker bounds every stage, including provider calls and
@@ -328,16 +326,16 @@ function Invoke-RemoteDiagnosticsKeySsh {
     }
 }
 
-function Resolve-StatusServiceEndpoint {
+function Resolve-HostServiceEndpoint {
 <#
 .SYNOPSIS
-    Returns the URL the guest should use to reach the host's status
-    server, as @{ ip; port; url }, or $null if either piece can't be
+    Returns the URL the guest should use to reach the host's host
+    service, as @{ ip; port; url }, or $null if either piece can't be
     determined.
 .DESCRIPTION
     IP comes from the active host driver's Get-GuestReachableHostIp
     (same call site that New-VM.ps1 uses to seed cloud-init); port
-    comes from test.config.yml's statusService.port with the 8080
+    comes from test.config.yml's hostService.port with the 8080
     default the server uses when the field is missing.
 
     When VMName is supplied and Hyper-V's Get-VMNetworkAdapter is
@@ -377,7 +375,7 @@ function Resolve-StatusServiceEndpoint {
                     $adapter = Get-VMNetworkAdapter -VMName $VMName -ErrorAction Stop | Select-Object -First 1
                     if ($adapter) { $switchName = [string]$adapter.SwitchName }
                 } catch {
-                    Write-Verbose "Resolve-StatusServiceEndpoint: Get-VMNetworkAdapter '$VMName' failed: $($_.Exception.Message)"
+                    Write-Verbose "Resolve-HostServiceEndpoint: Get-VMNetworkAdapter '$VMName' failed: $($_.Exception.Message)"
                 }
             }
             if ($switchName) {
@@ -396,11 +394,10 @@ function Resolve-StatusServiceEndpoint {
         $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     }
     $port = 8080
-    $configPath = Join-Path $RepoRoot 'test/test.config.yml'
-    # Read-TestConfig is mtime+hash cached; repeated diagnostic calls in
-    # one cycle do not re-parse the YAML.
-    $cfg = Read-TestConfig -Path $configPath
-    if ($cfg -and $cfg.statusService.port) { $port = [int]$cfg.statusService.port }
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
+    # The configuration provider caches unchanged bytes between diagnostic calls.
+    $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath
+    if ($cfg -and $cfg.hostService.port) { $port = [int]$cfg.hostService.port }
     return @{ ip = [string]$ip; port = [int]$port; url = "http://${ip}:${port}" }
 }
 
@@ -408,7 +405,7 @@ function New-DiagnosticsConsoleCommand {
 <#
 .SYNOPSIS
     Returns the one-line bash command that fetches
-    Get-SystemDiagnostic.ps1 from the status service, runs it under
+    Get-SystemDiagnostic.ps1 from the host service, runs it under
     pwsh on the guest, and POSTs the captured text back to
     /diagnostics/<folder>/<file>.
 .DESCRIPTION
@@ -457,7 +454,7 @@ function Wait-DiagnosticsFile {
     success, $null on timeout.
 .DESCRIPTION
     The console path is best-effort: the guest writes the file
-    indirectly via the status service's /diagnostics POST handler, so
+    indirectly via the host service's /diagnostics POST handler, so
     "did it land" is observable on the host filesystem. We poll on a
     1-second cadence -- fast enough to confirm a healthy capture
     within a few seconds of curl returning, slow enough not to
@@ -915,7 +912,7 @@ function Invoke-RemoteDiagnosticsConsole {
     hashtable so Save-GuestDiagnostic's strategy chain can branch
     on the same shape regardless of which path produced the file.
     `output` is the empty string here -- the actual capture is
-    written directly into the failure folder by the status service,
+    written directly into the failure folder by the host service,
     not piped through this function.
 #>
     [CmdletBinding()]
@@ -935,7 +932,7 @@ function Invoke-RemoteDiagnosticsConsole {
         return $failResult
     }
 
-    $endpoint = Resolve-StatusServiceEndpoint -VMName $VMName
+    $endpoint = Resolve-HostServiceEndpoint -VMName $VMName
     if (-not $endpoint) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_6e0d6c63257a47af')
         return $failResult
@@ -2550,7 +2547,7 @@ function Get-GuestDiagnosticRungEvidencePath {
         cannot replace what an earlier one recorded. A failed SSH rung's output
         is often the only record of why that rung failed, and a shared file
         would put the console fallback's upload on top of it. The name keeps the
-        *.system.diagnostic.*.txt shape the status service accepts for uploads.
+        *.system.diagnostic.*.txt shape the host service accepts for uploads.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -2884,13 +2881,13 @@ function Invoke-GuestDiagnosticCapture {
     $pwReason    = $pwLookup.reason
 
     # See https://yuruna.link/4213a0b3-0052
-    if ((Get-DiagBudgetRemaining) -le 0) { return (Get-DiagBudgetSpentManifest -Stage 'status-service-lookup') }
+    if ((Get-DiagBudgetRemaining) -le 0) { return (Get-DiagBudgetSpentManifest -Stage 'host-service-lookup') }
     $bootstrapUrl = $null
     try {
-        $endpoint = Resolve-StatusServiceEndpoint -VMName $VMName
+        $endpoint = Resolve-HostServiceEndpoint -VMName $VMName
         if ($endpoint) { $bootstrapUrl = [string]$endpoint.url }
     } catch {
-        Write-Verbose "Save-GuestDiagnostic: Resolve-StatusServiceEndpoint threw: $($_.Exception.Message)"
+        Write-Verbose "Save-GuestDiagnostic: Resolve-HostServiceEndpoint threw: $($_.Exception.Message)"
     }
 
     # Strategy chain (keyed SSH -> password SSH -> console). The all-rungs-failed
@@ -3125,7 +3122,7 @@ Export-ModuleMember -Function `
     ConvertFrom-GuestKernelFaultText, `
     Protect-GuestEvidenceText, `
     Get-DiagnosticsFileName, `
-    Resolve-StatusServiceEndpoint, `
+    Resolve-HostServiceEndpoint, `
     New-DiagnosticsConsoleCommand, `
     Test-ConsoleEchoIntact, `
     Get-ConsoleEchoVerdict

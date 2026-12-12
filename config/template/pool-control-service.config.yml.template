@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../test/schemas/extension-config.schema.yml
+
+# Active provider for the pool-control-service extension. Single-provider area;
+# the Go daemon under test/extension/pool-control-service/server/ is
+# fetched + built inside the yuruna-pool-control-service VM by that VM's
+# cloud-init user-data, so the area's default.psm1 carries only the metadata
+# stub and the reachability pre-flight.
+active:
+  - default
+service:
+  displayName: Pool-control service
+  vmName: yuruna-pool-control-service
+  healthPort: 80
+  healthPath: /healthz
+  startScript: Start-PoolControlServiceVM.ps1
+  stopScript: Stop-PoolControlServiceVM.ps1
+  markerBaseUrlKey: poolControlServiceBaseUrl
+  beaconInterval: 2m
+  # Everything this service mutates IS pool configuration: which pools exist,
+  # which hosts belong to them, which framework and project repositories each
+  # one runs.
+  writeGate: lab-token

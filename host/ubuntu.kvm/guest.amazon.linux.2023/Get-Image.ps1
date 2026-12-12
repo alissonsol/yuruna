@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c371c0-e0ee-4286-a715-488384b98c2a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -83,7 +83,8 @@ Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yurun
 # so the import cannot sit inside the origin-only branch.
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "modules/Yuruna.Image.psm1") -Force
 
-# --- REGION: https://yuruna.link/42ec97cd-0004
+# --- REGION: Try the download agent
+# See https://yuruna.link/42ec97cd-0004
 $agentServed = $false
 $agentLastModified = ''
 $agentProbe = Invoke-DownloadAgentFirst -HostType 'ubuntu.kvm' -ImageKey 'guest.amazon.linux.2023' -Arch $hostArch -StagingPath $downloadFile -BaseImageFile $baseImageFile -OriginFile $baseImageOrigin -ExpectedFilenamePattern $expectedArtifactPattern

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c9925e-2253-438b-b583-954a89683f39
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -122,7 +122,7 @@ Describe 'Select-MoreInformativeDiagResult keeps the fuller failed-rung capture'
 }
 
 Describe 'each rung keeps its own evidence file' {
-    It 'names the <Rung> file beside the main capture, in the shape the status service accepts' -TestCases @(
+    It 'names the <Rung> file beside the main capture, in the shape the host service accepts' -TestCases @(
         @{ Rung = 'key-ssh' }, @{ Rung = 'password-ssh' }, @{ Rung = 'console' }
     ) {
         param($Rung)

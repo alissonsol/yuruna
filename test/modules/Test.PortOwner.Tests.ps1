@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422c5625-91a1-43b2-91dd-a1303b05e3a4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test portowner statusservice pester
+.TAGS yuruna test portowner hostservice pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -229,7 +229,7 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
         Assert-StringEqual '' $r.Owner 'the account is named in the banner only, so no caller acts on it'
     }
 
-    It 'says a Yuruna status service answers there when one does' {
+    It 'says a Yuruna host service answers there when one does' {
         Mock -ModuleName Test.PortOwner Get-PortHolderServiceInfo { @{ IsYuruna = $true; Hostname = 'fixture-host'; Host = ''; HostId = '' } }
         Mock -ModuleName Test.PortOwner Get-PortSocketOwnerPid { $PID }
         $r = Resolve-PortOrphan -Port $script:SocketPort -Confirm:$false
@@ -271,8 +271,8 @@ Describe 'Resolve-PortOrphan names a program that holds the port with a socket o
     }
 
     It 'names a netsh queue label it cannot read as the cause, tries no takeover and stops nothing, when <Case>' -ForEach @(
-        @{ Case = 'no Yuruna status service answers'; IsYuruna = $false }
-        @{ Case = 'a Yuruna status service answers'; IsYuruna = $true }
+        @{ Case = 'no Yuruna host service answers'; IsYuruna = $false }
+        @{ Case = 'a Yuruna host service answers'; IsYuruna = $true }
     ) {
         # An elevated administrator on Windows in another display language:
         # netsh names the port under a translated queue label, so no PID is

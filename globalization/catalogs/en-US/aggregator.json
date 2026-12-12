@@ -153,8 +153,8 @@
       "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
-    "aggregator.invalid_statusport": {
-      "message": "invalid statusPort",
+    "aggregator.invalid_hostserviceport": {
+      "message": "invalid hostServicePort",
       "description": "Operator-facing HTTP failure from pool-aggregator. HTTP status and X-Yuruna-Message-Code remain stable; error text is display only.",
       "lifecycle": "active"
     },
@@ -601,8 +601,8 @@
       "description": "Aggregator operator command help.",
       "lifecycle": "active"
     },
-    "aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7": {
-      "message": "status-service port to probe on each discovered IP",
+    "aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7": {
+      "message": "host-service port to probe on each discovered IP",
       "description": "Aggregator operator command help.",
       "lifecycle": "active"
     },

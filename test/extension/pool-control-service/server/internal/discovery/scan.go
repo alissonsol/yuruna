@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	// DefaultPort is the host status service's listen port. Every Yuruna host
+	// DefaultPort is the host service's listen port. Every Yuruna host
 	// answers /livecheck here unless test.config.yml moved it, which is what
 	// --scan-port is for.
 	DefaultPort = 8080
@@ -43,10 +43,10 @@ const (
 	// connection attempts onto the lab network before anyone could stop it.
 	MaxAddresses = 4096
 
-	// statusServiceName is the value /livecheck self-identifies with. Checking
+	// hostServiceName is the value /livecheck self-identifies with. Checking
 	// the VALUE, not just a 200, is what separates a Yuruna host from any other
 	// web server that happens to hold this port.
-	statusServiceName = "yuruna-status-service"
+	hostServiceName = "yuruna-host-service"
 
 	// livecheckPath is the reachability probe; registrationPath is the record a
 	// host serves about itself, and the only way a scan learns a host's own id.
@@ -503,12 +503,12 @@ func firstUnicastIPv4() netip.Addr {
 	return best
 }
 
-// NewHTTPProber probes an address's status service: /livecheck to decide
+// NewHTTPProber probes an address's host service: /livecheck to decide
 // whether this is a Yuruna host at all, then its registration record for the
 // identity that lets the find be matched against hosts the pool already knows.
 //
 // One client for every probe, so the whole scan shares a connection pool
-// instead of standing up 254 of them. Redirects are refused: a status service
+// instead of standing up 254 of them. Redirects are refused: a host service
 // answers this in place, and following a redirect would let an unrelated server
 // hand the scan somebody else's identity.
 func NewHTTPProber(port int) Prober {
@@ -529,7 +529,7 @@ func NewHTTPProber(port int) Prober {
 		if err := getJSON(ctx, client, base+livecheckPath, probeTimeout, &live); err != nil {
 			return Host{}, false
 		}
-		if live.Service != statusServiceName {
+		if live.Service != hostServiceName {
 			return Host{}, false
 		}
 		host := Host{Address: ip, BaseURL: base}

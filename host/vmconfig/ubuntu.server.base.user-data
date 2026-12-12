@@ -58,8 +58,8 @@ APT_PROXY_BLOCK_PLACEHOLDER
       cat > /run/yuruna-installer-progress.sh << 'YURUNA_INSTALLER_PROGRESS'
       #!/bin/sh
       set +e
-      HOST_IP="YURUNA_STATUS_SERVICE_IP_PLACEHOLDER"
-      HOST_PORT="YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER"
+      HOST_IP="YURUNA_HOST_SERVICE_IP_PLACEHOLDER"
+      HOST_PORT="YURUNA_HOST_SERVICE_PORT_PLACEHOLDER"
       [ -n "$HOST_IP" ] && [ -n "$HOST_PORT" ] || exit 0
       # cloud-init's instance ID is the VM name, even with a pinned hostname.
       VM_ID=$(cat /var/lib/cloud/data/instance-id 2>/dev/null)
@@ -206,7 +206,7 @@ APT_PROXY_BLOCK_PLACEHOLDER
         CACHE_HOST=$(echo "CACHING_PROXY_URL_PLACEHOLDER" | sed -E 's|^https?://([^:/]+).*|\1|')
         CACHE_HTTP_PORT=$(echo "CACHING_PROXY_URL_PLACEHOLDER" | sed -nE 's|^https?://[^:/]+:([0-9]+).*|\1|p')
         [ -z "$CACHE_HTTP_PORT" ] && CACHE_HTTP_PORT=3128
-        NO_PROXY_LIST="localhost,127.0.0.1,${CACHE_HOST},YURUNA_STATUS_SERVICE_IP_PLACEHOLDER,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,::1"
+        NO_PROXY_LIST="localhost,127.0.0.1,${CACHE_HOST},YURUNA_HOST_SERVICE_IP_PLACEHOLDER,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,::1"
         cat >> /target/etc/environment << EOF
       http_proxy="http://${CACHE_HOST}:${CACHE_HTTP_PORT}/"
       https_proxy="http://${CACHE_HOST}:3129/"
@@ -311,6 +311,7 @@ APT_PROXY_BLOCK_PLACEHOLDER
     - chmod -x /target/etc/update-motd.d/* 2>/dev/null || true
     - mkdir -p /target/etc/default && test -f /target/etc/default/motd-news && sed -i 's/^ENABLED=1/ENABLED=0/' /target/etc/default/motd-news || echo 'ENABLED=0' > /target/etc/default/motd-news
 # === YURUNA_OVERLAY_LATE_HOST_AGENT ===
+    # --- REGION: GRUB drop-in directory
     - mkdir -p /target/etc/default/grub.d
 # === YURUNA_OVERLAY_GRUB_PRE_CONSOLE_QUIET ===
     # --- REGION: https://yuruna.link/429f3d06-0025
@@ -333,8 +334,8 @@ APT_PROXY_BLOCK_PLACEHOLDER
     - mkdir -p /target/etc/yuruna
     - |
       cat > /target/etc/yuruna/host.env << 'EOF'
-      YURUNA_STATUS_SERVICE_IP=YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-      YURUNA_STATUS_SERVICE_PORT=YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER
+      YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
+      YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
       YURUNA_GITHUB_REPO=YURUNA_GITHUB_REPO_PLACEHOLDER
       YURUNA_GITHUB_REF=YURUNA_GITHUB_REF_PLACEHOLDER
       YURUNA_FRAMEWORK_URL=YURUNA_FRAMEWORK_URL_PLACEHOLDER
@@ -344,17 +345,17 @@ APT_PROXY_BLOCK_PLACEHOLDER
       YURUNA_CA_SHA256=YURUNA_CA_SHA256_PLACEHOLDER
       EOF
     # The host's guest-channel key: host-locate and fetch-and-execute accept a
-    # status service only when it proves this key; empty leaves them unverified.
+    # host service only when it proves this key; empty leaves them unverified.
     - |
       printf '%s\n' 'YURUNA_GUEST_CHANNEL_KEY_PLACEHOLDER' > /target/etc/yuruna/guest-channel.key
       chmod 0644 /target/etc/yuruna/guest-channel.key
     - |
       grep -q yuruna-host /target/etc/hosts || \
-        echo "YURUNA_STATUS_SERVICE_IP_PLACEHOLDER yuruna-host" >> /target/etc/hosts
+        echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /target/etc/hosts
     # --- REGION: https://yuruna.link/429f3d06-002b
     - |
       cat >> /target/etc/wgetrc << 'EOF'
-      no_proxy = YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
+      no_proxy = YURUNA_HOST_SERVICE_IP_PLACEHOLDER
       EOF
     # --- REGION: https://yuruna.link/429f3d06-002c
     - mkdir -p /target/usr/local/lib/yuruna /target/usr/local/bin
@@ -545,8 +546,8 @@ APT_PROXY_BLOCK_PLACEHOLDER
   error-commands:
     - |
       set +e
-      HOST_IP="YURUNA_STATUS_SERVICE_IP_PLACEHOLDER"
-      HOST_PORT="YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER"
+      HOST_IP="YURUNA_HOST_SERVICE_IP_PLACEHOLDER"
+      HOST_PORT="YURUNA_HOST_SERVICE_PORT_PLACEHOLDER"
       if [ -z "$HOST_IP" ] || [ -z "$HOST_PORT" ]; then
           echo "yuruna error-commands: no host coordinates baked in -- skipping log upload" >&2
           exit 0
@@ -655,7 +656,7 @@ APT_PROXY_BLOCK_PLACEHOLDER
                   -w "direct ${U}: http=%{http_code} time=%{time_total}s\n" "$U" 2>&1 \
                   || echo "direct ${U}: FAILED"
           done
-          echo; echo "== host status service (${HOST_IP}:${HOST_PORT}) =="
+          echo; echo "== host service (${HOST_IP}:${HOST_PORT}) =="
           curl --silent --max-time 10 -o /dev/null --noproxy '*' \
               -w "livecheck: http=%{http_code} time=%{time_total}s\n" \
               "http://${HOST_IP}:${HOST_PORT}/livecheck" 2>&1 || echo "livecheck: FAILED"

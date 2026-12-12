@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42054c1d-2eae-4f28-af47-af8c0c7fe98b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -143,7 +143,10 @@ function Invoke-StubLoop {
         $pipe = [IO.Pipes.AnonymousPipeServerStream]::new([IO.Pipes.PipeDirection]::In)
         $hold = [IO.Pipes.AnonymousPipeClientStream]::new([IO.Pipes.PipeDirection]::Out, $pipe.ClientSafePipeHandle)
         $reader = [IO.StreamReader]::new($pipe, [Text.UTF8Encoding]::new($false))
-        return @{ Pipe = $pipe; Hold = $hold; Reader = $reader; Writer = [IO.StringWriter]::new() }
+        # The server ends its stdout lines with a bare line feed on every platform.
+        $writer = [IO.StringWriter]::new()
+        $writer.NewLine = "`n"
+        return @{ Pipe = $pipe; Hold = $hold; Reader = $reader; Writer = $writer }
     }
 
     function New-ProcessTestState {

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b4e120-ffe3-4090-9478-c0444af48a73
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -358,7 +358,7 @@ Describe 'Debug-TestSequence.ps1 reports its completion to a parent that asks' {
             'the completion write is not inside the first statement of the finally that releases the lease'
     }
 
-    It 'Debug-TestSequence.ps1 claims the lease and restarts the status service only outside a nested run, and refreshes the project only without -NoProjectClone' {
+    It 'Debug-TestSequence.ps1 claims the lease and restarts the host service only outside a nested run, and refreshes the project only without -NoProjectClone' {
         $claim = @(Get-DebugCommand -Name 'Initialize-YurunaOneShotEntryPoint')
         Assert-Equal 1 $claim.Count
         $claimIf = Get-EnclosingIf -Node $claim[0]
@@ -371,11 +371,11 @@ Describe 'Debug-TestSequence.ps1 reports its completion to a parent that asks' {
         Assert-StringEqual 'body' $releaseIf.Part 'the release is not in the body of an if'
         Assert-True ($releaseIf.Condition.StartsWith('-not $isNested -and', [StringComparison]::Ordinal)) "the release condition is '$($releaseIf.Condition)'"
 
-        $status = @(Get-DebugCommand -Name 'Start-YurunaStatusServiceIfEnabled')
+        $status = @(Get-DebugCommand -Name 'Start-YurunaHostServiceIfEnabled')
         Assert-Equal 1 $status.Count
         $statusIf = Get-EnclosingIf -Node $status[0]
-        Assert-StringEqual 'body' $statusIf.Part 'the status service start is not in the body of an if'
-        Assert-True ($statusIf.Condition -ceq '-not $isNested') "the status service condition is '$($statusIf.Condition)'"
+        Assert-StringEqual 'body' $statusIf.Part 'the host service start is not in the body of an if'
+        Assert-True ($statusIf.Condition -ceq '-not $isNested') "the host service condition is '$($statusIf.Condition)'"
 
         $checkout = @(Get-DebugCommand -Name 'Invoke-CycleCheckoutStep')
         Assert-Equal 1 $checkout.Count

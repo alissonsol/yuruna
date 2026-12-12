@@ -6,7 +6,7 @@
 unset E_SHA EXEC_SHA256 E_RETRY_SHA EXEC_RETRY_SHA256 EXEC_REQUIRE_SHA256 EXEC_ALLOW_UNVERIFIED \
       E_FB_REPO E_FB_REF E_PROJECT_REPO E_PROJECT_REF EXEC_FALLBACK_REPO EXEC_FALLBACK_REF \
       YURUNA_GITHUB_REPO YURUNA_GITHUB_REF EXEC_BASE_URL EXEC_QUERY_PARAMS YurunaCacheContent \
-      GH_TOKEN E_SI E_QI FAE_INVOCATION_SCRIPT YURUNA_STATUS_SERVICE_IP YURUNA_STATUS_SERVICE_PORT \
+      GH_TOKEN E_SI E_QI FAE_INVOCATION_SCRIPT YURUNA_HOST_SERVICE_IP YURUNA_HOST_SERVICE_PORT \
       YURUNA_CACHING_PROXY_SERVICE_IP
 work=$(mktemp -d)
 fae_test_mktemp=$(command -v mktemp)
@@ -159,5 +159,5 @@ scenario mirror_mismatch guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_
 scenario mirror_missing guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_IP=mirror.invalid FAE_TEST_MIRROR_RAW=missing GH_TOKEN="$secret"
 scenario mirror_old guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_IP=mirror.invalid FAE_TEST_MIRROR=absent
 scenario mirror_unpinned guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_IP=mirror.invalid E_FB_REF=main
-scenario mirror_host guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_IP=mirror.invalid YURUNA_STATUS_SERVICE_IP=host.invalid YURUNA_STATUS_SERVICE_PORT=8080 FAE_TEST_HOST=present
+scenario mirror_host guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_IP=mirror.invalid YURUNA_HOST_SERVICE_IP=host.invalid YURUNA_HOST_SERVICE_PORT=8080 FAE_TEST_HOST=present
 scenario mirror_oversized guest/workload.sh present YURUNA_CACHING_PROXY_SERVICE_IP=mirror.invalid FAE_TEST_MIRROR_RAW=oversized

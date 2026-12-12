@@ -6,7 +6,7 @@
 > pool NAS who is tired of every host pulling the same multi-gigabyte ISO from
 > the internet. It is not a guide to writing test sequences. It assumes the
 > **pool storage tier is already configured** (`networkStorage.pool*` in
-> `test/test.config.yml`); without a share there is nowhere for the image pool to
+> `config/current/test.config.yml`); without a share there is nowhere for the image pool to
 > live and the service is skipped.
 
 <a id="4268e4cb-0002"></a>
@@ -87,17 +87,17 @@ pwsh test/service/Stop-DownloadAgentServiceVM.ps1   # tears the VM down; the poo
    (`cifs mount error(13)`), and the VM would come up serving an empty pool. A
    credential that is stored but does not authenticate is a warning only -- the
    daemon runs fine against an offline share, reporting `poolAvailable:false`.
-2. **Starts the host status service first.** The guest fetches the framework
+2. **Starts the Syzygy service first.** The guest fetches the framework
    archive from `http://<host>:<port>/yuruna-archive.tar.gz` minutes into its
    first boot.
 3. **Delegates to `host/<platform>/guest.download-agent-service/New-VM.ps1`**,
    which builds the seed and the VM. The Go daemon is compiled **inside** the
    guest -- no host `go` toolchain is needed.
-4. **Waits for `:80` to actually serve**, up to 45 minutes. An IP is not "up":
-   the guest still has to install the toolchain, build the daemon, and mount the
-   share. Override the budget with
-   `YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>` -- useful for
-   a quick re-check of a VM that is already running.
+4. **Waits for `:80` to serve.** The initial budget is 45 minutes and can double
+   while cloud-init reports it is running or has yet to start. After the guest
+   gets an address, it still needs to install the toolchain, build the daemon,
+   and mount the share. To re-check a running VM, set the initial budget with
+   `YURUNA_DOWNLOAD_AGENT_SERVICE_READY_TIMEOUT_SECONDS=<seconds>`.
 5. **Publishes the marker with the readiness verdict**, then refreshes the host
    registration so the dashboard picks it up within one aggregator poll.
 
@@ -270,7 +270,7 @@ Best effort means exactly that:
   after a build. The cloud-init log says which state the VM is in --
   look for the `Windows 11 family ENABLED` or `Windows 11 family UNAVAILABLE`
   line in `/var/log/cloud-init-output.log`.
-- **Microsoft can simply refuse.** A resolve costs one session on their front
+- **Microsoft can refuse.** A resolve costs one session on their front
   end, and a session it considers too chatty for the address it came from is
   rejected outright: Fido prints `Error: Sentinel marked this request as
   rejected.` and exits 3. Nothing about that is retryable within the minute, so
@@ -560,7 +560,7 @@ bundle, the marker carries the VM's own LAN address. For the macOS lab's
 Bridged default and the Shared NAT option, see the [Syzygy network mode instructions](lab-operator.md#b4-start-the-stash-service).
 
 The port is fixed, not picked at runtime: `:80` is the caching-proxy-service's
-CA-cert endpoint, `:2222` is the stash service, and `:8081` is the pool-control
+CA-cert endpoint, `:2222` is the stash service, and `:8091` is the pool-control
 service.
 Asking for a port already forwarded would attach to that forwarder and publish
 the wrong service at the advertised URL.
@@ -583,7 +583,7 @@ somewhere discovery cannot see.
 
 ## Configuration
 
-Five keys under `downloadAgentService` in `test/test.config.yml`; the reference
+Five keys under `downloadAgentService` in `config/current/test.config.yml`; the reference
 table is in
 [test-config.md](test-config.md#downloadagentservice--the-pool-wide-image-downloader).
 
@@ -609,7 +609,7 @@ with the environment pin above as the manual override.
 ## The agent's vault user
 
 The agent VM's login is `download-agent-service-admin`, declared in
-`test/extension/authentication/users.yml.template`. Bootstrap copies that
+`config/template/users.yml.template`. Bootstrap copies that
 template only when the runtime `users.yml` is absent, so an
 **already-bootstrapped host running strict mode** would otherwise fail
 `Test-Config`'s user scan the first time it sees the smoke sequence. The
@@ -634,7 +634,7 @@ held only live credentials.
 | Start script prints a `go build` or `apt` error | Package or source problem in the guest | The log tail names the line; fix and rebuild with Stop then Start |
 | Daemon serves, UI says `poolAvailable:false` | The pool share did not mount in the guest | Check the NAS credential (`Set-Password` the `poolStorageNetworkUser`) and that the share is reachable, then rebuild. The daemon deliberately keeps serving; every `ensure` answers `pool-unavailable` and hosts fall back |
 | "the daemon IS serving in-guest but this host cannot connect" | The address is not reachable from here | A stale DHCP lease (compare the guest console's own `eth0` line), a guest firewall dropping `:80`, or a bridged-mode address being probed on a Shared NAT host. Waiting cannot help -- the daemon is already up |
-| No Extension hosts row | The host status service is not serving `host.registration.json`, or the marker says `active:false` | Run `test/service/Start-StatusService.ps1`; check `runtime/download-agent-service.json`. The beacon alone still paints a row, minus the status baseUrl link |
+| No Extension hosts row | The Syzygy service is not serving `host.registration.json`, or the marker says `active:false` | Run `test/service/Start-SyzygyService.ps1` and check `runtime/download-agent-service.json`. The beacon alone still paints a row, minus the status baseUrl link |
 | Row appears but the deep-link is dead from other machines | Shared NAT Mac whose `:8082` forward did not install | Re-run the start script once the VM has an address; prefer a bridged host for the agent |
 | Unlock says `503 lab-token-unavailable` | The daemon could not reach the aggregator to check the code, so it refused rather than guessing | Check the caching-proxy-service VM and the aggregator (`journalctl -u pool-aggregator-service`). Until it answers, drive the agent with the `Authorization: Bearer <internal-auth-key>` API routes |
 | Unlock refuses a code you just read | The code rotated more than about three minutes ago, or the tile is stale | Re-read the tile and retry. If the tile itself reads "collector down", fix the aggregator first |
@@ -672,6 +672,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

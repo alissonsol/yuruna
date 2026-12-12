@@ -27,7 +27,7 @@ import (
 )
 
 // Per-host update: one operator request, for one host, carried to that host's
-// status service with two proofs -- the legacy control proof its transport
+// host service with two proofs -- the legacy control proof its transport
 // gate checks, and a yup1 proof signed here over the host, the request id, the
 // scope, the drain bound and the expected commit. The host verifies the
 // signature with the public key in its pool-control record, so it keeps no

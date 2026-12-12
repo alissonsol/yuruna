@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42267d15-1bc0-481c-b068-2bb6d74f5ffb
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -32,14 +32,14 @@
     token. Only needed when this host's configuration does not already name
     one; when given (or prompted), it is persisted to vmStart.cachingProxyIp
     if this host has a test.config.yml to persist it into.
-.PARAMETER BounceStatusService
-    Restart the status service after storing, so the change is live now
+.PARAMETER BounceHostService
+    Restart the host service after storing, so the change is live now
     rather than at the next cycle.
 .PARAMETER NonInteractive
     Never prompt; fail instead when the caching-proxy-service address cannot be
     resolved.
 .EXAMPLE
-    pwsh test/lab/Set-LabToken.ps1 -LabToken k3v9qa -BounceStatusService
+    pwsh test/lab/Set-LabToken.ps1 -LabToken k3v9qa -BounceHostService
 .EXAMPLE
     pwsh test/lab/Set-LabToken.ps1 -LabToken k3v9qa -CachingProxyService 192.168.7.229
 #>
@@ -48,7 +48,7 @@
 param(
     [Parameter(Mandatory, Position = 0)][string]$LabToken,
     [Parameter()][string]$CachingProxyService,
-    [switch]$BounceStatusService,
+    [switch]$BounceHostService,
     [switch]$NonInteractive,
     # Skip seeding pool.enabled / pool.configurationGitUrl into test.config.yml.
     # Enrollment is the natural moment to do it -- the operator is present and has
@@ -57,6 +57,7 @@ param(
 )
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 
@@ -72,12 +73,14 @@ $InformationPreference = $global:InformationPreference
 
 $elapsed = [System.Diagnostics.Stopwatch]::StartNew()
 
+# --- REGION: Validate the arguments
 $code = $LabToken.Trim().ToLowerInvariant()
 if ($code -notmatch '^[a-z0-9]{6}$') {
     Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_cfb961598a0d955c' -Arguments @{ labToken = "$LabToken" })
     exit 1
 }
 
+# --- REGION: Modules
 # The authentication extension supplies Set-Password / Set-UserVaultKey /
 # Test-VaultEntry; Test.ConfigServiceSync supplies the exchange client and the
 # Set-InternalAuthKey orchestrator; Test.CachingProxyService resolves the aggregator
@@ -151,8 +154,8 @@ if (-not $verdict -or -not $verdict.Ok) {
 }
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_316bf9d86a026e18') -InformationAction Continue
 
-# --- REGION: Store + verify (the vault provisioning Set-InternalAuthKey owns)
-$persistArgs = @{ Token = $verdict.Token; BounceStatusService = [bool]$BounceStatusService }
+# --- REGION: Internal authentication key
+$persistArgs = @{ Token = $verdict.Token; BounceHostService = [bool]$BounceHostService }
 if ($PSBoundParameters.ContainsKey('Confirm')) { $persistArgs['Confirm'] = $PSBoundParameters['Confirm'] }
 $provision = Set-InternalAuthKey @persistArgs
 
@@ -162,16 +165,15 @@ $provision = Set-InternalAuthKey @persistArgs
 # one-time step and later runs (and the runner itself) find the proxy on
 # their own. A config-sourced address is already persistent; nothing to do.
 if ($provision.ok -and $proxyAddress -and ($addressSource -in @('parameter', 'prompt'))) {
-    $configPath = Join-Path $PSScriptRoot '../test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Join-Path $PSScriptRoot '../..')
     try {
         Import-Module powershell-yaml -ErrorAction Stop
-        Import-Module (Join-Path $PSScriptRoot '../modules/Test.StateFile.psm1')  -Global -Force -DisableNameChecking
         Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigSync.psm1') -Force -DisableNameChecking
         if (Test-Path -LiteralPath $configPath) {
             # Read and write under the config's write lock, so a change another
             # writer makes in between is not overwritten.
             Use-TestConfigLock -Path $configPath -Action {
-                $cfg = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Yaml -Ordered
+                $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
                 if ($null -eq $cfg) { $cfg = [ordered]@{} }
                 if (-not ($cfg['vmStart'] -is [System.Collections.IDictionary])) { $cfg['vmStart'] = [ordered]@{} }
                 $current = "$($cfg['vmStart']['cachingProxyIp'])".Trim()
@@ -195,17 +197,16 @@ if ($provision.ok -and $proxyAddress -and ($addressSource -in @('parameter', 'pr
 # See https://yuruna.link/42010605-007e
 $poolHost = if ($proxyAddress) { $proxyAddress } elseif ($baseUrl) { ([uri]$baseUrl).Host } else { '' }
 if ($provision.ok -and $poolHost -and -not $NoPoolConfig) {
-    $configPath = Join-Path $PSScriptRoot '../test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Join-Path $PSScriptRoot '../..')
     try {
         Import-Module powershell-yaml -ErrorAction Stop
-        Import-Module (Join-Path $PSScriptRoot '../modules/Test.StateFile.psm1')  -Global -Force -DisableNameChecking
         Import-Module (Join-Path $PSScriptRoot '../modules/Test.ConfigSync.psm1') -Force -DisableNameChecking
         if (-not (Test-Path -LiteralPath $configPath)) {
             Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_8e8fecb6ffc7d3d6')
         } else {
             # Read and write under the config's write lock, as above.
             Use-TestConfigLock -Path $configPath -Action {
-                $cfg = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Yaml -Ordered
+                $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath -ThrowOnError
                 if ($null -eq $cfg) { $cfg = [ordered]@{} }
                 if (-not ($cfg['pool'] -is [System.Collections.IDictionary])) { $cfg['pool'] = [ordered]@{} }
                 $existingUrl = "$($cfg['pool']['configurationGitUrl'])".Trim()
@@ -238,15 +239,16 @@ if ($provision.ok -and $poolHost -and -not $NoPoolConfig) {
     }
 }
 
+# --- REGION: Summary
 $took = "{0:N1}s" -f $elapsed.Elapsed.TotalSeconds
 if ($provision.ok) {
     $msg = "Done in ${took}: internal authentication key stored and verified (vaultKey '$($provision.vaultKey)')."
     if ($provision.bounced) {
-        $msg += ' Status service restarted, so the token is live now.'
-    } elseif ($BounceStatusService) {
-        $msg += ' Status-service bounce did not complete; the token takes effect at the next cycle.'
+        $msg += ' Host service restarted, so the token is live now.'
+    } elseif ($BounceHostService) {
+        $msg += ' Host-service bounce did not complete; the token takes effect at the next cycle.'
     } else {
-        $msg += ' Re-run with -BounceStatusService (or wait for the next cycle) to make the running status service pick it up.'
+        $msg += ' Re-run with -BounceHostService (or wait for the next cycle) to make the running host service pick it up.'
     }
     Write-Information $msg -InformationAction Continue
     exit 0

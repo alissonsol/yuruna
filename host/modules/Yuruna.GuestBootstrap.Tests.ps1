@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42db1be5-194a-4332-86f2-4e34e105d100
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -97,7 +97,7 @@ Describe 'Guest update network probes retain a bounded single attempt' {
         $dotnet.Count | Should -Be 1
         $dotnet[0] | Should -Match 'curl_retry -[a-zA-Z]*f'
         $update = Get-Content (Join-Path $script:RepoRoot $(if ($shared) { 'guest/shared/ubuntu.update.sh' } else { "guest/$Guest/$Guest.update.sh" })) -Raw
-        # Each request to the host's status service is one bounded attempt: the
+        # Each request to the host's host service is one bounded attempt: the
         # config read, and the ask inside this script's copy of the host probe.
         $probes = @($update -split "`n" | Where-Object { $_ -match 'wget .*\$(?:livecheck_url|CFG_URL)' })
         $probes.Count | Should -Be 2

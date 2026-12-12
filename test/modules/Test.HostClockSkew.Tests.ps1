@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42c5e353-0701-44d3-9ece-c8318df10ad6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -305,13 +305,16 @@ Describe 'host-clock-skew repair' {
         # rather than hangs -- so per-cycle it could only ever log a failure,
         # once per host, forever. The runner reports the skew instead and
         # leaves the repair to a console that can answer for it.
-        $fn = Get-FunctionAst -Path $script:outerLoopFile -Name 'Invoke-RunnerOuterCycle'
-        Assert-True ($null -ne $fn) 'the per-cycle function must exist'
-        $syncCalls = @($fn.FindAll({
-            param($n)
-            $n -is [System.Management.Automation.Language.CommandAst] -and
-            $n.GetCommandName() -in @('Sync-HostClock', 'Sync-WindowsHostClock', 'Sync-MacHostClock', 'Sync-LinuxHostClock')
-        }, $true))
+        # The exported function wraps the body that runs the cycle; check both.
+        $syncCalls = @(foreach ($name in 'Invoke-RunnerOuterCycle', 'Invoke-RunnerOuterCycleBody') {
+            $fn = Get-FunctionAst -Path $script:outerLoopFile -Name $name
+            Assert-True ($null -ne $fn) "the per-cycle function $name must exist"
+            $fn.FindAll({
+                param($n)
+                $n -is [System.Management.Automation.Language.CommandAst] -and
+                $n.GetCommandName() -in @('Sync-HostClock', 'Sync-WindowsHostClock', 'Sync-MacHostClock', 'Sync-LinuxHostClock')
+            }, $true)
+        })
         Assert-True ($syncCalls.Count -eq 0) `
             "the cycle must not attempt a clock sync: $(($syncCalls | ForEach-Object { $_.Extent.Text }) -join '; ')"
     }
@@ -337,7 +340,7 @@ Describe 'host-clock-skew repair where a console can answer' {
         $prompts = @($offer.FindAll({
             param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
-            $n.GetCommandName() -eq 'Read-Host'
+            $n.GetCommandName() -eq 'Read-YurunaYesNo'
         }, $true))
         $gates = @($offer.FindAll({
             param($n)

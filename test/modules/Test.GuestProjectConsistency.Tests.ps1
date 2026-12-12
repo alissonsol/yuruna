@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bc0016-f193-426d-a72c-0c102ad1e5f2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -62,7 +62,7 @@ BeforeAll {
         $text = $script:UpdateSource.Substring($begin, $finish - $begin)
         # Inject only fixture paths and coordinates; retain the production control flow.
         $text = $text.Replace('$env:USERPROFILE', '$script:FixtureProfile').Replace('$env:TEMP', '$script:FixtureProfile')
-        $text = $text.Replace('$env:YURUNA_STATUS_SERVICE_IP', '$script:FixtureAddress').Replace('$env:YURUNA_STATUS_SERVICE_PORT', '$script:FixturePort')
+        $text = $text.Replace('$env:YURUNA_HOST_SERVICE_IP', '$script:FixtureAddress').Replace('$env:YURUNA_HOST_SERVICE_PORT', '$script:FixturePort')
         $text = $text.Replace('''C:\ProgramData\yuruna\host.env''', '(Join-Path $script:FixtureProfile ''host.env'')')
         [scriptblock]::Create($text)
     }
@@ -847,13 +847,34 @@ cp '$srv/'"`$rel" "`$out"
         $run = Invoke-NestedInstallFixture -Name 'verified'
         $run.TimedOut | Should -BeFalse
         $run.ExitCode | Should -Be 0 -Because $run.Output
-        $run.Ran | Should -BeExactly 'y'
+        $run.Ran | Should -BeExactly '1'
         $run.Urls.Count | Should -Be 4
         $stamps = @($run.Urls | ForEach-Object {
             $_ | Should -Match '^https://raw\.githubusercontent\.com/alissonsol/yuruna/refs/heads/main/install/[a-z0-9./-]+\?nocache=\d{14}$'
             ($_ -split '\?nocache=', 2)[1]
         } | Select-Object -Unique)
         $stamps.Count | Should -Be 1
+        # The nested host is Ubuntu 24.04 with eight cores, so the installer always
+        # asks whether to continue below its tested baseline: the script's answer
+        # must be one that question accepts. Bash reads the token spliced verbatim,
+        # as it does in the shipped script; the bounded runner closes stdin.
+        $answers = [regex]::Matches($script:NestedInstallSource, '(?m)<<<[ \t]*(\S+)[ \t]*\r?$')
+        $answers.Count | Should -Be 1
+        $kvm = Get-Content -LiteralPath (Join-Path $script:RepoRoot 'install/ubuntu.kvm.sh') -Raw
+        $preflight = @(
+            'set -euo pipefail'
+            "log()  { printf 'LOG %s\n' `"`$*`"; }"
+            "warn() { printf 'WARN %s\n' `"`$*`" >&2; }"
+            "die()  { printf 'DIE %s\n' `"`$*`" >&2; exit 1; }"
+            'note_issue() { :; }'
+            'nproc() { echo 8; }'
+            'ID=ubuntu; VERSION_ID=24.04; ARCH=x86_64; YURUNA_UNATTENDED=0'
+            (Get-YurunaTestShellFunction -Text $kvm -Name 'preflight_system_requirements')
+            "preflight_system_requirements <<< $($answers[0].Groups[1].Value)"
+        ) -join "`n"
+        $check = Invoke-YurunaTestShell -Body $preflight -Environment @{ PATH = '/usr/bin:/bin' }
+        $check.ExitCode | Should -Be 0 -Because $check.Output
+        $check.Output | Should -Match ([regex]::Escape('LOG Proceeding despite unmet requirements.'))
     }
 
     It 'refuses before the installer runs when any download or check fails' {
@@ -924,8 +945,8 @@ USER=root
 REAL_USER=guestuser
 REAL_GROUP=staff
 REAL_HOME="$YURUNA_GUEST_FIXTURE"
-YURUNA_STATUS_SERVICE_IP=192.0.2.1
-YURUNA_STATUS_SERVICE_PORT=8080
+YURUNA_HOST_SERVICE_IP=192.0.2.1
+YURUNA_HOST_SERVICE_PORT=8080
 dscl() {
     [ "$*" = '. -read /Users/guestuser NFSHomeDirectory' ] || return 91
     printf 'NFSHomeDirectory: %s\n' "$YURUNA_GUEST_FIXTURE"

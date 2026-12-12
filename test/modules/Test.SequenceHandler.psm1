@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4232820e-f96a-47ea-863b-f94b73f9c76f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -27,6 +27,7 @@
 # to the engine without Invoke-Sequence having to re-import this
 # module's internals.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceAction.psm1') -Force -DisableNameChecking -Global
 
 # Bind the shared, cross-module sequence failure-state. sshWaitReady writes
@@ -341,7 +342,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.OcrMatch.psm1') -Force -Global
 Import-Module (Join-Path $PSScriptRoot 'Test.Backoff.psm1') -Force -Global
 
 # fetchAndExecute tells the guest which GitHub repo + commit to fall back to when
-# the host status service is unreachable. Get-YurunaGitHubSource answers that from
+# the host service is unreachable. Get-YurunaGitHubSource answers that from
 # the same place the New-VM seed does, so the typed and the baked coordinates can
 # never name different repositories.
 Import-Module (Join-Path -Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) -ChildPath 'automation' -AdditionalChildPath 'Yuruna.GitHubSource.psm1') -Force -Global
@@ -1222,24 +1223,22 @@ Register-SequenceAction -Name 'break' -ReplaySafety 'observe' -HostIORequirement
             startedAt  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
         }
         $null = Write-YurunaSidecarWithRetry -Path $breakActivePath -InputObject $breakDoc -FileLabel 'break-active.json'
-        # Compose a clickable status-service URL so the operator can find
+        # Compose a clickable host-service URL so the operator can find
         # the Continue button without hunting for the UI. Port comes from
-        # test.config.yml's statusService.port (default 8080). Localhost
+        # test.config.yml's hostService.port (default 8080). Localhost
         # is used because the operator is on the host; guests use
-        # Resolve-StatusServiceEndpoint for the LAN-reachable URL.
+        # Resolve-HostServiceEndpoint for the LAN-reachable URL.
         $breakStatusUrl = $null
         try {
-            $breakStatusPort = 8080
-            $breakCfgPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else {
-                Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml'
-            }
-            if ((Test-Path -LiteralPath $breakCfgPath) -and (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-                $breakCfg = Read-TestConfig -Path $breakCfgPath
-                if ($breakCfg -and $breakCfg.statusService -and $breakCfg.statusService.port) {
-                    $breakStatusPort = [int]$breakCfg.statusService.port
+            $breakHostServicePort = 8080
+            $breakCfgPath = Get-YurunaConfigPath -Id test-config
+            if ((Test-Path -LiteralPath $breakCfgPath) -and (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+                $breakCfg = Get-YurunaConfigContent -Id test-config -Path $breakCfgPath
+                if ($breakCfg -and $breakCfg.hostService -and $breakCfg.hostService.port) {
+                    $breakHostServicePort = [int]$breakCfg.hostService.port
                 }
             }
-            $breakStatusUrl = "http://localhost:${breakStatusPort}/status/"
+            $breakStatusUrl = "http://localhost:${breakHostServicePort}/status/"
         } catch { $null = $_ }
         if ($breakStatusUrl) {
             Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_8ad9793072ea0223' -Arguments @{ stepNum = "$($c.StepNum)"; breakStatusUrl = "$breakStatusUrl"; markerPath = "$markerPath" })
@@ -2395,7 +2394,7 @@ function Get-FetchArchiveField {
         script: the framework, and the project when it is a checkout of its own.
     .DESCRIPTION
         The digest is of the archive Export-YurunaGitArchive builds for the
-        commit, which is the one the status service sends for ?commit=. A tree
+        commit, which is the one the host service sends for ?commit=. A tree
         whose digest cannot be built is left out with a warning, and the script
         then unpacks that archive unchecked, as before.
     .OUTPUTS

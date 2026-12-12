@@ -3,6 +3,16 @@
   "domain": "configsync",
   "locale": "pt-BR",
   "messages": {
+    "configsync.config_shared_secret_unavailable": {
+      "message": "{path}: o hospedeiro de referência não forneceu um segredo verificado. O valor local será mantido.",
+      "origin": "machine",
+      "sourceHash": "1b033232dc198afd40fb2c9d801d667ec5b08e28238f68a4b7a26adb795ca236"
+    },
+    "configsync.config_shared_secret_replaced": {
+      "message": "{path}: {previous} -> <set>",
+      "origin": "machine",
+      "sourceHash": "c7c7f2c1f36e5dae02052ec23860687de7dffd8fc41322adbfd5c7b595f9b72b"
+    },
     "configsync.credential_action": {
       "sourceHash": "141cae2a72c4faeb5f5a5a5644ec3e40a3cb00b9c79c84d57913c868177f0326",
       "select": {
@@ -63,8 +73,9 @@
       "message": "O host de referência {referenceHost} NÃO está atualizado com o test.config.yml.template deste host:\n{detail}\nCorrigir na fonte: execute 'pwsh tools/Update-TestConfigNaming.ps1' e então 'pwsh test/Test-Config.ps1' no {referenceHost}, então execute novamente esta sincronização."
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "sourceHash": "ce99ff21ef0593fdcc33d348ef34cd842b7fe36f0048de64948203c167615046",
-      "message": "Um token do laboratório foi informado, mas nenhum serviço de caching-proxy configurado neste host respondeu na porta :9400; por isso, o token não pode ser resgatado aqui. Cadastre este host separadamente e execute novamente a sincronização: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceStatusService"
+      "sourceHash": "a56c33415396d0c2a14cce33371250923bdb40cc826507f92f3ff249540626d2",
+      "origin": "machine",
+      "message": "Um token do laboratório foi informado, mas nenhum serviço de caching-proxy configurado neste host respondeu na porta :9400; por isso, o token não pode ser resgatado aqui. Cadastre este host separadamente e execute novamente a sincronização: pwsh test/lab/Set-LabToken.ps1 -LabToken {code} -CachingProxyService <proxy-address> -BounceHostService"
     },
     "configsync.operator_21d662e284475037": {
       "sourceHash": "deb792ee47a182ea9cfc45029bcb4747256a053c89ed82068c6c607eda51ba10",
@@ -107,8 +118,9 @@
       "message": "Test-Config.ps1 relatou falhas (exit {validationExit}); reveja sua saída acima."
     },
     "configsync.operator_67b60623c8140b5b": {
-      "sourceHash": "d4625d9914289739bcede0683acfd3d6208f848648f48de05118bec4490a2f3a",
-      "message": "O {referenceHost} não tem nenhuma chave de autenticação interna configurada, por isso não pode servir credenciais a um par. Inscreva-se Ambas as máquinas com o token do laboratório mostrado no painel de máquinas Yuruna (no {referenceHost2}: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService), em seguida, executar novamente esta sincronização."
+      "sourceHash": "f279e9de27eac1c6296e52a3de1cc4153f7fe4dda4843456adc0354b0f4f632e",
+      "origin": "machine",
+      "message": "O {referenceHost} não tem nenhuma chave de autenticação interna configurada, por isso não pode servir credenciais a um par. Inscreva-se Ambas as máquinas com o token do laboratório mostrado no painel de máquinas Yuruna (no {referenceHost2}: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService), em seguida, executar novamente esta sincronização."
     },
     "configsync.operator_69ca94406cbb5c1f": {
       "sourceHash": "0cb4cd9cc816ef2cacd2048d4c05096cb0b242fc84c8da6e836acf3629af5215",
@@ -203,8 +215,9 @@
       "message": "Sync-HostConfiguration: plataforma não suportada."
     },
     "configsync.operator_a693215e036db1c5": {
-      "sourceHash": "723a62e3cf4747bbf880cfa242905087d33131e9252ccf51d0b0d1785f37945c",
-      "message": "host-aliases: {referenceHost} não pôde fornecer a sua redeNome do armazenamento->Mapa IP ({reason}). Qualquer nome que não se resolva aqui tem de ser introduzido à mão; reiniciando o serviço de status no {referenceHost} (test/service/Start-StatusService.ps1 -Restart) geralmente limpa isso."
+      "sourceHash": "ff38e61cc35a76c6566e726c9644540f0f0cdcd1998c460de2b0511d6dcb3dd9",
+      "origin": "machine",
+      "message": "host-aliases: {referenceHost} não pôde fornecer a sua redeNome do armazenamento->Mapa IP ({reason}). Qualquer nome que não se resolva aqui tem de ser introduzido à mão; reiniciando o serviço do hospedeiro no {referenceHost} (test/service/Start-HostService.ps1 -Restart) geralmente limpa isso."
     },
     "configsync.operator_a98b32ec2329c210": {
       "sourceHash": "df1516b58bc5487e9bcb153feff628a3364efe3b574a793a40c2eaff0f24f0aa",

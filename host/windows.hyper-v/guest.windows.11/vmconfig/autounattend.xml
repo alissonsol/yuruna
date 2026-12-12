@@ -15,6 +15,7 @@
                    versionScope="nonSxS"
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+            <!-- REGION: SetupUILanguage -->
             <SetupUILanguage>
                 <UILanguage>en-US</UILanguage>
             </SetupUILanguage>
@@ -32,6 +33,7 @@
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 
+            <!-- REGION: UserData -->
             <!-- Product key for automated install (Windows 11 Pro generic key) -->
             <UserData>
                 <ProductKey>
@@ -41,6 +43,7 @@
                 <AcceptEula>true</AcceptEula>
             </UserData>
 
+            <!-- REGION: DiskConfiguration -->
             <!-- Wipe disk and create partitions for UEFI/GPT -->
             <DiskConfiguration>
                 <Disk wcm:action="add">
@@ -88,6 +91,7 @@
                 </Disk>
             </DiskConfiguration>
 
+            <!-- REGION: ImageInstall -->
             <ImageInstall>
                 <OSImage>
                     <InstallTo>
@@ -141,6 +145,7 @@
                    versionScope="nonSxS"
                    xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+            <!-- REGION: OOBE -->
             <OOBE>
                 <HideEULAPage>true</HideEULAPage>
                 <HideLocalAccountScreen>true</HideLocalAccountScreen>
@@ -152,6 +157,7 @@
                 <SkipUserOOBE>true</SkipUserOOBE>
             </OOBE>
 
+            <!-- REGION: UserAccounts -->
             <!-- Create a local user account (bypasses Microsoft Account requirement) -->
             <UserAccounts>
                 <LocalAccounts>
@@ -166,6 +172,7 @@
                 </LocalAccounts>
             </UserAccounts>
 
+            <!-- REGION: AutoLogon -->
             <AutoLogon>
                 <Enabled>true</Enabled>
                 <Username>ywuser1</Username>
@@ -176,6 +183,7 @@
                 <LogonCount>1</LogonCount>
             </AutoLogon>
 
+            <!-- REGION: FirstLogonCommands -->
             <FirstLogonCommands>
                 <SynchronousCommand wcm:action="add">
                     <Order>1</Order>

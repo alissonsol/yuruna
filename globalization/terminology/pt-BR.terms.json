@@ -330,7 +330,12 @@
   "retiredNameRulings": [
     {
       "retired": "status server",
-      "current": "status service",
+      "current": "host service",
+      "translationPolicy": "preserve-exact-english"
+    },
+    {
+      "retired": "status service",
+      "current": "host service",
       "translationPolicy": "preserve-exact-english"
     },
     {

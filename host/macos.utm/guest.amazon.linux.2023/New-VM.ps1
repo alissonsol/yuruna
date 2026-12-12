@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f81a2e-d65b-4d01-a8b1-3eb5638207d8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -64,6 +64,7 @@ $baseImageFile = Join-Path $downloadDir "$baseImageName.qcow2"
 Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'modules/Yuruna.Image.psm1') -Force
 if (-not (Assert-YurunaBaseImage -BaseImageFile $baseImageFile -GuestFolder $PSScriptRoot)) { exit 1 }
 
+Write-Verbose "Creating VM '$VMName' using image: $baseImageFile"
 # --- REGION: Base image provenance
 # Emit the source URL from a healthy sidecar; warn when provenance is incomplete.
 Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'test/modules/Test.Provenance.psm1') -Force
@@ -73,7 +74,6 @@ Write-BaseImageProvenance -BaseImagePath $baseImageFile
 # See https://yuruna.link/42e220c4-0004
 # Runs AFTER the base image is confirmed so a failed image fetch never
 # destroys a working VM.
-Write-Verbose "Creating VM '$VMName' using image: $baseImageFile"
 Import-Module (Join-Path (Split-Path -Parent $PSScriptRoot) 'modules/Yuruna.Host.psm1') -Force
 if (-not (Remove-UtmTestVM -VMName $VMName -Confirm:$false)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_7565389d0d010c89' -Arguments @{ utmDir = "$UtmDir" }) -ErrorAction Continue
@@ -93,6 +93,7 @@ if (-not (Test-Path $DiskImage)) {
     exit 1
 }
 
+# --- REGION: Grow the per-VM disk to 128 GB
 # Resize to 128GB (thin-provisioned inside qcow2; no host disk usage until
 # written by the guest).
 Write-Verbose "Resizing disk image to 128GB..."
@@ -156,12 +157,12 @@ try {
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
-    # Bake the status-service address reachable through the selected guest network.
+    # Bake the host-service address reachable through the selected guest network.
     Import-Module (Join-Path (Split-Path -Parent $ScriptDir) "modules/Yuruna.Host.psm1") -Force
     Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Common.psm1') -Force -DisableNameChecking
     $YurunaHostIp = Get-GuestReachableHostIp
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir))) 'test/modules/Test.Config.psm1') -Global -Force
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir)))
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $ScriptDir)))
     $YurunaHostPort = $_statusSeed.Port
 
     # --- REGION: Render user-data / meta-data
@@ -175,8 +176,8 @@ try {
             USERNAME_PLACEHOLDER           = $Username
             PLAINTEXT_PASSWORD_PLACEHOLDER = $Password
             SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
 
     Set-Content -Path "$SeedDir/meta-data" -Value $MetaData -NoNewline
@@ -249,4 +250,4 @@ Write-Verbose "Drive without focus: the harness picks up VNC automatically (Get-
 Write-Verbose "Send-TextVNC, Send-KeyVNC). UTM no longer needs to be raised to inject keystrokes."
 Write-Verbose "Double-click '$VMName.utm' in ~/yuruna/guest.nosync/ to import it into UTM."
 Write-Verbose "Cloud-init will configure the VM on first boot."
-Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: test/status/extension/authentication/vault.yml"
+Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: vault/current/vault.yml"

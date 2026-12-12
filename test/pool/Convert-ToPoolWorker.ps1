@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 423d3dd4-8e4d-441b-9914-81735aaf24c6
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,8 +28,9 @@
     Network name or IP of the pool host to copy the configuration from. Any host
     type -- converting between them is the point.
 
-.PARAMETER StatusPort
-    The reference host's status-service port. Default 8080.
+.PARAMETER ReferencePort
+    The reference host's service port: the host service (8080, the default)
+    of a pool host, or the Syzygy service (8081) of a Syzygy reference host.
 
 .PARAMETER InternalAuthKey
     The raw internal authentication key. Omit it when this host is already enrolled
@@ -96,7 +97,7 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$ReferenceHost,
 
-    [Parameter()][int]$StatusPort = 8080,
+    [Parameter()][int]$ReferencePort = 8080,
     [Parameter()][Alias('SharedToken')][string]$InternalAuthKey = '',
     [switch]$KeepCachingProxy,
     [switch]$KeepLocalShares,
@@ -184,10 +185,10 @@ Write-ConvertStep -Title "Pre-flight against $ReferenceHost"
 $reference = $null
 try {
     $reference = if ($SyzygyProxyBaseUrl) {
-        Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $StatusPort -Direct
-    } else { Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $StatusPort }
+        Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $ReferencePort -Direct
+    } else { Get-ConfigSyncReferenceConfig -ReferenceHost $ReferenceHost -Port $ReferencePort }
 } catch {
-    Write-Error ((Format-YurunaOperatorMessage -Key 'runner.operator_0b5b89a98217c515' -Arguments @{ referenceHost = "$ReferenceHost"; statusPort = "$StatusPort"; message = "$($_.Exception.Message)" }))
+    Write-Error ((Format-YurunaOperatorMessage -Key 'runner.operator_0b5b89a98217c515' -Arguments @{ referenceHost = "$ReferenceHost"; hostServicePort = "$ReferencePort"; message = "$($_.Exception.Message)" }))
     exit 1
 }
 Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_492e3907acfd538a' -Arguments @{ referenceHost = "$ReferenceHost" }) -InformationAction Continue
@@ -221,7 +222,7 @@ if ($refNs -is [System.Collections.IDictionary]) {
     }
 }
 foreach ($user in $refUsers) {
-    $capability = Test-ConfigSyncCredentialEndpoint -ReferenceHost $ReferenceHost -Port $StatusPort -User $user -Direct:([bool]$SyzygyProxyBaseUrl)
+    $capability = Test-ConfigSyncCredentialEndpoint -ReferenceHost $ReferenceHost -Port $ReferencePort -User $user -Direct:([bool]$SyzygyProxyBaseUrl)
     if (-not $capability.Ready) {
         Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_05c7282e24926d99' -Arguments @{ user = "$user"; error = "$($capability.Error)" })
         exit 1
@@ -294,7 +295,7 @@ try {
     $WhatIfPreference = $false
     Import-Module powershell-yaml -ErrorAction Stop
     if (Test-Path -LiteralPath $ConfigPath) {
-        $preflightConfig = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
+        $preflightConfig = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
     }
 } catch {
     Write-Verbose "pre-flight config read: $($_.Exception.Message)"
@@ -342,8 +343,7 @@ if (-not $Force -and -not $NonInteractive -and -not $WhatIfPreference) {
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_051583e964e5ccb5') -InformationAction Continue
     Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_93d9eec8ac1ddbb1') -InformationAction Continue
     Write-Information '' -InformationAction Continue
-    $answer = (Read-Host 'Proceed? [y/N]').Trim()
-    if ($answer -notmatch '^(y|yes)$') {
+    if (-not (Read-YurunaYesNo -Question 'Proceed?' -Destructive)) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_2b91fa5b6a130260') -InformationAction Continue
         exit 0
     }
@@ -356,7 +356,7 @@ $syncScript = Join-Path $TestRoot 'lab/Sync-HostConfiguration.ps1'
 # See https://yuruna.link/42010605-008a
 $syncArgs = @{
     ReferenceHost              = $ReferenceHost
-    StatusPort                 = $StatusPort
+    ReferencePort                 = $ReferencePort
     InternalAuthKey            = $token
     RequireReferenceCredential = $true
     SkipValidation             = $true
@@ -431,7 +431,7 @@ $config = $null
 if (Test-Path -LiteralPath $ConfigPath) {
     try {
         Import-Module powershell-yaml -ErrorAction Stop
-        $config = Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Yaml -Ordered
+        $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_a68e62c0387fe161' -Arguments @{ configPath = "$ConfigPath"; message = "$($_.Exception.Message)" })
     }
@@ -541,7 +541,7 @@ $unconverged = @()
 $syncCredentials = if ($SyzygyProxyBaseUrl) { $sync.CredentialResult } else {
     @(Sync-ConfigSyncVaultCredential -RepoRoot $RepoRoot -NetworkStorage `
         $(if ($config -is [System.Collections.IDictionary] -and $config['networkStorage'] -is [System.Collections.IDictionary]) { $config['networkStorage'] } else { @{} }) `
-        -ReferenceHost $ReferenceHost -Port $StatusPort -InternalAuthKey $token `
+        -ReferenceHost $ReferenceHost -Port $ReferencePort -InternalAuthKey $token `
         -NonInteractive:$NonInteractive -RequireReferenceValue)
 }
 foreach ($credential in $syncCredentials) {

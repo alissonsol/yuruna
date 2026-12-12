@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4252ba0e-8842-420d-b24b-8ad8834b6ea2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -617,7 +617,7 @@ Describe 'stopping the listener' -Skip:$IsWindows {
     It 'stops the live listener server.pid names and returns once it has exited' {
         $runtime = Join-Path $script:ScratchBase ('listener-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
         $null = New-Item -ItemType Directory -Path $runtime -Force
-        $service = Join-Path $runtime '.status-service.ps1'
+        $service = Join-Path $runtime '.host-service.ps1'
         Set-Content -LiteralPath $service -Value 'Start-Sleep -Seconds 60'
         $process = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-NonInteractive', '-File', $service) -PassThru `
             -RedirectStandardOutput (Join-Path $runtime 'out') -RedirectStandardError (Join-Path $runtime 'err')
@@ -833,7 +833,7 @@ if (`$lock.Held) { Set-Content -LiteralPath '$marker' -Value held; Start-Sleep -
         $launch = $run.Fake.Launches[0]
         Assert-Equal -Expected $fixture.Runtime -Actual $launch.Environment.YURUNA_RUNTIME_DIR 'the step child gets the row runtime directory'
         Assert-Equal -Expected "-Step,preflight,-RequestId,$id,-Attempt,1,-ResultPath,$($launch.ResultPath),-RepoRoot,$($fixture.Checkout)" -Actual ($launch.ArgumentList -join ',')
-        Assert-Match -Pattern ([regex]::Escape((Join-Path $fixture.ControllerRoot "work/$id")) + '/preflight\.1\.result\.json$') -Actual $launch.ResultPath
+        Assert-Match -Pattern ([regex]::Escape((Join-Path $fixture.ControllerRoot "work/$id/preflight.1.result.json")) + '$') -Actual $launch.ResultPath
         Assert-Match -Pattern '-ControllerPid' -Actual ($run.Fake.Launches[4].ArgumentList -join ' ')
     }
 
@@ -1519,7 +1519,8 @@ Describe 'recovering, release and takeover' {
         $recover = @(1..4 | ForEach-Object { 'update_source', 'start_runner' })
         Assert-Equal -Expected ((@('preflight', 'stop_runner', 'update_source', 'start_listener', 'start_runner') + $recover) -join ',') -Actual ($steps -join ',') 'recovering has no start limit'
         $recoverSources = @($run.Fake.Launches | Where-Object { $_.Step -eq 'update_source' } | Select-Object -Skip 1)
-        foreach ($launch in $recoverSources) { Assert-Match -Pattern ([regex]::Escape($fixture.ControllerRoot) + '/versions/[0-9a-f]{16}/test/lab/Invoke-HostUpdateStep\.ps1$') -Actual $launch.ScriptPath }
+        $s = [regex]::Escape([IO.Path]::DirectorySeparatorChar)
+        foreach ($launch in $recoverSources) { Assert-Match -Pattern ([regex]::Escape($fixture.ControllerRoot) + "${s}versions${s}[0-9a-f]{16}${s}test${s}lab${s}Invoke-HostUpdateStep\.ps1$") -Actual $launch.ScriptPath }
         Assert-Equal -Expected 4 -Actual ([int]$run.Row['update']['phases']['recover']['attempts'])
         $minutes = ($run.Fake.Clock.Ms - $run.Fake.StartMs) / 60000
         Assert-True ($minutes -ge 45 -and $minutes -lt 47) "four attempts after 5, 10, 15 and 15 minutes ($minutes)"
@@ -1663,7 +1664,8 @@ Describe 'recovering, release and takeover' {
         Assert-Equal -Expected 'updated_with_remarks' -Actual $new['update']['verdict'] 'the recovering update started the inherited runner'
         $after = @($fake.Launches | Select-Object -Skip $state.Takeover)
         Assert-Equal -Expected 'update_source,start_listener,start_runner' -Actual (($after | ForEach-Object { $_.Step }) -join ',') 'no phase of the walk runs from the mismatched checkout'
-        Assert-Match -Pattern ([regex]::Escape($fixture.ControllerRoot) + '/versions/[0-9a-f]{16}/test/lab/Invoke-HostUpdateStep\.ps1$') -Actual $after[0].ScriptPath
+        $s = [regex]::Escape([IO.Path]::DirectorySeparatorChar)
+        Assert-Match -Pattern ([regex]::Escape($fixture.ControllerRoot) + "${s}versions${s}[0-9a-f]{16}${s}test${s}lab${s}Invoke-HostUpdateStep\.ps1$") -Actual $after[0].ScriptPath
         Assert-True ($fake.Log | Where-Object { $_ -match "event=recovering .*reason=protocol_mismatch .*requestId=$($state.NewId)" -or $_ -match "event=recovering .*requestId=$($state.NewId).*reason=protocol_mismatch" }) 'the takeover recovers for the protocol mismatch'
         Assert-Equal -Expected 'discharged' -Actual (Get-TestObligation -RequestId $state.NewId)['runner']
         Assert-Equal -Expected 'open' -Actual (Get-TestGate -Fixture $fixture).State
@@ -2370,7 +2372,10 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         }
     }
 
-    It 'finds the unattended installer of the request and every Enable run of the checkout without a prompt, descendants included' {
+    # The rows and checkouts are macOS paths; on Windows a path that starts
+    # with '/' resolves against the current drive, so these cases need a
+    # POSIX host, as the function itself runs only on macOS.
+    It 'finds the unattended installer of the request and every Enable run of the checkout without a prompt, descendants included' -Skip:$IsWindows {
         $table = $script:MacTable
         $work = Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Checkout '/u/git/yuruna' -Service @{ ProcessTable = { $table }.GetNewClosure() }
         Assert-Equal -Expected '200:install:False,210:install:True,211:install:True,220:install:False,400:enable:False,410:enable:True' `
@@ -2380,7 +2385,8 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         Assert-Equal -Expected ([long]1700000000210) -Actual @($work | Where-Object { $_.ProcessId -eq 210 })[0].StartTimeUnixMs
     }
 
-    It 'finds the same work in rows that carry only a joined command line, as macOS ps gives them' {
+    # macOS paths, which resolve as given only on a POSIX host.
+    It 'finds the same work in rows that carry only a joined command line, as macOS ps gives them' -Skip:$IsWindows {
         $at = 'Mon Nov 23 10:00:00 2026'
         $lines = @(
             "  100     1   100   501 $at /usr/local/microsoft/powershell/7/pwsh -File /Users/u/git/yuruna/test/lab/Invoke-HostUpdateStep.ps1 -Step install"
@@ -2416,7 +2422,8 @@ Describe 'macOS: the elevated work of an install or enable phase' {
         Assert-Null (Get-HostUpdateMacElevatedWork -RequestId $script:MacRequest -Service @{ ProcessTable = { $partial }.GetNewClosure() })
     }
 
-    It 'finds only the Enable runs of the checkout it is given, either Enable script, compared by full path' {
+    # macOS paths, which resolve as given only on a POSIX host.
+    It 'finds only the Enable runs of the checkout it is given, either Enable script, compared by full path' -Skip:$IsWindows {
         # An unattended Enable of another checkout, such as a suite that runs
         # the real script, is no work of this update.
         $pwsh = '/opt/homebrew/bin/pwsh'
@@ -2440,7 +2447,8 @@ Describe 'macOS: the elevated work of an install or enable phase' {
             'another checkout, a checkout whose path only starts the same, a relative path and another host type''s script are left alone'
     }
 
-    It 'finds the Enable runs of a checkout whose path holds a space in rows that carry only the macOS ps command line' {
+    # macOS paths, which resolve as given only on a POSIX host.
+    It 'finds the Enable runs of a checkout whose path holds a space in rows that carry only the macOS ps command line' -Skip:$IsWindows {
         $at = 'Mon Nov 23 10:00:00 2026'
         $pwsh = '/usr/local/microsoft/powershell/7/pwsh'
         # ps joins the argument vector with single spaces and no quotes, so

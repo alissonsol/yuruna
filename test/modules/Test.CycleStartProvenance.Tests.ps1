@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422b8d9d-ee36-4c20-b920-5d584af0ebff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -178,10 +178,9 @@ Describe 'cycle_start commit provenance' {
     }
 }
 
-# An orchestration owns its cycle through Register-StandaloneCycle, which built
-# plain {sha, repoUrl} entries of its own, so the source provenance the runner
-# attached to each commit never reached status.json or the cycle_start event of
-# a host whose plan is an orchestration.
+# An orchestration owns its cycle through Register-StandaloneCycle. Preserve
+# the selected source fields in status.json and cycle_start because the commit
+# SHA and repository URL alone cannot distinguish the mirror from the origin.
 Describe 'Owner cycle commit provenance' {
     BeforeAll {
         # Loaded only for this Describe: a status document left loaded would be

@@ -17,7 +17,7 @@ Cross-cutting concepts every other doc links to rather than repeats.
    available). See
    [Kubernetes Deployment](kubernetes.md).
 3. **Test harness** -- continuous VM creation + validation across hosts
-   and guests, with status service, notifications, and extensible
+   and guests, with host service, notifications, and extensible
    sequences. See [Test harness](test-harness.md).
 
 <a id="42e568c8-0003"></a>
@@ -472,6 +472,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421bcf2d-5f7f-8b49-9f26-41fdd197f523
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -195,6 +195,7 @@
     'aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1' = '最后一次联系后经过此时长，将宿主机从池视图中移除；其每周期去重状态额外保留一小时，以免再次出现的宿主机被重复计数，且仪表板深层链接始终至少在24h内可解析。累计通过/失败（pass/fail）计数不会因此过期，请使用POST /api/v1/forget-host'
     'aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952' = '保存共享 Bearer 令牌的文件；POST /ingest、POST /api/v1/forget-host、POST /api/v1/handover-host 和 GET /api/v1/host-history 均需要此令牌。未指定文件、文件不存在或文件为空时，这些操作不可用（不会开放未经身份验证的控制路由）'
     'aggregator.help_framework_ring_state_file' = '保存每个主机已完成周期所运行的框架修订版本的文件，使金丝雀环在重启后仍然保留（为空则仅保存在内存中）'
+    'aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7' = '在每个已发现IP上探测的host-service端口'
     'aggregator.help_loki_outbox_dir' = '保存 Loki 日志行直到 Loki 接收它们的文件夹（留空则保存在内存中，最多 64 MiB，重启后丢失）'
     'aggregator.help_loki_push_api_url_c89d9321' = 'Loki推送API URL'
     'aggregator.help_on_startup_restore_cycle_counts_from_loki_over_this_tr_36b6bc4f' = '启动时，从Loki恢复此回溯窗口内的周期计数（0表示禁用）'
@@ -205,7 +206,6 @@
     'aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce' = '清除在此窗口内未刷新的自行通告扩展（POST /announce）；0表示禁用通告路由'
     'aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959' = '按此间隔轮换仪表板的实验室连接令牌；0表示禁用实验室令牌磁贴和POST /api/v1/lab-token交换'
     'aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba' = '用于发现池客户端IP的squid访问日志'
-    'aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7' = '在每个已发现IP上探测的status-service端口'
     'aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e' = '池共享在本机上的hosts/目录（例如，e.g. /mnt/ypool-nas/hosts）；通过 /archive/<hostId>/test-cycles/... 提供已归档的周期结果，并允许 /go/cycle 解析这些结果。留空将禁用这两项功能，完全不注册该路由'
     'aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e' = 'TLS证书文件（PEM）；当-tls-cert和-tls-key均指定可读文件时，监听器使用HTTPS，否则使用明文HTTP'
     'aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018' = 'TLS私钥文件（PEM）；请参阅-tls-cert'
@@ -219,7 +219,7 @@
     'aggregator.invalid_control_scope' = '控制范围无效'
     'aggregator.invalid_hostid' = 'hostId无效'
     'aggregator.invalid_hostid_or_area' = 'hostId或area无效'
-    'aggregator.invalid_statusport' = 'statusPort无效'
+    'aggregator.invalid_hostserviceport' = 'hostServicePort无效'
     'aggregator.invalid_target_address_detail' = @(
         '目标地址无效：'
         @{

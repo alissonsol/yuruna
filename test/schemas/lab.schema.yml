@@ -1,0 +1,37 @@
+# LICENSEURI https://yuruna.link/license
+# Copyright (c) 2019-2026 by Alisson Sol et al.
+# GUID: 4213c014-afcc-45c8-8700-1f4239525298
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://yuruna.com/schemas/lab.schema.yml
+title: Yuruna lab settings
+description: Lab identity and storage coordinates for a single host.
+
+type: object
+required: [schemaVersion, lab]
+additionalProperties: false
+
+properties:
+  schemaVersion:
+    const: 3
+
+  lab:
+    type: object
+    additionalProperties: false
+    required: [name, createdUtc]
+    properties:
+      name:
+        description: Lab identifier, using the same character set as a pool ID.
+        type: string
+        pattern: '^[a-z0-9][a-z0-9-]{0,62}$'
+      createdUtc:
+        type: string
+        format: date-time
+      poolPath:
+        description: Filesystem path of the lab's yuruna.pool folder.
+        type: string
+      stashPath:
+        description: Filesystem path of the lab's yuruna.stash folder.
+        type: string
+      configurationGitPath:
+        description: Path of the bare pool-configuration repository inside yuruna.pool.
+        type: string

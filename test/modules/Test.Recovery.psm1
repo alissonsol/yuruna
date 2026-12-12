@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42961225-d68b-4663-995b-dff524fe4af1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -164,7 +164,7 @@ $script:MacSessionReportPattern = '^(Terminal|UTM|qemu|WindowServer|loginwindow|
 # The inner runner's progress sidecars: the step it was running (the line the
 # status page shows), its last completed work, its process liveness timer, and
 # its preamble phase. The next runner's first cycle clears or rewrites them and
-# nothing keeps an earlier copy: the status service serves current-action.json
+# nothing keeps an earlier copy: the host service serves current-action.json
 # only as it stands and refuses the other three, so a lost cycle keeps them only
 # as the sweep's copy.
 $script:RunnerProgressSidecarName = @('current-action.json', 'runner.stepHeartbeat', 'runner.heartbeat', 'runner.phase')
@@ -1281,7 +1281,7 @@ function Get-StalePauseFlagRecord {
     .DESCRIPTION
         Without the time, a flag the sweep cleared cannot be told apart: a
         pause left from a maintenance window days ago and one set seconds
-        before the runner died read the same. The status service writes the
+        before the runner died read the same. The host service writes the
         request time into the pause and release flags, and the lab gate
         writes when its hold began into lab-hold.json; recordedAtUtc is that
         time, absent when the flag holds none (control.lab-hold holds the
@@ -1326,7 +1326,7 @@ function Clear-StaleControlState {
         Sweep the stale inter-cycle control-state flags a starting entry
         point must not inherit, for a given lifecycle scope.
     .DESCRIPTION
-        The status service writes control flags into $RuntimeDir to steer
+        The host service writes control flags into $RuntimeDir to steer
         a running cycle: control.cycle-restart (rewind to step 1),
         control.step-pause / control.cycle-pause / control.pause and the
         lab hold (hold),

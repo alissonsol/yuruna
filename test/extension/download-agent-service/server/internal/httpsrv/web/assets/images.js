@@ -385,7 +385,7 @@
 
 
 
-  // --- REGION: Polling
+  // --- REGION: Data
   // Header version + host id and the footer bar. The countdown drives load()
   // rather than a reload: a reload would wipe a half-typed lab token out of the
   // unlock form. stamp() (not markLoaded) records each poll, because a 5 s poll

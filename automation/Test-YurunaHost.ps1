@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42838215-f18d-437d-93b0-d343742cd5d5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,12 +18,12 @@
 
 <#
 .SYNOPSIS
-    From inside a guest VM, verify whether the yuruna status service on
+    From inside a guest VM, verify whether the yuruna host service on
     the host is reachable.
 
 .DESCRIPTION
     The dev iteration loop relies on each guest knowing the host's IP
-    and port for the status service. Those are baked into
+    and port for the host service. Those are baked into
     /etc/yuruna/host.env at VM-provision time by New-VM.ps1. On
     Hyper-V Default Switch the host IP changes across host reboots, so
     a guest provisioned today and used tomorrow may have stale
@@ -32,7 +32,7 @@
     This script runs IN THE GUEST. It reads /etc/yuruna/host.env, hits
     /livecheck on the host, and reports whether the in-guest
     yuruna-host name resolves and whether the JSON the server returns
-    is what we expect ("yuruna-status-service"). If anything is wrong,
+    is what we expect ("yuruna-host-service"). If anything is wrong,
     the script exits non-zero and prints the documented remediation
     (rebuild the guest VM via host-side New-VM.ps1).
 
@@ -77,7 +77,7 @@ function Show-Remediation {
     Write-Output '    pwsh host\windows.hyper-v\<guest>\New-VM.ps1'
     Write-Output ''
     Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_657d36ac7fd4580a')
-    Write-Output '    pwsh test/service/Start-StatusService.ps1'
+    Write-Output '    pwsh test/service/Start-HostService.ps1'
     Write-Output ''
     Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_2dfbf02a6050f367')
     Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_93f5be3ae63d7cac')
@@ -101,8 +101,8 @@ foreach ($line in (Get-Content $HostEnvFile -ErrorAction Stop)) {
     }
 }
 
-$hostIp   = $envMap['YURUNA_STATUS_SERVICE_IP']
-$hostPort = $envMap['YURUNA_STATUS_SERVICE_PORT']
+$hostIp   = $envMap['YURUNA_HOST_SERVICE_IP']
+$hostPort = $envMap['YURUNA_HOST_SERVICE_PORT']
 
 if (-not $hostIp) {
     Write-Result 'FAIL' (Format-YurunaOperatorMessage -Key 'automation.operator_3a9c0f6767b77dc5' -Arguments @{ hostEnvFile = "$HostEnvFile" })
@@ -117,7 +117,7 @@ if (-not $hostPort) {
 
 Write-Result 'INFO' (Format-YurunaOperatorMessage -Key 'automation.operator_3afa1715b4f04e1b' -Arguments @{ hostIp = "$hostIp"; hostPort = "$hostPort" })
 
-# --- REGION: 2. /etc/hosts maps yuruna-host to YURUNA_STATUS_SERVICE_IP
+# --- REGION: 2. /etc/hosts maps yuruna-host to YURUNA_HOST_SERVICE_IP
 # Parse the mapped IP (first field of the "<ip> <name>..." line) and compare it
 # to host.env: a stale mapping resolves the name to the wrong host even though
 # IP-based URLs still work. Commented lines are skipped.
@@ -158,7 +158,7 @@ if ($response.StatusCode -ne 200) {
     exit 1
 }
 
-# --- REGION: 4. Validate the JSON looks like the yuruna status service
+# --- REGION: 4. Validate the JSON looks like the yuruna host service
 # A misdirected probe (someone else's HTTP server on :8080) would 200
 # but the body wouldn't match. Distinguish by the `service` field.
 try {
@@ -169,7 +169,7 @@ try {
     exit 1
 }
 
-if ($payload.service -ne 'yuruna-status-service') {
+if ($payload.service -ne 'yuruna-host-service') {
     Write-Result 'FAIL' (Format-YurunaOperatorMessage -Key 'automation.operator_55a6da533049c54d' -Arguments @{ service = "$($payload.service)" })
     Show-Remediation
     exit 1

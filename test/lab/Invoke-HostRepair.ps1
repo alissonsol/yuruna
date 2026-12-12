@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f6a7b8-9c0d-4e1f-af2a-3b4c5d6e7f8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,8 +28,7 @@
     A rung name; it only lowers the tier's ceiling.
 .PARAMETER ConfigPath
     The runner configuration to restart with; by default the runner's
-    recorded configuration, then the runtime's configuration snapshot, then
-    test/test.config.yml.
+    recorded configuration, then the checkout's configured default path.
 .PARAMETER Force
     Proceed past the healthy-cycle check: a responsive hypervisor with a
     healthy runner gets rung 1 (reclaim and verified restart) and no higher.
@@ -92,7 +91,7 @@ $savedPreference = @{
     Confirm = $ConfirmPreference; ErrorAction = $ErrorActionPreference; Information = $InformationPreference
 }
 $savedEnvironment = @{}
-foreach ($name in @('YURUNA_NONINTERACTIVE', 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR')) {
+foreach ($name in @('YURUNA_NONINTERACTIVE', 'YURUNA_RUNTIME_DIR', 'YURUNA_LOG_DIR', 'YURUNA_ROOT')) {
     $savedEnvironment[$name] = @{ Present = (Test-Path -LiteralPath "Env:$name"); Value = [Environment]::GetEnvironmentVariable($name) }
 }
 $ConfirmPreference = 'None'

@@ -33,7 +33,7 @@ Installs PowerShell 7, Git, Windows ADK Deployment Tools (for
 extension-service `Get-Image.ps1` and on ARM64 also by
 `guest.amazon.linux.2023/Get-Image.ps1`), and Tesseract OCR via `winget`;
 enables **Microsoft-Hyper-V-All** via `dism.exe`; clones the repo to
-`%USERPROFILE%\git\yuruna`; seeds `test\test.config.yml`. Idempotent;
+`%USERPROFILE%\git\yuruna`; seeds `config\current\test.config.yml`. Idempotent;
 elevation requested once. Disabling display timeout and screen lock
 for unattended runs is a separate opt-in step -- run
 [`Enable-TestAutomation.ps1`](Enable-TestAutomation.ps1) manually
@@ -146,6 +146,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

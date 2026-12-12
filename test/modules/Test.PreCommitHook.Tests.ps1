@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42cf4f7f-3c33-488c-8cc6-1cb70b8f8836
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -377,7 +377,7 @@ exit 0
     It 'keeps exactly one retired_names line and the retired-name search key unique' {
         @(Select-String -LiteralPath $script:Hook -Pattern "^retired_names='").Count | Should -Be 1
         # Assembled, so this file is not itself a hit for the hook's retired-name pass.
-        @(Select-String -LiteralPath $script:Hook -SimpleMatch ('status ' + 'server|status service')).Count | Should -Be 1
+        @(Select-String -LiteralPath $script:Hook -SimpleMatch ('status ' + 'server|host service')).Count | Should -Be 1
     }
 
     It 'warns for literal retired names while ignoring shell expansion and dotted lookalikes' {

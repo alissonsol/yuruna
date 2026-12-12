@@ -264,7 +264,7 @@ type boardHost struct {
 	// Address is where a discovered host answered, and the only identity it has
 	// when its registration record could not be read.
 	Address string `json:"address,omitempty"`
-	// BaseURL is that host's own status service, which for a discovered host is
+	// BaseURL is that host's own host service, which for a discovered host is
 	// the ONLY way in: the aggregator's /go/host redirect resolves hosts it
 	// knows about, and a host that never registered is not one of them. Carried
 	// from the probe rather than rebuilt in the page, so the link points at the
@@ -289,12 +289,12 @@ func hostTypeLabel(raw string) string {
 	return strings.TrimPrefix(strings.TrimSpace(raw), "host.")
 }
 
-// hostBase normalizes a status-service base for use as a map key.
+// hostBase normalizes a host-service base for use as a map key.
 func hostBase(raw string) string {
 	return strings.TrimSuffix(strings.TrimSpace(raw), "/")
 }
 
-// currentHostByBase maps each status-service base to the ONE host id that
+// currentHostByBase maps each host-service base to the ONE host id that
 // answers there now, and is only interesting where that is not the only id the
 // aggregator holds for it.
 //
@@ -304,7 +304,7 @@ func hostBase(raw string) string {
 // one address -- and the pool membership sits on the one that went quiet, which
 // is how a re-keyed host silently leaves its pool while still doing the work.
 //
-// One address:port holds one status service, so the ids sharing a base are
+// One address:port holds one host service, so the ids sharing a base are
 // provably one machine and the newest sighting is the id it reports now.
 // Reachability outranks the stamp: an unreachable entry's stamp is the last
 // probe that worked, and a host that answers now is the one to believe. The id

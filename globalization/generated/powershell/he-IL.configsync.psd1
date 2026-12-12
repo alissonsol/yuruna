@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42101596-b827-a50b-034a-8ed11dd7f37b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,30 @@
 # locale: he-IL  domain: configsync
 
 @{
+    'configsync.config_shared_secret_replaced' = @(
+        'ההגדרה '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' -> <set>'
+    )
+    'configsync.config_shared_secret_unavailable' = @(
+        'ההגדרה '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': מארח הייחוס לא סיפק ערך סודי מאומת. הערך המקומי נשמר.'
+    )
     'configsync.credential_action' = @{
         'kind' = 'select'
         'selector' = 'hasEntry'
@@ -210,7 +234,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' ⁦-CachingProxyService⁩ ⁦<proxy-address>⁩ ⁦-BounceStatusService⁩'
+        ' ⁦-CachingProxyService⁩ ⁦<proxy-address>⁩ ⁦-BounceHostService⁩'
     )
     'configsync.operator_21d662e284475037' = @(
         'sudo ⁦Set-HostAlias⁩ עבור '''
@@ -339,7 +363,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ': pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceStatusService⁩), ולאחר מכן הריצו סנכרון זה שוב.'
+        ': pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceHostService⁩), ולאחר מכן הריצו סנכרון זה שוב.'
     )
     'configsync.operator_69ca94406cbb5c1f' = 'הושאר ריק'
     'configsync.operator_6c4892a60072cac0' = @(
@@ -523,13 +547,13 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). יש להזין ידנית כל שם שלא ניתן לפענח כאן; הפעלה מחדש של status service אצל '
+        '). יש להזין ידנית כל שם שלא ניתן לפענח כאן; הפעלה מחדש של host service אצל '
         @{
             'arg' = 'referenceHost'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (test⁦/service/Start-StatusService.ps1⁩ ⁦-Restart⁩) פותרת זאת בדרך כלל.'
+        ' (test⁦/service/Start-HostService.ps1⁩ ⁦-Restart⁩) פותרת זאת בדרך כלל.'
     )
     'configsync.operator_a98b32ec2329c210' = @(
         '⁦Sync-HostConfiguration⁩: בוטל -- '

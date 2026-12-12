@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42aeab54-8f84-4752-b632-c84283524072
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -71,20 +71,21 @@ $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
 $ProgressPreference = 'SilentlyContinue'
 
 # --- REGION: Import host modules
-# Loaded before the environment checks: Assert-HyperVEnabled comes from this driver.
+# Loaded before the host checks: Assert-HyperVEnabled comes from this driver.
 $ScriptDir = $GuestScriptRoot
 $commonModulePath = Join-Path -Path (Split-Path -Parent $ScriptDir) -ChildPath "modules/Yuruna.Host.psm1"
 Import-Module -Name $commonModulePath -Force
 
+# --- REGION: Environment checks
 $hostCores = (Get-CimInstance -ClassName Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum
 if ($hostCores -lt 4) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b35de16dca777b44' -Arguments @{ hostCores = "$hostCores" }) -ErrorAction Continue
     exit 1
 }
 
-# --- REGION: Environment checks
+# --- REGION: Elevation check
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
-    Write-Verbose "This script requires elevation (Run as Administrator)."
+    Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3e3de8bf7b8f6ba1')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_73905e18abf967cb')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_d9fd336c78bc7623')
     exit 1
@@ -93,10 +94,7 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
 # Assert-HyperVEnabled calls dism.exe directly instead of
 # Get-WindowsOptionalFeature -- avoids the "Class not registered" COM
 # failure on first post-install runs on fresh Windows 11.
-if (-not (Assert-HyperVEnabled)) {
-    Write-Output "Instructions: https://learn.microsoft.com/en-us/virtualization/hyper-v-on-windows/quick-start/enable-hyper-v"
-    exit 1
-}
+if (-not (Assert-HyperVEnabled -InformationAction Continue)) { exit 1 }
 
 $downloadDir = (Invoke-HyperVGuestBuildCmdlet -VMName $VMName -Command 'Hyper-V\Get-VMHost').VirtualHardDiskPath
 if (!(Test-Path -Path $downloadDir)) {
@@ -303,11 +301,11 @@ To intentionally skip the cache:
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
-    # Bake the status-service address reachable through the selected guest network.
+    # Bake the host-service address reachable through the selected guest network.
     $YurunaHostIp = Get-GuestReachableHostIp -SwitchName $switchName
     if (-not $YurunaHostIp) { $YurunaHostIp = '' }
     Import-Module (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot))) 'test/modules/Test.Config.psm1') -Global -Force
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot)))
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GuestScriptRoot)))
     $YurunaHostPort = $_statusSeed.Port
 
     # --- REGION: Fetch caching-proxy-service CA cert
@@ -348,8 +346,8 @@ To intentionally skip the cache:
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
             CACHING_PROXY_URL_PLACEHOLDER  = $CachingProxyServiceUrl
             CA_CERT_BASE64_PLACEHOLDER     = $CaCertBase64
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+            YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         } -Confirm:$false
 
     $MetaData = (Get-Content -Raw $MetaDataTemplate) `
@@ -447,8 +445,8 @@ To intentionally skip the cache:
     } else {
         $vmCores = Limit-HyperVLinuxGuestCoreCount -RequestedCores $vmCores
     }
-    # Virtualization extensions only on request (validated in the environment
-    # checks above): the flag is unsupported on ARM64 hosts and unnecessary for
+    # Virtualization extensions only on request (validated before the base image
+    # is sought): the flag is unsupported on ARM64 hosts and unnecessary for
     # guests that run no hypervisor of their own.
     $vmProcessorArgs = @{ VMName = $VMName; Count = $vmCores }
     if ($exposeVirt) { $vmProcessorArgs.ExposeVirtualizationExtensions = $true }
@@ -470,7 +468,7 @@ Write-Verbose "Start the VM from Hyper-V Manager to begin Ubuntu Server installa
 Write-Verbose "Boot sequence:"
 Write-Verbose "  1. Ubuntu Server autoinstalls via subiquity (~5-10 min)"
 Write-Verbose "  2. First boot: text-mode login prompt."
-Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: test/status/extension/authentication/vault.yml"
+Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: vault/current/vault.yml"
 Write-Verbose "After installation completes, remove the DVD drives:"
 Write-Verbose "  Get-VMDvdDrive -VMName '$VMName' | Remove-VMDvdDrive"
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42a7229d-27c5-49c9-b988-b09c540defad
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,6 +16,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecki
 Import-Module (Join-Path $PSScriptRoot 'Test.HostGit.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.PoolPlanner.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
 # ConvertFrom-Json turns ISO-8601-looking strings into [DateTime] unless told
 # not to (-DateKind String, PowerShell 7.5 and later). The gate compares a
@@ -31,8 +32,11 @@ function Get-GitSourceConfiguration {
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([Parameter(Mandatory)][string]$ConfigPath)
-    $config = if (Test-Path -LiteralPath $ConfigPath) { Read-TestConfig -Path $ConfigPath -NoCache -ThrowOnError } else { [ordered]@{} }
+    param([Parameter(Mandatory)][string]$ConfigPath, [string]$RepoRoot)
+    $resolvedPath = Get-YurunaConfigPath -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot
+    $config = if (Test-Path -LiteralPath $resolvedPath) {
+        Get-YurunaConfigContent -Id test-config -Path $resolvedPath -RepoRoot $RepoRoot -NoCache -ThrowOnError
+    } else { [ordered]@{} }
     $failures = @(Test-ConfigMirrorSetting -Config $config)
     if ($failures.Count -gt 0) { throw "$($failures[0].Cause): $($failures[0].Path)" }
     $mirror = if ($config.repositories -and $config.repositories.mirror) { $config.repositories.mirror } else { @{} }
@@ -150,7 +154,7 @@ function Invoke-GitSourceGate {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$ConfigPath,
         [AllowEmptyString()][string]$CycleGeneration = '')
-    $snapshot = Get-GitSourceConfiguration -ConfigPath $ConfigPath
+    $snapshot = Get-GitSourceConfiguration -ConfigPath $ConfigPath -RepoRoot $RepoRoot
     $prior = Read-InstalledGitSource -RepoRoot $RepoRoot
     $handoff = if ($CycleGeneration) { Read-GitSourceHandoff -CycleGeneration $CycleGeneration -RepoRoot $RepoRoot -ConfigPath $ConfigPath } else { $null }
     $result = @{ framework=$null; frameworkUrl=''; project=$null; projectUrl=$snapshot.projectUrl; skipGitHubProbe=$false; context=$snapshot.context; frameworkSkipped=$false }
@@ -281,8 +285,10 @@ function Read-GitSourceHandoff {
     $jsonOption = $script:SourceSelectionJsonOption
     $record = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable -Depth 20 @jsonOption
     if ($record.schemaVersion -ne 1 -or $record.cycleGeneration -cne $CycleGeneration -or
-        $record.repoRoot -cne [IO.Path]::GetFullPath($RepoRoot) -or
-        $record.configPath -cne [IO.Path]::GetFullPath($ConfigPath)) { throw 'source-handoff-identity-mismatch' }
+        $record.repoRoot -cne [IO.Path]::GetFullPath($RepoRoot) -or -not $record.configPath) { throw 'source-handoff-identity-mismatch' }
+    $recordedPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $record.configPath
+    $currentPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
+    if ($recordedPath -cne $currentPath) { throw 'source-handoff-identity-mismatch' }
     $head = [string](& git -C $RepoRoot rev-parse HEAD 2>$null)
     if ($LASTEXITCODE -ne 0 -or $record.framework.selectedSha -cne $head.Trim()) { throw 'source-handoff-head-mismatch' }
     return $record

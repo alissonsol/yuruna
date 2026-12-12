@@ -33,8 +33,8 @@
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "test/status/yuruna.common.js": {
-      "rawBytes": 304893,
-      "gzipBytes": 81076,
+      "rawBytes": 322902,
+      "gzipBytes": 86113,
       "transferDisposition": "deterministic-gzip-estimate"
     },
     "test/status/zh-CN.status.js": {

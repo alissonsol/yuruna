@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42479415-ffbe-4fef-9daa-15edda547208
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -37,6 +37,7 @@
 # Stop-LogFile moves the folder. Get-CycleFolderIdentity lives in sibling Test.Log;
 # fall back to the raw leaf when Test.Log is not imported for this cycle.
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SequenceResolve.psm1') -DisableNameChecking
 # The runner gate the cycle-start sites consult and the readiness helpers the
 # preflight inner uses; imported here so no inner can run without them.
@@ -236,13 +237,13 @@ function Get-RunnerReloadableConfig {
 
 # Build the mutable per-run config state threaded through Sync-RunnerCycleConfig:
 # the immutable inputs (cmdline log level, the -CycleDelaySeconds fallback), the
-# mtime parse-cache slots, and the reloadable knobs seeded to their defaults.
+# reloadable knobs seeded to their defaults.
 function New-RunnerConfigState {
 <#
 .SYNOPSIS
     Build the mutable per-run config-state hashtable threaded through
-    Sync-RunnerCycleConfig: immutable inputs, the mtime parse-cache slots, and
-    the reloadable knobs seeded to their defaults.
+    Sync-RunnerCycleConfig: immutable inputs and the reloadable knobs
+    seeded to their defaults.
 .OUTPUTS
     [hashtable] the fresh config-state object.
 #>
@@ -258,8 +259,6 @@ function New-RunnerConfigState {
     return @{
         CmdLineLogLevel      = $CmdLineLogLevel
         CycleDelaySecondsFallback   = $CycleDelaySecondsFallback
-        CachedConfigMtime    = $null
-        CachedConfigValue    = $null
         Config               = $null
         StopOnFailure        = $defaults.StopOnFailure
         VmStartTimeoutSeconds       = $defaults.VmStartTimeoutSeconds
@@ -283,23 +282,17 @@ function Sync-RunnerCycleConfig {
 <#
 .SYNOPSIS
     Re-read test.config.yml mid-cycle into $State so values changed via the
-    status service's "Edit config" page take effect on the next step.
+    host service's "Edit config" page take effect on the next step.
 .DESCRIPTION
-    mtime-keyed parse cache: ConvertFrom-Yaml on the ~5-10 KB config is
-    ~30-100 ms and this fires at ~8 step boundaries per cycle, so an unchanged
-    file (same LastWriteTimeUtc) hands back the cached parse instead of
-    re-running the parser. A live edit updates the mtime (the editor writes
-    atomically) so the next call parses fresh.
+    The configuration reader reuses the parse for unchanged file contents.
+    Edits made without a change in timestamp still refresh the values.
 
-    On read/parse failure (mid-write truncation, transient lock, manual edit
-    in progress) the previous $State.Config is kept and 'failed' is returned --
-    the caller keeps last-known-good values rather than crashing on a
-    half-written file. 'nondict' means the parsed value is not a dictionary
-    (Config updated, knobs unchanged); 'resolved' means the reloadable knobs
-    were refreshed into $State.
+    'failed' means a read or parse failed; 'nondict' means the root was a
+    scalar or sequence. In either case the previous config and knobs are
+    kept. 'resolved' means the reloadable knobs were refreshed into $State.
 
     Intentionally does NOT reconcile against the template: schema migration is
-    a cycle-start concern (Update-TestConfigFromTemplate); re-merging mid-cycle
+    a cycle-start concern; re-merging mid-cycle
     would race the editor's write.
 .OUTPUTS
     [string] one of 'resolved' | 'nondict' | 'failed'.
@@ -310,30 +303,14 @@ function Sync-RunnerCycleConfig {
         [Parameter(Mandatory)][hashtable]$State,
         [Parameter(Mandatory)][string]$ConfigPath
     )
-    $currentMtime = $null
-    if (Test-Path -LiteralPath $ConfigPath) {
-        try {
-            $currentMtime = (Get-Item -LiteralPath $ConfigPath).LastWriteTimeUtc
-        } catch {
-            Write-Verbose "Sync-RunnerCycleConfig: mtime probe failed: $($_.Exception.Message)"
-        }
+    try {
+        $parsed = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
+    } catch {
+        if ($_.Exception.Data['YurunaConfigIssue'] -eq 'not-mapping') { return 'nondict' }
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4bee92025802b50e' -Arguments @{ configPath = "$ConfigPath"; value = $_.Exception.GetType().Name })
+        return 'failed'
     }
-    if ($null -ne $currentMtime -and $currentMtime -eq $State.CachedConfigMtime -and $null -ne $State.CachedConfigValue) {
-        $State.Config = $State.CachedConfigValue
-    } else {
-        try {
-            $parsed = Get-Content -Raw $ConfigPath -ErrorAction Stop | ConvertFrom-Yaml -Ordered -ErrorAction Stop
-            if ($null -eq $parsed) { return 'failed' }
-            $State.Config            = $parsed
-            $State.CachedConfigValue = $parsed
-            $State.CachedConfigMtime = $currentMtime
-        } catch {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4bee92025802b50e' -Arguments @{ configPath = "$ConfigPath"; value = $_.Exception.GetType().Name })
-            return 'failed'
-        }
-    }
-
-    if (-not ($State.Config -is [System.Collections.IDictionary])) { return 'nondict' }
+    $State.Config = $parsed
 
     $knobs = Get-RunnerReloadableConfig -Config $State.Config -CycleDelaySecondsFallback ([int]$State.CycleDelaySecondsFallback)
     $State.StopOnFailure        = $knobs.StopOnFailure
@@ -921,24 +898,32 @@ function Update-CycleModuleImport {
 function Update-CycleConfigFromTemplate {
     <#
     .SYNOPSIS
-        Re-read test.config.yml (possibly changed via the cycle-start git pull) and
-        reconcile it against the template, keeping the previous config on failure.
-    .OUTPUTS
-        The reconciled config, or -PreviousConfig unchanged when the reload throws.
+        Reconcile test.config.yml after a cycle-start pull, keeping the last
+        usable settings when the reload fails.
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Update-TestConfigFromTemplate may rewrite the config file to add missing template keys; that is the same reconciliation the cycle body already performed, so ShouldProcess would not fit here.')]
+        Justification = 'Invoked at the cycle boundary that already owns config reconciliation.')]
     param(
         [Parameter(Mandatory)][string]$ConfigPath,
         [Parameter(Mandatory)][string]$TemplatePath,
+        [Parameter(Mandatory)][string]$RepoRoot,
         [AllowNull()]$PreviousConfig
     )
     try {
-        return Update-TestConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $TemplatePath
+        if (-not (Test-Path -LiteralPath $TemplatePath)) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bd2bb274eb562e76' -Arguments @{ templatePath = $TemplatePath })
+            $content = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -ThrowOnError
+            return [pscustomobject]@{ Content = $content; Removed = @(); Seeded = $false }
+        }
+        return Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $RepoRoot -Writer 'template-overlay' -Confirm:$false
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_0b7720e595aaa54f' -Arguments @{ value = $_.Exception.GetType().Name })
-        return $PreviousConfig
+        if ($_.Exception.Message -like 'config-corrupt:*') {
+            Write-Warning $_.Exception.Message
+        } else {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_0b7720e595aaa54f' -Arguments @{ value = $_.Exception.GetType().Name })
+        }
+        return [pscustomobject]@{ Content = $PreviousConfig; Removed = @(); Seeded = $false }
     }
 }
 
@@ -1093,7 +1078,7 @@ function Write-CycleConfigLog {
     Write-Output "===== test.config.yml: $testConfigMTime"
     if (Test-Path $ConfigPath) {
         try {
-            $redacted = Get-Content -Raw $ConfigPath | ConvertFrom-Yaml -Ordered
+            $redacted = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -ThrowOnError
             Hide-SecretsInConfig $redacted
             $redacted | ConvertTo-Yaml | Write-Output
         } catch {
@@ -1803,7 +1788,7 @@ function Invoke-CycleCachingProxyGate {
         $env:YURUNA_CACHING_PROXY_SERVICE_IP = $endpoint.EffectiveIp
     }
 
-    # Proxy-cache detection lives in Test.CachingProxyService.psm1 so Start-StatusService
+    # Proxy-cache detection lives in Test.CachingProxyService.psm1 so Start-HostService
     # shares the same probe -- console banner here and the status-page banner
     # (via $env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt) stay in lockstep with the
     # URL injected into autoinstall user-data by guest.ubuntu.server.24/New-VM.ps1.
@@ -3388,6 +3373,32 @@ function Send-CyclePauseEvent {
     Send-CycleEventSafely -EventRecord $record
 }
 
+function Get-InnerFrameworkPullPlan {
+    <#
+    .SYNOPSIS
+        Whether the cycle's inner pulls the framework, and the warning the
+        cycle owes the operator when no pull ran at all.
+    .DESCRIPTION
+        The outer runner pulls the framework at the start of every cycle and
+        hands the inner the selection it installed; the inner then must not
+        pull a second moving tip, or the cycle's preflight would describe other
+        code. A handoff is therefore a pull that already ran, not a skipped
+        one. Only -NoGitPull leaves a cycle with no pull, and only then does the
+        cycle warn that the pull was skipped.
+    .PARAMETER NoGitPull
+        The cycle's -NoGitPull option.
+    .PARAMETER SourceHandoff
+        The source handoff the outer runner wrote for this cycle, or $null.
+    .OUTPUTS
+        [hashtable] @{ Pull; Warning }; Warning is empty when nothing is owed.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([bool]$NoGitPull, [AllowNull()][object]$SourceHandoff)
+    if ($NoGitPull) { return @{ Pull = $false; Warning = 'Git pull was skipped (-NoGitPull).' } }
+    return @{ Pull = (-not $SourceHandoff); Warning = '' }
+}
+
 <#
 .SYNOPSIS
     Run the runner's single inner cycle: git pull, project clone, module
@@ -3411,7 +3422,7 @@ function Invoke-RunnerInnerCycle {
     $TemplatePath      = $State.TemplatePath
     $HostType          = $State.HostType
     $ModulesDir        = $State.ModulesDir
-    $NoStatusService   = $State.NoStatusService
+    $NoHostService   = $State.NoHostService
     $NoGitPull         = $State.NoGitPull
     $NoProjectClone    = $State.NoProjectClone
     $CycleDelaySeconds = $State.CycleDelaySeconds
@@ -3563,7 +3574,8 @@ do {
     # Resolve the configured upstream on every cycle so a host that returns
     # online adopts its current snapshot even when the remote rewrote history.
     # The shared updater preserves pins, local edits and operator state.
-    if (-not $NoGitPull -and -not $sourceHandoff) {
+    $frameworkPull = Get-InnerFrameworkPullPlan -NoGitPull ([bool]$NoGitPull) -SourceHandoff $sourceHandoff
+    if ($frameworkPull.Pull) {
         if (-not (Invoke-GitPull -RepoRoot $RepoRoot)) {
             # The updater reports the operation that actually failed. Probing
             # GitHub here could misclassify a local edit or a file:// source.
@@ -3590,8 +3602,8 @@ do {
             $AlertArmed           = $bootstrapGate.AlertArmed
             break
         }
-    } else {
-        $Warnings.Add("Git pull was skipped (-NoGitPull).")
+    } elseif ($frameworkPull.Warning) {
+        $Warnings.Add($frameworkPull.Warning)
     }
     $GitCommit = Get-CurrentGitCommit -RepoRoot $RepoRoot
 
@@ -3852,15 +3864,27 @@ do {
     Reset-StatusDocumentForCycleStart -StatusFilePath $StatusFile -Confirm:$false
 
     # --- REGION: Re-read config (may have changed via git pull); sync against template
-    $Config = Update-CycleConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $TemplatePath -PreviousConfig $Config
+    $reconciliation = Update-CycleConfigFromTemplate -ConfigPath $ConfigPath -TemplatePath $TemplatePath -RepoRoot $RepoRoot -PreviousConfig $Config
+    if ($reconciliation.Seeded) {
+        Write-Output (Format-YurunaOperatorMessage -Key 'runner.config_reconciliation_seeded' -Arguments @{ path = $ConfigPath })
+    }
+    if ($reconciliation.Removed.Count -gt 0) {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_7fa12fa1ab73deb3' -Arguments @{
+            backupPath = $reconciliation.PreviousPath
+            list = $reconciliation.Removed -join ', '
+        })
+        $OverallPassed = $false
+        break
+    }
+    $Config = $reconciliation.Content
     Sync-RunnerStepConfig -State $cfg -ConfigPath $ConfigPath
 
-    # --- REGION: Start the host status service
+    # --- REGION: Start the host service
     # The launcher relaunches the server when the framework commit it was
     # started from differs from HEAD, or when it does not answer; config,
     # pages, logs and archives are read per request, so an unchanged commit
     # needs no relaunch.
-    $null = Start-YurunaStatusServiceIfEnabled -Config $Config -StartScript $startScript -NoStatusService:$NoStatusService
+    $null = Start-YurunaHostServiceIfEnabled -Config $Config -StartScript $startScript -NoHostService:$NoHostService
 
     # The config service is intentionally NOT ensured here: it is a
     # caching-proxy-service companion (owned by Start-CachingProxyServiceVM.ps1 on the caching-proxy-service
@@ -4073,6 +4097,10 @@ do {
     # Missing folders fail the guest and skip it for the rest of the cycle;
     # stopOnFailure ends the cycle now.
     $FailedGuests = [System.Collections.Generic.HashSet[string]]::new()
+    # The failure class of each guest that failed before the guest loop, for
+    # the quarantine fold: those stages write no per-VM failure record, and
+    # $FailedGuest names only the first failure of the cycle.
+    $preLoopFailureClass = @{}
     foreach ($GuestKey in $GuestList) {
         if (Test-GuestFolder -RepoRoot $RepoRoot -HostType $HostType -GuestKey $GuestKey) { continue }
         $folder = Join-Path $RepoRoot (Join-Path (Get-HostFolder $HostType) $GuestKey)
@@ -4088,6 +4116,7 @@ do {
         [void]$FailedGuests.Add($GuestKey)
         $OverallPassed = $false
         if (-not $FailedGuest) { $FailedGuest = $GuestKey; $FailedStep = "folder-check"; $FailureMessage = $err }
+        $preLoopFailureClass[$GuestKey] = 'plan_invalid'
         Write-CycleInfraFailure -Stage 'folder-check' -FailureClass 'plan_invalid' -GuestKey $GuestKey -ErrorMessage $err -HostType $HostType
         if ($StopOnFailure) { break }
     }
@@ -4100,13 +4129,29 @@ do {
         break
     }
 
+    # A guest the quarantine gate will skip this cycle fetches no image. Its
+    # Get-Image failure (a manual image nobody has placed, say) would
+    # otherwise fail the cycle that the skip is meant to end degraded. The
+    # preview spends no skip budget, so the gate in the guest loop still makes
+    # and records the decision; a guest the gate releases is not in this set
+    # and fetches its image before the loop as usual.
+    $quarantineSkipGuests = [System.Collections.Generic.HashSet[string]]::new()
+    if ($cfg.GuestQuarantineEnabled -and (Get-Command Test-GuestQuarantineSkip -ErrorAction SilentlyContinue)) {
+        foreach ($GuestKey in $GuestList) {
+            if (Test-GuestQuarantineSkip -RuntimeDir $env:YURUNA_RUNTIME_DIR -GuestKey $GuestKey `
+                    -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit) {
+                [void]$quarantineSkipGuests.Add($GuestKey)
+            }
+        }
+    }
+
     $lastGetImage = Get-LastGetImageTime -StatusFilePath $StatusFile
     $needGetImage = (-not $lastGetImage) -or ((Get-Date).ToUniversalTime() - [datetime]$lastGetImage).TotalSeconds -ge $GetImageRefreshSeconds
     if ($needGetImage) {
         Write-Output ""
         Write-Output "--- Get-Image (${GetImageRefreshSeconds}s refresh) ---"
         foreach ($GuestKey in $GuestList) {
-            if ($FailedGuests.Contains($GuestKey)) { continue }
+            if ($FailedGuests.Contains($GuestKey) -or $quarantineSkipGuests.Contains($GuestKey)) { continue }
             Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_1f01a0e682e4deda' -Arguments @{ guestKey = "$GuestKey" })
             $r = Get-Image -GuestKey $GuestKey -RepoRoot $RepoRoot -Force -Confirm:$false
             if (-not $r.success) {
@@ -4127,7 +4172,8 @@ do {
                 [void]$FailedGuests.Add($GuestKey)
                 $OverallPassed = $false
                 if (-not $FailedGuest) { $FailedGuest = $GuestKey; $FailedStep = "GetImage"; $FailureMessage = $r.errorMessage }
-                Write-CycleInfraFailure -Stage 'GetImage' -FailureClass $(if ($r.failureClass) { [string]$r.failureClass } else { 'network_timeout' }) -GuestKey $GuestKey -ErrorMessage $r.errorMessage -HostType $HostType
+                $preLoopFailureClass[$GuestKey] = if ($r.failureClass) { [string]$r.failureClass } else { 'network_timeout' }
+                Write-CycleInfraFailure -Stage 'GetImage' -FailureClass $preLoopFailureClass[$GuestKey] -GuestKey $GuestKey -ErrorMessage $r.errorMessage -HostType $HostType
                 if ($StopOnFailure) { break }
                 continue
             }
@@ -4136,8 +4182,12 @@ do {
         # Stamp only when there was something to fetch. A cycle with no guests in
         # its plan (an orchestration top-level owns the whole cycle and carries an
         # empty guest list) downloads nothing, so stamping here would open a fresh
-        # refresh window for images this host never actually refreshed.
-        if ($OverallPassed -and $GuestList.Count -gt 0) {
+        # refresh window for images this host never actually refreshed; nor does
+        # a cycle whose every guest the quarantine skips. A skipped guest does
+        # not hold the stamp back for the others: in the cycle the gate releases
+        # it, the existence check fetches its image when missing, and a cached
+        # one is refreshed in the next window.
+        if ($OverallPassed -and $GuestList.Count -gt $quarantineSkipGuests.Count) {
             Set-LastGetImageTime
             Write-Output (Format-YurunaOperatorMessage -Key 'runner.operator_40cead215101a809')
         }
@@ -4146,7 +4196,7 @@ do {
         # any missing (manually deleted, first run after clean).
         $missingAny = $false
         foreach ($GuestKey in $GuestList) {
-            if ($FailedGuests.Contains($GuestKey)) { continue }
+            if ($FailedGuests.Contains($GuestKey) -or $quarantineSkipGuests.Contains($GuestKey)) { continue }
             $imagePath = Get-ImagePath -GuestKey $GuestKey
             if (-not $imagePath -or -not (Test-Path $imagePath)) {
                 $label = $imagePath ?? "$HostType/$GuestKey"
@@ -4158,7 +4208,8 @@ do {
                     [void]$FailedGuests.Add($GuestKey)
                     $OverallPassed = $false
                     if (-not $FailedGuest) { $FailedGuest = $GuestKey; $FailedStep = "GetImage"; $FailureMessage = $r.errorMessage }
-                    Write-CycleInfraFailure -Stage 'GetImage' -FailureClass $(if ($r.failureClass) { [string]$r.failureClass } else { 'network_timeout' }) -GuestKey $GuestKey -ErrorMessage $r.errorMessage -HostType $HostType
+                    $preLoopFailureClass[$GuestKey] = if ($r.failureClass) { [string]$r.failureClass } else { 'network_timeout' }
+                    Write-CycleInfraFailure -Stage 'GetImage' -FailureClass $preLoopFailureClass[$GuestKey] -GuestKey $GuestKey -ErrorMessage $r.errorMessage -HostType $HostType
                     $missingAny = $true
                     if ($StopOnFailure) { break }
                     continue
@@ -4215,7 +4266,10 @@ do {
         # changes) so it stops burning a full provision+deploy every cycle. The
         # gate persists its own skip-budget decrement / release; the loud
         # dashboard flag keeps the skipped guest visible, not silently passing.
-        if ($cfg.GuestQuarantineEnabled -and (Get-Command Invoke-GuestQuarantineGate -ErrorAction SilentlyContinue)) {
+        # A guest the cycle already left out of Get-Image still meets the gate
+        # when a reload turned the quarantine off since: provisioning it would
+        # start from an image this cycle never fetched.
+        if (($cfg.GuestQuarantineEnabled -or $quarantineSkipGuests.Contains($GuestKey)) -and (Get-Command Invoke-GuestQuarantineGate -ErrorAction SilentlyContinue)) {
             $qGate = Invoke-GuestQuarantineGate -RuntimeDir $env:YURUNA_RUNTIME_DIR -GuestKey $GuestKey `
                 -GitCommit $GitCommit -ProjectGitCommit $ProjectGitCommit
             if ($qGate.Skip) {
@@ -4269,11 +4323,15 @@ do {
         # unchanged and keys are unique this cycle, so equality is a reliable
         # "this guest failed" signal); 'proceed' with no failure is a clean pass
         # that clears any streak. A quarantine-skipped guest already `continue`d
-        # above and never reaches here.
+        # above and never reaches here. A guest that failed before the loop counts
+        # with the class its stage recorded, also when an earlier guest's failure
+        # holds $FailedGuest.
         if ($cfg.GuestQuarantineEnabled -and (Get-Command Register-GuestQuarantineOutcome -ErrorAction SilentlyContinue)) {
-            if ($guestIterState.FailedGuest -eq $GuestKey) {
+            if ($preLoopFailureClass.ContainsKey($GuestKey) -or $guestIterState.FailedGuest -eq $GuestKey) {
                 $qClass = 'unknown'
-                if (Get-Command Get-FailureEventData -ErrorAction SilentlyContinue) {
+                if ($preLoopFailureClass.ContainsKey($GuestKey)) {
+                    $qClass = [string]$preLoopFailureClass[$GuestKey]
+                } elseif (Get-Command Get-FailureEventData -ErrorAction SilentlyContinue) {
                     try {
                         # -VMName reads this guest's OWN copy of the record and
                         # refuses a shared copy naming another guest: a streak is
@@ -4613,7 +4671,7 @@ do {
         }
     }
 
-    # Cycle-pause back-channel: status service's /control/cycle-pause
+    # Cycle-pause back-channel: host service's /control/cycle-pause
     # endpoint creates $env:YURUNA_RUNTIME_DIR/control.cycle-pause. Gate
     # here -- AFTER cleanup, BEFORE the inter-cycle wait -- so the UI's
     # "Cycle pause" stops the runner at the cycle boundary with VMs torn
@@ -4622,7 +4680,7 @@ do {
     # still breaks out of the wait.
     $cyclePauseFlagFile   = Join-Path $env:YURUNA_RUNTIME_DIR 'control.cycle-pause'
     # control.cycle-restart is the "start a new cycle now" signal from the
-    # status service's /control/start-cycle endpoint. Polled in the inter-
+    # host service's /control/start-cycle endpoint. Polled in the inter-
     # cycle delay loop below: if seen, break out, remove the file, exit
     # inner so outer respawns with no further wait. The endpoint also
     # clears any cycle-pause/step-pause and runs Remove-TestVMFiles before

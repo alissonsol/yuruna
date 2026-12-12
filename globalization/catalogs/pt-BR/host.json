@@ -664,9 +664,9 @@
       "message": "host/ubuntu.kvm/guest.pool-control-service/Get-Image.ps1 só é executado no Ubuntu KVM."
     },
     "host.operator_2098089a9d722ad9": {
-      "sourceHash": "034553857ebc04268093316ae35f3933f5c4fb356d8073f8ef918220a4f4f3da",
+      "sourceHash": "5166802ba89fdba86b6998960741b0d9e4eb86601fe3ef55ab9abf3f88a8ca4a",
       "origin": "machine",
-      "message": "chave de autenticação interna: o cofre deste hospedeiro não tinha nenhuma, então uma NOVA chave para todo o laboratório foi gerada e armazenada (vaultKey '{vaultKey}'). Todo hospedeiro inscrito por meio de um proxy anterior ainda guarda a chave ANTIGA; por isso, ele aparece como 'onsite (token mismatch)' no painel de hospedeiros Yuruna, os links Host dele respondem 403 e o registro da CA do grupo nele fica pendente. Para inscrever novamente um hospedeiro assim, execute nele: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService, com o endereço deste proxy e o código de 6 caracteres do bloco do token do laboratório no painel de hospedeiros Yuruna dele. Depois de inscrevê-los novamente, execute neste hospedeiro a inicialização que criou este proxy para concluir o registro da CA do grupo neles: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
+      "message": "chave de autenticação interna: o cofre deste hospedeiro não tinha nenhuma, então uma NOVA chave para todo o laboratório foi gerada e armazenada (vaultKey '{vaultKey}'). Todo hospedeiro inscrito por meio de um proxy anterior ainda guarda a chave ANTIGA; por isso, ele aparece como 'onsite (token mismatch)' no painel de hospedeiros Yuruna, os links Host dele respondem 403 e o registro da CA do grupo nele fica pendente. Para inscrever novamente um hospedeiro assim, execute nele: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService, com o endereço deste proxy e o código de 6 caracteres do bloco do token do laboratório no painel de hospedeiros Yuruna dele. Depois de inscrevê-los novamente, execute neste hospedeiro a inicialização que criou este proxy para concluir o registro da CA do grupo neles: pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
     },
     "host.operator_20be2f035272a5ea": {
       "sourceHash": "24253cca0685c65478cfbc4bff7093a2fd6a35f4749e23b5177dc192fbec02a5",
@@ -834,8 +834,9 @@
       "message": "Erro : {detail}"
     },
     "host.operator_29aa1547e4e4c25c": {
-      "sourceHash": "971304b771cde0aafe57454cdfe5dc29efe807d03c972f83f9c4f1c853afcc92",
-      "message": "Instalá-los agora com o apt-get? [y/N]"
+      "sourceHash": "20645c3b2b828ec8007174024500a7784f6a86cce3f8a1ef784eafdcd49816df",
+      "origin": "machine",
+      "message": "Instalá-los agora com o apt-get?"
     },
     "host.operator_29c6b97f1b20760c": {
       "sourceHash": "076236f5249529939751f97c94ada5a3b3bdafb68c3051e853eedce3f8be9de6",
@@ -954,8 +955,9 @@
       "message": "Instalar com: xcode-select --install"
     },
     "host.operator_3116a0bcc76026cb": {
-      "sourceHash": "a1b29b35a68671782403ad9a68e300999e6b42efe9dd0708e3ff93c0686bd0d1",
-      "message": "Caching-proxy service '{cachingProxyServiceUrl}' é definido, mas nenhum cache IP resolvido; guest boots CA-less e vai contar com o host status-service CA auto-cura."
+      "sourceHash": "981c3ee9c3b1db37bd1d86b32be27b4ec8fbd97520e9332d72bb6a1474576a55",
+      "origin": "machine",
+      "message": "Caching-proxy service '{cachingProxyServiceUrl}' é definido, mas nenhum cache IP resolvido; guest boots CA-less e vai contar com a auto-cura do CA pelo serviço do hospedeiro."
     },
     "host.operator_3127c22c5596f553": {
       "sourceHash": "b41d59da3fdd46fa0722ae1eb76bcf36b45194d7a7d5322d2db23e26c19f61f4",
@@ -1502,8 +1504,9 @@
       "message": "Uma ou mais VMs UTM estão em execução atualmente:"
     },
     "host.operator_503158d3bf5fcbd6": {
-      "sourceHash": "c9478bd2444ae0f5b076fa632bc6e338d0f764e74dc126cf8e6a699cd69381fb",
-      "message": "Excluir a regra de serviço de status Yuruna adicionada"
+      "sourceHash": "c42ac00dc0b7159fdaa4497f70f8fcb0105b41d30c037c588962e52882a8d02c",
+      "origin": "machine",
+      "message": "Excluir a regra de serviço do hospedeiro Yuruna adicionada"
     },
     "host.kvm_config_port_rule_delete": {
       "sourceHash": "20e8aa7e997c6819f5a1e10b952d15749ec47e3a67641991d4de27ccb1d72443",
@@ -1954,8 +1957,9 @@
       "message": "O ajudante Swift não emite a linha MAC_PLATFORM. O Stdout/stderr foi:\n{n}"
     },
     "host.operator_67b2df91dc3bcc59": {
-      "sourceHash": "d57c5ef14a5f75dffea337f4d65a3c08c67dd0892f37049cc5181a14bb1336eb",
-      "message": "Digite SIM para excluir todos os itens listados, ou qualquer outra coisa para cancelar"
+      "sourceHash": "eb7db87f661a275b8d9cf0801aa596f002389dcbf89a1b51a42e6ca367c2ea52",
+      "origin": "machine",
+      "message": "Excluir todos os itens listados?"
     },
     "host.operator_67dd1ec8d0469702": {
       "sourceHash": "b0013588e56a202171d88e6deb47763665669bb3d22d3bd7ad0bed19409710c8",
@@ -2519,8 +2523,8 @@
       "message": "NÃO revertida (deliberadamente) -- execute-os você mesmo se você quiser que eles desapareçam:"
     },
     "host.operator_88043c49f7b71195": {
-      "sourceHash": "b2b6c7a1627d9499b96906e1b44719dd286c5d1c13b16779a6085236fc8f2a39",
-      "message": "ufw permite {statusPort}/tcp"
+      "sourceHash": "c69d73833b2bf0713b41535d48ae19ef3c25360bb3b4e3f86f3061c8f1a233d2",
+      "message": "ufw permite {hostServicePort}/tcp"
     },
     "host.operator_88b70a1a42a7df41": {
       "sourceHash": "33b37d0a348c107d1c7f9685a5553dcf878ce72ae0495835098decac8adce7ec",
@@ -3093,6 +3097,16 @@
     "host.operator_a9e197e13deba921": {
       "sourceHash": "80ca2646a4e78c1714ca6046d0fdab3dfd7f36938996562847f2bbcea261187f",
       "message": "(ou salvar qualquer arquivo Win11*.iso para {downloadDir})"
+    },
+    "host.windows_iso_agent_unavailable": {
+      "sourceHash": "6d4ae549a22a3b7dea30a780b05bad90f311f0d1072bfd9feaca32095e78736e",
+      "origin": "machine",
+      "message": "  O agente de download no {agentBaseUrl} não consegue baixar a ISO do Windows 11: {reason}"
+    },
+    "host.windows_iso_agent_manual_folder": {
+      "sourceHash": "584c61e67bb2381e7cf8842dcc87e4baa51683ee38a28bc325eb06a6c967f29a",
+      "origin": "machine",
+      "message": "     (ou salve a ISO na pasta do agente de download, para que todos os hosts possam usá-la: {folder})"
     },
     "host.operator_a9f9eb3eae0014c6": {
       "sourceHash": "07fe0c600428acfdc1c8747a9ddefc8e49d3b155359722514a45138ed39c75b0",
@@ -4295,8 +4309,9 @@
       "message": "Não foi possível parar a rede libvirt '{networkName}' (virsh net-destruir saída {lASTEXITCODE}) -- ela permanece ativa em uma ponte inutilizável, e os convidados ligados a ela não obterão DHCP."
     },
     "host.operator_f2bb24df290cd0c1": {
-      "sourceHash": "951eb896f3fe6205e5985acb99a0748c444d827fe3b82d0573ce55860e8c25d7",
-      "message": "O cliente inicia o CA-less; ele vai auto-curar o CA do serviço de status do host no momento da atualização."
+      "sourceHash": "39c6b1d7d10c6fa7808ba72c1264f0ceab367bbe40d48b2175016a1e5d5084f9",
+      "origin": "machine",
+      "message": "O cliente inicia o CA-less; ele vai auto-curar o CA do serviço do hospedeiro no momento da atualização."
     },
     "host.operator_f303b03da5066386": {
       "sourceHash": "fbf1ebd91feb417e472cc46e273de0d6ac1844b6c9dcddc8625204b0010b0d6c",

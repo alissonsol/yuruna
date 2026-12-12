@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427e2e91-a49b-4c4a-99a0-cf1f450ad4c1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -153,14 +153,15 @@ _yuruna_flush_log() { :; }
         $fixture = Join-Path $TestDrive 'apt.sh'
         $stubs = @'
 set -euo pipefail
-curl() { return 22; }
-lsb_release() { echo future; }
+ID=ubuntu VERSION_ID=99.04 VERSION_CODENAME=future
+curl() { printf 'RELEASE-PROBE %s\n' "${@: -1}" >&2; return 22; }
 sudo() { echo UNEXPECTED_PRIVILEGED_WRITE; return 0; }
 log() { :; }
 '@
         [IO.File]::WriteAllText($fixture, $stubs + "`n" + $body + "`ninstall_pwsh_apt || exit `$?`n")
         $output = & bash $fixture 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 1
+        $output | Should -Match 'RELEASE-PROBE https://packages\.microsoft\.com/ubuntu/99\.04/prod/dists/future/Release'
         $output | Should -Not -Match 'UNEXPECTED_PRIVILEGED_WRITE'
     }
 }
@@ -273,18 +274,19 @@ Describe 'Shell installers stop only the processes their PID files still name' -
         function Invoke-ShellStop {
             param([string]$Installer, [string]$RuntimeDir)
             $source = Get-Content (Join-Path $script:RepoRoot $Installer) -Raw
-            $bodies = foreach ($name in 'yuruna_epoch_from_utc', 'yuruna_process_start_epoch', 'pid_file_owner_ok', 'stop_yuruna_processes') {
-                [regex]::Match($source, "(?ms)^$name\(\) \{.*?^\}").Value
-            }
+            $bodies = Get-YurunaTestShellFunction -Text $source -Name @(
+                'yuruna_epoch_from_utc', 'yuruna_process_start_epoch', 'pid_file_owner_ok',
+                'canonical_installer_config_path', 'installer_test_config_path', 'stop_yuruna_processes')
             # pgrep and the port probes are stubbed so only the PID-file channel
             # can pick a target; nothing else on the host is ever signaled.
             $stubs = "set -euo pipefail`nlog() { echo `"LOG: `$*`"; }`nwarn() { echo `"WARN: `$*`" >&2; }`npgrep() { :; }`nlsof() { :; }`nss() { :; }`n"
             $fixture = Join-Path $TestDrive ('stop-' + [guid]::NewGuid().ToString('N') + '.sh')
-            [IO.File]::WriteAllText($fixture, $stubs + ($bodies -join "`n") + "`nstop_yuruna_processes`n")
-            $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_DIR'
+            [IO.File]::WriteAllText($fixture, $stubs + $bodies + "`nstop_yuruna_processes`n")
+            $saved = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_DIR', 'YURUNA_CONFIG_PATH'
             try {
                 $env:YURUNA_RUNTIME_DIR = $RuntimeDir
                 $env:YURUNA_DIR = $TestDrive
+                $env:YURUNA_CONFIG_PATH = $null
                 $output = & bash $fixture 2>&1 | Out-String
                 return @{ Code = $LASTEXITCODE; Output = $output }
             } finally {

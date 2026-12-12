@@ -1,5 +1,5 @@
 #!/bin/bash
-# Version: 2026.12.07
+# Version: 2026.12.11
 # LICENSEURI https://yuruna.link/license
 # Copyright (c) 2019-2026 by Alisson Sol et al.
 # GUID: 422627df-cd08-4fa3-84f7-b73848bfdc46
@@ -54,7 +54,7 @@ yuruna_host_env() {
     [ -r /etc/yuruna/host.env ] || return 1
     # shellcheck disable=SC1091
     . /etc/yuruna/host.env
-    [ -n "${YURUNA_STATUS_SERVICE_IP:-}" ] && [ -n "${YURUNA_STATUS_SERVICE_PORT:-}" ]
+    [ -n "${YURUNA_HOST_SERVICE_IP:-}" ] && [ -n "${YURUNA_HOST_SERVICE_PORT:-}" ]
 }
 
 # Force one refresh after a failed fetch instead of retrying stale coordinates.
@@ -70,12 +70,12 @@ fi
 # lib's host probe -- four spaced asks, never one -- stays identical to it.
 if ! command -v yuruna_host_livecheck >/dev/null 2>&1; then
 yuruna_host_livecheck() {
-    local livecheck_url="http://${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}/livecheck"
+    local livecheck_url="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/livecheck"
     local rounds=4 gap=3 round=1
     while [ "$round" -le "$rounds" ]; do
         if wget --no-proxy --tries=1 --timeout=2 -qO /dev/null "$livecheck_url" 2>/dev/null; then
             if [ "$round" -gt 1 ]; then
-                echo "yuruna: host status service answered on probe ${round}/${rounds} at ${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}"
+                echo "yuruna: host service answered on probe ${round}/${rounds} at ${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}"
             fi
             return 0
         fi
@@ -259,7 +259,7 @@ if [ -r /etc/yuruna/host.env ]; then
   . /etc/yuruna/host.env
 fi
 if yuruna_host_env && [ ! -d "$REAL_HOME/yuruna" ]; then
-  TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-archive.tar.gz"
+  TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-archive.tar.gz"
   if yuruna_host_livecheck; then
     mkdir -p "$REAL_HOME/yuruna"
     # --- REGION: https://yuruna.link/42e220c4-000e
@@ -271,7 +271,7 @@ if yuruna_host_env && [ ! -d "$REAL_HOME/yuruna" ]; then
       echo "yuruna: early tarball fetch failed -- will retry after apt phase."
     fi
   else
-    echo "yuruna: host status service livecheck failed -- skipping early extract."
+    echo "yuruna: host service livecheck failed -- skipping early extract."
   fi
 fi
 
@@ -316,6 +316,8 @@ fi
 __ua_pattern_head='unattended-upgrade'
 __ua_pattern_tail='-shutdown'
 sudo pkill -f "${__ua_pattern_head}${__ua_pattern_tail}" >/dev/null 2>&1 || true;
+
+# --- REGION: Remove orphaned packages
 # Resolute has no deborphan candidate; madison distinguishes availability
 # because apt-cache show and policy can succeed for un-installable packages.
 if [ -n "$(apt-cache madison deborphan 2>/dev/null)" ]; then
@@ -355,7 +357,7 @@ yuruna_read_repository_urls() {
     if [ -r "$key_file" ]; then
         key="$(head -n 1 "$key_file" 2>/dev/null | tr -d '[:space:]')"
     fi
-    CFG_URL="http://${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-}/control/test-config"
+    CFG_URL="http://${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-}/control/test-config"
     if [[ "$key" =~ ^[0-9a-f]{64}$ ]]; then
         nonce="$(od -An -N16 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n')"
         [[ "$nonce" =~ ^[0-9a-f]{32}$ ]] || return 1
@@ -413,7 +415,7 @@ if any(mark in url for url in urls for mark in "\t\r\n"):
 print("\t".join(urls))
 YURUNA_TEST_CONFIG
     if ! verdict="$(printf '%s' "$answer" | python3 -c "$program" "$key_file" "$nonce" "${YURUNA_HOST_ID:-}" 2>/dev/null)"; then
-        echo "yuruna: /control/test-config at ${YURUNA_STATUS_SERVICE_IP:-}:${YURUNA_STATUS_SERVICE_PORT:-} ${verdict:-could not be checked}; using the clone URLs seeded in host.env when available."
+        echo "yuruna: /control/test-config at ${YURUNA_HOST_SERVICE_IP:-}:${YURUNA_HOST_SERVICE_PORT:-} ${verdict:-could not be checked}; using the clone URLs seeded in host.env when available."
         return 1
     fi
     FRAMEWORK_URL=${verdict%%"$tab"*}
@@ -429,7 +431,7 @@ if yuruna_host_env; then
   yuruna_read_repository_urls || true
 fi
 
-# host.env keeps clone URLs available while the status service is unreachable
+# host.env keeps clone URLs available while the host service is unreachable
 # or its answer is not proven.
 : "${FRAMEWORK_URL:=${YURUNA_FRAMEWORK_URL:-}}"
 : "${PROJECT_URL:=${YURUNA_PROJECT_URL:-}}"
@@ -449,8 +451,7 @@ if command -v yuruna_materialize_repositories >/dev/null 2>&1 \
   yuruna_materialize_repositories "$REAL_HOME" "$REAL_USER" "$FRAMEWORK_URL" "$PROJECT_URL"
 else
 # --- REGION: yuruna_materialize_framework_pin
-# This complete helper is embedded in standalone updaters. Python's process
-# groups provide the same finite Git deadline on Linux and macOS.
+# See https://yuruna.link/42e220c4-000e
 yuruna_materialize_framework_pin() {
     local destination="$1" repository="$2" revision="$3" mirror_ip="${4:-}" mirror_url=''
     [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] \
@@ -582,7 +583,7 @@ if [ ! -d "$REAL_HOME/yuruna" ]; then
     else
       yuruna_host_env || break
     fi
-    TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-archive.tar.gz"
+    TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-archive.tar.gz"
     if yuruna_host_livecheck; then
       echo "yuruna: fetching committed tarball from $TARBALL_URL"
       mkdir -p "$REAL_HOME/yuruna"
@@ -636,9 +637,9 @@ if [ ! -d "$REAL_HOME/yuruna/project" ]; then
     else
       yuruna_host_env || break
     fi
-    PROJECT_TARBALL_URL="http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/yuruna-project-archive.tar.gz"
+    PROJECT_TARBALL_URL="http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/yuruna-project-archive.tar.gz"
     if ! yuruna_host_livecheck; then
-      echo "yuruna: host status service did not answer at ${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}"
+      echo "yuruna: host service did not answer at ${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}"
       continue
     fi
     echo "yuruna: trying project tarball at $PROJECT_TARBALL_URL"
@@ -667,6 +668,7 @@ if [ ! -d "$REAL_HOME/yuruna/project" ]; then
   fi
 fi
 
+# --- REGION: Restore operator file ownership
 # Tarball extraction and any sudo'd cleanup may have left root-owned files.
 sudo chown -R "$REAL_USER:$REAL_USER" "$REAL_HOME/yuruna" 2>/dev/null || true
 
@@ -676,35 +678,34 @@ fi
 
 # --- REGION: Wait for network convergence
 # See https://yuruna.link/4220a755-0014
-# apt transactions can bounce the DHCP lease at the transaction tail;
-# settle the link (max 30 s, never fatal) before the first host->guest SSH.
+# Give guest networking time to settle before the first host SSH connection.
 echo ""
 echo -e "\e[1;36m==== Wait for network convergence ====\e[0m"
 if command -v yuruna_wait_network >/dev/null 2>&1; then
   yuruna_wait_network
 else
-if systemctl is-active --quiet NetworkManager && command -v nm-online >/dev/null 2>&1; then
-  nm-online -q -t 30 || echo "WARNING: nm-online did not report 'online' within 30s; continuing."
-elif systemctl is-active --quiet systemd-networkd; then
-  # See https://yuruna.link/4220a755-0014
-  # Resolve the non-PATH wait tool; --any waits for the single guest NIC.
-  networkd_wait=""
-  for cand in /usr/lib/systemd/systemd-networkd-wait-online /lib/systemd/systemd-networkd-wait-online; do
-    if [ -x "$cand" ]; then
-      networkd_wait="$cand"
-      break
+  if systemctl is-active --quiet NetworkManager && command -v nm-online >/dev/null 2>&1; then
+    nm-online -q -t 30 || echo "WARNING: nm-online did not report 'online' within 30s; continuing."
+  elif systemctl is-active --quiet systemd-networkd; then
+    # See https://yuruna.link/4220a755-0014
+    # Resolve the non-PATH wait tool; --any waits for the single guest NIC.
+    networkd_wait=""
+    for cand in /usr/lib/systemd/systemd-networkd-wait-online /lib/systemd/systemd-networkd-wait-online; do
+      if [ -x "$cand" ]; then
+        networkd_wait="$cand"
+        break
+      fi
+    done
+    if [ -n "$networkd_wait" ]; then
+      "$networkd_wait" --any --timeout=30 || echo "WARNING: systemd-networkd-wait-online did not report 'online' within 30s; continuing."
+    else
+      echo "WARNING: systemd-networkd active but systemd-networkd-wait-online not found; continuing."
     fi
-  done
-  if [ -n "$networkd_wait" ]; then
-    "$networkd_wait" --any --timeout=30 || echo "WARNING: systemd-networkd-wait-online did not report 'online' within 30s; continuing."
   else
-    echo "WARNING: systemd-networkd active but systemd-networkd-wait-online not found; continuing."
+    echo "WARNING: no active NetworkManager/systemd-networkd to wait on; continuing."
   fi
-else
-  echo "WARNING: no active NetworkManager/systemd-networkd to wait on; continuing."
 fi
 
-fi
-
-# --- REGION: https://yuruna.link/42e220c4-000e
+# --- REGION: Completion
+# See https://yuruna.link/42e220c4-000e
 echo -e "\e[1;32m==== Network ready. ====\e[0m"

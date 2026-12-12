@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b0f1a0-585e-4f1d-8e6b-453c54b16950
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -192,7 +192,16 @@ Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_ddd6375b1613a19a'
 
 # --- REGION: https://yuruna.link/42ec97cd-0006
 if (Test-DownloadAlreadyCurrent -SourceUrl $sourceUrl -BaseImageFile $baseImageFile -OriginFile $baseImageOrigin) {
-    $msg = "Skipping download: $sourceUrl URL and expected size match the prior run for $baseImageFile. To force a re-download, delete or rename: $baseImageFile"
+    $skipLines = @(Get-Content -LiteralPath $baseImageOrigin -ErrorAction SilentlyContinue)
+    $msg = @(
+        "Skipping download: source URL + size + Last-Modified all match the prior run for $baseImageFile."
+        "  Sentinel: $baseImageOrigin"
+        "    filename     : $($skipLines[0])"
+        "    source URL   : $($skipLines[1])"
+        "    byte count   : $($skipLines[2])"
+        "    last-modified: $($skipLines[3])"
+        "  To force a re-download, delete or rename: $baseImageFile"
+    ) -join [Environment]::NewLine
     Write-Information $msg -InformationAction Continue
     Write-Output $msg
     exit 0
@@ -278,10 +287,8 @@ if ($keptPrevious) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_05027812540d620c' -Arguments @{ previousFile = "$previousFile" })
 }
 
-# Origin sentinel (filename, URL, byte count, Last-Modified) read back by
-# Test-DownloadAlreadyCurrent on the next run to skip an identical re-download.
-# Must go through the shared 4-line writer: the reader rejects shorter
-# sentinels, and a hand-rolled 3-line one silently disables the skip guard.
+# --- REGION: https://yuruna.link/42ec97cd-0006
+# Only Write-ImageSentinel emits the 4-line shape the reader matches.
 Write-ImageSentinel -SourceUrl $sourceUrl -OriginFile $baseImageOrigin -SizeBytes $downloadedSize -Confirm:$false
 Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_1dec325a446dd0f7' -Arguments @{ baseImageOrigin = "$baseImageOrigin" })
 

@@ -224,10 +224,10 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
             (root / 'VERSION').write_text('2026.09.30\n')
             subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py')], check=True)
 
-            (root / 'VERSION').write_text('2026.12.07\n')
+            (root / 'VERSION').write_text('2026.12.11\n')
             for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                 shared = root / f'guest/shared/ubuntu.{name}.sh'
-                shared.write_bytes(b'#!/bin/bash\n# Version: 2026.12.07\nexit 17\n')
+                shared.write_bytes(b'#!/bin/bash\n# Version: 2026.12.11\nexit 17\n')
             stale = subprocess.run([sys.executable, str(root / 'tools/Sync-GuestWorkflows.py'), '--check'], capture_output=True, text=True)
             self.assertNotEqual(stale.returncode, 0)
             self.assertEqual(len(stale.stderr.splitlines()) - 1, 12)
@@ -237,7 +237,7 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
                 for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                     wrapper = (root / f'guest/ubuntu.server.{release}/ubuntu.server.{release}.{name}.sh').read_text()
                     digest = hashlib.sha256((root / f'guest/shared/ubuntu.{name}.sh').read_bytes()).hexdigest()
-                    self.assertIn('# Version: 2026.12.07\n', wrapper)
+                    self.assertIn('# Version: 2026.12.11\n', wrapper)
                     self.assertIn(f'expected="{digest}"', wrapper)
 
     def test_guest_workflow_pre_commit_stages_pins(self):
@@ -280,10 +280,10 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
             git('-c', 'core.hooksPath=', 'commit', '-q', '-m', 'seed')
             git('config', 'core.hooksPath', 'tools/githooks')
 
-            (root / 'VERSION').write_text('2026.12.07\n')
+            (root / 'VERSION').write_text('2026.12.11\n')
             for name in ('update', 'code', 'k8s', 'n8n', 'openclaw', 'postgresql'):
                 (root / f'guest/shared/ubuntu.{name}.sh').write_bytes(
-                    b'#!/bin/bash\n# Version: 2026.12.07\nexit 0\n')
+                    b'#!/bin/bash\n# Version: 2026.12.11\nexit 0\n')
             git('add', 'VERSION', 'guest/shared')
             committed = git('commit', '-q', '-m', 'version stamp')
             self.assertIn('regenerated and staged Ubuntu workflow checksum pins', committed.stderr)
@@ -296,7 +296,7 @@ sleep() { [ "$1" = 1 ]; sleeps=$((sleeps+1)); }
                     digest = hashlib.sha256(
                         (root / f'guest/shared/ubuntu.{name}.sh').read_bytes()).hexdigest()
                     self.assertIn(f'expected="{digest}"', wrapper)
-                    self.assertIn('# Version: 2026.12.07', wrapper)
+                    self.assertIn('# Version: 2026.12.11', wrapper)
 
             # A staged version with an unstaged workflow edit must not pin
             # bytes that the proposed commit does not contain.
@@ -486,7 +486,7 @@ rm() {
                 with self.subTest(service=service, mode=mode), tempfile.TemporaryDirectory() as tmp:
                     fixture = Path(tmp)
                     host_env = fixture / 'host.env'
-                    host_env.write_text('YURUNA_STATUS_SERVICE_IP=192.0.2.10\nYURUNA_STATUS_SERVICE_PORT=8080\n'
+                    host_env.write_text('YURUNA_SYZYGY_SERVICE_IP=192.0.2.10\nYURUNA_SYZYGY_SERVICE_PORT=8081\n'
                                         f'YURUNA_GITHUB_REF={commit}\n')
                     seeded = ('0' * 64) if mode == 'digest_mismatch' else archive_digest
                     (fixture / 'framework-archive.sha256').write_text(seeded + '\n')

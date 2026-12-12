@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42566df9-1f3e-a604-b789-3ec5dfc0e347
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -218,7 +218,7 @@
     'remediation.operator_331d83be3f8e49ab' = 'Stop orphan pwsh holder'
     'remediation.operator_36573af397a13ade' = 'Repair-ScreenshotRing restores capture; a repeat is idempotent'
     'remediation.operator_377f2e3910815162' = 'Grant this host''s GH_TOKEN read access to the assigned projectUrl'
-    'remediation.operator_38a152014944599f' = 'Inspect test/status/extension/authentication/vault.yml for the affected guest'
+    'remediation.operator_38a152014944599f' = 'Inspect vault/current/vault.yml for the affected guest'
     'remediation.operator_3b44f5cc88984d87' = @(
         'Invoke-Remediation: '
         @{
@@ -233,7 +233,7 @@
     'remediation.operator_3f8475af2fbbaf26' = 'Retire dead hosts with test/pool/Remove-PoolHost.ps1, which also removes their archive root (including any pre-unification one)'
     'remediation.operator_4046c1f6949f7aad' = 'a transport stall, not a wrong answer'
     'remediation.operator_4155d913c9defc45' = 'Read causeDetail.consoleStaticSeconds and consoleFlood in last_failure.json -- a long static run with a repeating dominant line is a parked guest, not a live flood'
-    'remediation.operator_424dd8ef292c44da' = "  Resolve by ONE of:`n    - stop the other owner's status service (it may belong to another user account); or`n    - give this checkout its own port in test/test.config.yml (statusService.port) and rerun."
+    'remediation.operator_424dd8ef292c44da' = "  Resolve by ONE of:`n    - stop the other owner's host service (it may belong to another user account); or`n    - give this checkout its own port in config/current/test.config.yml (hostService.port) and rerun."
     'remediation.operator_4398282a54e50a13' = @(
         'pool_storage_full: the pool share has no room left for this host''s cycle results, so the cycle''s output could not be archived. Nothing the runner can do changes that -- it has no archives of its own to delete, and the next cycle only produces more to store. In move mode the share holds the ONLY copy of a cycle''s results, so archiving is not optional and cycles stay paused until there is room.'
         @{
@@ -264,7 +264,7 @@
     )
     'remediation.operator_5a4aff635afbeff4' = 'Re-launch test/Start-TestRunner.ps1; its startup elevation gate confirms the host before the first cycle'
     'remediation.operator_5c64242438df86ec' = @(
-        'A Yuruna status service is already answering on port '
+        'A Yuruna host service is already answering on port '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -400,7 +400,7 @@
     )
     'remediation.operator_7d87024301324c31' = 'the holder is out of this account''s reach and elevation was unavailable -- sudo has no live authorization and this run cannot ask for one (run ''sudo -v'', then re-run)'
     'remediation.operator_7db5a2977e4790b2' = 'Fix the extension and re-run the cycle'
-    'remediation.operator_7fb881306771c597' = "  Refusing to start: a second status service cannot bind the same port, and running the`n  cycle without one hides the live dashboard / breakpoint controls (a hard-to-debug state)."
+    'remediation.operator_7fb881306771c597' = "  Refusing to start: a second host service cannot bind the same port, and running the`n  cycle without one hides the live dashboard / breakpoint controls (a hard-to-debug state)."
     'remediation.operator_807e58f44f8a5743' = 'Re-attempt the failing instrumentation step.'
     'remediation.operator_82a3c5762fc4648e' = 'Diagnose the underlying script error'
     'remediation.operator_85eda07f90b4d887' = 'Fix what is repeating rather than re-running the wait -- a longer timeout cannot make a self-overwriting surface readable'
@@ -537,7 +537,7 @@
     )
     'remediation.operator_b9e5f8c44bec51fc' = 'a step exceeded its budget; the next attempt starts from a clean cycle'
     'remediation.operator_ba08eed1519e3ec9' = @(
-        'Status-service port '
+        'Host-service port '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -651,7 +651,7 @@
         '); expected a JSON object.'
     )
     'remediation.operator_e12111b50564c2b8' = @(
-        'Status-service port '
+        'Host-service port '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -699,7 +699,7 @@
         }
         ': the snapshot subsystem itself is broken. Auto-recovery cannot proceed without a working restore primitive.'
     )
-    'remediation.operator_efc4491d25c27bc3' = "  Refusing to start so the cycle does not run without its status dashboard / breakpoint controls.`n  Resolve by stopping that process (it may belong to another user), or set a different`n  statusService.port in test/test.config.yml and rerun."
+    'remediation.operator_efc4491d25c27bc3' = "  Refusing to start so the cycle does not run without its status dashboard / breakpoint controls.`n  Resolve by stopping that process (it may belong to another user), or set a different`n  hostService.port in config/current/test.config.yml and rerun."
     'remediation.operator_f0a29d5f6e38b4ec' = 'To run without it, pin an address with $env:YURUNA_EXTENSION_HOST_<AREA>, or set testCycle.labHealth.enabled to false to stop holding for any service'
     'remediation.operator_f0fd4b357ed63f38' = 'Confirm the prior cycle freed host CPU / memory (no orphaned VM holding resources)'
     'remediation.operator_f170c655d3aa9ec7' = 'If the failure repeats, capture screen+OCR artifacts under the cycle folder and pause for inspection'
@@ -718,7 +718,7 @@
         ': SSH / probe never reached ready. Typically transient -- a brief backoff (5-30 s) clears it without operator action.'
     )
     'remediation.operator_fc7632bc7d328be6' = @(
-        'Status-service port '
+        'Host-service port '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -730,7 +730,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        "/.`n  That is an HTTP.sys URL reservation: making one needs elevation. Nothing is holding`n  the port -- this is a privilege problem, not a port conflict.`n  Refusing to start: the status service binds the same wildcard prefix (so that guests`n  can reach it on the host's LAN IP, not just localhost) and would fail identically.`n  Resolve by ONE of:`n    - run this shell as Administrator; or`n    - reserve the URL once, then rerun unelevated:"
+        "/.`n  That is an HTTP.sys URL reservation: making one needs elevation. Nothing is holding`n  the port -- this is a privilege problem, not a port conflict.`n  Refusing to start: the host service binds the same wildcard prefix (so that guests`n  can reach it on the host's LAN IP, not just localhost) and would fail identically.`n  Resolve by ONE of:`n    - run this shell as Administrator; or`n    - reserve the URL once, then rerun unelevated:"
     )
     'remediation.operator_fe73e80924c46670' = 'On the console, install the runner drop-in: the failure message carries the exact /etc/sudoers.d/yuruna-runner rule'
     'remediation.operator_fe77fdc3a8c79bc8' = 'Resume the cycle once the script is correct'
@@ -743,7 +743,7 @@
         }
     )
     'remediation.port_holder' = @(
-        'Status-service port '
+        'Host-service port '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -764,7 +764,7 @@
         ').'
     )
     'remediation.port_holder_owned' = @(
-        'Status-service port '
+        'Host-service port '
         @{
             'arg' = 'port'
             'type' = 'detail'
@@ -807,7 +807,7 @@
         }
         ' returned no output'
     )
-    'remediation.port_root_listener' = "  Most often this is a status service left running as ROOT by an earlier sudo run of a`n  setup or runner script. Confirm and clear it with:"
+    'remediation.port_root_listener' = "  Most often this is a host service left running as ROOT by an earlier sudo run of a`n  setup or runner script. Confirm and clear it with:"
     'remediation.port_still_held_help' = @(
         '  Refusing to start. Inspect with ''lsof -iTCP:'
         @{
@@ -815,7 +815,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        " -sTCP:LISTEN' (or 'netsh http show servicestate'),`n  free the port, or set a different statusService.port in test/test.config.yml and rerun."
+        " -sTCP:LISTEN' (or 'netsh http show servicestate'),`n  free the port, or set a different hostService.port in config/current/test.config.yml and rerun."
     )
     'remediation.port_stop_command' = @(
         '        '

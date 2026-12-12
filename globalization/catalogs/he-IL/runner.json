@@ -3,20 +3,84 @@
   "domain": "runner",
   "locale": "he-IL",
   "messages": {
+    "runner.config_secret_lookup_warning": {
+      "message": "לא ניתן לאתר את רשומת הכספת עבור {path}. בדקו את ספק האימות ואת הגישה לכספת.",
+      "origin": "machine",
+      "sourceHash": "c36ced439d2ac4628dde4317230871da874992959cdcf8a8947738c5b40a24fa"
+    },
+    "runner.config_literal_secret_warning": {
+      "message": "ההגדרה {path} שומרת ערך סודי ישירות. במארח, הפעילו את Set-Password -Username {entry} ואז הגדירו את {path} לערך vault:{entry}.",
+      "origin": "machine",
+      "sourceHash": "0fb838fafb62f7129a91e23b8a62daff52ba268d2835df8285ec1d10c2d4cf8e"
+    },
+    "runner.config_dangling_secret_warning": {
+      "message": "ההגדרה {path} מפנה לרשומה {entry} שאינה בכספת. במארח, הפעילו את Set-Password -Username {entry} והגדירו את {path} לערך vault:{entry}.",
+      "origin": "machine",
+      "sourceHash": "8a1df920ed42640b8fad13a7d00410269f81899769435e0775dc559a3b17c58b"
+    },
+    "runner.config_invalid_secret_warning": {
+      "message": "ההגדרה {path} כוללת הפניה לא תקינה לכספת. במארח, הפעילו את Set-Password -Username {entry} ואז הגדירו את {path} לערך vault:{entry}.",
+      "origin": "machine",
+      "sourceHash": "221982518a8ff0f76eb140e09d0ee5ad4f62bd29c540aac564526dbe51c4e75e"
+    },
+    "runner.syzygy_github_token_replaced": {
+      "message": "ההגדרה repositories.ghToken: <set> -> <set> (הערך הקודם נשמר ברשומת הכספת '{entry}').",
+      "origin": "machine",
+      "sourceHash": "470dd849b8767a0607e85e73f5bf82a0299c20405837c23f8f57f23d799e82b8"
+    },
+    "runner.syzygy_github_token_set_help": {
+      "message": "במארח, הפעילו את Set-Password -Username {entry} והגדירו את repositories.ghToken לערך vault:{entry} בנתיב {path}.",
+      "origin": "machine",
+      "sourceHash": "b97d1bae0cc835e05d040fd7bfa67829fdf96ef20b612b5e1b4ca7637f94365c"
+    },
+    "runner.syzygy_github_token_dangling": {
+      "message": "אסימון GitHub למאגרי הבדיקות: הרשומה '{entry}' אינה קיימת בכספת. {instructions}",
+      "origin": "machine",
+      "sourceHash": "ca578af47e6b28279845d7ddc74a4d8b6d68757cc0476036d77b2c3902259907"
+    },
+    "runner.syzygy_github_token_invalid": {
+      "message": "אסימון GitHub למאגרי הבדיקות: הפניה לא תקינה לכספת. {instructions}",
+      "origin": "machine",
+      "sourceHash": "6aeb496c919d5a92e78ac88e229a6f1d9a18b3c7ce1e46227a6ffe13edd366fb"
+    },
     "runner.config_gate_attempt_failed": {
       "sourceHash": "dfe83cd8b5988a985ad32d3947c60f072b424ac48d11494c12c7912154e72816",
       "message": "ניסיון ההרצה הסתיים עם הקוד {exitCode} משום שאימות התצורה נכשל. לא התחיל מחזור בדיקה חדש. יש לתקן את התצורה לפני ניסיון נוסף."
     },
-    "runner.config_value_replaced": {
-      "sourceHash": "a551b4f33b38d1775b7f5c91f0a0e4b558431ed6cfcc68bcb7aea19927aa8c21",
-      "message": "test.config.yml: {path}: {previous} -> {current}. שכבת התבנית חייבת לשמור על כל ערך שהגדרתם, ולכן החלפה זו היא פגם בשכבת התבנית ולא שינוי סכמה; שחזרו את הערך הקודם ידנית אם לא היה מכוון ודווחו על הפגם."
+    "runner.config_reconciliation_seeded": {
+      "message": "התצורה הנוכחית נוצרה ב־{path}.",
+      "origin": "machine",
+      "sourceHash": "a28375f77aa249632ddc076431eec8316da7652a86df1cc5b9aca30066668b39"
     },
-    "runner.config_naming_backup": {
-      "sourceHash": "09b1dd67cd409cdf44458eb072bee871b6590426666cf45beaf0244417b75b5e",
-      "message": "גיבוי התצורה אל {backupPath}"
+    "runner.config_reconciliation_dropped": {
+      "message": "התבנית הסירה הגדרות שאינן מזוהות ({keys}). הגרסה הקודמת נמצאת ב־{previousPath}. שחזרו אותה באמצעות Restore-YurunaConfigDocument.",
+      "origin": "machine",
+      "sourceHash": "e2971261503d4d8aa73904ef0c95807e166e65084e27c22facc5e4746c17772b"
+    },
+    "runner.config_corrupt_restore": {
+      "message": "לא ניתן לקרוא את {path}. בדקו את הגרסאות הקודמות ב־{previousPath} והפעילו Restore-YurunaConfigDocument עם הגרסה שתרצו לשחזר.",
+      "origin": "machine",
+      "sourceHash": "06d044dc511318c74481dcfb2eacb75380f9cc4226ee82f9df6f3582486875d3"
+    },
+    "runner.config_owner_only_warning": {
+      "message": "ההרשאות של {path} אינן מוגבלות לבעלים בלבד. הפעילו את {command}.",
+      "origin": "machine",
+      "sourceHash": "f53d23901df0d035a5f754cf50c82e95f046703a5a3949f7c82a95060eff6133"
+    },
+    "runner.config_document_value_replaced_no_history": {
+      "sourceHash": "d0150f6ca8075339f4e06192f7527ee88ac37f722f34a6931cf37bce9d4b12b5",
+      "message": "{document}: {path}: {previous} -> {current} (נכתב על ידי {writer})"
+    },
+    "runner.config_document_value_replaced": {
+      "sourceHash": "cf0d2d5220da4319beb6efe7f55e9eeb6c661c1952d51f4c8358edeaa7f76d7a",
+      "message": "{document}: {path}: {previous} -> {current} (נכתב על ידי {writer}, גרסה קודמת: {previousPath})"
+    },
+    "runner.config_value_replaced": {
+      "sourceHash": "7033d02ef2f7173506995022187b5702dfe90749ac9fa745558a2c606710e560",
+      "message": "{document}: {path}: {previous} -> {current}. שכבת התבנית חייבת לשמור על כל ערך שהגדרתם, ולכן החלפה זו היא פגם בשכבת התבנית ולא שינוי סכמה; שחזרו את הערך הקודם ידנית אם לא היה מכוון ודווחו על הפגם."
     },
     "runner.config_naming_change": {
-      "sourceHash": "4057a0c5f5e39ae58a815e4e45918825fdbaef3be5ca464caf1bf95ff2f26004",
+      "sourceHash": "66ccfdc43162ee3cf2a23d3af1da52ef4b091dbea6bbc758ca89566c7622d723",
       "message": "{configPath}: {old}: {previous} -> {new}: {current} (הקובץ הקודם נשמר בשם {backupPath})"
     },
     "runner.gallery_package_digest_mismatch": {
@@ -38,10 +102,6 @@
     "runner.operator_09fdc948e3ecea79": {
       "sourceHash": "38413dfafa225650cdd01d1a4ea1c0fc7d1f7388505f3e9c7237e012c7102678",
       "message": "projectUrl מפנה למאגר git מקומי (ללא סכמת כתובת): {projectUrlConfigured}"
-    },
-    "runner.operator_0a49d84adf649a98": {
-      "sourceHash": "90d62fef2a412c5d085fc652c86c9be7baba791aa44cf917ec81b8f5aa4482af",
-      "message": "לקוח SMB מדווח על {result} מזהים פתוחים לגישה אליו"
     },
     "runner.operator_0a588e19ce2a651f": {
       "sourceHash": "7e6dc1c9eb8813c8f78a4f480895b77b8dc08ce1f8732abed374587c03e8d95a",
@@ -68,8 +128,9 @@
       "message": "⁦Set-HostAlias.ps1⁩ לא נמצא בנתיב {aliasScript}; הוסיפו את שורות הכינויים לקובץ hosts באופן ידני."
     },
     "runner.operator_0b5b89a98217c515": {
-      "sourceHash": "6ba7cebda77baed4d86a06441f4a7352bb0fd7274a7f18b913f5986b7fdfe689",
-      "message": "{referenceHost} אינו מגיש את התצורה שלו דרך :{statusPort} ({message}). הפעילו שם את status service באמצעות (pwsh test⁦/service/Start-StatusService.ps1⁩) והריצו שוב."
+      "sourceHash": "f076861b73febc15f24e777ed2860bd2589b4a215d7dfecae3b63779e784eddd",
+      "origin": "machine",
+      "message": "{referenceHost} אינו מגיש את התצורה שלו דרך :{hostServicePort} ({message}). הפעילו שם את host service באמצעות (pwsh test⁦/service/Start-HostService.ps1⁩) והריצו שוב."
     },
     "runner.operator_0b7720e595aaa54f": {
       "sourceHash": "4a9be6ff241759b27382cde3208215d247353b4b69ed9e27d88821186d73a998",
@@ -288,8 +349,8 @@
       "message": "  שורש האחסון: {root}"
     },
     "runner.operator_103bc82ee070925d": {
-      "sourceHash": "632280ef0a876752b42879a7c8957b96f2e221b7216d43a1e4c4cac94c17950c",
-      "message": "  2. הגדירו את networkStorage.* בקובץ test⁦/test.config.yml⁩ בכל מארח."
+      "sourceHash": "d4e10c5ab8870bb605a008a74ed5f5c3473b512ec014e6532321c0d99acc7f82",
+      "message": "  2. הגדירו את networkStorage.* בקובץ ⁦config/current/test.config.yml⁩ בכל מארח."
     },
     "runner.operator_104c124e03bd7afc": {
       "sourceHash": "8dd697d1c2700192a184b6be9e08d26182609acea03bab3cbd40dd4e540e775a",
@@ -372,8 +433,9 @@
       "message": "  עותק עבודה זה:  {stamp}"
     },
     "runner.operator_119f0ffa59a9f297": {
-      "sourceHash": "6ecf92cc8401d2ab0e469a33ced9428ab3e5da2419e733336f0f08cec55a964a",
-      "message": "    {label} ההרצה הושהתה (בקשת status-service). המתנה לחידוש..."
+      "sourceHash": "0e6206aeeed65c6c648f2b9d8b4e0a9a9ee00307f6d7ddb134bede3a7bf65c10",
+      "origin": "machine",
+      "message": "    {label} ההרצה הושהתה (בקשת host-service). המתנה לחידוש..."
     },
     "runner.operator_11a27b5d651f84e3": {
       "sourceHash": "43fc6a418ab32927e6ad2fb03a2428799441dde02ed9ec2226d4fbba2ae3fefe",
@@ -552,8 +614,9 @@
       "message": "(לא זוהה טקסט)"
     },
     "runner.operator_00c73542efa24411": {
-      "sourceHash": "14f41979e98d9a34be017c31906db04467d7246fa0451000be5d77ee89af478d",
-      "message": "הפעילו את status service וודאו שהקובץ runtime⁦/hostaddress.changes.ndjson⁩ מופיע; ראו docs⁦/network.md⁩, 'יציבות כתובת המארח'."
+      "sourceHash": "67f3ddc11c9577e6246ba3a7b7cee012db19ceca3e13b009a2c70b9ef8a4d2fb",
+      "origin": "machine",
+      "message": "הפעילו את host service וודאו שהקובץ runtime⁦/hostaddress.changes.ndjson⁩ מופיע; ראו docs⁦/network.md⁩, 'יציבות כתובת המארח'."
     },
     "runner.operator_00d3aca89d9237fa": {
       "sourceHash": "88d992f471bcbd14f59b64bd640f2e58cc3beee23437e29f6ba293757750c7c0",
@@ -596,11 +659,12 @@
       "message": "מוגש ממחשב זה באמצעות SMB. הוא יוצר חשבונות מקומיים במערכת ההפעלה,"
     },
     "runner.operator_025b1d211de4d9b7": {
-      "sourceHash": "6f6e41fcec044faed35ddef15d5e6f95f71928253691b538c9a0e329655b3042",
-      "message": "כלל Block לתעבורת TCP נכנסת ביציאת שירות הסטטוס {statusPort}"
+      "sourceHash": "c8c9d1de5e58027b462e123aefbd60760fd9ecbe10d6df9fd72a1613370d9684",
+      "origin": "machine",
+      "message": "כלל Block לתעבורת TCP נכנסת ביציאת host service {hostServicePort}"
     },
     "runner.operator_026b26a8abe44831": {
-      "sourceHash": "391f89a7b7a9dc93025aba9213d8d8ff7ea0cd561bd460c0f90f4b90c8a7df91",
+      "sourceHash": "3a72a09b2c8deebc4461ab6f6a20950f7df06e04419d107708beaabeb42cfd46",
       "message": "הקובץ status⁦/extension/notification/transports.yml⁩ חסר -- עד ליצירתו מארח זה אינו שולח התראות כלל: מחזור שנכשל אינו שולח דוא״ל לאיש ומופיע רק בלוח הבקרה וביומנים. העתיקו מתוך ⁦transports.yml.template⁩ ומלאו לפני המחזור הבא: {notificationTmplPath} -> {notificationCfgPath}"
     },
     "runner.operator_02a1066126f92854": {
@@ -668,7 +732,7 @@
       "message": "התאוששות באתחול Yuruna: archivedCycles={count} clearedPidFiles={count2} archivedBreakActive={archivedBreakActive} clearedPauseFlags={count3} warnings={count4}"
     },
     "runner.operator_05564109830bf14c": {
-      "sourceHash": "3f0311ea0c7953ff065c4e0f0419217fbe85a3d771df1703a7a6d9feb119b3b3",
+      "sourceHash": "733cfe383eb4f13a10eb33a01a223b803cafc2d7ca78524f982cbdf01c88a0a7",
       "message": "שירות מתווך עם מטמון: זוהה, מיפוי היציאות נדחה -- נכתב אל {cachingProxyServiceFile}"
     },
     "runner.operator_056c2704a3155ed1": {
@@ -676,8 +740,9 @@
       "message": "שם שרת networkStorage '{name}' אינו נפתר מקומית ומארח הייחוס לא הצליח לספק כתובת; הוסיפו אותו לקובץ hosts באופן ידני (automation⁦/Set-HostAlias.ps1⁩)."
     },
     "runner.operator_0585c7357ad852f5": {
-      "sourceHash": "c3a0d859b464943f34d40971b57b9f27d5027832597468689115aa4cf21ebdec",
-      "message": "המקטע 'statusService' קיים (enabled={enabled}, port={port})."
+      "sourceHash": "b0d06b1bbcaaac4fc94f115f8014f3afe234014dfe6b74f7ac6921f6359bebc8",
+      "origin": "machine",
+      "message": "המקטע 'hostService' קיים (enabled={enabled}, port={port})."
     },
     "runner.operator_05c7282e24926d99": {
       "sourceHash": "4a5262a13370e605bd2d79b6ae5012812be03664181dbd1b1b67d13811bff8a1",
@@ -1056,16 +1121,12 @@
       "sourceHash": "f6493c1d363aa298456a6b06c8d34cd8f09f1fea91f547d57e3a10a0fb580264",
       "message": "⁦Invoke-HostRepair⁩: הפקודה הנדרשת {command} ({module}) אינה זמינה לאחר טעינת קבוצת מודולי התיקון; הביצוע מסורב."
     },
-    "runner.host_repair_config_ambiguous": {
-      "sourceHash": "da72917791d6eb0fad4c53156d992474a5da397a0e1595bcacdd707d385708f8",
-      "message": "⁦Invoke-HostRepair⁩: קיימות {count} תמונות מצב של תצורה ב־{runtimeDir} המציינות קובצי מקור שונים; העבירו ⁦-ConfigPath⁩ כדי לבחור אחד."
-    },
     "runner.host_repair_config_conflict": {
-      "sourceHash": "57be5232cc35ae7eacf1e8e84b30e6956ae44c3b9235e0bb6c1fa26bcd500509",
+      "sourceHash": "21f9f5158d49775d927d58fb36ab3e52de0a72d28caaeacc1ed419a67a61c857",
       "message": "⁦Invoke-HostRepair⁩: הערך ⁦-ConfigPath⁩ {configPath} שונה מהתצורה המתועדת של המריץ {recordedPath}; הביצוע מסורב כדי למנוע הפעלה מחדש של המריץ עם קובץ אחר."
     },
     "runner.host_repair_config_missing": {
-      "sourceHash": "52157548c998af97275987927d1403c0fc47d7128578731a4a4a467156f77578",
+      "sourceHash": "455c6f06cf422d691f0abc145c812d6bae65a3d33d74db2b9752ccd46ba043e6",
       "message": "⁦Invoke-HostRepair⁩: התצורה המתועדת עבור סביבת ריצה זו ({configPath}) אינה קיימת; העבירו ⁦-ConfigPath⁩."
     },
     "runner.host_repair_convergence_skipped": {
@@ -1421,8 +1482,9 @@
       "message": "נדרש נוהל מאומת עבור שירותי הרקע המודולריים של libvirt"
     },
     "runner.host_repair_rung_reason_no_reboot_supervision": {
-      "sourceHash": "4b18680d5a9cb18f98d7198594ea3c227db9ec39480846f97b9917898291c8dc",
-      "message": "אין מנגנון מאומת לפיקוח על המריץ ועל status-service לאורך אתחול מחדש של המארח"
+      "sourceHash": "33b7b9d8b37effd9ce02c9d0c2666d828f480aa34d15bc583c0d5892680e3295",
+      "origin": "machine",
+      "message": "אין מנגנון מאומת לפיקוח על המריץ ועל host-service לאורך אתחול מחדש של המארח"
     },
     "runner.host_repair_rung_reason_not_implemented": {
       "sourceHash": "954c558021f8e1596d6ea2e8e17fb8002945d3fb6b25fe8c26e501a823412ab9",
@@ -1485,7 +1547,7 @@
       "message": "תעדו אישור לפעולת מארח"
     },
     "runner.host_operation_should_process_listener": {
-      "sourceHash": "847bd320eba0dd5f5516ab367c843b2fe6b8db022fc53f915b85e5303142b56e",
+      "sourceHash": "442b7da2a68d07d8e32d3037a147ecd80b8f22c983024e9bbdaa94b494bcb7e7",
       "message": "הפעילו את מאזין המצב במצב לא הרסני"
     },
     "runner.host_repair_should_process_publish": {
@@ -1501,7 +1563,7 @@
       "message": "  בקשה שטרם נפתרה: {requestId} ({state}, ניסיון {attempt})"
     },
     "runner.host_repair_summary_context": {
-      "sourceHash": "b96d1760125db19698640c42b5e4bbca10be48c7bb49cf5c679f20af4bf40904",
+      "sourceHash": "3f2a76c64da4b05235813434444ca970a9eeed78a584f0bc7e424952e769730e",
       "message": "  סביבת ריצה:          {runtimeDir} (תצורה {configPath}, מתוך {configSource})"
     },
     "runner.host_repair_summary_header": {
@@ -1645,8 +1707,9 @@
       "message": "משבית את נעילת המסך המאוחדת של sysadminctl (נדרשת סיסמת החשבון שלכם ב-macOS, שאותה sudo אינו יכול לספק)..."
     },
     "runner.operator_1e450b2204f014ac": {
-      "sourceHash": "28c4b1cf9efad32487cc10e28759a9f65cf4061cb750637d37730599c4de7185",
-      "message": "[מחזור חיצוני {cycle}] הניסיון החוזר להבטיח את פעולת status-service לאחר כשל פנימי נכשל: {message}"
+      "sourceHash": "947c71f3ef8eaab94be46498b9ef212d582bb52730decb86014419dcfae3cc7e",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] הניסיון החוזר להבטיח את פעולת host-service לאחר כשל פנימי נכשל: {message}"
     },
     "runner.operator_1e85bba01269d1fa": {
       "sourceHash": "83fa37bdf38d6248a2f184b4a24e5a473c40d6744356d09b60bee382227dc0c0",
@@ -1793,8 +1856,9 @@
       "message": "  תיקיית יומנים: {dIR}"
     },
     "runner.operator_22a9eb2cecee6010": {
-      "sourceHash": "60694b2b15eb35591ef221db943e9f56b600e84419890b39eb5bb443e3fceae1",
-      "message": "Status service הופעל (PID {serverPid}, יציאה {port})."
+      "sourceHash": "ab401f773ebd0d156ad72f439107456d1efff2ed1159e90f244d45427e464c75",
+      "origin": "machine",
+      "message": "Host service הופעל (PID {serverPid}, יציאה {port})."
     },
     "runner.operator_22b8204649114e79": {
       "sourceHash": "349ac5c42e5e367c28882a3223e9d038e69c41cd260d40df75ed97777d81e833",
@@ -2002,8 +2066,9 @@
       "message": "פתחו את ⁦test.config.yml⁩ ותקנו את שגיאת התחביר שלעיל."
     },
     "runner.operator_13739a97fa0dd2d6": {
-      "sourceHash": "1926bcd751046b988825bb2b713476477f995f81124f58653616b00c3a8d295b",
-      "message": "networkStorage: להתקין עכשיו את קובץ ההגדרות הנוסף של sudo ללא סיסמה כדי שהעיגון יפעל (sudo יבקש את הסיסמה פעם אחת)? [y⁦/N⁩]"
+      "sourceHash": "47970bf1701ade2c279bc118932147f211399bc77b21490746f824a87e381bfa",
+      "origin": "machine",
+      "message": "networkStorage: להתקין עכשיו את קובץ ההגדרות הנוסף של sudo ללא סיסמה כדי שהעיגון יפעל (sudo יבקש את הסיסמה פעם אחת)?"
     },
     "runner.operator_137d30041e9fa016": {
       "sourceHash": "b98e4b28d37340c7ea350bc8139db422b70ef9edab5714f381d36f77db7125a3",
@@ -2210,8 +2275,8 @@
       "message": "  תצורת poolStorage ‏({modeWord}) נכתבה אל {cfgPath}"
     },
     "runner.operator_18c33024888b3413": {
-      "sourceHash": "eb4f45e7179c577634b1156f36557584e2580e34f94a8a79a06858a7f35f0305",
-      "message": "    לשינוי, סנכרנו ממארח ייחוס (pwsh test⁦/lab/Sync-HostConfiguration.ps1⁩ ⁦-ReferenceHost⁩ ⁦<host>⁩) או ערכו את test⁦/test.config.yml.⁩"
+      "sourceHash": "6e3ca75522fdbfec56ae210747bc473847936ce475a961de0437c6b07875986e",
+      "message": "    לשינוי, סנכרנו ממארח ייחוס (pwsh test⁦/lab/Sync-HostConfiguration.ps1⁩ ⁦-ReferenceHost⁩ ⁦<host>⁩) או ערכו את ⁦config/current/test.config.yml.⁩"
     },
     "runner.operator_18e115dd3f5303d5": {
       "sourceHash": "7a74aa3f73a6291223360845ebf7fb9d13553f4507800bb338d351039de22df2",
@@ -2254,8 +2319,9 @@
       "message": " או ידנית:"
     },
     "runner.operator_1ab8b41c49078fda": {
-      "sourceHash": "bdcdc64264a5ef6fa92ba4b50e39c8e1033ae0c5d7190129e41ec0e9788f9810",
-      "message": "עצרו באמצעות: .\\service\\⁦Stop-StatusService.ps1⁩"
+      "sourceHash": "58b16891dfd16cf7872543594a76c5b5c093b619cab08c2c6a64c0e003183e13",
+      "origin": "machine",
+      "message": "עצרו באמצעות: .\\service\\⁦Stop-HostService.ps1⁩"
     },
     "runner.operator_1ad8e252ab885e3a": {
       "sourceHash": "afdd958335a611ef8993a1e50d88f375dad06d5e778a015ff8c4b33042764ec7",
@@ -2306,8 +2372,9 @@
       "message": "  דילוג (עבר בהצלחה לפני נקודת החידוש ממצב שמור): {s}"
     },
     "runner.operator_1c454b2f57b2a09f": {
-      "sourceHash": "56890c9ae1ac53809690987d8f24b8dcd9d129758707c8dadfbfe90194ca4104",
-      "message": "projectUrl הוא כתובת file:⁦//⁩ -- רק המארח יכול לפענח אותה. אורחים שמגיעים למסלול החלופי של ארכיון tar (status service מחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩) ינסו להריץ 'git clone {projectUrlConfigured}' במערכת הקבצים של Linux שלהם וייכשלו. השתמשו בכתובת HTTPS⁦/SSH⁩ הנגישה לאורחים אם אתם מסתמכים על המסלול החלופי באורח."
+      "sourceHash": "010a44cc04e4dcf62943fb07b532e4edc3d31cd7c132482757df01f608938491",
+      "origin": "machine",
+      "message": "projectUrl הוא כתובת file:⁦//⁩ -- רק המארח יכול לפענח אותה. אורחים שמגיעים למסלול החלופי של ארכיון tar (host service מחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩) ינסו להריץ 'git clone {projectUrlConfigured}' במערכת הקבצים של Linux שלהם וייכשלו. השתמשו בכתובת HTTPS⁦/SSH⁩ הנגישה לאורחים אם אתם מסתמכים על המסלול החלופי באורח."
     },
     "runner.operator_1c5a3042a31dae5a": {
       "sourceHash": "b2d300f3d9ff855a9099e3ff21d26264b2f2b099eb367a677ed00b591667e3de",
@@ -2431,7 +2498,7 @@
       "message": "⁦users.yml⁩[{logical}]: הערך ⁦corporate.upn⁩='{u}' אינו מכיל '@'. שמות UPN הם בדרך כלל בתבנית 'user@⁦domain.example⁩'."
     },
     "runner.operator_298b29b58a48d4d4": {
-      "sourceHash": "a50fbf7b91475498941b93d380e5bf6c6517109f369d007332c567750f680761",
+      "sourceHash": "4605b681f943dcae4f24031ddd4d56fa5e38caf5c7941ba41c127673b0030054",
       "message": "נגישות ברשת המקומית: {message}"
     },
     "runner.operator_298b67c69aa4a722": {
@@ -2479,8 +2546,9 @@
       "message": "  אחסון מעבדה מקומי -- למחשב זה בלבד"
     },
     "runner.operator_2abc7b8438379497": {
-      "sourceHash": "7c784888846be14e045f761f16fc29ae5e72b489622c57963f3c76857415c083",
-      "message": "{label} בהשהיה (בקשת status-service); בהמתנה לחידוש הפעולה."
+      "sourceHash": "c21016b0ea8f45c4eba99dbcd4d8cf17f853a38f5d88f246d02f0ba05b1da9c2",
+      "origin": "machine",
+      "message": "{label} בהשהיה (בקשת host-service); בהמתנה לחידוש הפעולה."
     },
     "runner.operator_2ac10b82cfb7f59d": {
       "sourceHash": "09ba8cd3a7fc740f76d7bcba718bdb17ba705eb59c58ffc52b9efc78262bab73",
@@ -2597,10 +2665,6 @@
     "runner.operator_2cfe3faa9f28b57b": {
       "sourceHash": "1f6b145e14cbaaa2f6629e49f254dc54757e768591a0c4795ba986f6fa18a2a8",
       "message": "    לא צפוי: הטיפוס נטען אך יצירת המנוע החזירה null."
-    },
-    "runner.operator_2d081dc4f844e0a1": {
-      "sourceHash": "f4c97f79d02587f0e79f754068a396de2342cfeff2a1493d17fe2eb49a369409",
-      "message": "מאגר אחסון networkStorage: תיקיית היעד החסרה '{networkPath}' נוצרה בשיתוף."
     },
     "runner.operator_2d47f583d26c79d3": {
       "sourceHash": "a5db73ffd6d061d41fe1e58cde628daa3f0d29e681df351255abcc35cd20908c",
@@ -2797,10 +2861,6 @@
     "runner.operator_323063cf8b5d4057": {
       "sourceHash": "58dba605a1940bfb52bce820f88c09529bb0ee1eced4cbde431bd344a3110cb2",
       "message": "{message}; השירות {serviceName} עדיין אינו רשום. אם תוכנית ההתקנה סיימה בעצמה לאחר מכן, הבדיקה הבאה תמצא אותו."
-    },
-    "runner.operator_3253a16415bb3bf0": {
-      "sourceHash": "c9bbd1565550297e0eb5d6b6954b4fb92600f62d0689fce72617d2c54e15a412",
-      "message": "פרסמו תמונת מצב של ⁦test.config.yml⁩"
     },
     "runner.operator_3263486b5384197b": {
       "sourceHash": "94c47dddd7137cea17c596a13bdb13f8b02f10961f77453a083a50b0fdcf784c",
@@ -3039,7 +3099,7 @@
       "message": "{leaf} הסתיים בקוד {code} בעת הגדרת מדיניות ההפעלה עבור '{name}'; ייתכן שמדיניות CurrentUser שלו במארח זה עדיין מוגדרת כברירת המחדל.{detail}"
     },
     "runner.operator_39df6dc9ec54e3b4": {
-      "sourceHash": "11f90bb7ee87a3cb2f5c24449a139a918e6b919204c71df2acd62a71028bd9e8",
+      "sourceHash": "f84ee9734297049f2e59e8aba28089542191c1c815bfd87e2a48476a0c7d2af5",
       "message": "גם status⁦/extension/authentication/users.yml⁩ וגם התבנית שלו חסרים. שחזרו את {usersTemplate} ממאגר הקוד."
     },
     "runner.operator_39e2bd9c183f2610": {
@@ -3131,12 +3191,13 @@
       "message": "  שגיאה [{guestKey} / Cleanup]: {err}"
     },
     "runner.operator_3d611df3f14a3a66": {
-      "sourceHash": "f8970a1844de4593486bc87cc9b44e658ec4e1771f2471da25d6e4512695ad51",
-      "message": "status service מגיב בכתובת הלולאה החוזרת אך לא באף אחת מהכתובות שנמסרות לאורח, ולכן האחזור של האורח ייכשל"
+      "sourceHash": "734ee49661103a5430708816aed4085c28ccff32387f95f974d9ffd6cb97cfe3",
+      "origin": "machine",
+      "message": "שירות Syzygy מגיב בכתובת הלולאה החוזרת אך לא באף אחת מהכתובות שנמסרות לאורח, ולכן האחזור של האורח ייכשל"
     },
     "runner.operator_3d774626ea2cc3a3": {
-      "sourceHash": "821f3898a3ddb84523c0d917d66fb67057b1fe97a67138d5b83e8817b9451033",
-      "message": "     להוראות עיינו ב-test⁦/extension/authentication/users.yml.template⁩"
+      "sourceHash": "5ee1f67a618d307c485faa4fc34660cda38a7d9774d81386f55510cdf69eae6b",
+      "message": "     להוראות עיינו ב-⁦config/template/users.yml.template⁩"
     },
     "runner.operator_3d948aab566ac2da": {
       "sourceHash": "13af488bc28752608455df3da24b7f0f297157caaafe928b4eaa89b91e8ea6ef",
@@ -3306,10 +3367,6 @@
       "sourceHash": "d39791f76f5c912d6fd8f2d924141ec208bfeced83cf71ae6d404bdeb599c5d0",
       "message": "  סיכום לכידת DHCP עבור {guestMac}: האורח שלח {sent} מנות, {replies} תשובות unicast הגיעו אליו, {others} מנות הגיעו מ-{clients} לקוחות אחרים"
     },
-    "runner.operator_42325e069d98407d": {
-      "sourceHash": "c66556e4837c3d4319f5a3f87312f3d4c85d21b90488c877ba59d06e8f55e702",
-      "message": "[מחזור חיצוני {cycle}] שגיאה ביצירת תהליך לצרוך עד תום את poolStorage (אינה גורמת להפסקה): {message}"
-    },
     "runner.operator_429270c31c75cd44": {
       "sourceHash": "a24de428b5715da6279b8923e7e54e0727902f54a617ae145e62b268b4292df4",
       "message": "{storageGap} -- {incomplete}. עיינו ב-docs⁦/test-config.md.⁩"
@@ -3411,8 +3468,9 @@
       "message": "    לא ניתן לטעון טיפוסי WinRT מתוך PowerShell 7+ (.NET 6+)."
     },
     "runner.operator_45df46c63b590ee5": {
-      "sourceHash": "5724c4521148b0c8a9e317564bda8f54d7e40202569e8b0ac6d0aedbfca9c2f5",
-      "message": "כספת: מפתח האימות הפנימי הזה אינו המפתח שבידי {referenceHost}, ולכן לא ניתן לאחזר פרטי גישה. רשמו את המארח הזה באמצעות אסימון המעבדה שבלוח הבקרה (pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceStatusService⁩) והפעילו שוב את הסנכרון הזה."
+      "sourceHash": "1b09c99475fc3670836b942737ee42ea8f02383f45abccdea4366ad1242412fc",
+      "origin": "machine",
+      "message": "כספת: מפתח האימות הפנימי הזה אינו המפתח שבידי {referenceHost}, ולכן לא ניתן לאחזר פרטי גישה. רשמו את המארח הזה באמצעות אסימון המעבדה שבלוח הבקרה (pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceHostService⁩) והפעילו שוב את הסנכרון הזה."
     },
     "runner.operator_45ff11c036d9f937": {
       "sourceHash": "7f0f023951bb2784752e9272c2690cf9270acd8e0dfb4f4df129c2e4eee3cc7e",
@@ -3483,8 +3541,9 @@
       "message": "הגדרות המערכת > פרטיות ואבטחה > אוטומציה"
     },
     "runner.operator_47371277eaeea492": {
-      "sourceHash": "71b66d28ef5897fb0e57a70bbe44fb32a6a6dc75178ef02e39cdae449c75fc1b",
-      "message": "לא ניתן להתחיל בהפעלה מחדש של שירות המצב: {message}"
+      "sourceHash": "ae1ad49d7266ee62f004f430c7f567da907e3e3f26c8eb0db360fbbdbcf972ee",
+      "origin": "machine",
+      "message": "לא ניתן להתחיל בהפעלה מחדש של שירות המארח: {message}"
     },
     "runner.operator_47513825bfb62345": {
       "sourceHash": "9f30fb0563bdacf2df94f563a5ce04259a4d1924402720a9cf14cbaba35c0cf5",
@@ -3671,12 +3730,14 @@
       "message": "טעינת התצורה מחדש מתוך '{configPath}' נכשלה: {value} -- הערכים הקודמים נשמרים."
     },
     "runner.operator_4c14858ef689505d": {
-      "sourceHash": "6e9fb3288e1714e151dab75a40f1ce85c05b246c06f65b67d87cbaca65969450",
-      "message": "status service מגיש את עותק העבודה הזה בכתובת {join}"
+      "sourceHash": "4f5c5451b10d3bd2478bbb59e7f43f3609fac030372c66403c0380c1196a990b",
+      "origin": "machine",
+      "message": "שירות Syzygy מגיש את עותק העבודה הזה בכתובת {join}"
     },
     "runner.operator_4c43a7e1778e8b3d": {
-      "sourceHash": "fdfd470c9a6f0cb5079d532bfb9dc307e1ea4abf3a3fd1ff40650a7dbd0479b3",
-      "message": "מארח זה אינו מפעיל status service, ולכן לאורח אין מקור שממנו יוכל לאחזר את עותק העבודה הזה"
+      "sourceHash": "ef3da6eb7ad6c10727222fd8742f00f1bd570f04115285dfcd3ef9bef7fd1260",
+      "origin": "machine",
+      "message": "מארח זה אינו מפעיל שירות Syzygy, ולכן למכונת השירות הווירטואלית אין מקור שממנו יוכל לאחזר את עותק העבודה הזה"
     },
     "runner.operator_4c525448b228ec4a": {
       "sourceHash": "35647f0c8e318b6686ca8a86b0a188ffb67dbccf063d11d3413b5c1fabe862a7",
@@ -3755,7 +3816,7 @@
       "message": "⁦test.config.yml⁩ לא נמצא; כתובת שרת ה־Proxy לא נשמרה. הריצו ⁦Sync-HostConfiguration.ps1⁩ (או צרו את התצורה) והריצו שוב עם ⁦-CachingProxyService⁩ {proxyAddress} כדי לקשר."
     },
     "runner.operator_4e4329f6b3a6f23d": {
-      "sourceHash": "e3aa91f7ed91a179d9eeff3f52c1dccb37d190b38cc55797c2eed1c78cb29d68",
+      "sourceHash": "8f736b4e2e83f757c0c4feb5d52d8cddd0e96ddd1a9132cf32e28db36745625b",
       "message": "שירות Proxy עם מטמון: לא זוהה -- נכתב אל {cachingProxyServiceFile}"
     },
     "runner.operator_4e6db46ed2d2007d": {
@@ -3807,8 +3868,9 @@
       "message": "צרו מאגר קוד ללא עותק עבודה עבור pool-configuration"
     },
     "runner.operator_4f7e838f26c3bf54": {
-      "sourceHash": "05edf532c296e3dd70f5cd3c1db4db70fccd552fef1b0a2903de562fd029bde8",
-      "message": "[5/{steps}] status service: מתבצעת הפעלה מחדש כדי שהתהליך הפעיל יקרא שוב את ⁦users.yml⁩ כעת (עד {bounceTimeoutSeconds}s) ..."
+      "sourceHash": "3f17af35e13483edf2369afa9f0a3fcb753ec2125354f6125b96b499859e5824",
+      "origin": "machine",
+      "message": "[5/{steps}] host service: מתבצעת הפעלה מחדש כדי שהתהליך הפעיל יקרא שוב את ⁦users.yml⁩ כעת (עד {bounceTimeoutSeconds}s) ..."
     },
     "runner.operator_4fb40cac594a7bbc": {
       "sourceHash": "f354256e769d29df6b77f19586b5261c48adbfa45f9fcae042ee8f1c2275a40d",
@@ -3827,8 +3889,9 @@
       "message": "  WARM-RESUME נדחה: '{resumeSequence}' נכשל בשלב {resumeFromStep}, שמריץ עבודה באורח, וברצף אין loadDiskSnapshot בשלב זה או לפניו שממנו אפשר לשחזר. הרצה חוזרת תגיע למצב שהניסיון שנכשל כבר יצר ותדווח עליו במקום על {failureClass}. הוסיפו loadDiskSnapshot לפני שלבי עומס העבודה כדי לאפשר התאוששות."
     },
     "runner.operator_4fedc1c554253c53": {
-      "sourceHash": "bc6c67d671cdc620b7f877f98cd696f0335da5143bf02751ec182669ee57307f",
-      "message": "מאגר networkStorage: לשמור כעת בכספת את סיסמת ה־NAS של '{who}'? [y⁦/N⁩]"
+      "sourceHash": "f174994aa100975aa7b6e30461952d18269955e73712e94eb432ead91ff80543",
+      "origin": "machine",
+      "message": "מאגר networkStorage: לשמור כעת בכספת את סיסמת ה־NAS של '{who}'?"
     },
     "runner.operator_501c6379ea2aace7": {
       "sourceHash": "650876938fdc9d6a4fc4676bf522a50d5099c9adaca619d48f67a054c9cea997",
@@ -4271,8 +4334,9 @@
       "message": "  חלה ירידה בתפקוד רשת המארח ({cycleHostNetworkVerdict}): סווג מחדש כ-'{reclassified}' (היה '{current}') -- ניסיון חוזר ברמת האורח אינו יכול להשפיע על כך."
     },
     "runner.operator_5b98a93cb6af39a9": {
-      "sourceHash": "c02c39952c2c831dc9ba615ce38d4c557614bbc6a5acb496f0c7d296f5db4c13",
-      "message": "[5/{steps}] status service: הופעל מחדש."
+      "sourceHash": "30f7e8afc2d11b4b190220ddb7e353c1ce29f59e283bf2bf494f11080e2e0feb",
+      "origin": "machine",
+      "message": "[5/{steps}] host service: הופעל מחדש."
     },
     "runner.operator_5ba9084b1d879b87": {
       "sourceHash": "6f5858ded6697c87217d90f310c7b3f09e2a3484171dfaf9c1ecf0d17872614e",
@@ -4512,8 +4576,9 @@
       "message": "סנכרון מאגר: לא ניתן להגיע למאגר התצורה ({configurationGitUrl}) ({why}); המחזור מתבצע כמארח יחיד."
     },
     "runner.operator_6a63d02d5ebb8e7d": {
-      "sourceHash": "833a6c5ba2c66e2d0420378530cf0d9bfc2637575fb3a28e511f898284954583",
-      "message": "לא ניתן להפעיל מחדש את status service (⁦Start-StatusService.ps1⁩ או קובץ ההפעלה pwsh לא נמצאו); האסימון נשמר וייכנס לתוקף במחזור הבא."
+      "sourceHash": "b127f4c92f7f338f4d2e3bcee6fd790c12f1412373e29835b38c7a67df7de6cb",
+      "origin": "machine",
+      "message": "לא ניתן להפעיל מחדש את host service (⁦Start-HostService.ps1⁩ או קובץ ההפעלה pwsh לא נמצאו); האסימון נשמר וייכנס לתוקף במחזור הבא."
     },
     "runner.operator_6a6ff8c7e20e3fa6": {
       "sourceHash": "013923b2f48db81ed0011d39a66553c57d07a4fc8d48943710994f548070d695",
@@ -4628,7 +4693,7 @@
       "message": "YURUNA_AGGREGATOR_READY_TIMEOUT_SECONDS ('{sECONDS}') אינו מספר שלם שאינו שלילי; ייעשה שימוש ב-{timeoutSeconds} s."
     },
     "runner.operator_6e9385fec86f1e3d": {
-      "sourceHash": "b0ec5a26ad259d86a5f780e701c5287f014a9840fe2812c450ef7b509c607094",
+      "sourceHash": "4a24c2a4ba710a4df83d0f7ae8ad7084064dafb96d76dea793670158524be287",
       "message": "שירות מתווך עם מטמון: תהליך ההפעלה של caching-proxy-service מחזיק בנעילה -- מיפוי היציאות נשאר באחריותו."
     },
     "runner.operator_6ec6add9e9a298c1": {
@@ -4856,8 +4921,9 @@
       "message": "{macUtmAppPath} לא נמצא. התקינו UTM: brew install --cask utm (או ⁦https://mac.getutm.app⁩)."
     },
     "runner.operator_7d154137c3c42ce0": {
-      "sourceHash": "05da1c730eb65eef235d8fa5874c05e91f4e592c37f72e0c111130b37fc15a9b",
-      "message": "ה-status service הקיים נעצר (PID {oldPid})."
+      "sourceHash": "55945566504d0598a3ea2e93e6bee985cf9fe9729c66b39411fb6aa9117ad11a",
+      "origin": "machine",
+      "message": "ה-host service הקיים נעצר (PID {oldPid})."
     },
     "runner.operator_7d19d373db6f2996": {
       "sourceHash": "0e4d2f1f378fbc9f12a002a2b06b4eab1a097575ce21944af2cc3c49fa2445fc",
@@ -4872,8 +4938,9 @@
       "message": "חברות: לא ניתן לפתוח את מאגר התצורה ({configurationGitUrl}): {error}. רשומות NAS הוסרו; החברויות לא שונו."
     },
     "runner.operator_7d74f75db443e9e2": {
-      "sourceHash": "a571b57c3dc6baee74aa0df1b5058a273384ea202ea0a8833aa918dcc412f1f0",
-      "message": "ההפעלה מחדש של שירות המצב עדיין פועלת לאחר {bounceTimeoutSeconds}s; היא נותרה ללא שינוי (סיום כפוי שלה ישבית גם את השירות). תמליל: {logPath}. האסימון נשמר וייכנס לתוקף במחזור הבא."
+      "sourceHash": "3e60c1977d32c25246e131043d6a0ca518e6423756d74719f7e8a50113619021",
+      "origin": "machine",
+      "message": "ההפעלה מחדש של שירות המארח עדיין פועלת לאחר {bounceTimeoutSeconds}s; היא נותרה ללא שינוי (סיום כפוי שלה ישבית גם את השירות). תמליל: {logPath}. האסימון נשמר וייכנס לתוקף במחזור הבא."
     },
     "runner.operator_7d810c19cbdcdd72": {
       "sourceHash": "c9d35d83d44c92a5f9fd33c96992bd5fedb6ad5a5aff6c13da1e7d098f8f24d7",
@@ -4948,8 +5015,9 @@
       "message": "הגדירו את מצב השלב המקונן ל-'{status}'"
     },
     "runner.operator_7f5c0d3fa4f8cdf8": {
-      "sourceHash": "5ced4eb911bdbdaf5af5383f6d70aba3540d5b2415ab62611b7d4cd83d47200f",
-      "message": "ההפעלה מחדש של שירות המצב הסתיימה בקוד {exitCode} (תמליל: {logPath}); האסימון נשמר וייכנס לתוקף במחזור הבא."
+      "sourceHash": "9d1ebe38a163be7115799da18fe3ff9cdca7f25c5949c00eb24f6f618588d08a",
+      "origin": "machine",
+      "message": "ההפעלה מחדש של שירות המארח הסתיימה בקוד {exitCode} (תמליל: {logPath}); האסימון נשמר וייכנס לתוקף במחזור הבא."
     },
     "runner.operator_7f72e9572bce0b62": {
       "sourceHash": "2a04f0f393b521a50d56c9a55031f1e81d8cc8c5e86948deb5df63ed940aa370",
@@ -4964,8 +5032,8 @@
       "message": "אין CLI, רק WinRT API              CLI פשוט (tesseract img out)"
     },
     "runner.operator_7fa12fa1ab73deb3": {
-      "sourceHash": "73e305fdd653ce35ee461ca7adf408a612f5e5d0039fd24c541ccb1ee02fb6ac",
-      "message": "⁦test.config.yml⁩: הסכמה השתנתה וחלק מהשדות הקודמים אינם מתאימים לה עוד.\n  - הקובץ הקודם גובה אל: {backupPath}\n  - כל שדה שעדיין מתאים לסכמה החדשה הועבר אוטומטית אל\n    ⁦test.config.yml⁩ החדש.\n  - הערכים הקודמים הבאים לא התאימו ולא הועברו -- העתיקו אותם\n    ידנית מתוך .backup אם הם עדיין נחוצים, ואז הפעילו מחדש:\n{list}\nההרצה נעצרת כדי לאפשר בדיקה. לאחר הפעלה מחדש היא תמשיך כרגיל."
+      "sourceHash": "5ca25b6bde99d79383b1af81eb09fec5cf5cc3f68f021cc6e946cb9f9f0a4454",
+      "message": "המחזור נעצר כי ⁦test.config.yml⁩ הכיל הגדרות שהתבנית כבר אינה מזהה. הגרסה הקודמת נמצאת ב־{backupPath}. שחזרו ערכים מהקובץ או השתמשו ב־Restore-YurunaConfigDocument כדי לשחזר אותו לפני הפעלה מחדש.\n{list}"
     },
     "runner.operator_7fbc520be847a724": {
       "sourceHash": "2243d8519a99fe8334950b9e90b63919e930c7abe6bcebe99ce8c16a0b90fe7e",
@@ -4988,7 +5056,7 @@
       "message": "כשל  {label}: {join}"
     },
     "runner.operator_804eb754aac66717": {
-      "sourceHash": "7ed8003d1db2df9e7cad4089f8394d4044bd5902bf89e744ddd14b4f494fd998",
+      "sourceHash": "f6bed68d031c2a7c43e2b5784b32fd17469333494d69aacdd045185f4e77f710",
       "message": "PID {oldPid} קיים אך יציאה {port} אינה מגיבה. השרת מוחלף."
     },
     "runner.operator_80631a3ed310d88c": {
@@ -5280,8 +5348,8 @@
       "message": "  מחזור {cycleCount} בוטל על ידי ⁦/control/start-cycle⁩"
     },
     "runner.operator_885ea33d3fbe29cb": {
-      "sourceHash": "c06055b6c35e87cd5712c6160f6e5da841981c58a75c67c9d351375e830276eb",
-      "message": "מתבצעת שליפת ⁦test.config.yml⁩ מתוך ⁦http://{referenceHost}:{statusPort}/control/test-config⁩ ..."
+      "sourceHash": "1ab7dcc7901df66e80aae174985b1c3b12ab40ad099f5481c9878e9a125f4f79",
+      "message": "מתבצעת שליפת ⁦test.config.yml⁩ מתוך ⁦http://{referenceHost}:{hostServicePort}/control/test-config⁩ ..."
     },
     "runner.operator_886eebfb021d306e": {
       "sourceHash": "7bd6ce64aca642bfd7a1fb332df8dae06770c8011f3d321bc2d4fb2a97a97f6a",
@@ -5400,7 +5468,7 @@
       "message": "  לאחר מכן הפעילו מחדש את המסוף והריצו שוב את הבדיקה."
     },
     "runner.operator_8b6ee3aa9ee2accc": {
-      "sourceHash": "cee701bbf3fa883ff69431b6ed02238ed524f5c55aa53adf5b55848ba7bb3815",
+      "sourceHash": "46862c26cd1c75ceef5bbbd344b42cd162dd9de121a6b14ef168631dd6fd9cd3",
       "message": "שירות מתווך המטמון: זוהה, מיפוי היציאות תקין, לוח בקרה={dashboardUrl} -- נכתב אל {cachingProxyServiceFile}"
     },
     "runner.operator_8b7604c0ecddcc5b": {
@@ -5418,10 +5486,6 @@
     "runner.operator_8bd4b02d5e70403a": {
       "sourceHash": "886b7ed4ff85b669bb12f0e4aa9095d542e259a51f8592f6eb1b9190bd49b535",
       "message": "נתיב הרצף: {sequencePathOverride} (שם בסיס: {sequenceName})"
-    },
-    "runner.operator_8c146a9b7bdc38e4": {
-      "sourceHash": "5e9c54120ab040ac95a6f3974fa55214dbc6c679cffcd1f99efb6963dd1d0d20",
-      "message": "מאגר אחסון networkStorage: תיקיית היעד '{networkPath}' כבר קיימת בשיתוף."
     },
     "runner.operator_8c18f9a4318c42b8": {
       "sourceHash": "702216d28607c277ec06d8b190e4925e2d73314fae011f256a479fcd9af56ee1",
@@ -5444,8 +5508,9 @@
       "message": "מאגר networkStorage: לא ניתן היה לקרוא את הסיסמה ({message}); דבר לא נשמר."
     },
     "runner.operator_8c80c4ba4e9cd7af": {
-      "sourceHash": "67a2647ffd0813226c8ba0afc8fe3b5febf66bd9e99e2f7db2def57c51eae16b",
-      "message": "נמצאו כללי חסימת TCP פעילים שעשויים לגבור על כלל ההתרה של status-service:"
+      "sourceHash": "b121399071e4c423ee6ea9c34a1c092bfbd2bc2bc622c5f72ff6c48e96d65750",
+      "origin": "machine",
+      "message": "נמצאו כללי חסימת TCP פעילים שעשויים לגבור על כלל ההתרה של host-service:"
     },
     "runner.operator_8c9ce555fb00a163": {
       "sourceHash": "18977c9f31d61747b46ddeb384e31ca3b9085967f45df13d0d521d5fd91cbaf0",
@@ -5476,8 +5541,9 @@
       "message": "להרחבה '{extensionName}' באזור '{area}' חסרים {count} פעלים בחוזה: {join}. עיינו ב-{contractFile}."
     },
     "runner.operator_8d97213c234d0423": {
-      "sourceHash": "7f250364eacfa9345e792888f3b1a833d8ac95c1bf0ab4cb1cf2eb7f36fa2ecd",
-      "message": "יציאה {port} מוחזקת על ידי PID {holderPid} ({comm}), שאינו מארח PowerShell -- המערכת מסרבת לעצור אותו. עצרו אותו בעצמכם או שנו את ⁦statusService.port⁩."
+      "sourceHash": "db902b71a598d3dd10378beda7208e64ecd96b2147c711ad762639fecad4c417",
+      "origin": "machine",
+      "message": "יציאה {port} מוחזקת על ידי PID {holderPid} ({comm}), שאינו מארח PowerShell -- המערכת מסרבת לעצור אותו. עצרו אותו בעצמכם או שנו את ⁦hostService.port⁩."
     },
     "runner.operator_8d9e40dd307d47d9": {
       "sourceHash": "dc3a2a7e2754b6f3dcfdd855a77cdb8fc9cda1d62aff713d484006bdd301859c",
@@ -5564,8 +5630,9 @@
       "message": "תקנו דרך: הגדרות המערכת > צגים, והגדירו צג Retina כצג הראשי, או העבירו את חלון UTM לצג המובנה."
     },
     "runner.operator_605eb1849fd039c2": {
-      "sourceHash": "3f8c282871db39c135e4f993adc20a66d8cf71c1fe340cc58a4e9fc50649691b",
-      "message": "PID {oldPid} אינו שייך ל-status service (התהליך התחיל לאחר קובץ PID -- המזהה הוקצה מחדש לתהליך לא קשור); התהליך ימשיך לפעול וקובץ PID המיושן ינוקה."
+      "sourceHash": "70c5aef86c34ade0258d9b0fc2228489c5ea072e106f2c657d40196da7623200",
+      "origin": "machine",
+      "message": "PID {oldPid} אינו שייך ל-host service (התהליך התחיל לאחר קובץ PID -- המזהה הוקצה מחדש לתהליך לא קשור); התהליך ימשיך לפעול וקובץ PID המיושן ינוקה."
     },
     "runner.operator_6082b9fff23115bc": {
       "sourceHash": "28cc4f4b7112f2ae22bc6b5e9a50efead5ea0d83449d9be14374c6754a8b93c5",
@@ -5768,8 +5835,9 @@
       "message": "  {step}. הרצה בפועל תשתמש שוב בסיסמה שכספת האימות"
     },
     "runner.operator_65f8d9dea572a6b6": {
-      "sourceHash": "93e9d947b8e412f06314aa351a1c7249864735b5ae52501ff0885901b897b5ec",
-      "message": "למארח הזה אין היסטוריית כתובות אף שה-status service שלו הופעל בעבר (runtime⁦/hostaddress.changes.ndjson⁩ מעולם לא נכתב), ולכן לא ניתן לבדוק אם כתובת הרשת שלו נשמרת או משתנה לאורך זמן."
+      "sourceHash": "e3ec493e6eeedce68c38e8a8cc3a7601e6f8bab6b985848d6e3d581ee0a93eff",
+      "origin": "machine",
+      "message": "למארח הזה אין היסטוריית כתובות אף שה-host service שלו הופעל בעבר (runtime⁦/hostaddress.changes.ndjson⁩ מעולם לא נכתב), ולכן לא ניתן לבדוק אם כתובת הרשת שלו נשמרת או משתנה לאורך זמן."
     },
     "runner.operator_6603f9463ffd92bc": {
       "sourceHash": "76468bd11fcd41f5cb65f4bb0900be95d55b42e60ceba982a79bc04b9488d8eb",
@@ -6116,8 +6184,9 @@
       "message": "המארח {shownHostId} היה {recentInfo} -- ייתכן שהוא עדיין פעיל. הפעולה נדחית ללא ⁦-Force⁩."
     },
     "runner.operator_79a383bb842b92af": {
-      "sourceHash": "23de1778b93c2b55ac8a18fd2ae966232baf09f55a4738783f1bd23fc097816e",
-      "message": "לא ניתן לפרסם את הסמן של status service: {message}"
+      "sourceHash": "2fb38f85eb04c68e039aad9e94c90c7d008e7c2bd0cf58277c6e03db69c484ee",
+      "origin": "machine",
+      "message": "לא ניתן לפרסם את הסמן של host service: {message}"
     },
     "runner.operator_79c2c9d51ebdef1b": {
       "sourceHash": "61d5aa838cb89b79c50fbcc3c34694b9c764886a6f9f3dcd208c7c1d93e38f3f",
@@ -6196,7 +6265,7 @@
       "message": "UTM אינו מותקן ב-{macUtmAppPath}, ולכן אין utmctl ליצירת קישור. התקינו אותו: brew install --cask utm (או ⁦https://mac.getutm.app⁩)."
     },
     "runner.operator_7b24fa88b4b5c43b": {
-      "sourceHash": "64d3713021f249bdfb5a8bd70333e4340d28e518309aba139738b5d5be60b435",
+      "sourceHash": "2d5a0da2cc0e374f9fa7baf5abd83ade69dcb755adc2384fbfe33e80f26ac8a1",
       "message": "שירות מתווך המטמון: זוהה, מיפוי היציאות נכשל -- נכתב אל {cachingProxyServiceFile}"
     },
     "runner.operator_7b3131e52bc106ed": {
@@ -6749,8 +6818,8 @@
       "message": "     אפשרות נוספת היא להריץ שוב: תוצע מחיקה של"
     },
     "runner.operator_9a76ef7358172f67": {
-      "sourceHash": "d9c1adaba35a53226e40eff015e65332fcb31b1dd5c3795cd537cae6cdba5ac1",
-      "message": "⁦test.config.yml⁩ מכיל הגדרות התראות ישנות (⁦secrets.resend⁩ / ⁦notification.toEmailAddress⁩) שהועברו אל test⁦/status/extension/notification/transports.yml.⁩ העתיקו את test⁦/extension/notification/transports.yml.template⁩ אל test⁦/status/extension/notification/transports.yml⁩ ומלאו ⁦transports.resend⁩ + subscribers לפני המחזור הבא, אחרת ההתראות לא יפעלו ללא כל הודעה."
+      "sourceHash": "01b7229070111bed9f296fceb965eb4b221242bb3da820806a2426b1064d5573",
+      "message": "⁦test.config.yml⁩ מכיל הגדרות התראות ישנות (⁦secrets.resend⁩ / ⁦notification.toEmailAddress⁩) שהועברו אל ⁦config/current/transports.yml.⁩ העתיקו את ⁦config/template/transports.yml.template⁩ אל ⁦config/current/transports.yml⁩ ומלאו ⁦transports.resend⁩ + subscribers לפני המחזור הבא, אחרת ההתראות לא יפעלו ללא כל הודעה."
     },
     "runner.operator_9a7da697fb6cf571": {
       "sourceHash": "2bca16744f43a53db0ff4a3b6da72a3775d7ba65bc060789f59a1141b98cc37f",
@@ -7243,8 +7312,9 @@
       "message": "poolStorage: ל-'{who}' יש vaultKey ריק ואין פרטי הזדהות שמורים, ולכן העיגון ייצור אוטומטית סיסמת SMB חסרת שימוש. מפו vaultKey שאינו ריק והגדירו עבורו סיסמה באמצעות ⁦Set-Password⁩ (docs⁦/test-config.md⁩). השכפול מדולג."
     },
     "runner.operator_a9a23fce8657fc58": {
-      "sourceHash": "3e2ea30db751e72152730eee6d90b31d89a4993de8d67febc5527af14b9fe0ab",
-      "message": "מיפוי SMB מיושן '{label}' (שם השרת '{serverName}' כבר אינו מתורגם לכתובת) עלול לחסום עיגוני NAS. לבטל את העיגון כעת? [y⁦/N⁩]"
+      "sourceHash": "02e83f3aec368788bdbb8a887253efcd864476d5f1698a6f9b6ef56e221e61b6",
+      "origin": "machine",
+      "message": "מיפוי SMB מיושן '{label}' (שם השרת '{serverName}' כבר אינו מתורגם לכתובת) עלול לחסום עיגוני NAS. לבטל את העיגון כעת?"
     },
     "runner.operator_a9b463e8eefbc554": {
       "sourceHash": "5e31c598945cba923f240e9bd53c7a475372387aabfe4c2bf39d771806a5457d",
@@ -7271,7 +7341,7 @@
       "message": "     אין מדיניות ביצוע עבור המארח הזה, ושום דבר כאן אינו יכול להעניק לו"
     },
     "runner.operator_aabcbb7e32e7daf7": {
-      "sourceHash": "a2151f1d3995ed32577a660471bf77ca2e65531d95d8b6256554f3788677bf86",
+      "sourceHash": "c8ca452e7f94979471b17748789f9160f836b00385607ba10f9be2960f8f22d8",
       "message": "בדיקת מטמון השרת המתווך דולגה -- המודול חסר או שהמארח לא זוהה."
     },
     "runner.operator_aac480322b602a63": {
@@ -7315,8 +7385,8 @@
       "message": "[מחזור חיצוני {cycle}] נוצר ⁦last_failure.json⁩ (failureClass=wait_timeout) עבור הסיום הכפוי שביצע מנגנון הפיקוח, כדי לאפשר לתיקון האוטומטי לנסות שוב."
     },
     "runner.operator_ac5925b7ec6e9ced": {
-      "sourceHash": "2d4ee8a1977958f23535b2447ae34f66f413c33e2695546a9f98ca83685d6e1a",
-      "message": "⁦Sync-HostConfiguration⁩ הסתיים עם קוד {syncExit}; ההמרה נעצרה לפני הוצאה כלשהי משימוש. השירותים העצמאיים של המארח עדיין קיימים, ואם הסנכרון כתב תצורה, הגיבוי שלה נמצא ב-test⁦/test.config.yml.backup.⁩"
+      "sourceHash": "f1b9319f04df9b53afefb08a00d8722dd5f286bc695bbc85441b4499ea59fe38",
+      "message": "⁦Sync-HostConfiguration⁩ הסתיים עם הקוד {syncExit}. ההמרה נעצרה לפני השבתת השירותים העצמאיים. אם הסנכרון כתב תצורה, הגרסה הקודמת נמצאת בהיסטוריית התצורה."
     },
     "runner.operator_ac92ad6675163216": {
       "sourceHash": "cddedd862f65a2c5ddeb8132e6f05dc431395a230e03eb0655328c9597e2c9ab",
@@ -7507,8 +7577,9 @@
       "message": "  לאחר חידוש הקישוריות, מנגנון ההרצה ימשיך בפעימה הבאה של הלולאה החיצונית."
     },
     "runner.operator_b188a62cdd3e5530": {
-      "sourceHash": "2ebe865d762b2bb90539966d83f80b9cfcde6f354237e283818b91742ae85b15",
-      "message": "האורח {serviceLabel} מאחזר את התשתית מתוך status service של המארח הזה,\nוכשהאחזור נכשל, משכפל ללא הודעה את העותק הציבורי במקום זאת:\n    ⁦https://github.com/alissonsol/yuruna⁩\nהעותק הזה הוא תמונת מצב של מהדורה, ולכן תהליך הרקע יקומפל מקוד ישן יותר\nמזה שבעותק העבודה הזה ({stamp}) וימשיך לדווח על הגרסה הישנה\nלכל אורך חיי המכונה הווירטואלית -- החותמת מוטמעת בזמן הבנייה ואינה נקראת מחדש.\n\nכרגע: {summary}."
+      "sourceHash": "0db8a6c8cb358d12caee6bd37b7a3d4165e3cfbbec4fe899ba856b60a01a6600",
+      "origin": "machine",
+      "message": "האורח {serviceLabel} מאחזר את התשתית מתוך שירות Syzygy של המארח הזה,\nוכשהאחזור נכשל, משכפל ללא הודעה את העותק הציבורי במקום זאת:\n    ⁦https://github.com/alissonsol/yuruna⁩\nהעותק הזה הוא תמונת מצב של מהדורה, ולכן תהליך הרקע יקומפל מקוד ישן יותר\nמזה שבעותק העבודה הזה ({stamp}) וימשיך לדווח על הגרסה הישנה\nלכל אורך חיי המכונה הווירטואלית -- החותמת מוטמעת בזמן הבנייה ואינה נקראת מחדש.\n\nכרגע: {summary}."
     },
     "runner.operator_b1b930c492312c50": {
       "sourceHash": "622c70dd36d1149aaa328c780ed344f3e8f7b4811588469e9a8344a9a46f6a13",
@@ -7627,7 +7698,7 @@
       "message": "      networkRelease: אין נתיב שחרור לאורח '{guest}' -- מתבצע דילוג."
     },
     "runner.operator_b4842fc06ed557e0": {
-      "sourceHash": "aee39e4094f0363b20efdd91aedf481956399ec4de3704430572a7baa7fa6319",
+      "sourceHash": "3b5d0ccb231b8c9620fd60371769941913f5bbed5dbbf476d6472bb572978ae5",
       "message": "status⁦/extension/authentication/users.yml⁩ חסר -- הוא יאותחל מהתבנית במחזור הראשון. להתאמת המיפויים הארגוניים מראש, העתיקו: {usersTemplate} -> {usersPath}"
     },
     "runner.auth_state_users_restarted": {
@@ -7665,8 +7736,9 @@
       "message": "[3⁦/3⁩] כספת המעבדה נכתבה אל {labVault} ({detail})"
     },
     "runner.operator_b4f8483900527385": {
-      "sourceHash": "d961f906455ba7e61381b42d8b57fe9c65bd91be29240736354d640e663948ae",
-      "message": "יציאה {port} תפוסה בידי {target} -- מתבצעת עצירתו{why} כדי לאפשר ל-status service להיקשר אליה."
+      "sourceHash": "863a0c5a76c230208263c59e606b9d8fea77cbb554df978504de478fbacca6f1",
+      "origin": "machine",
+      "message": "יציאה {port} תפוסה בידי {target} -- מתבצעת עצירתו{why} כדי לאפשר ל-host service להיקשר אליה."
     },
     "runner.operator_b503328ba3bb90e8": {
       "sourceHash": "40ba067089e166b68773aed15829df490fe500d7679e1dbc58a0dd633d10c79b",
@@ -7729,7 +7801,7 @@
       "message": "אכיפת קנה המידה של התצוגה בזמן אמת נכשלה (לא קריטי): {message}"
     },
     "runner.operator_b679e6af39104f7b": {
-      "sourceHash": "f6138bdc18d290368749f6cce0e866c44b3c0c31ee8aa2d09d784fc4cf607b8e",
+      "sourceHash": "f8ff0e4910c9d52389781602a6c3c5f9cf91a68a782ac788f043da063b2b1031",
       "message": "לא ניתן לקרוא את היציאה מהתצורה: {value}"
     },
     "runner.operator_b691b2ed436b4774": {
@@ -7821,8 +7893,9 @@
       "message": "ההחלפה מושבתת ברכיב הצבירה הזה: הרוטציה כבויה, או שלשרת המתווך אין מפתח אימות פנימי לחלוקה."
     },
     "runner.operator_b911fd964c58192d": {
-      "sourceHash": "ca94888f1c89d1673a02fc9ddf38befa1414dd07a15e8c5feadbf0cb1c23110b",
-      "message": "שעון המארח: לסנכרן אותו מחדש מול NTP כעת (נדרשות הרשאות Administrator / sudo)? [y⁦/N⁩]"
+      "sourceHash": "4c48e70396bdcccd79935fe83c83927d6ecf00702501a19f7b98176b37d6938e",
+      "origin": "machine",
+      "message": "שעון המארח: לסנכרן אותו מחדש מול NTP כעת (נדרשות הרשאות Administrator / sudo)?"
     },
     "runner.operator_b9316184e6e485e7": {
       "sourceHash": "71741a135f5558a5ac486700b35c70e69604599461546f7a8fffd3a55a0430f0",
@@ -7993,8 +8066,8 @@
       "message": "poolStorage: לא ניתן למחוק לחלוטין את '{path}' בתוך {budgetSeconds}s: {lastError}"
     },
     "runner.operator_bce901e7a9cde02e": {
-      "sourceHash": "00a1dbd5ef0eb6abef0e916584fcdda9f804eef213286efb65ef1f384ca5a62e",
-      "message": "     ⁦networkStorage.moveLogsToPoolStorage⁩: true בקובץ test⁦/test.config.yml⁩"
+      "sourceHash": "55ea8c4cfcefe83d17e91a4a13f93a44d198f774435caca8ec3667cacb7d25ef",
+      "message": "     ⁦networkStorage.moveLogsToPoolStorage⁩: true בקובץ ⁦config/current/test.config.yml⁩"
     },
     "runner.operator_bd2bb274eb562e76": {
       "sourceHash": "16923768b5c0cc83f169e11589fb5eaecf0aeee5ba2b93fededed18389cd1667",
@@ -8025,7 +8098,7 @@
       "message": "שעון המארח: {message}"
     },
     "runner.operator_be11a610adef5489": {
-      "sourceHash": "9311645032f78c5caae4cfb0c56a15a3c7acdd99a7ffe0bd7447c7eaa77fa398",
+      "sourceHash": "6409b6b4a8a39a95760b66818b8776738f6f629e28267619c7db86bc7c60b921",
       "message": "נגישות ברשת המקומית: {message}"
     },
     "runner.operator_be3425294035d6f8": {
@@ -8205,7 +8278,7 @@
       "message": "[מחזור חיצוני {cycle}] זוהו שינויי קוד חדשים במאגר המקור של המסגרת -- ההשהיה מסתיימת."
     },
     "runner.operator_c369c06124066bbe": {
-      "sourceHash": "308ffdb5a7a9d8b2c7186709a316bc5caf3b6febe8bd69fb673d04d944deb3c4",
+      "sourceHash": "25ac6f105041c563bd2ef386dab71a6ce20e71f14e967024da1e6d7d67e1e039",
       "message": "  זוהה מעביר caching-proxy בבעלות root -- רענון מיפוי היציאות להלן חייב לעצור אותו, ולשם כך נדרש sudo (ייתכן שתתבקשו להזין סיסמה)..."
     },
     "runner.operator_c36d98127664db55": {
@@ -8285,8 +8358,9 @@
       "message": "קנה מידה של התצוגה (OCR)"
     },
     "runner.operator_c4e3ca9f69e0f402": {
-      "sourceHash": "338b01f8a308b499b8623048a7fa78b88593c839e69c49a31fc8f15b649cd4ee",
-      "message": "תיקון: ודאו שה-status service של מארח זה מספק את ⁦/yuruna-archive.tar.gz⁩ בכתובת שה-"
+      "sourceHash": "fa58d7c823d84b5be94cffe66772ed6015a6bbdc4c719db745438e20ecd0b1d4",
+      "origin": "machine",
+      "message": "תיקון: ודאו שה-host service של מארח זה מספק את ⁦/yuruna-archive.tar.gz⁩ בכתובת שה-"
     },
     "runner.operator_c507d87ba69cca7d": {
       "sourceHash": "caf29cae6e3ed69ca2dde4481204276872842975e65f657327e5ba958826b508",
@@ -8337,7 +8411,7 @@
       "message": "  אזהרות ({count}) -- לידיעה; עדיין ניתן להתחיל את המחזור:"
     },
     "runner.operator_c60b9cd85c0b5307": {
-      "sourceHash": "f0b15fafcf387fd1edb5c706f5ff14d4a8bd93e8b0d580ca0a4dd343c58fd790",
+      "sourceHash": "d9e2619e24d7b0b2c56d9f3a32d4acd7d6dede9b1ddc4f2b9226cd58b1eaf48a",
       "message": "לא ניתן להסיק את repoUrl מתוך git remote: {remote}"
     },
     "runner.operator_c63cab32a51863c0": {
@@ -8467,6 +8541,56 @@
     "runner.pool_storage_sudoers_word_unsupported": {
       "sourceHash": "a5d2f47a5d0277eb81b8bc3fe2344793d78a1e18307d24d1c4786671560dead8",
       "message": "לא ניתן לכתוב את נתיב האחסון '{word}' במדויק בכלל ה-sudoers (הוא מכיל רווח, מירכאה או תו כללי); בחר שיתוף ונקודת עיגון בלעדיהם."
+    },
+    "runner.pool_storage_mount_lock_busy": {
+      "sourceHash": "36e2ca7e32f03e0cbc89d156e53297a6222191542ae476588d53c4c045d57105",
+      "origin": "machine",
+      "message": "הרכבת אחסון המאגר ב-'{localPath}' לא נוסתה: תהליך אחר במארח הזה הרכיב או שחרר אותה במשך {seconds} שניות."
+    },
+    "runner.pool_storage_release_action": {
+      "sourceHash": "ee34190388b0ed4fcc148f34304dfd3795ebc987d1a662e7ca2c4b480a35662a",
+      "origin": "machine",
+      "message": "שחררו את שיתוף SMB {networkPath}"
+    },
+    "runner.pool_storage_cycle_mount_failed": {
+      "sourceHash": "0dbde215414cd9e8bd39fedecd70b476b91706f070c2539f8e5d24c4f55a615b",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] שיתוף המאגר {networkPath} לא הורכב ב-{localPath}: {error}. המחזור רץ בלעדיו."
+    },
+    "runner.pool_storage_share_released": {
+      "sourceHash": "599e3259962d6b11aff32fe0385071df9c5989be9c5841ae99a4eb4e41ce3ba2",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] השיתוף {networkPath} ב-{localPath} שוחרר."
+    },
+    "runner.pool_storage_share_still_mounted": {
+      "sourceHash": "951a12279042475020430634064227c905ca3e2339b7e5879bbff3e689cb1166",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] השיתוף ב-{localPath} עדיין מורכב, ולכן המארח הזה עשוי להחזיק את תיקיות המעבדה פתוחות בשרת: {detail}"
+    },
+    "runner.pool_storage_copy_unavailable": {
+      "sourceHash": "a90f125ac0580b00b5a15d6fe462e839c7dded2f19bc0c9ff0c74d9f3328c293",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] מצב העתקה מוגדר, אך לא ניתן היה לטעון את ערכת המודולים של poolStorage; דבר לא הועתק, והמחזור הבא ינסה שוב."
+    },
+    "runner.pool_storage_copy_no_host_id": {
+      "sourceHash": "fe3af58e4f4ea0c89950065ba613b917c808bc7540c600d8d71ab2491d454035",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] מצב העתקה: למארח הזה אין מזהה שניתן לפענח (runtime/host.uuid); דבר לא הועתק."
+    },
+    "runner.pool_storage_copy_budget_reached": {
+      "sourceHash": "cd24aa0164e64250ac59cc90ab30a81d5fa490aa47d0b225f22fd22476e6dfde",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] העתקת poolStorage נעצרה במגבלת הזמן של {seconds} שניות, ו-{pending} מחזורים עדיין ממתינים להעתקה; המחזור הבא יעתיק אותם."
+    },
+    "runner.pool_storage_copy_reported": {
+      "sourceHash": "d351af34aef959d62ee862af5cbb3972c7be8147b105adbe27ba7b021e847ec7",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] העתקת poolStorage דיווחה: {error}"
+    },
+    "runner.pool_storage_copy_error": {
+      "sourceHash": "56ee8cc459347e8a87a6d87653fec81ebd3493fb70fdb8ad8812be2c27e88377",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] שגיאה בהעתקת poolStorage (לא קריטית): {message}"
     },
     "runner.sequence_running": {
       "sourceHash": "7b219fc295d19e3659577d7c6b76e4234534b280c6a17e13f4d636965cf09947",
@@ -8670,15 +8794,16 @@
       }
     },
     "runner.status_beacon_start_failed": {
-      "sourceHash": "4443c47770720986acfe2f33660b088837ac8f0a4085a82a6c7c3d3912c0311c",
-      "message": "לא ניתן היה להפעיל את משדר כתובת המארח: {detail} -- מארח זה לא יודיע למדריך המאגר על שינוי כתובת עד להפעלה הבאה של status-service. פרטים: {logPath}"
+      "sourceHash": "9dfe79a929b25a25d5beef9cc4e0d322b647c331b962866776916897917b0436",
+      "origin": "machine",
+      "message": "לא ניתן היה להפעיל את משדר כתובת המארח: {detail} -- מארח זה לא יודיע למדריך המאגר על שינוי כתובת עד להפעלה הבאה של host-service. פרטים: {logPath}"
     },
     "runner.status_forwarder_sudo_unavailable": {
-      "sourceHash": "25cf231f91f3677964b417289130ee1c565a2303ccb20914e9382d184622ddc3",
+      "sourceHash": "37d609348f447f32d7b19b6a388aea5f363002483cef87cb5fc443d6e412ae07",
       "message": "  זוהה מעביר של caching-proxy בבעלות root, והרצה זו אינה אינטראקטיבית, ולכן לא ניתן לעצור אותו: ל-sudo אין הרשאה פעילה. הריצו 'sudo -v' והריצו שוב, או עצרו אותו ידנית. ממשיכים בלעדיו."
     },
     "runner.status_lan_clients_time_out": {
-      "sourceHash": "f08743bb0dba9c8b1b4bc72b1b1b6fd1d2fd75f85bca4f59b483434bb8a0e4e7",
+      "sourceHash": "7c8e99843cb245778e3bc073f6f2e4d9002bdc09fc03a251748e4b4ea10a5aec",
       "message": "⁦http://localhost:{port}/status/⁩ פועל, אך לקוחות ברשת המקומית הפונים אל ⁦http://{address}:{port}/status/⁩ יחרגו מזמן ההמתנה הקצוב."
     },
     "runner.config_port_firewall_unconfirmed": {
@@ -8690,56 +8815,68 @@
       "message": "כלל ה-ufw הקיים עבור TCP ביציאה :{port} נשאר כפי שהוא, כי Yuruna אינו מחליף כלל שלא הוסיף: {rule}. אם לקוחות ברשת המקומית צריכים להגיע למארח הזה ב-:{port}, שנו את הכלל הזה בעצמכם, לדוגמה: sudo ufw allow {port}⁦/tcp⁩"
     },
     "runner.status_listener_busy": {
-      "sourceHash": "fa084dae446914504db8f229fce6bcd4529e1731f3b1c6e67a22f504d221c2fd",
-      "message": "שירות המצב (⁦PID⁩ {processId}) ביציאה {port} לא ענה תוך 3 שניות, אך חכירת החיות שלו מראה שהוא משרת את {route} כבר {seconds} שניות; הוא נשאר פועל."
+      "sourceHash": "69f79c2e3b8f4c4e657a31c381037fb38e811a98c9ed7d6dab09857b0437fe7d",
+      "origin": "machine",
+      "message": "שירות המארח (⁦PID⁩ {processId}) ביציאה {port} לא ענה תוך 3 שניות, אך חכירת החיות שלו מראה שהוא משרת את {route} כבר {seconds} שניות; הוא נשאר פועל."
     },
     "runner.status_listener_lease_verdict": {
-      "sourceHash": "ab4a1332e87f0903fa3ebe0f7a865a3c9956795ff53fe236482164402567bf6c",
-      "message": "שירות המצב (⁦PID⁩ {processId}): חכירת החיות {verdict} ({reason}, {seconds} שניות)."
+      "sourceHash": "eb676d1e77ff7c431852dc6bae5e99602c38c331ee80dcbf21c9157573399ae3",
+      "origin": "machine",
+      "message": "שירות המארח (⁦PID⁩ {processId}): חכירת החיות {verdict} ({reason}, {seconds} שניות)."
     },
     "runner.status_listener_replaced": {
-      "sourceHash": "99212a8d4599e274663683701f5ea8230722e0c392d9881cf9648e919d3303de",
-      "message": "⁦Start-StatusService⁩: עוצר את שירות המצב התקוע (⁦PID⁩ {processId}, {state} כבר {seconds} שניות ב-'{route}') ומפעיל שירות חדש."
+      "sourceHash": "120058c173e4a9852291573c7c0ccf0452dfaa8dbde5b0c688bd25f592516fdf",
+      "origin": "machine",
+      "message": "⁦Start-HostService⁩: עוצר את שירות המארח התקוע (⁦PID⁩ {processId}, {state} כבר {seconds} שניות ב-'{route}') ומפעיל שירות חדש."
     },
     "runner.status_listener_replace_in_cycle": {
-      "sourceHash": "5d2c78cf10036d4463f777f97c4b8b56fae4ddf91990881c21ec0880e079e799",
-      "message": "משדר כתובת המארח: שירות המצב (⁦PID⁩ {processId}) אינו עונה והחכירה שלו הראתה שהוא תקוע ({state} כבר {seconds} שניות ב-'{route}'); הפעלת ההחלפה הסתיימה בקוד {exitCode}."
+      "sourceHash": "1c4708917a73ec826342491bbb2da914c6189a8c2e82501ba6298a1bd78a1df6",
+      "origin": "machine",
+      "message": "משדר כתובת המארח: שירות המארח (⁦PID⁩ {processId}) אינו עונה והחכירה שלו הראתה שהוא תקוע ({state} כבר {seconds} שניות ב-'{route}'); הפעלת ההחלפה הסתיימה בקוד {exitCode}."
     },
     "runner.status_non_destructive_existing_ready": {
-      "sourceHash": "6fd5ec75e2b8d5ca39bdaf97e31bdd8f71ad66cc4b86d6e26101451716155a64",
-      "message": "Status service עם מזהה תהליך {processId} כבר מגיב ביציאה {port}; ההפעלה הלא הרסנית השאירה אותו פועל."
+      "sourceHash": "9998a986cfa44e89fc61aa3d10e3feab5030c9da544a6d1118cdeb61c289e383",
+      "origin": "machine",
+      "message": "Host service עם מזהה תהליך {processId} כבר מגיב ביציאה {port}; ההפעלה הלא הרסנית השאירה אותו פועל."
     },
     "runner.status_non_destructive_not_ready": {
-      "sourceHash": "73953eec44a058b122c27cc52b33df0b40c151d050ab94f1c475004e2e8fae1b",
-      "message": "status service הופעל עם מזהה תהליך {processId} אך לא הגיב בתוך {seconds} שניות; הוא הושאר פועל."
+      "sourceHash": "ce2b9e2a9efc5e149314c61e9cdef2fc6bb3eb474341776c5a4237b1d9e75df2",
+      "origin": "machine",
+      "message": "host service הופעל עם מזהה תהליך {processId} אך לא הגיב בתוך {seconds} שניות; הוא הושאר פועל."
     },
     "runner.status_non_destructive_partial": {
-      "sourceHash": "1a125c129955ee1669da46be6c1f5d69a8e388ccd9f385a4f6b52b13894767d1",
-      "message": "ההפעלה הלא הרסנית של status service ביציאה {port} לא שינתה דבר: {outcome} ({reason})."
+      "sourceHash": "718797ca12c8c0443a1de2d73b90bf3bc88d71a40c74536003208cf37f5c2bf9",
+      "origin": "machine",
+      "message": "ההפעלה הלא הרסנית של host service ביציאה {port} לא שינתה דבר: {outcome} ({reason})."
     },
     "runner.status_non_destructive_refused": {
-      "sourceHash": "ed47606e8c54d6f9170302b821be66362ec14529d58bfd2a312dd501097084f1",
-      "message": "⁦Start-StatusService.ps1⁩ ⁦-NonDestructive⁩ סירב לפעול: {reason}."
+      "sourceHash": "e3ba3fb2d8c93b9f3dc04d96e03a8cbd98a33a1e8432848d58b7c81ab978ddb3",
+      "origin": "machine",
+      "message": "⁦Start-HostService.ps1⁩ ⁦-NonDestructive⁩ סירב לפעול: {reason}."
     },
     "runner.status_non_destructive_result_unwritable": {
-      "sourceHash": "143f795e833eb4a30c6dc23aeea3bb95597daf3101f848ff6a1930c429a878c9",
+      "sourceHash": "a7a29d91cdcf2a1691f30de6c9242a29d8e42f375d95f5e5f77c6ce59754adcc",
       "message": "ההפעלה הלא הרסנית לא הצליחה לכתוב את רשומת התוצאה שלה אל {path}."
     },
     "runner.status_non_destructive_started": {
-      "sourceHash": "be3879af31806d6ab823b85a55bc24026873822e28e7b26b4d9f358d36747819",
-      "message": "Status service הופעל עם מזהה תהליך {processId} ביציאה {port} (הפעלה לא הרסנית)."
+      "sourceHash": "3170d892cf0ad473afe4c5233d133ec1cd66e2ece19b857fac56a88933e91b47",
+      "origin": "machine",
+      "message": "Host service הופעל עם מזהה תהליך {processId} ביציאה {port} (הפעלה לא הרסנית)."
     },
     "runner.status_restart_changed_head": {
-      "sourceHash": "ad9acccd21420c902133c63535091f280cafb6a21feac24dce9fdfde3e313cc2",
-      "message": "מתבצעת הפעלה מחדש של status service (מזהה תהליך {processId}): ערך SHA של המסגרת השתנה ({previous} -> {current})."
+      "sourceHash": "de571147470dc4986e53cdfd230cb734a3b4149c68611acf67e86f41bdb6267c",
+      "origin": "machine",
+      "message": "מתבצעת הפעלה מחדש של host service (מזהה תהליך {processId}): ערך SHA של המסגרת השתנה ({previous} -> {current})."
     },
     "runner.status_restart_missing_pin": {
-      "sourceHash": "6cb05896d198da99db5d7117fa81b6e3152cad578b11fadc2e6d9a5d19f5f78d",
-      "message": "מתבצעת הפעלה מחדש של status service (מזהה תהליך {processId}): אין ערך SHA שמור."
+      "sourceHash": "51962c0e652b1444636f1526257a6285ac8aef978c6b9fed163f636997b5cdcc",
+      "origin": "machine",
+      "message": "מתבצעת הפעלה מחדש של host service (מזהה תהליך {processId}): אין ערך SHA שמור."
     },
     "runner.status_restart_unknown_head": {
-      "sourceHash": "25a0f48bc4ea0e96c0aa8ef8bed79fc1200d9f46dfcc51d0c135da4838730552",
-      "message": "מתבצעת הפעלה מחדש של status service (מזהה תהליך {processId}): ערך HEAD הנוכחי אינו ידוע."
+      "sourceHash": "444c77dc97bbedbdcd83ce6f8c579e27b34185e6fce735363a34d80bb1ab7307",
+      "origin": "machine",
+      "message": "מתבצעת הפעלה מחדש של host service (מזהה תהליך {processId}): ערך HEAD הנוכחי אינו ידוע."
     },
     "runner.status_worker_directory_prepare_action": {
       "sourceHash": "5fbb67f2da7ab44be5de0950d5fbff65c42f5e8afbf64b02105926ad9b9280ac",
@@ -8810,8 +8947,8 @@
       "message": "מדדי מארח: השירות {serviceName} אינו קיים במארח זה; מתקין את {packageId} ({reason}). עד {timeoutSec} שניות, ולאחר מכן המחזור יימשך בכל מקרה."
     },
     "runner.operator_ca0c975d4a14592a": {
-      "sourceHash": "9f3f0a8ed81ddb2fcf599a3af5fe495981481f0a3fe4c3755814b78c2b18dce7",
-      "message": "לא ידועה כתובת של שירות מתווך מטמון במארח זה, ולכן אין יעד לדחיפה.\nכל אחת מהאפשרויות הבאות מספקת לסקריפט יעד:\n  * העבירו אותה ישירות:  pwsh test⁦/pool/Sync-PoolDashboardOnProxy.ps1⁩ ⁦-ProxyAddress⁩ ⁦<ip>⁩\n  * הגדירו את ⁦vmStart.cachingProxyIp⁩ בקובץ test⁦/test.config.yml⁩ (באופן קבוע), או\n  * ייצאו את YURUNA_CACHING_PROXY_SERVICE_IP=⁦<ip>⁩ עבור הפעלה זו, או\n  * הקימו כאן מתווך באמצעות test⁦/service/Start-CachingProxyServiceVM.ps1.⁩"
+      "sourceHash": "cbbaa5c61248d9663c47cc3b7fde2bdeff91ab49851f3ef791d3be79bfe89e04",
+      "message": "לא ידועה כתובת של שירות מתווך מטמון במארח זה, ולכן אין יעד לדחיפה.\nכל אחת מהאפשרויות הבאות מספקת לסקריפט יעד:\n  * העבירו אותה ישירות:  pwsh test⁦/pool/Sync-PoolDashboardOnProxy.ps1⁩ ⁦-ProxyAddress⁩ ⁦<ip>⁩\n  * הגדירו את ⁦vmStart.cachingProxyIp⁩ בקובץ ⁦config/current/test.config.yml⁩ (באופן קבוע), או\n  * ייצאו את YURUNA_CACHING_PROXY_SERVICE_IP=⁦<ip>⁩ עבור הפעלה זו, או\n  * הקימו כאן מתווך באמצעות test⁦/service/Start-CachingProxyServiceVM.ps1.⁩"
     },
     "runner.operator_ca23e4cc60d56e37": {
       "sourceHash": "8f7fb128d2f794d0af788517f55a8824ded3df3111d9c5614a15d2ad90ed9b10",
@@ -9066,7 +9203,7 @@
       "message": "      loadDiskSnapshot: הפקודה ⁦Test-VMDiskSnapshot⁩ זרקה חריגה ({message}); ממשיך לניסיון שחזור."
     },
     "runner.operator_d1a8b606d415b200": {
-      "sourceHash": "67fffbb14d180f4b2fa030eb2010bab456dc22f45bf6da321d4bff4e07598b41",
+      "sourceHash": "618ee477ffa6b1253a1de9874d377aa14815a204aa71b3d8d8b48604af065c8f",
       "message": "שירות מתווך המטמון: מוגדר בכתובת {configuredCacheIp} אך יציאת המתווך לא השיבה -- נכתב אל {cachingProxyServiceFile}"
     },
     "runner.operator_d1c18cc7ccfc3eb0": {
@@ -9231,7 +9368,7 @@
       "message": "מאגר networkStorage: מוגדרים בכספת פרטי הזדהות עבור '{networkUser}'."
     },
     "runner.operator_ea6267baeb75b8d8": {
-      "sourceHash": "1be72fdf9583038f5077dae081f09fe2c0ac56d3fd447d0e77f23e732cf0d678",
+      "sourceHash": "83171befcee571dd4319b0612277ced7b6eeb5ecaa89efb8277b5352b11e0888",
       "message": "הקובץ status⁦/extension/notification/transports.yml⁩ חסר ולא נמצאה תבנית בנתיב {notificationTmplPath}"
     },
     "runner.operator_ea69002928c6384f": {
@@ -9711,8 +9848,9 @@
       "message": "      recoverFromSnapshot: שדה החובה 'id' חסר."
     },
     "runner.operator_d938ab5118c5d2c1": {
-      "sourceHash": "59b80f5a352606dfc7e7802185116c2ecc03df7490f632ed3a376c94ec1e343b",
-      "message": "התהליך של Status service הופעל, אך יציאה {port} אינה מגיבה לאחר {statusServiceReadyTimeoutSeconds} שניות."
+      "sourceHash": "3d62db7c860200c4c028990124f4dd94698e63d1a746e342e0fa384464130bee",
+      "origin": "machine",
+      "message": "התהליך של Host service הופעל, אך יציאה {port} אינה מגיבה לאחר {hostServiceReadyTimeoutSeconds} שניות."
     },
     "runner.operator_d99ef639ed95d834": {
       "sourceHash": "5c43ba9a7d29b1c7c64cace9e1038dc2eae8906fc71a2b3ff3981dcf6c334b19",
@@ -10032,8 +10170,9 @@
       "message": "הצג {name} מוגדר לקנה מידה של {percent}% בתצוגה (DpiValue={current}, היסט מומלץ={recommended})."
     },
     "runner.operator_ff5d44dc6a9f0d66": {
-      "sourceHash": "230262baaf64b9a820eb04f5cf1cc6c71cc56306ae5a75881b195a095d76eddc",
-      "message": "משדר כתובת המארח: status service אינו פעיל עוד; מתבצעת יציאה."
+      "sourceHash": "5ed16f02ed02220a0c7ee7bfeaa1ebef086121cbb50185ac7a089ada0f9d9101",
+      "origin": "machine",
+      "message": "משדר כתובת המארח: host service אינו פעיל עוד; מתבצעת יציאה."
     },
     "runner.operator_ff5eb5c0bc8d9c68": {
       "sourceHash": "48704daae66b4419af94352d2a56a139e3e10c1875cad981ae210c59b5f15b13",
@@ -10136,12 +10275,14 @@
       "message": "[מחזור חיצוני {cycle}] שער המריץ שחרר את המריץ; המחזורים מתחדשים."
     },
     "runner.runner_gate_status_ensure_failed": {
-      "sourceHash": "0fa8d850795ca5bd581257f7c3deeedc0f691a6f2af2d392d57ee55116bca054",
-      "message": "Start-TestRunner: לא ניתן היה להפעיל את status-service בזמן שהשער חוסם: {message}"
+      "sourceHash": "d30898ee7188f3b9cc0bd70e242e9c1b8c38e4860de8e7ec4eff35a951cac092",
+      "origin": "machine",
+      "message": "Start-TestRunner: לא ניתן היה להפעיל את host-service בזמן שהשער חוסם: {message}"
     },
     "runner.runner_gate_status_ensured": {
-      "sourceHash": "1e83d873aba24d7f6b13ee38372c0f79e0c72b18c3674336334dc4f55759ed58",
-      "message": "Start-TestRunner: לפעולת המארח {requestId} אין תהליך עבודה פעיל; status-service הופעל ביציאה {port} כדי שלוח המחוונים שלו יוכל להציג ולחדש את הבקשה שטרם נפתרה. הפעלת המריץ נשארת מסורבת עד שהבקשה תיפתר."
+      "sourceHash": "f8ddb8b7c610bd7aab7dcb8cd22ee90b7a429b7f97f54c5b36fb7013467731dc",
+      "origin": "machine",
+      "message": "Start-TestRunner: לפעולת המארח {requestId} אין תהליך עבודה פעיל; host-service הופעל ביציאה {port} כדי שלוח המחוונים שלו יוכל להציג ולחדש את הבקשה שטרם נפתרה. הפעלת המריץ נשארת מסורבת עד שהבקשה תיפתר."
     },
     "runner.runner_gate_unreadable": {
       "sourceHash": "30eba443f67c9b69768314ef99dae5f1151b2348c3cc4c452879fcf658e7530d",
@@ -10220,12 +10361,14 @@
       "message": "המחזור הסתיים לפני {site}: פעולת המארח {requestId} חוסמת מארח זה (שער {state}). דבר לא השתנה; המריץ ממתין לסיומה."
     },
     "runner.runner_gate_status_ensure_orphaned": {
-      "sourceHash": "daa109b84a04055081cc40cb45cbb0967b62fa72fdd56ab2a14cf3dd299ddef8",
-      "message": "[מחזור חיצוני {cycle}] פעולת המארח {requestId} חוסמת את המריץ (שער {state}) ותהליך העבודה שלה אינו פועל עוד; מבטיחים מחדש את status-service כדי שלוח המחוונים שלו יוכל להציג ולחדש את הבקשה שטרם נפתרה."
+      "sourceHash": "a1b0253ff6b1afc6c5fecb0c0ee86def3e16e22ba681be7ef0d322d4bb6f0c9a",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] פעולת המארח {requestId} חוסמת את המריץ (שער {state}) ותהליך העבודה שלה אינו פועל עוד; מבטיחים מחדש את host-service כדי שלוח המחוונים שלו יוכל להציג ולחדש את הבקשה שטרם נפתרה."
     },
     "runner.runner_gate_status_ensure_skipped": {
-      "sourceHash": "5e71f4fc3f35d0590f2108f89bf06a4e5dacbd48a071486658e32ecbde0cae5f",
-      "message": "[מחזור חיצוני {cycle}] הבטחת הפעילות מחדש של status-service דולגה: פעולת מארח חוסמת מארח זה."
+      "sourceHash": "dda54c086adee5a19c7060025a65b3cd3cf6418b4b5bdd71f435bb061d933269",
+      "origin": "machine",
+      "message": "[מחזור חיצוני {cycle}] הבטחת הפעילות מחדש של host-service דולגה: פעולת מארח חוסמת מארח זה."
     },
     "runner.host_repair_trigger_call_failed": {
       "sourceHash": "8eadea4f6c81ec95228215592e8d51851cb901d52747c7df1c88bd07a6256838",
@@ -10276,8 +10419,9 @@
       "message": "כבר פועל"
     },
     "runner.operator_debb68d8c02481c1": {
-      "sourceHash": "36447004fb5a5b23a6ecf326e959de64f16fdc39cd4fb9888ecd0d9f1578bbf9",
-      "message": "עדיין אין היסטוריית כתובות לבדיקה: היא נרשמת על ידי status service של המארח הזה, שמעולם לא הופעל כאן. המחזור הראשון מפעיל אותו אוטומטית כאשר ⁦statusService.enabled⁩ נשאר בערך ברירת המחדל -- אין צורך בפעולה כעת. מארח שמופעל במכוון כאשר status service מושבת נשאר ללא מדידה עקב בחירה זו."
+      "sourceHash": "a5d696c02244abb424705c65324ee8a52a36fa2d1e6bd3616e17ddddc5ce9a68",
+      "origin": "machine",
+      "message": "עדיין אין היסטוריית כתובות לבדיקה: היא נרשמת על ידי host service של המארח הזה, שמעולם לא הופעל כאן. המחזור הראשון מפעיל אותו אוטומטית כאשר ⁦hostService.enabled⁩ נשאר בערך ברירת המחדל -- אין צורך בפעולה כעת. מארח שמופעל במכוון כאשר host service מושבת נשאר ללא מדידה עקב בחירה זו."
     },
     "runner.operator_decd1af5026954d6": {
       "sourceHash": "c5f58bfcb786617c1e80ba0fb1ded92d3890bd6b7f0e96237800c5e447935a73",
@@ -10312,8 +10456,9 @@
       "message": "App Nap מסיר את החלון של UTM מרשימת הלכידה בזמן שהמכונה הווירטואלית ממשיכה לפעול, מה שמוצג כ'חלון UTM לא נמצא'. כאשר UTM נסגר עם סגירת החלון האחרון שלו, הוא שומר את המצב של כל מכונה וירטואלית שעדיין פועלת, ולכן מכונות השירות הווירטואליות חוזרות במצב מושהה במקום לפעול."
     },
     "runner.operator_dfa46994723032d8": {
-      "sourceHash": "cbcedb459372de72003912e6703314e7706060acf4229d49be4ff39e468bc42b",
-      "message": "status service אינו מגיש את ⁦/yuruna-archive.tar.gz⁩ ב-:{port}"
+      "sourceHash": "e73f3c29be5edbb9f4b7a719ad8c1e75928924202999f1b54133eaa0f6dd2e93",
+      "origin": "machine",
+      "message": "שירות Syzygy אינו מגיש את ⁦/yuruna-archive.tar.gz⁩ ב-:{port}"
     },
     "runner.operator_dfd19c97aaa9ff6e": {
       "sourceHash": "32d9d96d9544a9d5301d00ccacd1300e7ef3675dd24f07064575feef2720b73c",
@@ -10328,7 +10473,7 @@
       "message": "מופע מקביל של ⁦Start-TestRunner⁩ הקדים את המופע הזה ביצירת קובץ מזהה התהליך. בדקו את {runnerPidFile} ונסו שוב."
     },
     "runner.operator_e009e767fbf24bd9": {
-      "sourceHash": "9a271a6a761dcfd4092706101b82a7cf519f4c17283773ca64c0e4bf7c0d1c17",
+      "sourceHash": "8b18c907ea22fbec5d1ce4e556e33596519ef7155319b87a4d90f50880c033da",
       "message": "כתובות IP ({reportCount}): נכתבו אל {ipAddressesFile}"
     },
     "runner.operator_e00f34b9d984deb1": {
@@ -10532,8 +10677,9 @@
       "message": "הגדירו את בידוד האורח ל-'{quarantined}'"
     },
     "runner.operator_e36eb642e8f00a48": {
-      "sourceHash": "13bd4cfc9c34a05ada9b24ba72e4e90c9237d2d46d76a149218378515d81b41d",
-      "message": "במחזור האחרון ⁦Update-ProjectClone⁩ הסיר את העותק המשוכפל הקודם, ואז 'git clone {projectUrlConfigured}' נכשל והשאיר תיקיית יעד ריקה. Status service יחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩ והאורחים יעברו לשכפול עצמאי מאותה כתובת URL. מחקו את התיקייה הזו ותקנו את ⁦repositories.projectUrl⁩ לפני הרצה חוזרת."
+      "sourceHash": "a92e6c240a30373556493fba2dbf78ee58fc1819316250e4b65855834ceb6fe1",
+      "origin": "machine",
+      "message": "במחזור האחרון ⁦Update-ProjectClone⁩ הסיר את העותק המשוכפל הקודם, ואז 'git clone {projectUrlConfigured}' נכשל והשאיר תיקיית יעד ריקה. Host service יחזיר 404 עבור ⁦/yuruna-project-archive.tar.gz⁩ והאורחים יעברו לשכפול עצמאי מאותה כתובת URL. מחקו את התיקייה הזו ותקנו את ⁦repositories.projectUrl⁩ לפני הרצה חוזרת."
     },
     "runner.operator_e375cb38fde2d093": {
       "sourceHash": "93234cd41abd99e24b997a6501ac2874408578b0c61d6a135361bbc1ae65b56e",
@@ -10675,10 +10821,6 @@
       "sourceHash": "1ddb894f33f96a82ff096bb2426b076d8f59f98f9d9cf43f3dfa494c818658b4",
       "message": "מצב לא תקין -- המזהה אינו מפנה למקלדת פעילה: הוא שייך לאתחול קודם (הזיהוי מחדש בהמשך מתקן זאת), או שעדיין לא התחבר מנהל התקן של האורח לערוץ המקלדת הסינתטית (מערכת הפעלה אורחת ללא מנהלי התקנים של Hyper-V VMBus לעולם לא תתחבר אליו)"
     },
-    "runner.operator_f16b33065df96aff": {
-      "sourceHash": "22bd37ce80dbd4f2d1b43428e6dd2451b885b9fd5b9540ad1ceb4814ab4e17be",
-      "message": "מאגר אחסון networkStorage: לא ניתן היה להבטיח שתיקיית היעד '{networkPath}' קיימת -- {error}. ⁦Start-StashServiceVM⁩ ישמור נתונים זמנית באופן מקומי עד לתיקון הבעיה."
-    },
     "runner.operator_f1955d86617ebb46": {
       "sourceHash": "76640693467fca67f5c83aa72b6187478f6b5742271f3d6090f1d17245b3f3a1",
       "message": "{title}: ההרשאה הוענקה עבור {grantSubject}."
@@ -10708,8 +10850,9 @@
       "message": "'{poolId}' הוא מאגר היעד לרישום אוטומטי ולא ניתן לשייך אליו מאגרי קוד.\n  מארחים מצטרפים אליו אוטומטית וממשיכים להריץ את projectUrl שלהם; הגדרת\n  framework ופרויקט כאן תפנה ללא הודעה כל מארח שנרשם אוטומטית במעבדה.\n  כדי להקצות פרויקט למארחים אלה, צרו מאגר אחר ושייכו אליו את המארחים:\n    .⁦/New-Pool.ps1⁩ ⁦-PoolId⁩ ⁦<name>⁩\n    .⁦/Add-HostToPool.ps1⁩ ⁦-PoolId⁩ ⁦<name>⁩ ⁦-HostId⁩ ⁦<hostId>⁩\n    .⁦/Set-PoolRepository.ps1⁩ ⁦-PoolId⁩ ⁦<name>⁩ ⁦-FrameworkUrl⁩ {frameworkUrl} ⁦-ProjectUrl⁩ {projectUrl}"
     },
     "runner.operator_f1e69844d12e14d2": {
-      "sourceHash": "e4f8d486b6b83e15942813d57a09c4f6a695679ee3981e7cef3b1a5668d3954d",
-      "message": "חלופת אחזור והרצה: לא ניתן היה לזהות מאגר GitHub וגרסת קוד עבור '{repoRoot}' (⁦repositories.frameworkUrl⁩ / git remote / HEAD). אם status service של המארח אינו נגיש, לאורח אין חלופה והוא יסרב לנחש מאגר אחר."
+      "sourceHash": "4f06420392acd4bf8bddfd5476bf0e26ed8894b55fcc1bb91549480a82d49332",
+      "origin": "machine",
+      "message": "חלופת אחזור והרצה: לא ניתן היה לזהות מאגר GitHub וגרסת קוד עבור '{repoRoot}' (⁦repositories.frameworkUrl⁩ / git remote / HEAD). אם host service של המארח אינו נגיש, לאורח אין חלופה והוא יסרב לנחש מאגר אחר."
     },
     "runner.operator_f2261fdec6afa6d4": {
       "sourceHash": "cc406b2cc70195c50f245005a00917e40a7e19001da5f1230fb9f8b06d44dc5b",
@@ -10722,10 +10865,6 @@
     "runner.operator_f2604472b39532f2": {
       "sourceHash": "f634c58c60be701829d1f8bd412cfd13ea11677fd83b54eefdfa8307d310ce8d",
       "message": "מחקו ושכפלו מחדש מתוך {projectUrl}"
-    },
-    "runner.operator_f269de2ad6ee350e": {
-      "sourceHash": "e2c618ccf4973789aac4190577997b50bd28e9a63b937d107c4c1c912d3ab690",
-      "message": "מאגר אחסון networkStorage: בוצע עיגון של localPath ('{localPath}' -> '{networkPath}')."
     },
     "runner.operator_f2af1f9ca992cb75": {
       "sourceHash": "3a624a1d44cf249527a5c0a9ff48441f5b2123ceb2b3ab435d21eb276da07e6d",
@@ -10750,10 +10889,6 @@
     "runner.operator_f32f00842fbdbf46": {
       "sourceHash": "6b29704989ca49280d374948d212553607f560a2ca3fdc80eba4fb3a4fe95919",
       "message": "⁦Reset-GuestTtyPrompt⁩: שחזור tty של המסוף לא הצליח (Ctrl-C נשלח={interrupted}, Enter נשלח={redrawn}); ייתכן שבאורח עדיין יש שורה חלקית שאליה יתווסף הטקסט של השלב הבא."
-    },
-    "runner.operator_f333ab0d208b4279": {
-      "sourceHash": "ac8a27da0848266b282b19c7c314e579f166ff4b06b24d35aa6d0040c3fc038e",
-      "message": "מאגר אחסון networkStorage: תיקיית היעד קיימת אך העיגון של '{localPath}' -> '{networkPath}' עדיין נכשל -- בדקו את הסיסמה של '{networkUser}' ושאין מיפוי אחר המחובר לאותו NAS עם פרטי הזדהות סותרים. ⁦Start-StashServiceVM⁩ ישמור נתונים זמנית באופן מקומי עד לתיקון הבעיה."
     },
     "runner.operator_f33c4bb2dd309411": {
       "sourceHash": "f8981b065fd6d6a38edc1fe4efb34c9d7d2b18479a15a333bcb67b672887d02c",
@@ -10944,7 +11079,7 @@
       "message": "החליפו בכתובת שהגיבה ({address})"
     },
     "runner.operator_f8a43d6f86299328": {
-      "sourceHash": "3b74355a40df03121a09d303544488ba47a9fb158719b42a666948e912fd9acd",
+      "sourceHash": "27d004447d29802c1fe06458693ec4b083d87eaa6058d216149ca8c770c59c71",
       "message": "בדקו את יומן השגיאות של השרת: {err}"
     },
     "runner.operator_f8a9850aa3fba4f6": {
@@ -11012,8 +11147,9 @@
       "message": "YAML תקין ופוענח בהצלחה."
     },
     "runner.operator_0c4975f10de7b90a": {
-      "sourceHash": "8f7540b35b89652afbcdb78a6ed4fc028f70c32c23821654562b54ca22309690",
-      "message": "Status service כבר פועל עם SHA הנוכחי של המסגרת (PID {oldPid}, יציאה {port}, sha {length})."
+      "sourceHash": "69f55b68a3cce05d8ea6efe9197ab99d62d6b0a723ab5400aec1feab288f296d",
+      "origin": "machine",
+      "message": "Host service כבר פועל עם SHA הנוכחי של המסגרת (PID {oldPid}, יציאה {port}, sha {length})."
     },
     "runner.operator_0ef5e953ff63fa01": {
       "sourceHash": "6a54f61b26662db4fc99896bacab32895ae8437734c1ce2b677e5394d7e729ff",
@@ -11072,8 +11208,9 @@
       "message": "הגדירו את סוג ההפעלה לאוטומטי"
     },
     "runner.operator_24aa5f00a8cd0037": {
-      "sourceHash": "b504381f4ab8b7eeaf820d94df467bc2db372bc03203dfc821309148684ea33b",
-      "message": "אין פיקוח אוטומטי מאומת על המריץ⁦/status-service⁩ לאורך אתחול המארח"
+      "sourceHash": "86028e089707a3d2f8341bfe0e135a87af214b0c6b342aca28ab93eede35a818",
+      "origin": "machine",
+      "message": "אין פיקוח אוטומטי מאומת על המריץ⁦/host-service⁩ לאורך אתחול המארח"
     },
     "runner.operator_25c718fca36ba33c": {
       "sourceHash": "fbd00b6ac44145475355377cd2d96edc208b4704a2dba333bfd52529dd86f0a1",
@@ -11172,7 +11309,7 @@
       "message": "    * systemctl daemon-reload + הפעלה/השבתה באמצעות enable⁦/disable⁩ של יחידות אלה (⁦Add-PortMap⁩ / ⁦Remove-PortMap⁩)"
     },
     "runner.operator_d697f222c6bc539a": {
-      "sourceHash": "1ce71d9db4677bed7ec64f2793070f41c985ea9e9acce370707121fe5ba86c5a",
+      "sourceHash": "6b9f58e9c8ed90b39ecc376c8780d9c4f16eb957324ba44b3b2110266d024621",
       "message": "לא ניתן לעדכן את repoUrl בקובץ ⁦status.json⁩: {value}"
     },
     "runner.operator_d7ba04fc3114a17e": {
@@ -11184,19 +11321,20 @@
       "message": "מאגר networkStorage (אחסון אופציונלי בארכיון NAS + זהות המארח של המאגר):"
     },
     "runner.operator_d930446c8044b6fe": {
-      "sourceHash": "39f5dc6fb583c2716caf1152a1e349b6c8a707b6eba31c698a565ee6322d3248",
+      "sourceHash": "112fe0fae3751d09b99c3a95440a2e75d95009d45f90724b76afc90ae8cb1820",
       "message": "הוגדר repoUrl בקובץ ⁦status.json⁩: {repoUrl}"
     },
     "runner.operator_d9b7f7780d748cd8": {
-      "sourceHash": "7c477e01b30bcae925c9aeb67a0663500d411c32b432c81a050545041b008aba",
-      "message": "חלופת האחזור והביצוע: '{rel}' שונה מהגרסה שבנקודת HEAD, ולכן חלופת GitHub אינה יכולה להתאים לערך הגיבוב שלו. אין בכך בעיה כל עוד status service של המארח נגיש (האורח מאחזר את עץ העבודה); אם אינו נגיש, בצעו קיבוע ודחיפה -- או הפעילו מחדש את status service."
+      "sourceHash": "d1b9ac6f652aefeec9cb4e01fba4a71ea1df7bbf16e5cb1720310cb83d2f538d",
+      "origin": "machine",
+      "message": "חלופת האחזור והביצוע: '{rel}' שונה מהגרסה שבנקודת HEAD, ולכן חלופת GitHub אינה יכולה להתאים לערך הגיבוב שלו. אין בכך בעיה כל עוד host service של המארח נגיש (האורח מאחזר את עץ העבודה); אם אינו נגיש, בצעו קיבוע ודחיפה -- או הפעילו מחדש את host service."
     },
     "runner.operator_da336cd034d71cf1": {
       "sourceHash": "830e711526b67d5bb956b902f3436f9098e6e0431eef04bcf3f115c4615a13f0",
       "message": " שריינו בשרת DHCP כתובת לפי כתובת MAC של הגשר של מארח זה, או הקצו לו כתובת קבועה."
     },
     "runner.operator_da36587ee2ba9291": {
-      "sourceHash": "74789c21e077205d61d4cefc70798423195fcb598c5448a0d04aa4c0810f7224",
+      "sourceHash": "ef0954d7de55e8a2e441cd68e01f4cd8f5c71695963b2bddc5e11cc378a421c6",
       "message": "פעולת המנייה/כתיבה (enumerate⁦/write⁩) של כתובות IP נכשלה: {value}"
     },
     "runner.operator_dcfd0bcfa41c2f11": {
@@ -11344,8 +11482,9 @@
       "message": "בדקו שכתובת האורח מוגבלת לפי זהותו"
     },
     "runner.operator_6e0d6c63257a47af": {
-      "sourceHash": "43ae7190defad3b5a3476d243d38c9dea7167195ac93952e7664d279d7490679",
-      "message": "⁦Invoke-RemoteDiagnosticsConsole⁩: לא ניתן היה לקבוע את כתובת URL של status-service במארח; מסלול המסוף יידלג."
+      "sourceHash": "db9d949b3bf891240bc3f1b20f667d07bc83027329459ab4366e0e110eed84ef",
+      "origin": "machine",
+      "message": "⁦Invoke-RemoteDiagnosticsConsole⁩: לא ניתן היה לקבוע את כתובת URL של host-service במארח; מסלול המסוף יידלג."
     },
     "runner.operator_742e7474bc090258": {
       "sourceHash": "362c5acb4f23877f52fa765e936c4beebdc83d2e4d24cb42541f680333fe9831",
@@ -11360,8 +11499,9 @@
       "message": "אתחול המאגר: השם '{server}' מתורגם לכתובת {resolved}, שאף אורח אינו יכול להתחבר אליה, ולא סופקה כתובת מארח שנגישה לאורחים. המכונה הווירטואלית pool-control תנסה לתרגם את '{server}' בעצמה ופעולת העיגון שלה תיכשל עם cifs_mount -111. עיינו בקובץ docs⁦/pool-storage.md.⁩"
     },
     "runner.operator_7769fd67a358d3fe": {
-      "sourceHash": "73864ee8f5eb70ff84e705c0a2caaa8e9d11bb32f0dbf379ca3bb1ec88fd6cee",
-      "message": "'statusService' לא הוגדר -- שרת HTTP לדיווח מצב יושבת."
+      "sourceHash": "126925338ec406bbb2e19021bf61a210aa3baeff7e5890bce4ee7e3154f0b917",
+      "origin": "machine",
+      "message": "'hostService' לא הוגדר -- שרת HTTP לדיווח מצב יושבת."
     },
     "runner.operator_7883b802e36302a6": {
       "sourceHash": "dec795db111f4d042153189af5a768193b2d697961eeeaa57200a95d5018ea02",
@@ -11380,8 +11520,8 @@
       "message": "  4. אחרת העבירו אותו אל {guestPath} תוך החלפת הקובץ הקיים, לאחר שפוענח בתור JSON באורח, וכן"
     },
     "runner.operator_7b1819b1b69bac30": {
-      "sourceHash": "fa482988c98d281c52416b67c03de922aa163e37a3418c249e2d0678b23cc756",
-      "message": "התראות המאגר אינן מוגדרות במארח זה.\nאם זהו המארח שמפעיל את caching-proxy-service + לוחות הבקרה, הוא ממנה את עצמו\nלשולח התראות המאגר -- אך רק לאחר הגדרת ערוץ השליחה. הוסיפו מנוי ⁦pool.alert⁩ אל\ntest⁦/status/extension/notification/transports.yml⁩, לדוגמה:\n\n  subscribers:\n    ⁦pool.alert⁩:\n      - transport: email\n        address: you@⁦example.com⁩\n\nעד אז, התראות DEGRADED של המאגר יישארו גלויות בלוח הבקרה אך לא יישלחו."
+      "sourceHash": "e778ca6f338e17c9caa1d2d59f44507324de8c19fcb4b864cdb6755fb7e48146",
+      "message": "התראות המאגר אינן מוגדרות במארח זה.\nאם זהו המארח שמפעיל את caching-proxy-service + לוחות הבקרה, הוא ממנה את עצמו\nלשולח התראות המאגר -- אך רק לאחר הגדרת ערוץ השליחה. הוסיפו מנוי ⁦pool.alert⁩ אל\n⁦config/current/transports.yml⁩, לדוגמה:\n\n  subscribers:\n    ⁦pool.alert⁩:\n      - transport: email\n        address: you@⁦example.com⁩\n\nעד אז, התראות DEGRADED של המאגר יישארו גלויות בלוח הבקרה אך לא יישלחו."
     },
     "runner.operator_7ba5d08640a599cc": {
       "sourceHash": "c827acc1c14bb4d11df78e4ab4e07ba26ad793a6b62eab0808345549cd989208",
@@ -11424,8 +11564,9 @@
       "message": "⁦/dev/kvm⁩ חסר -- ⁦kvm.ko⁩ לא נטען או VT-x⁦/SVM⁩ מושבת בקושחה. הפעילו וירטואליזציה בחומרה בהגדרות BIOS⁦/UEFI⁩ וטענו את מודול הליבה kvm."
     },
     "runner.operator_8028cfa409a3186a": {
-      "sourceHash": "3c3f68f5da3be7dc470899e892783d463577b09a23140202efd124e0017262ac",
-      "message": "זיהוי סוג המארח נכשל (המשך עם status service דרך HTTP): {value}"
+      "sourceHash": "e8118ea5025b69e1c0a85bf6eea284e342a4679b7620501a57d2b29f640cb2ce",
+      "origin": "machine",
+      "message": "זיהוי סוג המארח נכשל (המשך עם host service דרך HTTP): {value}"
     },
     "runner.operator_802a4b0de5d5f942": {
       "sourceHash": "65864996a4eaf3124d17986874ad6665d8fa0597c2e054a9da63fd129e042ae8",
@@ -11472,7 +11613,7 @@
       "message": "  התאוששות:   חיבור VNC מחדש ({vncR}), צילום מסך ({ssR})"
     },
     "runner.operator_8de82fa7556a6dc9": {
-      "sourceHash": "07fa52917d0ea70c990189c22e1c73b87fc6f00844b8db9295a7d92a85ef213e",
+      "sourceHash": "59c2d81b85bc29f9d34ae362c20aa03ecf90515a42c6a76992a9ec2dbf124856",
       "message": "בדיקה או כתיבה (probe⁦/write⁩) של מצב מטמון המתווך proxy-cache נכשלה: {value}"
     },
     "runner.operator_9012bfc1395ad8f0": {
@@ -11624,8 +11765,8 @@
       "message": "בצעו enable⁦/disable/stop⁩ עבור יחידות המעביר yuruna-cacheproxy ובצעו daemon-reload"
     },
     "runner.operator_bdf3488a7845a3ea": {
-      "sourceHash": "4ae974e98e132887daddb2ade6013b65a4c716f7e34a2f2ffe0c68dca95a6a94",
-      "message": "אם לקוחות מרוחקים עדיין מקבלים 'תם הזמן הקצוב לחיבור' ביציאה {statusPort}, השביתו את אלה או פנו למנהל המערכת -- ייתכן שמדיניות GPO מחילה אותם."
+      "sourceHash": "6c777d9cb39d6c9406f4fa771af2d0884cc676e69354eb0d17e2ba384c681b89",
+      "message": "אם לקוחות מרוחקים עדיין מקבלים 'תם הזמן הקצוב לחיבור' ביציאה {hostServicePort}, השביתו את אלה או פנו למנהל המערכת -- ייתכן שמדיניות GPO מחילה אותם."
     },
     "runner.operator_be1897d75025587a": {
       "sourceHash": "61da2f7468a0ad74fd638f55e4f97d56a36584b3ea8bc52dfd932d32894fc7a9",
@@ -11676,8 +11817,8 @@
       "message": "מאגר networkStorage: לא ניתן למפות את vaultKey בקובץ ⁦users.yml⁩ ({message}); האחסון יתבצע תחת '{vaultKey}' בכל זאת."
     },
     "runner.operator_38846d9c2742bec3": {
-      "sourceHash": "b00d53c10d81221e3f5a48baf7fba302facd2425be6d49acf92441e7a55d62a6",
-      "message": "⁦secrets.resend⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מקטע זה הועבר אל test⁦/status/extension/notification/transports.yml⁩ (⁦transports.resend⁩). העבירו אותו ידנית לפני המחזור הבא."
+      "sourceHash": "08071bcc000d4cdb7012556d4b7edf2c1b008b4e6c61e97ed22c8555187fce35",
+      "message": "⁦secrets.resend⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מקטע זה הועבר אל ⁦config/current/transports.yml⁩ (⁦transports.resend⁩). העבירו אותו ידנית לפני המחזור הבא."
     },
     "runner.operator_3ab94b401b1ddd7f": {
       "sourceHash": "a9e35437625eee1a1ce821d0e42a80e7ac72e79ff59af9c2b10d4c83b1980288",
@@ -11800,8 +11941,8 @@
       "message": "  networkPath (שיתוף SMB, ⁦e.g⁩. ⁦//server.local/work⁩){curPath}"
     },
     "runner.operator_591e6636a34d644a": {
-      "sourceHash": "5ceed4c59045ffe00707373053b6c2c32cdb7f29e72ede165a907d5034fe315a",
-      "message": "⁦notification.toEmailAddress⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מפתח זה הועבר אל test⁦/status/extension/notification/transports.yml⁩ (רשימת subscribers). העבירו אותו ידנית לפני המחזור הבא."
+      "sourceHash": "1eb387db8447eff68424d584d9833862e83df6fa284e427b4857173a32061dcb",
+      "message": "⁦notification.toEmailAddress⁩ מוגדר בקובץ ⁦test.config.yml⁩ -- מפתח זה הועבר אל ⁦config/current/transports.yml⁩ (רשימת subscribers). העבירו אותו ידנית לפני המחזור הבא."
     },
     "runner.operator_595d6cba9e408dc2": {
       "sourceHash": "6e1eeddcf577766f121211c8df5c4975aaaa90fcff7a58a0671fd876a08844fc",
@@ -11892,8 +12033,8 @@
       "message": "  אפשרות זו, מחזור ייעצר באמצע הריצה בבקשת סיסמה שאיש אינו"
     },
     "runner.operator_33ef5efa4b4f6f93": {
-      "sourceHash": "ee398bef8ba3c3468f0043d4e50e1b03faa7e6d4a32358f149333e01eb9ec1c0",
-      "message": "networkStorage: במארח הייחוס לא מוגדר אחסון {tier}; ערכי {tier} המקומיים נמחקים (הקובץ הקודם נשמר בתוך .backup)."
+      "sourceHash": "471039a89a2a2b63b9104afbd2f45aa53f8903a7ffaf67c5a5cad5d45eb09151",
+      "message": "networkStorage: במארח הייחוס לא מוגדר אחסון {tier}. הערכים המקומיים של {tier} יימחקו. הגרסה הקודמת תישמר בהיסטוריית התצורה."
     },
     "runner.operator_359c855ffcbc9aa5": {
       "sourceHash": "37926c44d4934bc22ac7672a2ddcac4232e514af3823e1fececb787bdaf04cfd",
@@ -12276,7 +12417,7 @@
       "message": "מחזור {cycle}: מצב {failureClass} נפתר ({detail}); ההשהיה שאחרי הכשל מסתיימת (ניסיון {attempt} מתוך {maxAttempts})."
     },
     "runner.config_last_good_used": {
-      "sourceHash": "0449e2bebabd62b9a4385513feec1f4d4d88d91f2906d4a7377ebcbb1fe535ca",
+      "sourceHash": "881fd83a3234d4a4cbd20710162ce97c55976fc50dc4a0d974ee7e8e1c64bc5a",
       "message": "לא ניתן לפענח את {path} ({problem}); המריץ ממשיך להחליט לפי התצורה האחרונה שפוענחה עד שהקובץ יתוקן."
     },
     "runner.host_network_sweep_timed_out": {
@@ -12808,7 +12949,7 @@
       "message": "{tool}: התהליך הזה אינו נושא את הקבוצה libvirt. הפעילו את לקוח ה־MCP מסשן שבו 'id -nG' מציג את libvirt, או עטפו את פקודת השרת ב־'sg libvirt -c'."
     },
     "runner.workload_config_unreadable": {
-      "sourceHash": "80bcddc3363bd8eb6dcd20c090ffbac75676579b86d3defe0e278bc64ea6a66e",
+      "sourceHash": "d456d492d3851995abf4b5d1ee1f087c390846b648c76f9368a0cf33d4d9e9c0",
       "origin": "machine",
       "message": "{tool}: לא ניתן היה לקרוא את התצורה {configPath}."
     },
@@ -13033,14 +13174,14 @@
       "message": "⁦git⁩ לא הסתיים בתוך {seconds} שניות ונעצר; ייתכן שהשיתוף אינו מגיב."
     },
     "runner.proxy_ca_enrollment_requested": {
-      "sourceHash": "adc1b2b4bbcc78ef4c47805777ebbc1949d0d5cdbc4303652fc66854c04fd421",
+      "sourceHash": "bd52c87fa48f23c68977bc184975918f669ae567e0613e72c2aeca46ffda047d",
       "origin": "machine",
-      "message": "⁦{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}]⁩ (התבקש בכתובת {baseUrl}; כשהמארח מקבל את השינוי, הוא שומר את הקובץ הקודם בשם ⁦test.config.yml.backup⁩)"
+      "message": "⁦{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}]⁩ (הבקשה נשלחה לכתובת {baseUrl}. לאחר אישורה המארח שומר את הגרסה הקודמת בהיסטוריית התצורה)"
     },
     "runner.proxy_ca_enrollment_enrolled": {
-      "sourceHash": "1c8796ab4243c99cf0012921e7965aa51dee56b203be0afecbf346df9e990183",
+      "sourceHash": "d1da3ed624b333725a630bf391bac7d65334075648f3926d67a8c2a16dbadbca",
       "origin": "machine",
-      "message": "{hostId}: האמון ב־CA של ה-proxy נרשם; ⁦CA sha256={caSha256}⁩; מפתח חתימה={keyId}; המארח שמר את הקובץ הקודם בשם ⁦test.config.yml.backup⁩."
+      "message": "{hostId} רשם את האמון ב־CA של ה־proxy (⁦CA sha256={caSha256}⁩, מפתח חתימה={keyId}). המארח שמר את הגרסה הקודמת בהיסטוריית התצורה."
     },
     "runner.proxy_ca_enrollment_not_requested": {
       "sourceHash": "a12dafe283077e46ae9906aac795bc6b5f3e20f260d9f72a38a54d2430caa317",
@@ -13048,7 +13189,7 @@
       "message": "{hostId}: לא התבקש שום שינוי באמון ב־CA של ה-proxy בכתובת {baseUrl} ({detail}); הקובץ ⁦test.config.yml⁩ של המארח לא השתנה."
     },
     "runner.proxy_ca_enrollment_refused": {
-      "sourceHash": "96f636c97dad7c45104f33e168ed5b265555fa6848016a36df3a3357c6374f5f",
+      "sourceHash": "04117aa1200950cdf7fcc16c55aa2b7eb9cd0c937441cbe367d902110ded9010",
       "origin": "machine",
       "message": "{hostId} דחה את השינוי באמון ב־CA של ה-proxy בכתובת {baseUrl} ({detail}); הקובץ ⁦test.config.yml⁩ שלו לא השתנה."
     },
@@ -13058,9 +13199,9 @@
       "message": "{hostId}: השינוי באמון ב־CA של ה-proxy שהתבקש בכתובת {baseUrl} לא אושר ({detail}); ייתכן שהקובץ ⁦test.config.yml⁩ של המארח אינו מכיל את המפתח החדש."
     },
     "runner.proxy_ca_enrollment_key_mismatch": {
-      "sourceHash": "b2f8c7a74bc7ac01a0dcd91914c920cbdead1c592e9d2ccac7694f868bbddb31",
+      "sourceHash": "14fac9e02d719dd2bec1fc3bddf56b15608a48f9877fa070731007f9eed91d01",
       "origin": "machine",
-      "message": "המארח הזה אינו מחזיק במפתח האימות הפנימי של המארח שבנה את ה-proxy הזה. במארח הזה הריצו ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceStatusService⁩, כאשר ⁦<code>⁩ הוא אסימון המעבדה הנוכחי בלוח הבקרה של מארחי Yuruna ב-proxy הזה."
+      "message": "המארח הזה אינו מחזיק במפתח האימות הפנימי של המארח שבנה את ה-proxy הזה. במארח הזה הריצו ⁦pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceHostService⁩, כאשר ⁦<code>⁩ הוא אסימון המעבדה הנוכחי בלוח הבקרה של מארחי Yuruna ב-proxy הזה."
     },
     "runner.proxy_ca_enrollment_builder_key_refused": {
       "sourceHash": "9f45705cdd124d0016f39881b6c0c5efe3b04d9ecb136e386f7f41a39cf9d07a",
@@ -13068,9 +13209,9 @@
       "message": "מפתח האימות הפנימי בכספת של המארח שבנה את ה-proxy הזה נדחה כי הוא מכיל רווח או תו מירכאות, ולכן ל-proxy הזה אין מפתח שהמארחים האחרים יכולים להירשם באמצעותו. שמרו עותק נקי של מפתח המעבדה בכספת של המארח שבנה את ה-proxy הזה, ולאחר מכן הריצו שוב את ההפעלה שבנתה אותו."
     },
     "runner.proxy_ca_enrollment_identity_mismatch": {
-      "sourceHash": "6ec86b7b25e5905acf432577421c312b7f6f12830756673d5dba7384cfc3b640",
+      "sourceHash": "532347e3c657fcc10726a6b62cb9d05c0d03e3a775fbbb593464e4da1f9ae20e",
       "origin": "machine",
-      "message": "ה-status service של המארח הזה מחזיר את מזהה המארח {reportedHostId} ולא את {hostId}: השורה במלאי המאגר אינה עדכנית, או שהשירות עדיין מחזיק בזהות ישנה. הפעילו אותו מחדש במארח הזה באמצעות ⁦pwsh test/service/Start-StatusService.ps1 -Restart⁩."
+      "message": "ה-host service של המארח הזה מחזיר את מזהה המארח {reportedHostId} ולא את {hostId}: השורה במלאי המאגר אינה עדכנית, או שהשירות עדיין מחזיק בזהות ישנה. הפעילו אותו מחדש במארח הזה באמצעות ⁦pwsh test/service/Start-HostService.ps1 -Restart⁩."
     },
     "runner.proxy_ca_enrollment_clock_skew": {
       "sourceHash": "2673ed75ea5cc6ad117fee7ead354d58d6e6d969f22e60e0cead2e8dcf1805d3",
@@ -13078,14 +13219,14 @@
       "message": "השעון של המארח הזה מראה {hostTime}, ואילו השעון של המארח שבנה את ה-proxy הזה מראה {builderTime}, פער גדול מדי עבור הוכחות הבקרה שלו. כוונו את השעה הנכונה במארח שבו היא שגויה מבין השניים."
     },
     "runner.proxy_ca_enrollment_control_refused": {
-      "sourceHash": "005901a9909db0141944e274ac931b988fb867841da226e4bd220c8e914f9c16",
+      "sourceHash": "d6e9292ffb0797afaeadd8e3ff3b17a1c9d14174d3276a379bb3c957d247f1d9",
       "origin": "machine",
-      "message": "המארח שבנה את ה-proxy הזה לא הצליח לקבוע מדוע המארח דחה את הוכחת הבקרה שלו. ודאו שתשובת ⁦/control/control-status⁩ של המארח מציגה ⁦hostId {hostId}⁩, את אותו ⁦tokenTag⁩ שמופיע בתשובה של המארח הבונה עצמו, וערך ⁦utcNow⁩ קרוב לשעון שלו; תקנו את מה שאינו תואם, ואז הפעילו מחדש את ה-status service של המארח באמצעות ⁦pwsh test/service/Start-StatusService.ps1 -Restart⁩."
+      "message": "המארח שבנה את ה-proxy הזה לא הצליח לקבוע מדוע המארח דחה את הוכחת הבקרה שלו. ודאו שתשובת ⁦/control/control-status⁩ של המארח מציגה ⁦hostId {hostId}⁩, את אותו ⁦tokenTag⁩ שמופיע בתשובה של המארח הבונה עצמו, וערך ⁦utcNow⁩ קרוב לשעון שלו; תקנו את מה שאינו תואם, ואז הפעילו מחדש את ה-host service של המארח באמצעות ⁦pwsh test/service/Start-HostService.ps1 -Restart⁩."
     },
     "runner.proxy_ca_enrollment_service_check": {
-      "sourceHash": "b0c76de4a2943ec68a4fb9cd08d1e185c57e6d0ef0b66fd16a65485393aee175",
+      "sourceHash": "dd9c3b9d79c87737a9aea294fb6c1df097ac441b86c67088270ee92d1675add8",
       "origin": "machine",
-      "message": "ודאו שה-status service של המארח עונה בכתובת הזו (⁦pwsh test/service/Start-StatusService.ps1⁩ מפעיל אותו שם), וקראו את ⁦test/status/runtime/server.err⁩ במארח הזה כדי לברר את הסיבה."
+      "message": "ודאו שה-host service של המארח עונה בכתובת הזו (⁦pwsh test/service/Start-HostService.ps1⁩ מפעיל אותו שם), וקראו את ⁦test/status/runtime/server.err⁩ במארח הזה כדי לברר את הסיבה."
     },
     "runner.proxy_ca_enrollment_config_unreadable": {
       "sourceHash": "8054553ee1bd68585e6595e74fb22c961410d7bbcc71581eef7a47b97f6052d8",
@@ -13113,14 +13254,49 @@
       "message": "ה-proxy לשמירת מטמון '{vmName}' פועל בכתובת {cacheIp}, אך שחזור האמון ב־CA של המאגר נעצר לפני ששינה מארח כלשהו במאגר: {detail}. עיינו ב-⁦https://yuruna.link/42f6b05f-0038⁩ לגבי העצירה הזו, ואז, במארח שבנה את ה-proxy הזה, הריצו שוב ⁦pwsh test/lab/Start-Syzygy.ps1⁩ עבור Syzygy, או ⁦pwsh test/service/Start-CachingProxyServiceVM.ps1⁩ עבור כל proxy אחר (הוסיפו ⁦-Lab⁩ אם ⁦install/setup.ps1⁩ בנה אותו עבור מעבדה)."
     },
     "runner.port_netsh_queue_unrecognized": {
-      "sourceHash": "0befa12053a3393530352a9b6943e27a1875eb765842ea7dd11a02f4f0bbd667",
+      "sourceHash": "7fd1e934b082ca4a72ab05c25042dda6148f9ad5486967b3dc8ff59f84111653",
       "origin": "machine",
       "message": "{command} מציגה את :{port} בלי שורת ⁦'Request queue name:'⁩, ולכן לא שויך ליציאה אף מזהה תהליך; הריצו את {command} כדי לראות איזה תהליך רשם אותה."
     },
     "runner.port_netsh_label_unreadable": {
-      "sourceHash": "c39233438aafdaeb7205238d2bd7ace332da716b16209946b516e26694f15ce8",
+      "sourceHash": "6d58e20855beb91e18838aa211195c347e246e276d5fc8c5fe9e09e9d420d385",
       "origin": "machine",
       "message": "{command} מציגה את תור הבקשות של היציאה הזו תחת תווית בשפת התצוגה של Windows שהבדיקה הזו אינה יכולה לקרוא, ולכן התהליך שמחזיק ביציאה לא זוהה ולא נעצר; הרשאות מוגברות אינן משנות זאת. הריצו את {command} כדי לראות איזה תהליך רשם את היציאה."
+    },
+    "runner.syzygy_service_not_ready": {
+      "sourceHash": "93263a99540efc484acda3a5e447ed5fd2ac93ca9a4399d54a51c6e50f05d176",
+      "origin": "machine",
+      "message": "תהליך שירות Syzygy הופעל, אך היציאה {port} אינה מגיבה לאחר {seconds} שניות. מארחים אינם יכולים להצטרף למעבדה ואי אפשר לבנות את מכונות השירות הווירטואליות עד שהוא יגיב."
+    },
+    "runner.syzygy_service_started": {
+      "sourceHash": "c67296ff34ad50d7c5358506f3c698f912625020ef6319b5d651fb096ec0f578",
+      "origin": "machine",
+      "message": "שירות Syzygy הופעל (PID {serverPid}, יציאה {port})."
+    },
+    "runner.syzygy_service_stop_hint": {
+      "sourceHash": "cb11ad9c3c971974aaec81b1d8fc3216132d55daa43f313e669936523657b40a",
+      "origin": "machine",
+      "message": "עצרו באמצעות: .\\service\\⁦Stop-SyzygyService.ps1⁩"
+    },
+    "runner.cache_probe_accepted": {
+      "sourceHash": "36152ece0be6326e005875fb9d4901bb906aa448a39d30cbbbb650017ba08aed",
+      "message": "שירות פרוקסי המטמון בכתובת {address} התקבל (כל הבדיקות עברו)."
+    },
+    "runner.cache_probe_accepted_http": {
+      "sourceHash": "6545c81c265da1d66a7879484a7b54b462cbe671c93318197ea85edf8f04d159",
+      "message": "שירות פרוקסי המטמון בכתובת {address} התקבל (פרוקסי HTTP זמין ביציאה {port}. אזהרות וכשלים בבדיקות שאינן חיוניות מופיעים למעלה)."
+    },
+    "runner.cache_probe_invalid_address": {
+      "sourceHash": "07579cd86afa4e2f74c82119e4f112765f08cbfd30c4cc231a9c8dcfd4afb301",
+      "message": "שירות פרוקסי המטמון '{address}' (מקור: {source}): נדחה כי זו אינה כתובת IPv4 או IPv6 תקינה."
+    },
+    "runner.cache_probe_unreachable": {
+      "sourceHash": "5293a25c27b04085e1ac89ae6f9bfc1890ec4f0408e5311465089c30f2097eb8",
+      "message": "שירות פרוקסי המטמון בכתובת {address} נדחה כי פרוקסי HTTP ביציאה {port} אינו זמין."
+    },
+    "runner.cache_zot_self_test_pending": {
+      "sourceHash": "bf2329c7398fedd062c7d5b8426b68257a689ecc1e4e1e2ae7c0dfc56ec90877",
+      "message": "  [WARN] בדיקת סנכרון עצמית של zot: לא התקבלה תוצאה בתוך {minutes} דקות. ייתכן ש-cloud-init עדיין\n    פועל. {healthUrl} יציג את התוצאה לאחר התקנת zot, והסקריפט\n    test/Test-CachingProxyService.ps1 יבדוק אותה מהמארח הזה."
     }
   }
 }

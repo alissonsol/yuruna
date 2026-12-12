@@ -9,6 +9,28 @@ package catalog
 // DatazhCNconfigsync is the compiled catalog for this locale and domain. It is a
 // string so the package carries no init cost until a caller decodes it.
 const DatazhCNconfigsync = `{
+  "configsync.config_shared_secret_replaced": [
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "：",
+    {
+      "arg": "previous",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    " -> <set>"
+  ],
+  "configsync.config_shared_secret_unavailable": [
+    {
+      "arg": "path",
+      "type": "identifier",
+      "trust": "internal"
+    },
+    "：参考主机未提供经过验证的密钥。保留本地值。"
+  ],
   "configsync.credential_action": {
     "kind": "select",
     "selector": "hasEntry",
@@ -203,7 +225,7 @@ const DatazhCNconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    " -CachingProxyService <proxy-address> -BounceStatusService"
+    " -CachingProxyService <proxy-address> -BounceHostService"
   ],
   "configsync.operator_21d662e284475037": [
     "针对“",
@@ -332,7 +354,7 @@ const DatazhCNconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    "上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService），然后重新运行此次同步。"
+    "上运行：pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService），然后重新运行此次同步。"
   ],
   "configsync.operator_69ca94406cbb5c1f": "已留空",
   "configsync.operator_6c4892a60072cac0": [
@@ -524,7 +546,7 @@ const DatazhCNconfigsync = `{
       "type": "detail",
       "trust": "external"
     },
-    "上重启status service（test/service/Start-StatusService.ps1 -Restart）通常可解决此问题。"
+    "上重启host service（test/service/Start-HostService.ps1 -Restart）通常可解决此问题。"
   ],
   "configsync.operator_a98b32ec2329c210": [
     "Sync-HostConfiguration：已取消，",

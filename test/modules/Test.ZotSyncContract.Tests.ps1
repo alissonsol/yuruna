@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4230f2fc-1a17-4a20-b766-368eff24c01c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -555,7 +555,7 @@ Describe 'The sync self-test names an incompatible zot release and how to fix it
         $suite = Join-Path $repoRoot 'host/vmconfig/tests/test_zot_selftest.py'
         $output = (& $python.Source $suite -v 2>&1) -join "`n"
         $LASTEXITCODE | Should -Be 0 -Because $output
-        $output | Should -Match 'Ran 13 tests'
+        $output | Should -Match 'Ran 14 tests'
     }
 }
 
@@ -589,12 +589,12 @@ Describe 'The diagnostic names an incompatible zot release, and the fixes, in it
         $english = (Get-Content -Raw (Join-Path $catalogs 'en-US/automation.json') | ConvertFrom-Json -AsHashtable).messages
         foreach ($key in 'automation.system_diagnostic_registry_zot_incompatible', 'automation.system_diagnostic_registry_zot_incompatible_unexplained') {
             $message = $english[$key].message
-            foreach ($fix in 'zot-sync-selftest.py', 'vmStart.cachingProxyZotVersion', 'vmStart.cachingProxyZotSha256', 'test/test.config.yml', 'Yuruna') {
+            foreach ($fix in 'zot-sync-selftest.py', 'vmStart.cachingProxyZotVersion', 'vmStart.cachingProxyZotSha256', 'config/current/test.config.yml', 'Yuruna') {
                 $message | Should -Match ([regex]::Escape($fix)) -Because "$key names that fix"
             }
             foreach ($locale in 'pt-BR', 'he-IL', 'zh-CN') {
                 $translated = (Get-Content -Raw (Join-Path $catalogs "$locale/automation.json") | ConvertFrom-Json -AsHashtable).messages[$key].message
-                foreach ($literal in 'zot-sync-selftest.py', 'vmStart.cachingProxyZotVersion', 'vmStart.cachingProxyZotSha256', '{healthUrl}') {
+                foreach ($literal in 'zot-sync-selftest.py', 'vmStart.cachingProxyZotVersion', 'vmStart.cachingProxyZotSha256', 'config/current/test.config.yml', '{healthUrl}') {
                     $translated | Should -Match ([regex]::Escape($literal)) -Because "the $locale text keeps what the operator types"
                 }
             }

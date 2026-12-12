@@ -24,7 +24,7 @@ Installs `qemu-system-x86` / `qemu-system-arm` (per arch) + `qemu-utils`,
 `tesseract-ocr`, `tmux`, and `virt-manager`; clones the repo to `~/git/yuruna`; enables
 `libvirtd` + `virtlogd`; sets the libvirt `default` network to
 autostart; adds `$USER` to the `libvirt` and `kvm` groups; seeds
-`test/test.config.yml`. Idempotent; prompts for your sudo password
+`config/current/test.config.yml`. Idempotent; prompts for your sudo password
 once.
 
 After the group membership change, log out and back in (or
@@ -388,6 +388,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

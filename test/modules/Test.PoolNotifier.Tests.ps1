@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4295c2e6-31ed-4bb7-902e-162727b73349
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -325,7 +325,7 @@ Describe 'Get-PoolNotifierReadiness distinguishes ready / unconfigured / unreada
     It 'reports unreadable (distinct from unconfigured) for a present file whose parse throws' {
         $bad = Join-Path $script:ReadinessDir 'bad.yml'
         Set-Content -LiteralPath $bad -Value 'subscribers: {oops' -Encoding utf8
-        Mock -ModuleName Test.PoolNotifier ConvertFrom-Yaml { throw 'parse boom' }
+        Mock -ModuleName Test.PoolNotifier Get-YurunaConfigContent { throw 'parse boom' }
         $r = Get-PoolNotifierReadiness -TransportsPath $bad
         Assert-Equal -Expected 'unreadable' -Actual $r.State -Because 'present but parse-throws -> unreadable'
         Assert-False $r.Ready 'unreadable is not ready'

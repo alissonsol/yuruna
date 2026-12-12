@@ -213,8 +213,8 @@
       "message": "Conceda o acesso de leitura GH_TOKEN desta máquina ao projeto atribuídoUrl"
     },
     "remediation.operator_38a152014944599f": {
-      "sourceHash": "f2ab689086d964546705e366b4a226a5d1eb72592856b8c7e884d2fbb7c33496",
-      "message": "Inspecione test/status/extension/authentication/vault.yml para o convidado afetado"
+      "sourceHash": "11bd66211ba148fa2b6767ad80702da396a904b9a41dfdc253ef3df7d2781300",
+      "message": "Inspecione vault/current/vault.yml para o convidado afetado"
     },
     "remediation.operator_3b44f5cc88984d87": {
       "sourceHash": "c87c0cbf5e852ec9bf66bd3609dc832c694afa5bddfd824d24fdfa6eb965176f",
@@ -241,8 +241,9 @@
       "message": "Leia a causaDetail.consoleStaticSeconds and consoleFlood in last_failure.json -- uma longa execução estática com uma linha dominante repetida é um convidado estacionado, não um dilúvio ao vivo"
     },
     "remediation.operator_424dd8ef292c44da": {
-      "sourceHash": "1e8355d5a7d4a6f981285d2a666f9c8909dbb0a80de2980664814b15cfc4344d",
-      "message": "Resolver por UM de:\n- interromper o serviço de estatuto do outro proprietário (pode pertencer a outra conta de usuário); ou\n- dê a este checkout sua própria porta em test/test.config.yml (statusService.port) e reexecute."
+      "sourceHash": "e7ceef7855ab10f79974ff00b995128eea1278f25a5c764ccf5d536a88a20364",
+      "origin": "machine",
+      "message": "Resolver por UM de:\n- interromper o serviço de estatuto do outro proprietário (pode pertencer a outra conta de usuário); ou\n- dê a este checkout sua própria porta em config/current/test.config.yml (hostService.port) e reexecute."
     },
     "remediation.operator_4398282a54e50a13": {
       "sourceHash": "3d7caffa9dd2b1fd97f63685bb92e04470614e5057208b522d0b6340d3e501fc",
@@ -273,8 +274,9 @@
       "message": "Reiniciar test/Start-TestRunner.ps1; seu portão de elevação de inicialização confirma o host antes do primeiro ciclo"
     },
     "remediation.operator_5c64242438df86ec": {
-      "sourceHash": "fe9b586f10d21f34834da87907cc0584438d8335072f5e9729a9fad0e89c5fdd",
-      "message": "Um serviço de status Yuruna já está respondendo no porto {port}{suffix} -- iniciado por outro checkout ou usuário."
+      "sourceHash": "0a47bc3123838b75c01a4b5ca1fb85dffc042682fca4e3cf419526c72419253c",
+      "origin": "machine",
+      "message": "Um serviço do hospedeiro Yuruna já está respondendo no porto {port}{suffix} -- iniciado por outro checkout ou usuário."
     },
     "remediation.operator_5d3d876075d1100d": {
       "sourceHash": "029d6d8cc4d7c51718b0cca66593fc536ff9d7d217ca8303bf01850040cadb35",
@@ -381,8 +383,9 @@
       "message": "Corrigir a extensão e repetir o ciclo"
     },
     "remediation.operator_7fb881306771c597": {
-      "sourceHash": "c47c2dea15f8ddca5fbf329692b8efb23bada210a0bfcccc9e49c70f456f764f",
-      "message": "Recusar o início: um segundo serviço de status não pode vincular a mesma porta e executar o\nciclo sem ninguém esconde o painel ao vivo / controles de ponto de interrupção (um estado difícil de depurar)."
+      "sourceHash": "390da7c0fa8803898038ed05ffef1a7d11ad33390d4610ff630f46da4b63bc1c",
+      "origin": "machine",
+      "message": "Recusar o início: um segundo serviço do hospedeiro não pode vincular a mesma porta e executar o\nciclo sem ninguém esconde o painel ao vivo / controles de ponto de interrupção (um estado difícil de depurar)."
     },
     "remediation.operator_807e58f44f8a5743": {
       "sourceHash": "dca2ab68cd322252cc85d1935b5ec018d812885b1e0bc7ec7456f61c43eee720",
@@ -493,8 +496,9 @@
       "message": "uma etapa excedeu o seu orçamento; a próxima tentativa começa a partir de um ciclo limpo"
     },
     "remediation.operator_ba08eed1519e3ec9": {
-      "sourceHash": "e2f4336cb40a0e2dd29e5b50775071637b9153ec01d8d23dded6abc83800396d",
-      "message": "Porta de status-serviço {port} ainda é realizada após parar o(s) titular(es) pwsh órfão(s) ({join})."
+      "sourceHash": "71fec5566b115c69274e6cacecbcd159aa30dde3915e930f5016d43cb91f7b8e",
+      "origin": "machine",
+      "message": "Porta do serviço do hospedeiro {port} ainda é realizada após parar o(s) titular(es) pwsh órfão(s) ({join})."
     },
     "remediation.operator_bac6cb55b45e16b5": {
       "sourceHash": "f9442fbad292e939f5ab4379877c27e7517a5287df682849f6a022201cd16dd2",
@@ -613,8 +617,9 @@
       "message": "last_failure.json analisado para um não-objeto ({gotType}); esperado um objeto JSON."
     },
     "remediation.operator_e12111b50564c2b8": {
-      "sourceHash": "b510982f653511f9dd8de3ac209df18e234952ea845b981a58999e03280aae4b",
-      "message": "Porta de status-serviço {port} está em uso, mas nenhum PID próprio é visível para este usuário."
+      "sourceHash": "78ae47d03419a3633bbb3adaa3ea45d09adeedde9b9d54f22de5cf2c00f3d304",
+      "origin": "machine",
+      "message": "Porta do serviço do hospedeiro {port} está em uso, mas nenhum PID próprio é visível para este usuário."
     },
     "remediation.operator_e15a652575a58f85": {
       "sourceHash": "248091829b1ec3e3bcbdc874c88613f4729ccbd74d2d3b12b13efd8ea4c38fdb",
@@ -649,8 +654,9 @@
       "message": "snapshot_restore_failed no {vmName}: o subsistema snapshot em si está quebrado. A recuperação automática não pode prosseguir sem uma restauração de trabalho primitiva."
     },
     "remediation.operator_efc4491d25c27bc3": {
-      "sourceHash": "a45d5d145f05652caf76b37c19fe42f64fbe2af257b8d3f9a8a70df83259181c",
-      "message": "Recusando-se a iniciar para que o ciclo não funcione sem os controles do painel de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nstatusService.port em test/test.config.yml e reexecução."
+      "sourceHash": "c0e4bdc2c7e035a6a27b1ecddaa13364dda1e2d9e614a3ccf8e7bc7e67338f88",
+      "origin": "machine",
+      "message": "Recusando-se a iniciar para que o ciclo não funcione sem os controles do painel de status / ponto de interrupção.\nResolver parando esse processo (pode pertencer a outro usuário), ou definir um\nhostService.port em config/current/test.config.yml e reexecução."
     },
     "remediation.operator_f0a29d5f6e38b4ec": {
       "sourceHash": "4607a0042dd4ba4f40c2e63a785d7d0fb1c79d5099689d7d38280fe788573f50",
@@ -689,8 +695,9 @@
       "message": "network_timeout no {vmName}: SSH / probe nunca chegou pronto. Tipicamente transitório -- um breve backoff (5-30 s) o limpa sem ação do operador."
     },
     "remediation.operator_fc7632bc7d328be6": {
-      "sourceHash": "5490fa8bd4d840c7b8e88213061a576b507ab5ae4f88106504ac11a4756a1a58",
-      "message": "Porta de status-serviço {port} é GRÁTIS, mas este processo não pode reservar http://*:{port}/.\nEssa é uma reserva de URL HTTP.sys: fazer uma necessidade de elevação.\no porto -- este é um problema de privilégio, não um conflito de porto.\nRecusando-se a iniciar: o serviço de estado liga o mesmo prefixo de caracteres especiais (de modo que os convidados\npode alcançá-lo no LAN IP do host, não apenas localhost) e falharia de forma idêntica.\nResolver por UM de:\n- executar esta shell como Administrador; ou\n- reserve o URL uma vez, em seguida, reexecute unelevated:"
+      "sourceHash": "453d418b5a88d4e8ae04be45d792e134f466a1a2381a9ea3195d50527e28afe2",
+      "origin": "machine",
+      "message": "Porta do serviço do hospedeiro {port} é GRÁTIS, mas este processo não pode reservar http://*:{port}/.\nEssa é uma reserva de URL HTTP.sys: fazer uma necessidade de elevação.\no porto -- este é um problema de privilégio, não um conflito de porto.\nRecusando-se a iniciar: o serviço do hospedeiro liga o mesmo prefixo de caracteres especiais (de modo que os convidados\npode alcançá-lo no LAN IP do host, não apenas localhost) e falharia de forma idêntica.\nResolver por UM de:\n- executar esta shell como Administrador; ou\n- reserve o URL uma vez, em seguida, reexecute unelevated:"
     },
     "remediation.operator_fe73e80924c46670": {
       "sourceHash": "35e34a063dbee71f696956fba8cfec347cc898c413d9ab86b9eb51e6896d81fd",
@@ -705,12 +712,14 @@
       "message": "Diagnóstico: {detail}"
     },
     "remediation.port_holder": {
-      "sourceHash": "c1a656010f9d58726b65f2e358ba42d3620428097757115ce58d0aed7b5df66b",
-      "message": "A porta de serviço de estado {port} é mantida pelo PID {pid} ({process})."
+      "sourceHash": "c711cb3de5c85f5f51e27807308a5dfcadbd4c2b33d5d9cdab3ad6ec000cca58",
+      "origin": "machine",
+      "message": "A porta do serviço do hospedeiro {port} é mantida pelo PID {pid} ({process})."
     },
     "remediation.port_holder_owned": {
-      "sourceHash": "ac81a203176142ae024772dc6b3ded76aac747947006a967b474da1b43ac620d",
-      "message": "O porto de Status-Service {port} é detido pelo PID {pid} ({process}) propriedade de '{owner}'."
+      "sourceHash": "a25a3ccab24dc6b4af172c125000753bf38aac81d306fc91e9d203940f4a62b4",
+      "origin": "machine",
+      "message": "O porto de Host-Service {port} é detido pelo PID {pid} ({process}) propriedade de '{owner}'."
     },
     "remediation.port_inspect_command": {
       "sourceHash": "675f710fd10d2675b1ae7844e64c2092a1f338f582409bc1dea8a4491084944a",
@@ -721,12 +730,14 @@
       "message": "{command} retornou sem saída"
     },
     "remediation.port_root_listener": {
-      "sourceHash": "62daf76eb6f7b10205a1544b754083ac78ec1ec3b1a12fd933d8d347e62493ad",
-      "message": "Na maioria das vezes, este é um serviço de status deixado em execução como ROOT por um\nconfiguração ou programa de execução. Confirme e limpe-o com:"
+      "sourceHash": "3695592f1aefb96818769f0d22ed87061d1e727b678e7655c36d720dbcbb3ac9",
+      "origin": "machine",
+      "message": "Na maioria das vezes, este é um serviço do hospedeiro deixado em execução como ROOT por um\nconfiguração ou programa de execução. Confirme e limpe-o com:"
     },
     "remediation.port_still_held_help": {
-      "sourceHash": "5280b2f3c1f40692e9c9615b9d9d53d9474ac45dcbc23d45c4bd91f8a2130d1e",
-      "message": "Recusando-se a iniciar. Inspecione com 'lsof -iTCP:{port} -sTCP:LISTEN' (ou 'netsh http show servicestate'),\nliberte a porta ou defina um statusService.port diferente em test/test.config.yml e reexecute."
+      "sourceHash": "4aca3df70196f6f5a50a249e0d4fb0d9f43f0874a302a2a0e1de049022481767",
+      "origin": "machine",
+      "message": "Recusando-se a iniciar. Inspecione com 'lsof -iTCP:{port} -sTCP:LISTEN' (ou 'netsh http show servicestate'),\nliberte a porta ou defina um hostService.port diferente em config/current/test.config.yml e reexecute."
     },
     "remediation.port_stop_command": {
       "sourceHash": "c090c76e3af1f133e640e3045dd40d2873575320079ece6a660bd60acc7be1f5",

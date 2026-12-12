@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4207f1a4-6b1e-4c0a-9a05-9b2a1f6c3d77
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -76,9 +76,9 @@ function Get-ShellFunctionBody {
 
 $script:Lifted = Get-ShellFunctionBody -Text $installerText -Name @(
     'tool_version', 'version_ge', 'brew_formula_binary', 'prefer_newest_binary',
-    'requirement_repair_key', 'requirement_key_command', 'bring_tools_to_required_versions',
+    'requirement_repair_key', 'requirement_key_command', 'bring_tools_to_required_versions', 'run_requirement_repair',
     'requirement_issue_check', 'brew_run', 'brew_ensure_formula', 'brew_ensure_cask',
-    'brew_upgrade_if_installed', 'brew_unpin_if_pinned', 'repair_powershell',
+    'brew_upgrade_if_installed', 'brew_unpin_if_pinned', 'repair_brew_tool', 'repair_powershell',
     'brew_outdated_rows', 'non_brew_pwsh_paths', 'github_latest_pwsh',
     'module_rows_below_pin', 'report_newer_versions')
 
@@ -213,6 +213,47 @@ echo "got=[`$(tool_version '$root/sysbin/broken' || true)]"
 }
 
 Describe 'prefer_newest_binary' {
+    It 'promotes Homebrew Python and the Node LTS tools while keeping a newer Node a caller selected' {
+        $root = New-FloorSandbox
+        try {
+            New-FakeTool -Path "$root/sysbin/python3" -VersionLine 'Python 3.14.4'
+            New-FakeTool -Path "$root/brew/opt/python/bin/python3" -VersionLine 'Python 3.15.3'
+            New-FakeTool -Path "$root/sysbin/node" -VersionLine 'v24.22.3'
+            New-FakeTool -Path "$root/pkg/node" -VersionLine 'v26.15.0'
+            New-FakeTool -Path "$root/brew/opt/node@24/bin/node" -VersionLine 'v24.24.0'
+            New-FakeTool -Path "$root/sysbin/npm" -VersionLine '11.19.1'
+            $brewNpm = "$root/brew/opt/node@24/bin/npm"
+            Set-Content -LiteralPath $brewNpm -Value @'
+#!/bin/bash
+[[ "$(node --version)" == v24.24.0 ]] || exit 1
+printf '11.21.3\n'
+'@
+            & chmod +x $brewNpm
+            $r = Invoke-InstallerShell -Body @"
+export FAKE_BREW='$root/brew'
+export PATH_LINK_DIR='$root/local/bin'
+export PATH='$root/pkg:$root/local/bin:$root/sysbin:/usr/bin:/bin'
+brew_unpin_if_pinned() { return 0; }
+brew_ensure_formula() { printf 'ENSURE %s\n' "`$1"; }
+run_requirement_repair "`$(requirement_repair_key 'node BELOW')" 1
+printf 'SELECTED %s\n' "`$(node --version)"
+if [[ -e "`$PATH_LINK_DIR/node" || -L "`$PATH_LINK_DIR/node" ]]; then exit 1; fi
+export PATH='$root/local/bin:$root/sysbin:/usr/bin:/bin'
+for issue in 'python3 BELOW' 'node BELOW' 'npm BELOW'; do
+    key="`$(requirement_repair_key "`$issue")"
+    run_requirement_repair "`$key" 1
+done
+printf 'PYTHON %s\nNODE %s\nNPM %s\n' "`$(python3 --version)" "`$(node --version)" "`$(npm --version)"
+"@
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Match '(?m)^SELECTED v26\.15\.0$' $r.Output 'the current newer Node stays selected'
+            Assert-Match '(?m)^ENSURE python$' $r.Output
+            Assert-Match '(?m)^ENSURE node@24$' $r.Output
+            Assert-Match '(?m)^PYTHON Python 3\.15\.3$' $r.Output
+            Assert-Match '(?m)^NODE v24\.24\.0$' $r.Output
+            Assert-Match '(?m)^NPM 11\.21\.3$' $r.Output
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
     It 'puts a keg-only formula in front of the copy the OS ships' {
         # curl is the shape: Homebrew installs it unlinked by design, so the
         # name keeps answering with Apple's version until something links it.
@@ -290,13 +331,15 @@ ls '$root/local/bin'
             Assert-Match ([regex]::Escape("$root/brew/opt/curl/bin/curl")) $r.Output 'the newest copy still has to win the name'
             $kept = @(Get-ChildItem -LiteralPath "$root/local/bin" -Filter 'curl.pre-yuruna.*')
             Assert-Equal 1 $kept.Count "the real file is kept beside the link: $($r.Output)"
-            Assert-Match ([regex]::Escape("$root/local/bin/curl: $($kept[0].FullName) -> $root/brew/opt/curl/bin/curl")) $r.Output `
+            # The installer names the kept copy beside the link path it was given;
+            # FullName would spell it with backslashes on Windows.
+            Assert-Match ([regex]::Escape("$root/local/bin/curl: $root/local/bin/$($kept[0].Name) -> $root/brew/opt/curl/bin/curl")) $r.Output `
                 'the previous value names where the replaced file now is, never <none>'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
     It 'relinks an older copy in the link directory even when this shell already runs the newest' {
         # Microsoft's .pkg links its pwsh into /usr/local/bin. This shell ran
-        # `brew shellenv` and resolves the upgraded formula, while the status
+        # `brew shellenv` and resolves the upgraded formula, while the host
         # service and the runner's children resolve the .pkg's link.
         $root = New-FloorSandbox
         try {
@@ -315,9 +358,38 @@ printf 'LINK %s\n' "`$(readlink '$root/local/bin/pwsh')"
             Assert-Match '(?m)^LINK-TARGET-IS-NEWEST$' $r.Output `
                 'the link the whole machine resolves has to name the newest copy, not the .pkg'
             Assert-Match 'answers 7\.6\.6, older than 7\.6\.9' $r.Output 'the log has to say why a shell that already runs the newest copy relinks'
-            Assert-Match ([regex]::Escape("$root/local/bin/pwsh: $root/pkg/pwsh -> ")) $r.Output `
+            # readlink answers the POSIX spelling of the target, which Git Bash
+            # gives a Windows path as /tmp/... or /c/...
+            $previous = if ($IsWindows) { & cygpath -u "$root/pkg/pwsh" } else { "$root/pkg/pwsh" }
+            Assert-Match ([regex]::Escape("$root/local/bin/pwsh: $previous -> ")) $r.Output `
                 'the replaced link is reported as previous -> new, so the earlier target can be put back'
             Assert-True ($r.Output -notmatch 'BREW-UNLINK') 'the newest copy is Homebrew''s own, so nothing may be unlinked'
+        } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    It 'promotes patched Tesseract for services even when the installer already runs it from Homebrew' {
+        $promotion = [regex]::Match($installerText,
+            '(?ms)^# Every run, not only when a floor fails:.*?(?=^if command -v pwsh [^\r\n]*automation/Test-Requirement\.ps1)').Value
+        Assert-True ([bool]$promotion) 'the promotion before the version-floor repair must be present'
+        $root = New-FloorSandbox
+        try {
+            New-FakeTool -Path "$root/brew/opt/tesseract/bin/tesseract" -VersionLine 'tesseract 5.5.5'
+            New-FakeTool -Path "$root/pkg/tesseract" -VersionLine 'tesseract 5.5.0'
+            & ln -sfn "$root/brew/opt/tesseract/bin/tesseract" "$root/brew/bin/tesseract"
+            & ln -sfn "$root/pkg/tesseract" "$root/local/bin/tesseract"
+            $r = Invoke-InstallerShell -Body @"
+export FAKE_BREW='$root/brew'
+export PATH_LINK_DIR='$root/local/bin'
+export PATH='$root/brew/bin:$root/local/bin:/usr/bin:/bin'
+brew_unpin_if_pinned() { echo PIN-WAS-CHECKED; }
+printf 'INSTALLER %s\n' "`$(tesseract --version)"
+$promotion
+export PATH='$root/local/bin:/usr/bin:/bin'
+printf 'SERVICE %s\n' "`$(tesseract --version)"
+"@
+            Assert-Equal 0 $r.ExitCode $r.Output
+            Assert-Match '(?m)^INSTALLER tesseract 5\.5\.5$' $r.Output
+            Assert-Match '(?m)^SERVICE tesseract 5\.5\.5$' $r.Output
+            Assert-True ($r.Output -notmatch 'PIN-WAS-CHECKED|BREW-UNLINK') 'promoting an installed keg leaves the formula and its pin alone'
         } finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
@@ -336,6 +408,12 @@ brew_upgrade_if_installed wget
     It 'lists the brew curl among the upgrades and no longer asks for a PowerShell cask' {
         Assert-Match '(?m)^brew_upgrade_if_installed curl$' $installerText 'the formula list has to carry the brew curl'
         Assert-True ($installerText -notmatch 'cask powershell') 'Homebrew no longer publishes a PowerShell cask, so nothing may install or upgrade one'
+    }
+    It 'installs, checks and reports Homebrew Python and Node on the workload LTS major' {
+        Assert-Match '(?m)^brew_ensure_formula python$' $installerText
+        Assert-Match '(?m)^brew_ensure_formula node@24$' $installerText
+        Assert-Match '(?m)^FLOOR_TOOL_LIST="[^\r\n]+,python3,node,npm"$' $installerText
+        Assert-Match '(?m)^REPORT_BREW_FORMULAE="[^\r\n]+ python node@24 ' $installerText
     }
     It 'hands a UTM installed from the DMG to the cask' {
         $root = New-YurunaTestTempDir -Prefix 'yuruna-cask'

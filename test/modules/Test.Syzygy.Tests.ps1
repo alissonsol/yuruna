@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42cd7138-d97b-403f-ac2c-bb0672057fb5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -18,7 +18,9 @@
 
 BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Syzygy.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot 'Test.Lab.psm1') -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 }
 
 Describe 'Syzygy storage deployment record' {
@@ -26,8 +28,8 @@ Describe 'Syzygy storage deployment record' {
         $script:savedStorageEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $script:storageRepo = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $env:YURUNA_RUNTIME_DIR = Join-Path $script:storageRepo 'runtime'
-        [void][IO.Directory]::CreateDirectory((Join-Path $script:storageRepo 'test'))
-        $script:storageConfig = Join-Path $script:storageRepo 'test/test.config.yml'
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:storageRepo 'config/current'))
+        $script:storageConfig = Join-Path $script:storageRepo 'config/current/test.config.yml'
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:savedStorageEnvironment }
 
@@ -40,16 +42,29 @@ networkStorage:
   stashStorageNetworkPath: "//ystash-nas/yuruna.stash"
 '@
         Set-Content -LiteralPath $script:storageConfig -Value $config
+        $snapshot = Get-YurunaConfigContent -Id test-config -RepoRoot $script:storageRepo
         $deployed = Get-SyzygyStorageBinding -RepoRoot $script:storageRepo
         $deployed.Rebuild | Should -BeTrue
+        $deployed.Recorded | Should -BeFalse
         Save-SyzygyStorageBinding -RepoRoot $script:storageRepo -Binding $deployed -Confirm:$false
         (Get-SyzygyStorageBinding -RepoRoot $script:storageRepo).Rebuild | Should -BeFalse
 
         Set-Content -LiteralPath $script:storageConfig -Value $config.Replace('/storage/previous', '/storage/new')
         $changed = Get-SyzygyStorageBinding -RepoRoot $script:storageRepo
         $changed.Rebuild | Should -BeTrue
+        $changed.Recorded | Should -BeTrue
+        (Get-SyzygyStorageBinding -RepoRoot $script:storageRepo -Config $snapshot).Rebuild | Should -BeFalse
         Save-SyzygyStorageBinding -RepoRoot $script:storageRepo -Binding $deployed -Confirm:$false 3>$null
         Get-Content -LiteralPath $changed.Path -Raw | Should -BeExactly $deployed.Fingerprint
+    }
+
+    It 'derives the Syzygy tag from the persisted identity of the host' {
+        $null = [IO.Directory]::CreateDirectory($env:YURUNA_RUNTIME_DIR)
+        $identity = Join-Path $env:YURUNA_RUNTIME_DIR 'host.uuid'
+        [IO.File]::WriteAllText($identity, '4201234567894abc8def0123456789ab')
+        Get-YurunaSyzygyHostTag | Should -BeExactly '05904565eca9c6806340d3a1a42b6cb6d48e1ad015406a15ada2051533842f9a'
+        [IO.File]::WriteAllText($identity, '4201234567894abc8def0123456789ac')
+        Get-YurunaSyzygyHostTag | Should -BeExactly '5eb4b3344c61e7d5765e59c2c90dde48c30d27837b0f6b091cb9c89c91b4713d'
     }
 
     It 'leaves the existing host workflow alone while a legacy lab keeps its settings' {
@@ -193,49 +208,49 @@ param()
 $name = [IO.Path]::GetFileNameWithoutExtension($PSCommandPath)
 [IO.File]::AppendAllText((Join-Path $PSScriptRoot 'stopped.txt'), "$name|$($PSBoundParameters['Confirm'])|$([bool]$WhatIfPreference)`n")
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "$name.fail")) { exit 3 }
-if ($name -eq 'Stop-StatusService' -and -not $WhatIfPreference) {
+if ($name -eq 'Stop-HostService' -and -not $WhatIfPreference) {
     Remove-Item -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'server.pid') -ErrorAction SilentlyContinue
 }
 '@
-        foreach ($name in 'Stop-ConfigService', 'Stop-StatusService') {
+        foreach ($name in 'Stop-ConfigService', 'Stop-SyzygyService', 'Stop-HostService') {
             Set-Content -LiteralPath (Join-Path $services "$name.ps1") -Value $child
         }
         Set-Content -LiteralPath (Join-Path $env:YURUNA_RUNTIME_DIR 'server.pid') -Value '4242'
     }
     AfterEach { Restore-YurunaTestEnvironment -Saved $script:savedHostEnvironment }
 
-    It 'stops the config service, then the status service, and returns once the beacon lock is free' {
+    It 'stops the config service, then the Syzygy and host services, and returns once the beacon lock is free' {
         $warnings = $null
-        Stop-SyzygyHostService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } -BeaconWaitSeconds 30 -WarningVariable warnings -WarningAction SilentlyContinue
-        (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|False,Stop-StatusService|False|False'
+        Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } -BeaconWaitSeconds 30 -WarningVariable warnings -WarningAction SilentlyContinue
+        (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|False,Stop-SyzygyService|False|False,Stop-HostService|False|False'
         $warnings | Should -BeNullOrEmpty
     }
 
-    It 'still stops the status service when the config service stop fails, and reports the failure' {
+    It 'still stops the Syzygy and host services when the config service stop fails, and reports the failure' {
         Set-Content -LiteralPath (Join-Path $script:hostRoot 'test/service/Stop-ConfigService.fail') -Value ''
-        { Stop-SyzygyHostService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } } | Should -Throw '*host config service*'
-        (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|False,Stop-StatusService|False|False'
+        { Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } } | Should -Throw '*host config service*'
+        (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|False,Stop-SyzygyService|False|False,Stop-HostService|False|False'
     }
 
     It 'warns, naming the lock, when the beacon outlives the bounded wait' {
         $held = [IO.File]::Open($script:beaconLock, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::None)
         try {
             $warnings = $null
-            Stop-SyzygyHostService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } -BeaconWaitSeconds 1 -WarningVariable warnings -WarningAction SilentlyContinue
+            Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ Confirm = $false } -BeaconWaitSeconds 1 -WarningVariable warnings -WarningAction SilentlyContinue
         } finally { $held.Dispose() }
         $warnings | Should -HaveCount 1
         [string]$warnings[0] | Should -BeLike "*$script:beaconLock*Invoke-HostAddressBeacon.ps1*"
     }
 
-    It 'previews both stops and does not wait for a beacon' {
+    It 'previews every stop and does not wait for a beacon' {
         $held = [IO.File]::Open($script:beaconLock, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::None)
         try {
             $warnings = $null
             $elapsed = Measure-Command {
-                Stop-SyzygyHostService -RepoRoot $script:hostRoot -StopParameters @{ WhatIf = $true; Confirm = $false } -BeaconWaitSeconds 30 -WarningVariable warnings -WarningAction SilentlyContinue
+                Stop-SyzygyLocalService -RepoRoot $script:hostRoot -StopParameters @{ WhatIf = $true; Confirm = $false } -BeaconWaitSeconds 30 -WarningVariable warnings -WarningAction SilentlyContinue
             }
         } finally { $held.Dispose() }
-        (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|True,Stop-StatusService|False|True'
+        (Get-Content -LiteralPath $script:hostCalls) -join ',' | Should -BeExactly 'Stop-ConfigService|False|True,Stop-SyzygyService|False|True,Stop-HostService|False|True'
         $warnings | Should -BeNullOrEmpty
         $elapsed.TotalSeconds | Should -BeLessThan 10
     }
@@ -342,8 +357,20 @@ function Get-SyzygyServiceVmName { @{ 'caching-proxy' = 'cache'; stash = 'stash'
 function Get-SyzygyServiceVmStopTarget { if ($env:SYZYGY_FIXTURE_RETIRE) { [pscustomobject]@{ Key = 'stash'; VMName = 'old-stash'; StopScript = 'Stop-FixtureServiceVM.ps1' } } }
 function Get-SyzygyStorageBinding {}
 function Get-SyzygyName { param([string]$RepoRoot, [string]$HostType) "syzygy-$($HostType.Split('.')[1])-7" }
+function Confirm-SyzygyGitHubToken { param([string]$RepoRoot) $false }
 '@
-        Set-Content (Join-Path $script:StartFixture 'test/modules/Test.Config.psm1') 'function Read-TestConfig { param([string]$Path, [switch]$NoCache) @{ pool = @{ configurationGitUrl = "$env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL" } } }'
+        Set-Content (Join-Path $script:StartFixture 'test/modules/Test.CachingProxyService.psm1') @'
+function Get-CachingProxyServiceStateIp { '192.0.2.7' }
+function Set-CachingProxyGitMirrorEnrollment {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$ConfigPath, [string]$ProxyIp)
+    $true
+}
+'@
+        Set-Content (Join-Path $script:StartFixture 'automation/Yuruna.Configuration.psm1') @'
+function Get-YurunaConfigPath { param([string]$Id, [string]$RepoRoot) Join-Path $RepoRoot 'config/current/test.config.yml' }
+function Get-YurunaConfigContent { param([string]$Id, [string]$RepoRoot, [string]$Path, [switch]$NoCache) @{ pool = @{ configurationGitUrl = "$env:SYZYGY_FIXTURE_CONFIGURATION_GIT_URL" } } }
+'@
         Set-Content (Join-Path $script:StartFixture 'test/modules/Test.PoolStorage.psm1') @'
 function Get-YurunaPoolStorageConfig {
     [CmdletBinding()]
@@ -385,7 +412,7 @@ if ($env:SYZYGY_FIXTURE_POOL_THROWS) { throw 'fixture-new-pool-throw' }
 if ($env:SYZYGY_FIXTURE_POOL_ERROR) { Write-Error 'fixture-new-pool-error' -ErrorAction Continue; exit 1 }
 if ($env:SYZYGY_FIXTURE_POOL_FAILS) { exit 1 }
 '@
-        Set-Content (Join-Path $script:StartFixture 'test/service/Start-StatusService.ps1') 'param([switch]$PublishHostIdentity)'
+        Set-Content (Join-Path $script:StartFixture 'test/service/Start-SyzygyService.ps1') 'param()'
         Set-Content (Join-Path $script:StartFixture 'test/service/Stop-FixtureServiceVM.ps1') @'
 param([string]$VMName)
 "retire=$VMName"
@@ -726,7 +753,7 @@ Describe 'The proxy builder''s key warnings give the whole enrollment command' {
         # command only prompts, or enrolls against the proxy that host knew before. A
         # proxy is rebuilt by the start that built it, a Syzygy's or a plain proxy's.
         $text = Format-CatalogMessage -Key 'host.operator_2098089a9d722ad9' -Arguments @{ vaultKey = 'internal-auth-key' } -Locale $Locale
-        $text | Should -BeLike '*pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService*'
+        $text | Should -BeLike '*pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService*'
         $text | Should -BeLike '*pwsh test/lab/Start-Syzygy.ps1*'
         $text | Should -BeLike '*pwsh test/service/Start-CachingProxyServiceVM.ps1*'
     }
@@ -739,5 +766,181 @@ Describe 'The proxy builder''s key warnings give the whole enrollment command' {
         $text | Should -Not -BeLike '*Set-LabToken*'
         $text | Should -BeLike '*pwsh test/lab/Start-Syzygy.ps1*'
         $text | Should -BeLike '*pwsh test/service/Start-CachingProxyServiceVM.ps1*'
+    }
+}
+
+Describe 'Syzygy GitHub token check' {
+    BeforeAll {
+        # The token check imports these on its own; loading them first lets the
+        # vault and extension calls be replaced in the Test.Syzygy scope.
+        foreach ($name in 'Test.CachingProxyService', 'Test.Extension', 'Test.Config') {
+            Import-Module (Join-Path $PSScriptRoot "$name.psm1") -Global -DisableNameChecking -Verbose:$false
+        }
+        # The authentication extension's vault commands, which the check reaches
+        # through Import-Extension; stand-ins here, replaced by the mocks below.
+        function global:Get-EffectiveUser { param([string]$LogicalUser) @{ vaultKey = $LogicalUser } }
+        function global:Test-VaultEntry { param([string]$VaultKey) $null = $VaultKey; $false }
+        function global:Get-Password { param([string]$Username) $null = $Username; '' }
+        function global:Remove-VaultEntry {
+            [CmdletBinding(SupportsShouldProcess)]
+            [OutputType([bool])]
+            param([string]$VaultKey)
+            $PSCmdlet.ShouldProcess($VaultKey, 'Remove the vault entry')
+        }
+    }
+    AfterAll {
+        Remove-Item Function:\Get-EffectiveUser, Function:\Test-VaultEntry, Function:\Get-Password, Function:\Remove-VaultEntry -ErrorAction SilentlyContinue
+    }
+    BeforeEach {
+        $script:tokenRepo = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:tokenRepo 'config/current'))
+        $script:tokenConfig = Join-Path $script:tokenRepo 'config/current/test.config.yml'
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:tokenRepo 'config/template'))
+        $framework = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+        Copy-Item -LiteralPath (Join-Path $framework 'config/template/test.config.yml.template') -Destination (Join-Path $script:tokenRepo 'config/template')
+        # Operator values the defaults would never produce, so a write that
+        # rebuilt the file from defaults shows up as a lost value.
+        Set-Content -LiteralPath $script:tokenConfig -Value @'
+repositories:
+  frameworkUrl: file:///srv/operator/framework.git
+  projectUrl: file:///srv/operator/project.git
+  ghToken: ghp_operatorToken0000000000000000000000
+hostService:
+  enabled: true
+  port: 9180
+'@
+        $script:tokenBefore = Get-Content -Raw -LiteralPath $script:tokenConfig
+        $script:tokenPrevious = Get-YurunaConfigPath -Id test-config -Previous -RepoRoot $script:tokenRepo
+        $script:tokenVault = Get-YurunaConfigPath -Id vault -RepoRoot $script:tokenRepo
+        $authRelative = 'test/extension/authentication/default.psm1'
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent (Join-Path $script:tokenRepo $authRelative)))
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:tokenRepo 'automation'))
+        Copy-Item -LiteralPath (Join-Path $framework $authRelative) -Destination (Join-Path $script:tokenRepo $authRelative)
+        foreach ($name in 'Yuruna.Configuration', 'Yuruna.Globalization', 'Yuruna.StateFile', 'Yuruna.Common') {
+            Copy-Item -LiteralPath (Join-Path $framework "automation/$name.psm1") -Destination (Join-Path $script:tokenRepo 'automation')
+        }
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:tokenRepo 'test/modules'))
+        foreach ($name in 'Test.Catalog', 'Test.Locale') {
+            Copy-Item -LiteralPath (Join-Path $framework "test/modules/$name.psm1") -Destination (Join-Path $script:tokenRepo 'test/modules')
+        }
+        [void][IO.Directory]::CreateDirectory((Join-Path $script:tokenRepo 'globalization/generated/powershell'))
+        Copy-Item -LiteralPath (Join-Path $framework 'globalization/locale-manifest.json') -Destination (Join-Path $script:tokenRepo 'globalization')
+        Copy-Item -LiteralPath (Join-Path $framework 'globalization/generated/powershell/en-US.runner.psd1') -Destination (Join-Path $script:tokenRepo 'globalization/generated/powershell')
+        Set-Content -LiteralPath (Join-Path $script:tokenRepo 'config/template/authentication.config.yml.template') -Value 'active: default'
+
+        Mock -ModuleName Test.Syzygy Import-Extension {}
+        Mock -ModuleName Test.Syzygy Get-CachingProxyGitMirrorTokenStatus { @{ Configured = $false; Path = '/fixture/vault.yml' } }
+        Mock -ModuleName Test.Syzygy Test-VaultEntry { $false }
+    }
+
+    It 'reads <State> from a GitHub answer of <Answer>' -ForEach @(
+        @{ Answer = '200'; State = 'valid'; Login = 'octo' }
+        @{ Answer = '401'; State = 'invalid'; Login = '' }
+        @{ Answer = '403'; State = 'unknown'; Login = '' }
+        @{ Answer = 'no answer'; State = 'unknown'; Login = '' }
+    ) {
+        Mock -ModuleName Test.Syzygy Invoke-SyzygyGitHubUserRequest {
+            if ($Answer -eq 'no answer') { throw 'connection refused' }
+            [pscustomobject]@{ StatusCode = [int]$Answer; Content = '{"login":"octo"}' }
+        }
+        $check = Test-SyzygyGitHubToken -Token 'ghp_fixture'
+        $check.State | Should -BeExactly $State
+        $check.Login | Should -BeExactly $Login
+    }
+
+    It 'stops a start that cannot ask, naming the file, and leaves the config as it was' {
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken { [pscustomobject]@{ State = 'invalid'; Login = ''; Detail = 'GitHub answered 401 Unauthorized' } }
+        Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $false }
+        { Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 6>$null } | Should -Throw "*repositories.ghToken of $($script:tokenConfig)*Nothing was started*"
+        Get-Content -Raw -LiteralPath $script:tokenConfig | Should -BeExactly $script:tokenBefore
+    }
+
+    It 'stops on a refused mirror PAT that nobody can replace, naming the vault' {
+        Mock -ModuleName Test.Syzygy Test-VaultEntry { $true }
+        Mock -ModuleName Test.Syzygy Get-Password { 'ghp_mirrorFixture' }
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken { [pscustomobject]@{ State = 'invalid'; Login = ''; Detail = 'GitHub answered 401 Unauthorized' } }
+        Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $false }
+        Mock -ModuleName Test.Syzygy Remove-VaultEntry { $true }
+        { Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 6>$null } | Should -Throw '*Git mirror PAT stored in /fixture/vault.yml*Nothing was started*'
+        Should -Invoke -ModuleName Test.Syzygy Remove-VaultEntry -Times 0
+    }
+
+    It 'continues with a warning when GitHub cannot be asked, keeping the token' {
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken { [pscustomobject]@{ State = 'unknown'; Login = ''; Detail = 'GitHub did not answer: offline' } }
+        $warnings = $null
+        Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo -WarningVariable warnings -WarningAction SilentlyContinue 6>$null | Should -BeFalse
+        @($warnings) -join "`n" | Should -BeLike '*could not be checked*the start continues with it*'
+        Get-Content -Raw -LiteralPath $script:tokenConfig | Should -BeExactly $script:tokenBefore
+    }
+
+    It 'removes a refused token on request, keeping every other operator value and reporting previous -> new' {
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken { [pscustomobject]@{ State = 'invalid'; Login = ''; Detail = 'GitHub answered 401 Unauthorized' } }
+        Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $true }
+        Mock -ModuleName Test.Syzygy Read-SyzygyInvalidTokenChoice { 'remove' }
+        $report = @(Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 3>&1 6>&1 | ForEach-Object { "$_" })
+        $report -join "`n" | Should -BeLike '*repositories.ghToken: <set> -> <unset>*'
+        $report -join "`n" | Should -BeLike "*previous version: $($script:tokenPrevious)*"
+        $after = Get-Content -Raw -LiteralPath $script:tokenConfig | ConvertFrom-Yaml
+        [string]$after.repositories.ghToken | Should -BeExactly ''
+        $after.repositories.frameworkUrl | Should -BeExactly 'file:///srv/operator/framework.git'
+        $after.repositories.projectUrl | Should -BeExactly 'file:///srv/operator/project.git'
+        $after.hostService.port | Should -Be 9180
+        $report -join "`n" | Should -Not -BeLike '*ghp_operatorToken*'
+        # The replaced bytes, token included, stay recoverable in the previous directory.
+        $journal = @(Get-ChildItem -LiteralPath $script:tokenPrevious -Filter '*.yml')
+        $journal.Count | Should -Be 1
+        Get-Content -Raw -LiteralPath $journal[0].FullName | Should -BeExactly $script:tokenBefore
+    }
+
+    It 'checks a referenced token and clears the configuration before removing its raw entry' {
+        Set-SyzygyGhToken -RepoRoot $script:tokenRepo -ConfigPath $script:tokenConfig -Token 'ghp_fixtureSeed' -Confirm:$false 3>$null | Should -BeTrue
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken {
+            [pscustomobject]@{ State = 'invalid'; Login = ''; Detail = 'GitHub answered 401 Unauthorized' }
+        } -ParameterFilter { $Token -ceq 'ghp_fixtureSeed' }
+        Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $true }
+        Mock -ModuleName Test.Syzygy Read-SyzygyInvalidTokenChoice { 'remove' }
+
+        Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 3>$null 6>$null | Should -BeFalse
+
+        Should -Invoke -ModuleName Test.Syzygy Test-SyzygyGitHubToken -Times 1 -Exactly -ParameterFilter { $Token -ceq 'ghp_fixtureSeed' }
+        $after = Get-Content -Raw -LiteralPath $script:tokenConfig | ConvertFrom-Yaml
+        [string]$after.repositories.ghToken | Should -BeExactly ''
+        $after.repositories.projectUrl | Should -BeExactly 'file:///srv/operator/project.git'
+        $vault = Get-Content -Raw -LiteralPath $script:tokenVault | ConvertFrom-Yaml
+        $vault.users.ContainsKey('github-token') | Should -BeFalse
+    }
+
+    It 'reports a dangling entry without checking GitHub or creating the vault' {
+        (Get-Content -Raw -LiteralPath $script:tokenConfig).Replace('ghp_operatorToken0000000000000000000000', 'vault:github-token') |
+            Set-Content -LiteralPath $script:tokenConfig -NoNewline
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken {}
+
+        Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo -WarningVariable warnings -WarningAction SilentlyContinue 6>$null | Should -BeFalse
+
+        $warnings -join "`n" | Should -BeLike '*dangling vault entry*github-token*Set-Password*'
+        Should -Invoke -ModuleName Test.Syzygy Test-SyzygyGitHubToken -Times 0 -Exactly
+        Test-Path -LiteralPath $script:tokenVault | Should -BeFalse
+    }
+
+    It 'replaces a token with a new one and keeps the other operator values' {
+        $newToken = 'ghp_' + ('n' * 36)
+        $script:answers = [Collections.Generic.Queue[object]]::new()
+        $script:answers.Enqueue([pscustomobject]@{ State = 'invalid'; Login = ''; Detail = 'GitHub answered 401 Unauthorized' })
+        $script:answers.Enqueue([pscustomobject]@{ State = 'valid'; Login = 'octo'; Detail = 'GitHub accepted it' })
+        $answers = $script:answers
+        Mock -ModuleName Test.Syzygy Test-SyzygyGitHubToken { $answers.Dequeue() }.GetNewClosure()
+        Mock -ModuleName Test.Syzygy Test-YurunaCanPrompt { $true }
+        Mock -ModuleName Test.Syzygy Read-SyzygyInvalidTokenChoice { 'replace' }
+        Mock -ModuleName Test.Syzygy Read-SyzygySecretText { $newToken }.GetNewClosure()
+        $report = @(Confirm-SyzygyGitHubToken -RepoRoot $script:tokenRepo 3>&1 6>&1 | ForEach-Object { "$_" })
+        $report -join "`n" | Should -BeLike '*repositories.ghToken: <set> -> <set>*'
+        $report -join "`n" | Should -BeLike "*valid for GitHub user 'octo'*"
+        $after = Get-Content -Raw -LiteralPath $script:tokenConfig | ConvertFrom-Yaml
+        $after.repositories.ghToken | Should -BeExactly 'vault:github-token'
+        $report -join "`n" | Should -Not -BeLike "*$newToken*"
+        $vault = Get-Content -Raw -LiteralPath $script:tokenVault | ConvertFrom-Yaml
+        $vault.users['github-token'].password | Should -BeExactly $newToken
+        $after.repositories.projectUrl | Should -BeExactly 'file:///srv/operator/project.git'
+        $after.hostService.port | Should -Be 9180
     }
 }

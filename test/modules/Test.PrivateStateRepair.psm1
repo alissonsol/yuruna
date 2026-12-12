@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420d0ea8-9177-435e-9354-be537258454f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -30,7 +30,9 @@ function Test-YurunaStartupLockAccess {
         $owner = Get-YurunaCurrentOwnerId
         if (-not $owner.Resolved) { return $false }
         $required = [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite
-        foreach ($lock in Get-ChildItem -LiteralPath $RootPath -Filter 'status-service.*.start.lock' -Force -ErrorAction Stop) {
+        $locks = @(Get-ChildItem -LiteralPath $RootPath -Filter 'host-service.*.start.lock' -Force -ErrorAction Stop) +
+            @(Get-ChildItem -LiteralPath $RootPath -Filter 'syzygy-service.*.start.lock' -Force -ErrorAction Stop)
+        foreach ($lock in $locks) {
             if ($lock.PSIsContainer -or $lock.LinkTarget) { return $false }
             $identity = Get-YurunaPathOwnerId -Path $lock.FullName
             if (-not $identity.Resolved -or $identity.OwnerId -ne $owner.OwnerId) { return $false }
@@ -52,11 +54,9 @@ function Invoke-YurunaPrivateStateSudoValidation {
     [OutputType([bool])]
     param()
     if (-not (Test-YurunaCanPrompt)) { return $false }
-    $PSNativeCommandUseErrorActionPreference = $false
     # The prompt must inherit the terminal; capturing it would hide the question
     # while sudo still waits for a password from /dev/tty.
-    & sudo -p 'Yuruna private-state repair: [sudo] password for %p: ' -v
-    return ($LASTEXITCODE -eq 0)
+    return (Request-YurunaSudoAuthorization -Reason 'repair the ownership of Yuruna private state files under your home folder')
 }
 
 # --- REGION: Repair-YurunaStartupPrivateState

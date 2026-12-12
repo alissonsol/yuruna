@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ada8e8-3ff4-49bc-88b3-4e1d20a217de
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -23,6 +23,8 @@
 
 param(
     [string]$VMName = "ubuntu-server01",
+    # A bound URL, including empty for direct fetching, overrides discovery.
+    # See https://yuruna.link/42e220c4-0004
     [string]$CachingProxyServiceUrl,
     # Versioned usernames keep release-specific guest logs distinguishable.
     [string]$Username = 'yuuser26',
@@ -61,7 +63,7 @@ if ($Hostname -and $Hostname -notmatch '^[a-zA-Z0-9.-]+$') {
 }
 $GuestHostname = if ($Hostname) { $Hostname } else { $VMName }
 
-# --- REGION: Environment checks
+# --- REGION: Platform guard
 if (-not $IsLinux) {
     Write-Error (Format-YurunaOperatorMessage -Key $EnvironmentErrorKey) -ErrorAction Continue
     exit 1
@@ -199,10 +201,10 @@ try {
 
     # --- REGION: Yuruna host coordinates
     # See https://yuruna.link/4220a755-001b
-    # Bake the status-service address reachable through the selected guest network.
+    # Bake the host-service address reachable through the selected guest network.
     $hostIp = $guestBinding.HostIp
     Import-Module (Join-Path $repoRoot 'test/modules/Test.Config.psm1') -Global -Force
-    $_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $repoRoot
+    $_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
     $hostPort = $_statusSeed.Port
 
     # --- REGION: Fetch caching-proxy-service CA cert
@@ -227,9 +229,7 @@ try {
         }
     }
 
-    # --- REGION: Render user-data / meta-data
-    # See https://yuruna.link/4220a755-0003
-    # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
+    # --- REGION: Locate cloud-init templates
     # user-data AND meta-data are shared under host/vmconfig/ (the meta-data is
     # byte-identical across the three host platforms; ubuntu.server.24 and .26
     # share one file). Anchor contract: automation/Yuruna.CloudInitTemplate.psm1.
@@ -244,6 +244,10 @@ try {
         }
     }
     Import-Module (Join-Path $repoRoot 'automation/Yuruna.CloudInitTemplate.psm1') -Force
+
+    # --- REGION: Render user-data / meta-data
+    # See https://yuruna.link/4220a755-0003
+    # Embed the guest libraries as base64 write_files entries so bootstrap needs no download.
     $userData = New-CloudInitUserData `
         -BasePath    $baseUserData `
         -OverlayPath $overlayUserData `
@@ -256,8 +260,8 @@ try {
             APT_PROXY_BLOCK_PLACEHOLDER    = $AptProxyBlock
             CACHING_PROXY_URL_PLACEHOLDER  = ($CachingProxyServiceUrl ?? '')
             CA_CERT_BASE64_PLACEHOLDER     = $CaCertBase64
-            YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $hostIp
-            YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $hostPort
+            YURUNA_HOST_SERVICE_IP_PLACEHOLDER     = $hostIp
+            YURUNA_HOST_SERVICE_PORT_PLACEHOLDER   = $hostPort
         } -Confirm:$false
     $metaData = (Get-Content -Raw -LiteralPath $metaDataTemplate).
         Replace('INSTANCE_ID_PLACEHOLDER', $VMName).Replace('HOSTNAME_PLACEHOLDER', $GuestHostname)
@@ -424,7 +428,7 @@ try {
 
 # --- REGION: Guidance
 Write-Verbose "VM '$VMName' created. Subiquity will autoinstall (~5-10 min)."
-Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: test/status/extension/authentication/vault.yml (set YURUNA_GUEST_PASSWORD to bypass vault for ad-hoc dev runs)"
+Write-Verbose "Default credentials - username: $Username, password: <vault-managed> (must be changed on first login). Vault: vault/current/vault.yml (set YURUNA_GUEST_PASSWORD to bypass vault for ad-hoc dev runs)"
 Write-Verbose "Console:  virt-viewer --connect $virshUri $VMName"
 Write-Verbose "Get IP via 'virsh -c $virshUri domifaddr $VMName' once cloud-init finishes."
 

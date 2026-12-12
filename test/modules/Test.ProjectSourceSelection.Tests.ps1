@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42adb3a3-d392-473c-9950-ce00a1d52620
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -13,6 +13,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -DisableNameChecking
     $script:Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $script:Root 'automation/Yuruna.Globalization.psm1') -Force -DisableNameChecking
+    Import-Module (Join-Path $script:Root 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.SourceSelection.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.RecoveryContract.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.HostGit.psm1') -Global -DisableNameChecking
@@ -30,7 +31,7 @@ BeforeAll {
     # gate (unless bypassed) selects the project pin for the generation.
     function Initialize-CycleSourceFixture {
         param([bool]$Gate)
-        $configPath = Join-Path $script:FixtureRepo 'test/test.config.yml'
+        $configPath = $script:FixtureConfigPath
         $installed = Get-InstalledGitSourceSelection -RepoRoot $script:FixtureRepo
         if (-not (Write-GitSourceHandoff -RepoRoot $script:FixtureRepo -ConfigPath $configPath -CycleGeneration $env:YURUNA_CYCLE_GENERATION -Framework $installed -Confirm:$false)) {
             throw 'fixture handoff write failed'
@@ -62,7 +63,8 @@ Describe 'The cycle refreshes the project from the pin its gate selected' {
         $script:RecordPath = Join-Path $TestDrive 'handoff.json'
         $script:InstalledPath = Join-Path $TestDrive 'installed.json'
         Remove-Item $script:RecordPath, $script:InstalledPath -Force -ErrorAction SilentlyContinue
-        $null = New-Item -ItemType Directory -Path (Join-Path $script:FixtureRepo 'test'), $script:Origin -Force
+        $script:FixtureConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo -Default
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $script:FixtureConfigPath), $script:Origin -Force
         foreach ($path in $script:FixtureRepo, $script:Origin) {
             $null = New-YurunaTestGitRepository -Path $path -File @{ VERSION = "selected`n" } -CommitMessage 'selected'
         }
@@ -71,7 +73,7 @@ Describe 'The cycle refreshes the project from the pin its gate selected' {
         $script:ProjectUrl = 'https://github.com/fixture/project.git'
         $script:Context = @{ mode='off'; url=''; verificationPublicKeys=@(); mirrorOnlyMaxAgeSeconds=604800 }
         @{ repositories=@{projectUrl=$script:ProjectUrl; mirror=@{mode='off'}} } | ConvertTo-Yaml |
-            Set-Content (Join-Path $script:FixtureRepo 'test/test.config.yml')
+            Set-Content -LiteralPath $script:FixtureConfigPath
         $script:PriorGeneration = Save-YurunaTestEnvironment -Name 'YURUNA_CYCLE_GENERATION'
         $env:YURUNA_CYCLE_GENERATION = ('f' * 32) + ':99'
         $script:ConfigIndex = if ($env:GIT_CONFIG_COUNT) { [int]$env:GIT_CONFIG_COUNT } else { 0 }

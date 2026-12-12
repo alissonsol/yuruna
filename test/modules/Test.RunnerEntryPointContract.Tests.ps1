@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fff0b4-1eb3-4eba-8efc-bcdaf457e9b4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,6 +40,34 @@ BeforeAll {
     $script:TestRoot = Split-Path -Parent $here
     Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $here 'Test.Prelude.psm1') -Force -Global -DisableNameChecking
+}
+
+Describe 'Start-Runner launches the canonical runner' {
+    It 'forwards arguments and the exit code while preserving the runner process identity' {
+        $launcher = Join-Path $TestDrive 'Start-Runner.ps1'
+        $runner = Join-Path $TestDrive 'Start-TestRunner.ps1'
+        Copy-Item -LiteralPath (Join-Path $script:TestRoot 'Start-Runner.ps1') -Destination $launcher -ErrorAction Stop
+        Set-Content -LiteralPath $runner -Value @'
+[CmdletBinding()]
+param([string]$ConfigPath, [switch]$NoGitPull)
+$commandLine = [Environment]::GetCommandLineArgs()
+[ordered]@{
+    Script = $commandLine[[Array]::IndexOf($commandLine, '-File') + 1]
+    Interpreter = [Environment]::ProcessPath
+    ConfigPath = $ConfigPath
+    NoGitPull = [bool]$NoGitPull
+} | ConvertTo-Json -Compress
+exit 17
+'@
+        $config = Join-Path $TestDrive 'operator config.yml'
+        $output = & ([Environment]::ProcessPath) -NoProfile -NonInteractive -File $launcher -ConfigPath $config -NoGitPull
+        Assert-Equal -Expected 17 -Actual $LASTEXITCODE
+        $result = $output | ConvertFrom-Json
+        Assert-Equal -Expected $runner -Actual $result.Script
+        Assert-Equal -Expected ([Environment]::ProcessPath) -Actual $result.Interpreter
+        Assert-Equal -Expected $config -Actual $result.ConfigPath
+        Assert-True $result.NoGitPull 'the runner receives the switch'
+    }
 }
 
 Describe 'the runner timing defaults come from one table' {
@@ -110,14 +138,66 @@ try { Initialize-YurunaEntryPointModuleSet -For Repair -ModulesDir '$modules'; '
 
 Describe 'the operator''s -ConfigPath and -logLevel reach the processes the runner starts' {
     It 'resolves an inherited config path when none is passed, and a passed one wins' {
-        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH', 'YURUNA_ROOT'
         try {
-            $env:YURUNA_CONFIG_PATH = '/srv/operator/test.config.yml'
-            Assert-Equal -Expected '/srv/operator/test.config.yml' -Actual (Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot).ConfigPath
-            Assert-Equal -Expected '/other.yml' -Actual (Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot -ConfigPath '/other.yml').ConfigPath
+            $inherited = Join-Path $TestDrive 'operator-test.config.yml'
+            $explicit = Join-Path $TestDrive 'explicit.config.yml'
+            $env:YURUNA_CONFIG_PATH = $inherited
+            Assert-Equal -Expected $inherited -Actual (Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot).ConfigPath
+            Assert-Equal -Expected $explicit -Actual (Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot -ConfigPath $explicit).ConfigPath
             Remove-Item -LiteralPath Env:YURUNA_CONFIG_PATH
-            Assert-Equal -Expected (Join-Path $script:TestRoot 'test.config.yml') -Actual (Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot).ConfigPath
+            $checkout = Split-Path -Parent $script:TestRoot
+            Assert-Equal -Expected (Join-Path $checkout 'config/current/test.config.yml') -Actual (Initialize-YurunaEntryPoint -ScriptRoot $script:TestRoot).ConfigPath
+            Assert-Equal -Expected $checkout -Actual (& ([Environment]::ProcessPath) -NoProfile -Command '$env:YURUNA_ROOT')
         } finally { Restore-YurunaTestEnvironment -Saved $saved }
+    }
+
+    It 'publishes only a different configuration file from each production entry point' {
+        $files = @('Start-TestRunner.ps1', 'Invoke-TestProject.ps1', 'Debug-TestSequence.ps1',
+            'modules/Invoke-TestCycleRunner.ps1', 'modules/Invoke-TestRunnerInnerLoop.ps1',
+            'modules/Test.WorkloadRuntime.psm1', 'modules/Test.HostUpdateStep.psm1')
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_CONFIG_PATH'
+        $root = New-YurunaTestTempDir -Prefix 'runner-config-environment'
+        try {
+            $repo = Join-Path $root 'checkout'
+            $configDir = Join-Path $repo 'config/current'
+            $null = New-Item -ItemType Directory -Path $configDir -Force
+            $aliasDir = Join-Path $root 'linked-config'
+            $linkType = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+            $null = New-Item -ItemType $linkType -Path $aliasDir -Target $configDir
+            $checkoutDefault = Join-Path $configDir 'test.config.yml'
+            $external = Join-Path $root 'operator.config.yml'
+            $cases = @(
+                @{ Path = $checkoutDefault; Expected = $null }
+                @{ Path = (Join-Path $repo 'test/test.config.yml'); Expected = $null }
+                @{ Path = (Join-Path $aliasDir 'test.config.yml'); Expected = $null }
+                @{ Path = $external; Expected = $external }
+            )
+            $scriptHeader = @'
+param([string]$RepoRoot, [string]$ConfigPath)
+$paths = @{ RepoRoot = $RepoRoot; ConfigPath = $ConfigPath }
+$Context = @{ RepoRoot = $RepoRoot }
+$config = $ConfigPath
+'@
+            foreach ($file in $files) {
+                $ast = Get-YurunaTestFileAst -Path (Join-Path $script:TestRoot $file)
+                $assignments = @($ast.FindAll({ param($node)
+                    $node -is [Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Left.Extent.Text -ceq '$env:YURUNA_CONFIG_PATH'
+                }, $true))
+                Assert-Equal -Expected 1 -Actual $assignments.Count -Because "$file publishes the selected configuration"
+                $publish = [scriptblock]::Create($scriptHeader + "`n" + $assignments[0].Extent.Text)
+                foreach ($case in $cases) {
+                    $env:YURUNA_CONFIG_PATH = $external
+                    & $publish -RepoRoot $repo -ConfigPath $case.Path
+                    Assert-Equal -Expected $case.Expected -Actual ([Environment]::GetEnvironmentVariable('YURUNA_CONFIG_PATH')) `
+                        -Because "$file publishes $($case.Path)"
+                }
+            }
+        } finally {
+            Restore-YurunaTestEnvironment -Saved $saved
+            Remove-YurunaTestTempDir $root
+        }
     }
 
     It '<Script> applies the level to itself before it captures the environment its children inherit' -TestCases @(

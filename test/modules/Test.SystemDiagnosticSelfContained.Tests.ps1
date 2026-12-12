@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429aa9e5-4b47-42a5-adc9-b48244e14f6a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -43,7 +43,8 @@ BeforeAll {
     # filter does not match, and this suite relies on the real command there.
     $script:RealGetCommand = Get-Command Get-Command -CommandType Cmdlet
     Import-Module (Join-Path $PSScriptRoot 'Test.Catalog.psm1') -Force -DisableNameChecking
-    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -Force -DisableNameChecking
+    $script:OperatorAdapter = Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -PassThru -Force -DisableNameChecking
+    Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
 
     $parseErrors = $null
     $script:DiagnosticAst = [System.Management.Automation.Language.Parser]::ParseFile($script:DiagnosticPath, [ref]$null, [ref]$parseErrors)
@@ -51,7 +52,7 @@ BeforeAll {
 
     foreach ($name in @(
             'Get-DiagnosticLocaleManifest', 'ConvertTo-DiagnosticLocaleTag', 'Resolve-DiagnosticSupportedLocale',
-            'Get-DiagnosticOperatorLocale', 'Get-DiagnosticMessageTable', 'Get-DiagnosticEmbeddedMessage',
+            'Get-DiagnosticConfigPath', 'Get-DiagnosticOperatorLocale', 'Get-DiagnosticMessageTable', 'Get-DiagnosticEmbeddedMessage',
             'Get-DiagnosticPluralCategory', 'Format-DiagnosticNumber', 'Format-DiagnosticArgument',
             'Format-DiagnosticSegment', 'Format-YurunaOperatorMessage', 'Invoke-DiagnosticBoundedCommand',
             'Invoke-Tool', 'Invoke-WithDeadline', 'Test-ExecutableFile', 'Add-Problem',
@@ -212,8 +213,10 @@ Describe 'Get-SystemDiagnostic.ps1 loads nothing beside itself' {
         # Other test processes write expected module failures to the system
         # log. Give the log probe controlled input from a separate directory
         # so the report cannot mistake those entries for its own errors.
-        $priorPath = Save-YurunaTestEnvironment -Name 'PATH'
+        $priorPath = Save-YurunaTestEnvironment -Name 'PATH', 'YURUNA_ROOT', 'YURUNA_CONFIG_PATH'
         try {
+            $env:YURUNA_ROOT = $null
+            $env:YURUNA_CONFIG_PATH = $null
             if ($IsLinux -or $IsMacOS) {
                 $nativeDir = Join-Path $TestDrive 'standalone-native'
                 $null = New-Item -ItemType Directory -Path $nativeDir
@@ -313,6 +316,72 @@ Describe 'standalone diagnostic checkout evidence is independent of its file loc
         $run.StdOut | Should -Match 'fixture-framework-version'
         $run.StdOut | Should -Match 'fixture-project-version'
         $run.StdOut | Should -Not -Match 'DIAG.section-aborted'
+    }
+}
+
+Describe 'parser-free configuration path parity' {
+    BeforeEach {
+        $script:savedConfigEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_ROOT', 'YURUNA_CONFIG_PATH'
+        $script:FixtureRoot = New-YurunaTestTempDir -Prefix 'diagnostic-config'
+        $script:FixtureRepo = Join-Path $script:FixtureRoot 'live/checkout'
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:FixtureRepo 'test'), (Join-Path $script:FixtureRepo 'config/current') -Force
+        [IO.File]::WriteAllText((Join-Path $script:FixtureRepo 'test/Start-TestRunner.ps1'), '')
+        $env:YURUNA_CONFIG_PATH = $null
+        $env:YURUNA_ROOT = $null
+    }
+    AfterEach {
+        Restore-YurunaTestEnvironment -Saved $script:savedConfigEnvironment
+        Remove-YurunaTestTempDir $script:FixtureRoot
+    }
+
+    It 'prefers the marked checkout and maps an absent legacy default to its current path' {
+        $env:YURUNA_ROOT = Join-Path $script:FixtureRoot 'other-checkout'
+        $expected = Join-Path $script:FixtureRepo 'config/current/test.config.yml'
+        foreach ($path in @('', (Join-Path $script:FixtureRepo 'test/test.config.yml'))) {
+            $env:YURUNA_CONFIG_PATH = $path
+            (Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo) | Should -BeExactly $expected
+            (Get-DiagnosticConfigPath -ModuleRoot $script:FixtureRepo) | Should -BeExactly $expected
+            (& $script:OperatorAdapter { param($root) Get-OperatorConfigPath -ModuleRoot $root } $script:FixtureRepo) |
+                Should -BeExactly $expected
+        }
+    }
+
+    It 'follows the supplied checkout for a snapshot and honors an explicit external config' {
+        $snapshot = Join-Path $script:FixtureRoot 'snapshot'
+        $env:YURUNA_ROOT = $script:FixtureRepo
+        foreach ($path in @('', (Join-Path $script:FixtureRoot 'external.yml'))) {
+            $env:YURUNA_CONFIG_PATH = $path
+            $expected = Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo
+            (Get-DiagnosticConfigPath -ModuleRoot $snapshot) | Should -BeExactly $expected
+            (& $script:OperatorAdapter { param($root) Get-OperatorConfigPath -ModuleRoot $root } $snapshot) |
+                Should -BeExactly $expected
+        }
+
+        [IO.File]::WriteAllText($env:YURUNA_CONFIG_PATH, 'language: he-IL')
+        $previous = & $script:OperatorAdapter { $script:OperatorContext }
+        try {
+            & $script:OperatorAdapter { $script:OperatorContext = $null }
+            (Yuruna.Globalization\Get-YurunaOperatorLocale).ResolvedTag | Should -BeExactly 'he-IL'
+        } finally {
+            & $script:OperatorAdapter { param($context) $script:OperatorContext = $context } $previous
+        }
+    }
+
+    It 'maps a legacy override whose link target has a linked parent' {
+        $links = Join-Path $script:FixtureRoot 'links'
+        $null = New-Item -ItemType Directory -Path $links
+        $parent = Join-Path $links 'parent'
+        $alias = Join-Path $links 'alternate-test'
+        $linkType = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+        $null = New-Item -ItemType $linkType -Path $parent -Target (Join-Path $script:FixtureRoot 'live')
+        $null = New-Item -ItemType $linkType -Path $alias -Target (Join-Path $parent 'checkout/test')
+        [IO.File]::WriteAllText((Join-Path $script:FixtureRepo 'test/test.config.yml'), 'language: he-IL')
+        $env:YURUNA_CONFIG_PATH = Join-Path $alias 'test.config.yml'
+        $expected = Join-Path $script:FixtureRepo 'config/current/test.config.yml'
+        (Get-YurunaConfigPath -Id test-config -RepoRoot $script:FixtureRepo) | Should -BeExactly $expected
+        (Get-DiagnosticConfigPath -ModuleRoot $script:FixtureRepo) | Should -BeExactly $expected
+        (& $script:OperatorAdapter { param($root) Get-OperatorConfigPath -ModuleRoot $root } $script:FixtureRepo) |
+            Should -BeExactly $expected
     }
 }
 
@@ -467,15 +536,22 @@ Describe 'the script renders what the shared renderer renders' {
     ) {
         param($Config, $Process)
         $root = Join-Path $TestDrive "locale-$Config-$Process"
-        $null = New-Item -ItemType Directory -Path (Join-Path $root 'test'), (Join-Path $root 'globalization') -Force
-        [IO.File]::WriteAllText((Join-Path $root 'test/test.config.yml'), "language: `"$Config`"  # fixture`n")
+        $null = New-Item -ItemType Directory -Path (Join-Path $root 'test'), (Join-Path $root 'config/current'), (Join-Path $root 'globalization') -Force
+        [IO.File]::WriteAllText((Join-Path $root 'test/Start-TestRunner.ps1'), '')
+        [IO.File]::WriteAllText((Join-Path $root 'config/current/test.config.yml'), "language: `"$Config`"  # fixture`n")
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot 'globalization/locale-manifest.json') -Destination (Join-Path $root 'globalization')
         $before = [Threading.Thread]::CurrentThread.CurrentUICulture
+        $saved = Save-YurunaTestEnvironment -Name 'YURUNA_ROOT', 'YURUNA_CONFIG_PATH'
         try {
+            $env:YURUNA_ROOT = $null
+            $env:YURUNA_CONFIG_PATH = $null
             [Threading.Thread]::CurrentThread.CurrentUICulture = [Globalization.CultureInfo]::GetCultureInfo($Process)
             Reset-DiagnosticRenderer -Root $root
             $actual = Get-DiagnosticOperatorLocale
-        } finally { [Threading.Thread]::CurrentThread.CurrentUICulture = $before }
+        } finally {
+            [Threading.Thread]::CurrentThread.CurrentUICulture = $before
+            Restore-YurunaTestEnvironment -Saved $saved
+        }
         $expected = New-LocaleContext -ConfigLanguage $Config -ProcessCulture $Process
         $actual.ResolvedTag | Should -BeExactly $expected.ResolvedTag
         $actual.Direction | Should -BeExactly $expected.Direction

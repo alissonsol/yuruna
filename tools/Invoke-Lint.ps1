@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bd51d4-c3b9-4fa3-ae75-af2ab0905275
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,7 +25,7 @@
     honoring .gitignore, so on a tree where the harness has run it also scans
     generated/ignored directories that are not source and are not the merge
     gate: the per-cycle clone (project/), the runtime state dir
-    (test/status/runtime/, incl. the generated .status-service.ps1), pool build
+    (test/status/runtime/, incl. the generated .host-service.ps1), pool build
     outputs, etc. Their pre-existing findings drown out the real ones.
 
     This wrapper selects files with `git ls-files --cached --others

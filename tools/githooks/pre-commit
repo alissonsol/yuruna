@@ -301,7 +301,7 @@ fi
 # Second pass: no file anywhere may carry a BOM. A BOM is invisible in every
 # editor, survives copy/paste between projects, and rides into byte-for-byte
 # consumers -- the signed install.sha256, heredoc bodies, the guest scripts the
-# status service serves verbatim. Non-ASCII bytes are fine outside the bootstrap
+# host service serves verbatim. Non-ASCII bytes are fine outside the bootstrap
 # set, so this pass checks only for the BOM. -Staged keeps it to what is about
 # to be committed; the whole tree is ~1000 files and this runs on every commit.
 if ! check_passed "$bom_rc" "$bom_out" "$bom_err"; then
@@ -339,7 +339,7 @@ if [ -n "$staged_test_files" ]; then
         echo "" >&2
         echo "pre-commit: Pester 6.x is not installed, and a commit that stages a test file requires it on this host." >&2
         echo "  Install it with 'pwsh -NoProfile -File tools/Install-TestModule.ps1', or" >&2
-        echo "  'Install-Module Pester -RequiredVersion 6.2.0 -Scope CurrentUser -SkipPublisherCheck'." >&2
+        echo "  'Install-Module Pester -MinimumVersion 6.0.0 -MaximumVersion 6.999.999 -Scope CurrentUser -SkipPublisherCheck'." >&2
         echo "  Or bypass with 'git commit --no-verify' (discouraged)." >&2
         exit 1
     fi
@@ -381,8 +381,11 @@ test/Start-StashServiceVM.ps1|test/service/Start-StashServiceVM.ps1
 test/Stop-StashServiceVM.ps1|test/service/Stop-StashServiceVM.ps1
 test/Start-ConfigService.ps1|test/service/Start-ConfigService.ps1
 test/Stop-ConfigService.ps1|test/service/Stop-ConfigService.ps1
-test/Start-StatusService.ps1|test/service/Start-StatusService.ps1
-test/Stop-StatusService.ps1|test/service/Stop-StatusService.ps1
+test/Start-StatusService.ps1|test/service/Start-HostService.ps1
+test/Stop-StatusService.ps1|test/service/Stop-HostService.ps1
+test/service/Start-StatusService.ps1|test/service/Start-HostService.ps1
+test/service/Stop-StatusService.ps1|test/service/Stop-HostService.ps1
+Invoke-StatusServiceRuntime.ps1|Invoke-HostServiceRuntime.ps1
 test/Set-PoolDesiredState.ps1|test/pool/Set-PoolConfiguredState.ps1
 test/Set-PoolTestSet.ps1|test/pool/Set-PoolRepository.ps1
 test/pool/Set-PoolTestSet.ps1|test/pool/Set-PoolRepository.ps1
@@ -408,7 +411,9 @@ test/Enable-TestAutomation.ps1|test/lab/Enable-TestAutomation.ps1
 test/Disable-TestAutomation.ps1|test/lab/Disable-TestAutomation.ps1
 test/Sync-HostConfiguration.ps1|test/lab/Sync-HostConfiguration.ps1
 test/Remove-OrphanedVMFiles.ps1|test/lab/Remove-OrphanedVMFiles.ps1
-status server|status service
+status server|host service
+status service|host service
+statusService|hostService
 stash appliance|stash service
 HostConfigService|ConfigService
 Test-Sequence.ps1|Debug-TestSequence.ps1
@@ -431,8 +436,11 @@ test.config.html|config.html
 hostinfo.html|diagnostics.html
 host.html|diagnostics.html
 perf.html|performance.html
-YURUNA_HOST_IP|YURUNA_STATUS_SERVICE_IP
-YURUNA_HOST_PORT|YURUNA_STATUS_SERVICE_PORT
+YURUNA_HOST_IP|YURUNA_HOST_SERVICE_IP
+YURUNA_HOST_PORT|YURUNA_HOST_SERVICE_PORT
+YURUNA_STATUS_SERVICE_IP|YURUNA_HOST_SERVICE_IP
+YURUNA_STATUS_SERVICE_PORT|YURUNA_HOST_SERVICE_PORT
+status-service|host-service
 stash-server|stash-service
 '
 # Exclude the three files that carry retired names BY DEFINITION -- this hook's
@@ -444,7 +452,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACM |
             -e '^dev-only/')
 if [ -n "$staged" ]; then
     # Scan each staged file once. The former loop started sed, tr, xargs and
-    # grep for every one of the 65 rules, which took about nine seconds on
+    # grep for every one of the 73 rules, which took about nine seconds on
     # Windows even for a small commit. The separator divides rules from paths;
     # neither side can contain this reserved line in a normal Git path/rule.
     {

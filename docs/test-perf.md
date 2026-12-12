@@ -328,7 +328,7 @@ cycle files at query time (`JOIN` on hash, render once), honoring
 
 ## Query model
 
-The status service's `/control/perf-aggregates` route reads schema 1 and 2
+The host service's `/control/perf-aggregates` route reads schema 1 and 2
 rows and returns one entry per invocation under `sequences[sequenceName]`.
 `durationMs` is the sum of top-level work; `elapsedMs` is the first-to-last step
 span, or null if timing is incomplete. Gaps and overlap make these different
@@ -351,7 +351,7 @@ back to another step's time window. Reattached execution provenance remains
 visible without pretending earlier phase offsets measure the new observer.
 
 The route caches its response until a POST request triggers recalculation. The generated
-status-service process must be restarted after updating its source.
+host-service process must be restarted after updating its source.
 
 JSONL files are queryable straight from DuckDB -- no ETL needed:
 
@@ -464,7 +464,7 @@ Every entry point is defensive: a missing module, missing
 
 ## Phase plan
 
-The emitter and `performance.html` are active. The status service aggregates
+The emitter and `performance.html` are active. The host service aggregates
 recent cycles and renders invocation timelines; no DuckDB browser runtime is
 required. Statistical regression classification and centralized cross-host
 queries remain future work. JSONL remains the canonical per-step record.
@@ -485,6 +485,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

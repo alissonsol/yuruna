@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b9a171-fd96-4867-9e82-432cf026c341
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -11,21 +11,33 @@
 
 BeforeAll {
     $script:root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    Import-Module (Join-Path $script:root 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigSync.psm1') -Force
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force
     Import-Module powershell-yaml -Force
     $rsa = [Security.Cryptography.RSA]::Create(3072)
     try { $script:key = [Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) }
     finally { $rsa.Dispose() }
-    $script:template = Join-Path $script:root 'test/test.config.yml.template'
+    $script:template = Get-YurunaConfigPath -Id test-config -RepoRoot $script:root -Template
+
+    function Invoke-MirrorConfigReconciliation {
+        param([string]$ConfigPath, [string]$TemplatePath, [string]$Writer = 'template-overlay')
+        $fixtureRoot = Split-Path -Parent $ConfigPath
+        $registered = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $fixtureRoot
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $registered))
+        [IO.File]::Copy($TemplatePath, $registered, $true)
+        Update-YurunaConfigDocument -Id test-config -Path $ConfigPath -RepoRoot $fixtureRoot -Writer $Writer -Confirm:$false
+    }
 }
 
 Describe 'Operator-named reference host enrollment' {
     BeforeEach {
         $script:syncRoot = Join-Path $TestDrive 'host'
-        $null = [IO.Directory]::CreateDirectory((Join-Path $script:syncRoot 'test'))
-        $script:syncPath = Join-Path $script:syncRoot 'test/test.config.yml'
-        Copy-Item $script:template (Join-Path $script:syncRoot 'test/test.config.yml.template')
+        $script:syncPath = Get-YurunaConfigPath -Id test-config -RepoRoot $script:syncRoot
+        $localTemplate = Get-YurunaConfigPath -Id test-config -RepoRoot $script:syncRoot -Template
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:syncPath))
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $localTemplate))
+        Copy-Item -LiteralPath $script:template -Destination $localTemplate
         $script:local = @{repositories=@{projectUrl='file:///operator/project.git';mirror=@{mode='prefer';verificationPublicKeys=@()}}}
         $script:local | ConvertTo-Yaml | Set-Content $script:syncPath
         $script:reference = @{repositories=@{projectUrl='file:///reference/project.git';mirror=@{mode='prefer';verificationPublicKeys=@($script:key)}}}
@@ -84,7 +96,7 @@ Describe 'Mirror configuration trust and preservation' {
     It 'seeds prefer with no trust while retaining custom file repositories on disk' {
         $configPath = Join-Path $TestDrive 'test.config.yml'
         'repositories: {frameworkUrl: "file:///framework.git", projectUrl: "file:///project.git"}' | Set-Content $configPath
-        $null = Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:template -Confirm:$false
+        $null = Invoke-MirrorConfigReconciliation -ConfigPath $configPath -TemplatePath $script:template
         $disk = Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered
         $disk.repositories.frameworkUrl | Should -BeExactly 'file:///framework.git'
         $disk.repositories.projectUrl | Should -BeExactly 'file:///project.git'
@@ -102,10 +114,8 @@ Describe 'Mirror configuration trust and preservation' {
         $config.repositories.projectUrl = 'file:///operator/project.git'
         $config.vmStart.cachingProxyGitMirrorRefreshSeconds = 120
         $config | ConvertTo-Yaml | Set-Content $configPath
-        $null = Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:template -Confirm:$false
-        $template = Get-Content $script:template -Raw | ConvertFrom-Yaml -Ordered
-        $current = Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered
-        $null = Sync-TestConfigToTemplate -ConfigPath $configPath -TemplatePath $script:template -Template $template -Current $current -Confirm:$false
+        $null = Invoke-MirrorConfigReconciliation -ConfigPath $configPath -TemplatePath $script:template
+        $null = Invoke-MirrorConfigReconciliation -ConfigPath $configPath -TemplatePath $script:template -Writer validator
         $disk = Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered
         @($disk.repositories.mirror.verificationPublicKeys) | Should -BeExactly @($script:key)
         $disk.repositories.mirror.mode | Should -BeExactly 'fallback'
@@ -123,12 +133,10 @@ Describe 'Mirror configuration trust and preservation' {
         $configPath = Join-Path $TestDrive 'parked.yml'
         $templatePath = Join-Path $TestDrive 'older-template.yml'
         "repositories:`n  projectUrl: `"`"" | Set-Content $templatePath
-        $template = Get-Content $templatePath -Raw | ConvertFrom-Yaml -Ordered
         @{ repositories=@{projectUrl='file:///operator/project.git';mirror=@{verificationPublicKeys=@($script:key)}} } |
             ConvertTo-Yaml | Set-Content $configPath
         foreach ($iteration in 1..2) {
-            $current = Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered
-            $null = Sync-TestConfigToTemplate -ConfigPath $configPath -TemplatePath $templatePath -Template $template -Current $current -Confirm:$false
+            $null = Invoke-MirrorConfigReconciliation -ConfigPath $configPath -TemplatePath $templatePath -Writer validator
             $parked = Get-ObsoleteConfigEntry -Text (Get-Content $configPath -Raw)
             $recovered = ConvertFrom-Yaml -Yaml ("keys: " + $parked['repositories.mirror.verificationPublicKeys']) -Ordered
             ($recovered.keys -is [string]) | Should -BeFalse
@@ -150,8 +158,8 @@ Describe 'Mirror configuration trust and preservation' {
         $before = [IO.File]::ReadAllBytes($configPath)
         {
             switch ($Writer) {
-                'Update' { $null = Update-TestConfigFromTemplate -ConfigPath $configPath -TemplatePath $script:template -Confirm:$false }
-                'Sync' { $null = Sync-TestConfigToTemplate -ConfigPath $configPath -TemplatePath $script:template -Template (Get-Content $script:template -Raw | ConvertFrom-Yaml -Ordered) -Current $config -Confirm:$false }
+                'Update' { $null = Invoke-MirrorConfigReconciliation -ConfigPath $configPath -TemplatePath $script:template }
+                'Sync' { $null = Invoke-MirrorConfigReconciliation -ConfigPath $configPath -TemplatePath $script:template -Writer validator }
                 'Documented' { $null = Write-DocumentedTestConfig -ConfigPath $configPath -TemplatePath $script:template -Config $config -Confirm:$false }
             }
         } | Should -Throw '*mirror-key-invalid*'

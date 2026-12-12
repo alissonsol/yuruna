@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4243f981-9a67-4b29-81f5-966316b4be67
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -98,7 +98,7 @@ try {
     $private:pesterModule = Get-Module -ListAvailable Pester |
         Where-Object { $_.Version -ge [version]'6.0.0' -and $_.Version -lt [version]'7.0.0' } |
         Sort-Object Version -Descending | Select-Object -First 1
-    if (-not $pesterModule) { throw 'Pester 6.x is required; install Pester 6.2.0.' }
+    if (-not $pesterModule) { throw 'Pester 6.x is required. Run tools/Install-TestModule.ps1 to install it.' }
     Import-Module $pesterModule.Path -Force -ErrorAction Stop
     $PesterPreference = New-PesterConfiguration
     $PesterPreference.Output.Verbosity      = 'None'

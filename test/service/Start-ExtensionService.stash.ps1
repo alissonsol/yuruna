@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 428ee2d7-b078-4350-802e-6f235f2102bf
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -16,11 +16,8 @@
 
 #requires -version 7
 
-# The stash service's readiness phases. Start-ExtensionService.ps1 runs this
-# part in its own scope, inside the start operation's try block, after the VM
-# is adopted or built: it reads and sets that script's variables, and each of
-# its exits ends the start. The outcome is decided by the pipeline's shared
-# step, dot-sourced where it runs, from the verdict this part reaches.
+# Runs in the shared launcher scope after the service VM is adopted or built.
+# See https://yuruna.link/42e220c4-0008
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', 'sourceAccepted',
     Justification = 'Read by the shared decideServiceStartOutcome block dot-sourced from Start-ExtensionService.ps1.')]
 param()
@@ -257,18 +254,19 @@ if ($verdict.IsFailure) {
     exit $ExitFailure
 }
 
-# --- REGION: Verify the host status service
+# --- REGION: Verify the Syzygy service
 # See https://yuruna.link/42e220c4-0008
 if ($statusDecision -and $statusDecision.ShouldStart) {
-    $statusPort = [int]$statusDecision.Port
-    $accepting = Test-TcpEndpointOpen -Address '127.0.0.1' -Port $statusPort -TimeoutMilliseconds 2000
+    $hostServicePort = [int]$statusDecision.Port
+    $accepting = Test-TcpEndpointOpen -Address '127.0.0.1' -Port $hostServicePort -TimeoutMilliseconds 2000
     if ($accepting) {
-        Write-Verbose "  Status service accepting on :$statusPort -- this host will appear under Extension hosts."
+        Write-Verbose "  Syzygy service accepting on :$hostServicePort -- the stash will appear under Extension hosts."
     } else {
-        Write-Warning "Status service is not accepting on :$statusPort -- the pool-aggregator service cannot read host.registration.json over HTTP, so the Extension hosts row depends solely on the stash-service VM's own presence beacon (which the aggregator shows without the host's status baseUrl link). Run test/service/Start-StatusService.ps1 to diagnose."
+        Write-Warning "Syzygy service is not accepting on :$hostServicePort -- the pool-aggregator service cannot read host.registration.json over HTTP, so the Extension hosts row depends solely on the stash-service VM's own presence beacon. Run test/service/Start-SyzygyService.ps1 to diagnose."
     }
 }
 
+# --- REGION: Report the service state
 if ($startOutcome.Degraded.Count -gt 0) {
     Write-Warning (Format-YurunaOperatorMessage -Key 'runner.service_start_degraded' -Arguments @{ vmName = $VMName; names = ($startOutcome.Degraded -join ', ') })
 }

@@ -145,7 +145,10 @@ inside its Linux VM. That is unproven, and either PowerShell or Fido can
 be missing from an agent VM. When any of it fails the agent reports the
 family absent and the scripts fall through **without a warning** -- an
 agent that does not hold Windows media is an ordinary state, not a fault.
-Only an agent that took the request and then broke warns.
+Only an agent that took the request and then broke warns. On KVM the
+manual-download instructions also show the reason the agent gives and
+the pool folder where it adopts an ISO an operator downloads by hand,
+so one manual download can serve every host.
 
 What this buys, when it works, is uneven: on Hyper-V and UTM it replaces
 a repeated multi-gigabyte pull, and on **KVM it is a capability that host
@@ -428,7 +431,7 @@ to load: no proxy certificate authority is imported into the browser.
 ## Credentials
 
 The per-cycle test password lives in the authentication extension's
-vault at `test/status/extension/authentication/vault.yml` (code under
+vault at `vault/current/vault.yml` (code under
 [`test/extension/authentication/`](../test/extension/authentication/)).
 The autoinstall / cloud-init configuration marks the password
 **expired**, so the first interactive login asks for current / new /
@@ -710,6 +713,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

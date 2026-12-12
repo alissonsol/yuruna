@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4276263e-b3ef-4219-b17d-1c87a3cfa238
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -53,7 +53,7 @@
     real path; overridable for the same reason.
 
 .OUTPUTS
-    System.Boolean. True when YURUNA_STATUS_SERVICE_IP / _PORT are set in
+    System.Boolean. True when YURUNA_HOST_SERVICE_IP / _PORT are set in
     the process environment and known good; false when they could not be
     established, which the caller must treat as "behave as though this
     script did not exist".
@@ -159,7 +159,7 @@ function Test-YhlLivecheck {
     question that decides everything else in this script.
 .DESCRIPTION
     A guest seeded with its host's guest-channel key (guest-channel.key beside
-    host.env) accepts only a status service that answers a fresh nonce with the
+    host.env) accepts only a host service that answers a fresh nonce with the
     key's HMAC, so a directory answer or a stale address cannot hand it to
     another responder. A guest without the key keeps the reachability probe.
 #>
@@ -243,7 +243,7 @@ function Get-YhlDirectoryAnswer {
     Deliberately NOT /go/host, which answers the same question in one 302
     and is the wrong route for a guest to call: it mints a short-lived
     control proof into the redirect fragment, and a guest holding a control
-    proof for its own host is exactly the capability the status service's
+    proof for its own host is exactly the capability the host service's
     control-route authentication exists to deny. The read routes used here
     mint nothing.
 
@@ -332,10 +332,10 @@ function Set-YhlHostEnvAddress {
     if (-not $PSCmdlet.ShouldProcess($Path, "Set host coordinates to ${IPAddress}:$Port")) { return }
     try {
         $lines = @(Get-Content -LiteralPath $Path -ErrorAction Stop | ForEach-Object {
-            if ($_ -match '^\s*YURUNA_STATUS_SERVICE_IP\s*=') {
-                "YURUNA_STATUS_SERVICE_IP=$IPAddress"
-            } elseif ($_ -match '^\s*YURUNA_STATUS_SERVICE_PORT\s*=') {
-                "YURUNA_STATUS_SERVICE_PORT=$Port"
+            if ($_ -match '^\s*YURUNA_HOST_SERVICE_IP\s*=') {
+                "YURUNA_HOST_SERVICE_IP=$IPAddress"
+            } elseif ($_ -match '^\s*YURUNA_HOST_SERVICE_PORT\s*=') {
+                "YURUNA_HOST_SERVICE_PORT=$Port"
             } else {
                 $_
             }
@@ -380,8 +380,8 @@ function Invoke-YurunaHostLocate {
         }
     }
 
-    $currentIp   = $env:YURUNA_STATUS_SERVICE_IP
-    $currentPort = $env:YURUNA_STATUS_SERVICE_PORT
+    $currentIp   = $env:YURUNA_HOST_SERVICE_IP
+    $currentPort = $env:YURUNA_HOST_SERVICE_PORT
     $keyPath = Join-Path (Split-Path -Parent $HostEnvPath) 'guest-channel.key'
     $seededHostId = [string]$coords['YURUNA_HOST_ID']
     if ($currentIp -and $currentPort) {
@@ -419,8 +419,8 @@ function Invoke-YurunaHostLocate {
     Set-YhlHostEnvAddress -Path $HostEnvPath -IPAddress $ip -Port $port
     Set-YhlHostsAlias -Path $HostsFilePath -IPAddress $ip
 
-    $env:YURUNA_STATUS_SERVICE_IP   = $ip
-    $env:YURUNA_STATUS_SERVICE_PORT = $port
+    $env:YURUNA_HOST_SERVICE_IP   = $ip
+    $env:YURUNA_HOST_SERVICE_PORT = $port
     return $true
 }
 

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42dda961-f475-4e81-85a3-3bc00118dd2d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -133,10 +133,11 @@ networkStorage:
   moveLogsToPoolStorage: true
   poolStorageLocalPath: /mnt/operator-pool
 '@ | Set-Content -LiteralPath $cfg
+        $original = [IO.File]::ReadAllText($cfg)
         $messages = @()
         $tier = Get-TestTier
         $result = @(Set-LocalLabStorageConfigValue -ConfigPath $cfg -Tier @($tier) -LabFolder 'syzygy/ubuntu' `
-            -LabStorageRoot '/srv/yuruna' -Confirm:$false -InformationVariable messages 6>$null)
+            -LabStorageRoot '/srv/yuruna' -Confirm:$false -WarningVariable messages 3>$null)
         $result[-1] | Should -BeTrue
         $doc = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Yaml -Ordered
         $doc.projectUrl | Should -BeExactly 'file:///Users/operator/independent-project'
@@ -146,7 +147,9 @@ networkStorage:
         $doc.networkStorage.poolStorageLocalPath | Should -BeExactly '/mnt/operator-pool'
         ($messages -join "`n") | Should -Match 'networkStorage\.labFolder: syzygy/previous -> syzygy/ubuntu'
         ($messages -join "`n") | Should -Match 'networkStorage\.labStorageRoot: /previous -> /srv/yuruna'
-        (Get-ChildItem -LiteralPath "$cfg.journal" -Filter '*-lab-storage.backup').Count | Should -BeGreaterThan 0
+        $history = @(Get-ChildItem -LiteralPath "$cfg.previous" -Filter '*-lab-storage.yml' -File)
+        $history.Count | Should -Be 1
+        [IO.File]::ReadAllText($history[0].FullName) | Should -BeExactly $original
     }
 }
 
@@ -182,6 +185,7 @@ Describe 'Local lab redefinition selects which prior data reaches New-Lab' {
                 samePath = [StringComparison]::Ordinal
                 previousStorage = @{ pool = @{ Config = $previous; ServedPath = $(if (-not $Remote) { $Source }) } }
                 LabName = 'fixture'
+                LabFolder = $folder
                 storageRoot = $tier.StorageRoot
                 PoolAccount = 'yuruna-pool'
                 StashAccount = 'yuruna-stash'
@@ -189,9 +193,10 @@ Describe 'Local lab redefinition selects which prior data reaches New-Lab' {
                 provisioningFailed = [bool]$FailProvisioning
                 newLab = {
                     [CmdletBinding()]
-                    param([string]$Name, [string]$Root, [string[]]$User, [string]$CopyPoolFrom, [string]$CopyStashFrom)
+                    param([string]$Name, [string]$Root, [string[]]$User, [string]$CopyPoolFrom, [string]$CopyStashFrom, [switch]$SyzygyStorage)
 
                     if ($provisioningFailed) { throw 'Fixture could not prepare the selected folder.' }
+                    $SyzygyStorage | Should -BeTrue
                     [pscustomobject]@{ CopyParameters = $PSBoundParameters; PriorMounts = $priorMounts }
                 }
             }

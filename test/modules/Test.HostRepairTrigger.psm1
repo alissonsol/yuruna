@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424f9ac4-a8c5-484f-9b6f-760e69d94781
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -80,7 +80,7 @@ $script:HostRepairAutoDependency = @{
     'Write-YurunaCriticalRecord'             = 'Test.CriticalRecord'
     'Get-YurunaProcessIdentityLiveness'      = 'Yuruna.Common'
     'Get-YurunaPrivateStatePath'             = 'Yuruna.Common'
-    'Read-TestConfig'                        = 'Test.Config'
+    'Get-YurunaConfigContent'                = 'Yuruna.Configuration'
     'Get-TestConfigValue'                    = 'Test.Config'
 }
 $script:HostRepairAutoModulePath = @{
@@ -91,6 +91,7 @@ $script:HostRepairAutoModulePath = @{
     'Test.CriticalRecord'    = Join-Path $PSScriptRoot 'Test.CriticalRecord.psm1'
     'Test.Config'            = Join-Path $PSScriptRoot 'Test.Config.psm1'
     'Yuruna.Common'          = Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1'
+    'Yuruna.Configuration'   = Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1'
 }
 $script:HostRepairAutoJsonOption = @{}
 if ((Get-Command -Name ConvertFrom-Json).Parameters.ContainsKey('DateKind')) { $script:HostRepairAutoJsonOption.DateKind = 'String' }
@@ -1428,9 +1429,9 @@ function Get-HostRepairAutoThreshold {
     )
     $value = 0
     $raw = $null
-    if ($ConfigPath -and (Resolve-HostRepairAutoCommand -Name @('Read-TestConfig', 'Get-TestConfigValue')).Resolved) {
+    if ($ConfigPath -and (Resolve-HostRepairAutoCommand -Name @('Get-YurunaConfigContent', 'Get-TestConfigValue')).Resolved) {
         try {
-            $config = Read-TestConfig -Path $ConfigPath -NoCache -LastGoodOnError
+            $config = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache -LastGoodOnError
             $raw = Get-TestConfigValue -Config $config -Path 'testCycle.autoRepairAfterStalls'
         } catch {
             Write-Verbose "Get-HostRepairAutoThreshold: reading '$ConfigPath' failed: $($_.Exception.Message)"

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421a00db-6a8c-407e-7559-b4d0f0043856
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,28 @@
 # locale: pt-BR  domain: configsync
 
 @{
+    'configsync.config_shared_secret_replaced' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': '
+        @{
+            'arg' = 'previous'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ' -> <set>'
+    )
+    'configsync.config_shared_secret_unavailable' = @(
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'internal'
+        }
+        ': o hospedeiro de referência não forneceu um segredo verificado. O valor local será mantido.'
+    )
     'configsync.credential_action' = @{
         'kind' = 'select'
         'selector' = 'hasEntry'
@@ -208,7 +230,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' -CachingProxyService <proxy-address> -BounceStatusService'
+        ' -CachingProxyService <proxy-address> -BounceHostService'
     )
     'configsync.operator_21d662e284475037' = @(
         'Sudo Set-HostAlias para '''
@@ -337,7 +359,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ': pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService), em seguida, executar novamente esta sincronização.'
+        ': pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService), em seguida, executar novamente esta sincronização.'
     )
     'configsync.operator_69ca94406cbb5c1f' = 'deixou-o vazio'
     'configsync.operator_6c4892a60072cac0' = @(
@@ -521,13 +543,13 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '). Qualquer nome que não se resolva aqui tem de ser introduzido à mão; reiniciando o serviço de status no '
+        '). Qualquer nome que não se resolva aqui tem de ser introduzido à mão; reiniciando o serviço do hospedeiro no '
         @{
             'arg' = 'referenceHost'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (test/service/Start-StatusService.ps1 -Restart) geralmente limpa isso.'
+        ' (test/service/Start-HostService.ps1 -Restart) geralmente limpa isso.'
     )
     'configsync.operator_a98b32ec2329c210' = @(
         'Sync-HostConfiguration: cancelou -- '

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fadadf-22f5-4510-87bc-365af8d1047c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,22 +19,27 @@
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
 
 
-# Cross-platform "make the status-service port reachable from the LAN" helper:
+# Cross-platform "make the host-service port reachable from the LAN" helper:
 # centralizes the per-OS allow-rule logic used by BOTH the one-time elevated
-# host setup and the best-effort self-heal at every status-service start.
+# host setup and the best-effort self-heal at every host-service start.
 # Manages Windows Defender Firewall and Linux ufw; reports (never touches)
 # nftables/iptables without ufw and the macOS firewall. See docs/test-harness.md.
 
 function Get-YurunaStatusFirewallRuleName {
     <#
     .SYNOPSIS
-        The Windows Defender Firewall rule DisplayName for the status-service port.
+        The Windows Defender Firewall rule DisplayName for the host-service port.
     .DESCRIPTION
         Single source of truth for the DisplayName so the setup path and the
-        self-heal path address the very same rule (Start-StatusService's own
+        self-heal path address the very same rule (Start-HostService's own
         reachability warning matches on this string too).
     .PARAMETER Port
-        The status-service TCP port (test.config.yml statusService.port, 8080 default).
+        The service TCP port (test.config.yml hostService.port, 8080 default;
+        syzygyService.port, 8081 default).
+    .PARAMETER Service
+        Which service the rule opens: Host (every host) or Syzygy (the Syzygy
+        reference host only). The name tells the two rules apart even when an
+        operator configures both services on one port number by mistake.
     .OUTPUTS
         [string] the rule DisplayName.
     .EXAMPLE
@@ -42,8 +47,11 @@ function Get-YurunaStatusFirewallRuleName {
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][int]$Port)
-    "Yuruna: Allow inbound TCP :$Port (Status service)"
+    param(
+        [Parameter(Mandatory)][int]$Port,
+        [ValidateSet('Host', 'Syzygy')][string]$Service = 'Host'
+    )
+    "Yuruna: Allow inbound TCP :$Port ($Service service)"
 }
 
 function Get-YurunaStatusFirewallRuleComment {
@@ -118,20 +126,22 @@ function Invoke-YurunaFirewallNative {
 function Set-YurunaStatusFirewallRule {
     <#
     .SYNOPSIS
-        Ensure inbound TCP on the status-service port is allowed through the host
+        Ensure inbound TCP on the host-service port is allowed through the host
         firewall so LAN clients can reach http://<host>:<port>/status/.
     .DESCRIPTION
         Idempotent, best-effort, and NEVER throws -- it returns a result object
         so a caller in a start path can log and carry on. Windows: create /
-        enable / rebuild the 'Yuruna: Allow inbound TCP :<port> (Status service)'
+        enable / rebuild the 'Yuruna: Allow inbound TCP :<port> (Host service)'
         Defender rule (inbound TCP Allow, profile Any); needs Administrator.
         Linux: 'ufw allow <port>/tcp comment <Get-YurunaStatusFirewallRuleComment>'
         when ufw is present AND active and holds no rule for the port at all;
         needs root / sudo. macOS: no-op (the port is not filtered by default).
     .PARAMETER Port
-        The status-service TCP port (test.config.yml statusService.port, 8080 default).
+        The host-service TCP port (test.config.yml hostService.port, 8080 default).
+    .PARAMETER Service
+        Host (the default) or Syzygy; selects the rule name and description.
     .PARAMETER NonInteractive
-        Self-heal mode: never prompt for elevation, so a status-service start can
+        Self-heal mode: never prompt for elevation, so a host-service start can
         call this without hanging. Windows -> skip (return unensured) when not
         elevated instead of erroring. Linux -> 'sudo -n' (fail fast, no prompt).
     .OUTPUTS
@@ -150,14 +160,19 @@ function Set-YurunaStatusFirewallRule {
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][int]$Port,
+        [ValidateSet('Host', 'Syzygy')][string]$Service = 'Host',
         [switch]$NonInteractive
     )
     $result = [pscustomobject]@{ Platform = 'unknown'; Ensured = $false; Changed = $false; Blocked = $false; Message = '' }
     try {
         if ($IsWindows) {
             $result.Platform = 'Windows'
-            $ruleName = Get-YurunaStatusFirewallRuleName -Port $Port
-            $desc = "Allow inbound TCP on the yuruna status-service port so LAN clients can reach http://<host>:$Port/status/. Created by Yuruna (test/modules/Test.StatusFirewall.psm1)."
+            $ruleName = Get-YurunaStatusFirewallRuleName -Port $Port -Service $Service
+            $desc = if ($Service -eq 'Syzygy') {
+                "Allow inbound TCP on the yuruna Syzygy service port so joining hosts and service VMs can reach http://<host>:$Port/livecheck. Created by Yuruna (test/modules/Test.StatusFirewall.psm1)."
+            } else {
+                "Allow inbound TCP on the yuruna host-service port so LAN clients can reach http://<host>:$Port/status/. Created by Yuruna (test/modules/Test.StatusFirewall.psm1)."
+            }
             # Read is admin-free, so even an unprivileged self-heal can DIAGNOSE
             # (and warn) -- only the mutation below needs Administrator.
             $existing = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue

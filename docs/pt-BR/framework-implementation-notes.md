@@ -298,26 +298,25 @@ espelhando a deduplicação de resources.yml.
 
 <a id="4213a0b3-0012"></a>
 
-<a id="testmodulesinvoke-poolstoragedrainps1-one-shot-poolstorage-drain-fired-detached-by-the-outer-loop-at-each-cycle-end"></a>
+<a id="testmodulesinvoke-poolstoragedrainps1-one-shot-poolstorage-drain-run-by-hand"></a>
 
-## test/modules/Invoke-PoolStorageDrain.ps1: Drenagem única de poolStorage, disparada de forma DESACOPLADA pelo laço externo no fim de cada ciclo
+## test/modules/Invoke-PoolStorageDrain.ps1: Drenagem única de poolStorage, executada manualmente
 
-Drenagem única de poolStorage, disparada de forma DESACOPLADA pelo laço externo
-no fim de cada ciclo (Test.RunnerOuterLoop.psm1) em um hospedeiro no modo COPY.
-Ela drena a fila de pastas de ciclos ainda não arquivadas para o compartilhamento
-SMB opcional (ypool-nas): falha rapidamente quando o NAS está inacessível,
-operação atômica por ciclo, instância única por um arquivo de bloqueio adquirido
-pelo orquestrador. Executa em seu próprio processo novo para que um NAS lento/ausente
-nunca atrase o laço de ciclos e as importações de módulos comecem de um escopo
-global limpo. O ambiente (YURUNA_CONFIG_PATH / YURUNA_RUNTIME_DIR / YURUNA_LOG_DIR)
-é herdado do executor que a inicia; HostId é passado (com uma alternativa).
+Drenagem única de poolStorage para um operador executar manualmente. Ela drena a
+fila de pastas de ciclos ainda não arquivadas para o compartilhamento SMB opcional
+(ypool-nas): falha rapidamente quando o NAS está inacessível, operação atômica por
+ciclo, instância única por um arquivo de bloqueio adquirido pelo orquestrador. O
+ambiente (YURUNA_CONFIG_PATH / YURUNA_RUNTIME_DIR / YURUNA_LOG_DIR) vem de quem a
+chama; HostId é passado (com uma alternativa).
 
-Um hospedeiro no modo MOVE não usa este script no caminho do ciclo: o
-movimentador precisa executar de forma síncrona para que seu resultado possa
-fazer o ciclo falhar, portanto o laço externo chama Invoke-PoolStorageDrain
-no mesmo processo. A execução manual ainda funciona e respeita o modo indicado
-pela configuração -- -MoveLogs é resolvido da configuração aqui para que uma
-execução manual não arquive sob regras diferentes das usadas pelo executor.
+O executor não usa este script: ele chama Invoke-PoolStorageDrain no mesmo
+processo no fim do ciclo, nos dois modos, enquanto o ciclo mantém o
+compartilhamento montado. O script respeita o modo indicado pela configuração --
+-MoveLogs é resolvido da configuração aqui para que uma execução manual não
+arquive sob regras diferentes das usadas pelo executor -- e mantém uma concessão
+sobre o compartilhamento durante a execução, de modo que um compartilhamento
+montado por ela é liberado quando ela termina, a menos que um ciclo ou o serviço
+do hospedeiro ainda o use.
 
 <a id="4213a0b3-0013"></a>
 
@@ -333,7 +332,7 @@ o encerramento do processo.
 
 Na inicialização anterior pelo operador de chamada, capturar
 `$result = Invoke-RunnerOuterCycle ...` fornecia ao interno um pipe anônimo
-para stdout. O operador de chamada aguardava EOF, e o status service podia
+para stdout. O operador de chamada aguardava EOF, e o host service podia
 manter esse pipe aberto após o interno sair: `Start-Process -RedirectStandard*`
 habilitava a herança de handles, duplicando a extremidade de gravação no serviço.
 O sintoma no Windows era um ciclo concluído, um log do interno dizendo
@@ -557,7 +556,7 @@ um hospedeiro degradado para todo consumidor que só verifica a existência.
 ## test/modules/Invoke-TestRunnerInnerLoop.ps1: Varredura do sinalizador obsoleto de reinício de ciclo
 
 control.cycle-restart é gravado pelo worker por trás do endpoint
-/control/start-cycle do serviço de status. O laço de espera entre ciclos o consome no próximo
+/control/start-cycle do serviço do hospedeiro. O laço de espera entre ciclos o consome no próximo
 tick; a barreira por etapa de Test.SequenceEngine.psm1 também o respeita.
 Mas, se uma sessão anterior foi encerrada no meio do ciclo antes de consumir
 o indicador (Ctrl+C do operador, reinício do executor externo, falha do
@@ -585,7 +584,7 @@ carregamento; conforme o padrão de remoção, esse -Force aninhado retira
 Test.CachingProxyService da sessão global, então Invoke-CachingProxyServiceProbe
 deixa de ser resolvido a partir deste script, mesmo que a importação de
 bootstrap do tipo Inner acima tenha ocorrido primeiro. -Global -Force aqui
-o restaura; a mesma correção é usada por Start-StatusService.ps1 imediatamente
+o restaura; a mesma correção é usada por Start-HostService.ps1 imediatamente
 após seu próprio Initialize-YurunaHost.
 
 <a id="4213a0b3-0020"></a>
@@ -941,19 +940,6 @@ gravam os mesmos bytes.
 Um valor já isolado pelo chamador começa com um isolador e termina com seu
 fechamento; um segundo par apenas criaria aninhamento.
 
-<a id="4213a0b3-0033"></a>
-
-## test/modules/Test.Config.psm1: Publish-TestConfigSnapshot
-
-O snapshot é uma cópia literal de tudo que foi analisado e fica no diretório
-de runtime publicado pelo status service por HTTP. Os arquivos de credenciais
-sob a extensão de autenticação contêm senhas e o token de autenticação do
-laboratório em texto claro, e a lista de bloqueio do servidor usa NOMES DE
-ARQUIVOS -- portanto protege vault.yml enquanto serve sem problemas uma cópia
-de vault.yml com outro nome. Nunca produzir a cópia é a única forma dessa
-proteção que um novo nome não pode contornar. Os consumidores não perdem nada:
-toda ausência de snapshot já recorre a uma análise YAML completa.
-
 <a id="4213a0b3-0034"></a>
 
 <a id="testmodulestestconfignamingpsm1-test-retiredconfigkeyline-answers-does-this-file-still-say-it-the-old-way"></a>
@@ -1044,7 +1030,7 @@ do servidor é um nome dns ESTÁVEL (ConfigServerSan); os convidados alcançam
 o IP atual do hospedeiro via `curl --connect-to <san>:<port>:<hostIp>:<port>`,
 portanto uma mudança DHCP do hospedeiro nunca invalida o certificado folha
 (só invalida o IP incorporado do hospedeiro, a mesma obsolescência que a
-busca de status-service já apresenta).
+busca de host-service já apresenta).
 
 <a id="4213a0b3-0039"></a>
 
@@ -1090,7 +1076,7 @@ token nunca atravessa a rede), e a senha da resposta é criptografada com
 AES-256-GCM usando uma chave HKDF derivada do token + um salt novo por resposta,
 com o usuário e o nonce do cliente vinculados à derivação -- uma resposta
 capturada não pode ser descriptografada sem o token nem reutilizada para
-outro usuário. O status service usa HTTP simples em uma LAN confiável; isso
+outro usuário. O host service usa HTTP simples em uma LAN confiável; isso
 mantém o segredo confidencial em trânsito sem dependência de TLS.
 
 <a id="4213a0b3-003c"></a>
@@ -1206,12 +1192,12 @@ não precisam de sudo), e condicionado a uma montagem configurada.
 
 ## test/modules/Test.ConfigServiceSync.psm1: Barreira de verificação da atualidade da referência
 
-Execute Start-StatusService.ps1 -Restart em um pwsh filho, transmitindo sua
-saída à medida que chega, SEM dar a esse filho -- nem ao status service que
+Execute Start-HostService.ps1 -Restart em um pwsh filho, transmitindo sua
+saída à medida que chega, SEM dar a esse filho -- nem ao host service que
 ele desacopla -- um handle para qualquer pipe lido por este processo.
 
 No Windows, o formato da inicialização abaixo é essencial: adicionar -Redirect*
-ou -NoNewWindow aqui habilita a herança de handles, o status service desacoplado
+ou -NoNewWindow aqui habilita a herança de handles, o host service desacoplado
 herda e mantém aberto o pipe stdout do chamador, e a reinicialização trava
 silenciosamente e sem limite. Descrição completa da armadilha e por que o
 redirecionamento para arquivo não a corrige:
@@ -1219,53 +1205,40 @@ docs/workarounds.md#a-detached-grandchild-pins-the-callers-pipe-on-windows
 
 <a id="4213a0b3-0044"></a>
 
-## test/modules/Test.ConfigSync.psm1: Update-TestConfigFromTemplate
+<a id="testmodulestestconfigsyncpsm1-update-testconfigfromtemplate"></a>
 
-A configuração de notificações (incluindo segredos) fica em
-test/status/extension/notification/transports.yml. O modelo é distribuído
-na árvore em test/extension/notification/transports.yml.template.
-As chaves legadas secrets.resend e notification.toEmailAddress em
-test.config.yml não são mais válidas no esquema. A mesclagem
-(ConvertTo-MergedHashtable) descarta chaves ausentes do modelo, portanto
-valores legados preenchidos desapareceriam silenciosamente -- avise o
-operador para movê-los manualmente. Migração flexível: NÃO mova credenciais
-automaticamente entre arquivos.
+## test/modules/Test.ConfigSync.psm1: Reconciliação da configuração de testes
+
+A configuração de notificações, incluindo credenciais, fica em
+`config/current/transports.yml`. O modelo rastreado é
+`config/template/transports.yml.template`. A política registrada de
+test-config mantém os campos do modelo e informa as configurações
+preenchidas que ela não consegue preservar, incluindo as chaves obsoletas
+`secrets.resend` e `notification.toEmailAddress`. Cabe ao operador
+alterar as credenciais entre documentos.
 
 <a id="4213a0b3-0045"></a>
 
-## test/modules/Test.ConfigSync.psm1: Migração de esquema (formato divergente)
+## test/Invoke-TestRunnerInnerLoop.ps1: Reconciliação com configurações preenchidas removidas
 
-O arquivo no disco não corresponde mais à estrutura aninhada do modelo
-(o esquema mudou). Faça backup do arquivo anterior e grave a mesclagem que
-preserva valores (NÃO uma simples restauração do modelo): todo campo que
-ainda corresponde ao mesmo caminho no novo esquema mantém seu valor do
-arquivo anterior, e nós exclusivos do modelo são preenchidos com seus padrões.
-Campos que realmente não correspondem mais (órfãos de nível superior ou
-valores sob um nó cuja estrutura mudou) não podem ser mantidos -- se algum
-continha um valor real, interrompa a execução para que o operador os migre
-manualmente de .backup; caso contrário (uma mudança de esquema puramente
-aditiva -- um novo nó que apenas faltava no arquivo), continue, pois nada
-foi perdido e o laço não supervisionado não deve parar por uma mudança benigna.
+O executor preenche os padrões ausentes e preserva todos os valores que
+ainda correspondem ao modelo atual. Uma gravação arquiva os bytes
+anteriores. Se uma configuração preenchida deixar de corresponder ao
+modelo, o executor informa as chaves e o caminho da versão anterior e
+encerra o ciclo para revisão. Mudanças que apenas acrescentam campos
+podem prosseguir sem supervisão.
 
 <a id="4213a0b3-0046"></a>
 
 <a id="testmodulestestconfigsyncpsm1-schema-migration-shape-departed"></a>
 
-## test/modules/Test.ConfigSync.psm1: Migração de esquema (a estrutura deixou de corresponder)
+## test/modules/Test.ConfigSync.psm1: Renderização a partir do modelo
 
-Renderização da configuração ativa a partir do TEXTO DO MODELO, não de
-ConvertTo-Yaml. YAML foi escolhido para este arquivo para que cada controle
-pudesse conter sua explicação, mas uma ida e volta ConvertFrom-Yaml/ConvertTo-Yaml
-descarta todos os comentários -- o test.config.yml de um operador ficou sem
-nenhuma das 29 linhas de comentários do modelo. O modelo já é a fonte de
-verdade do esquema E tem ordem canônica, portanto também serve de estrutura
-de renderização: percorra suas linhas, mantenha comentários/linhas vazias/ordem
-literalmente e substitua pelo valor do operador onde houver um no arquivo.
-Chaves que o modelo não define mais são regravadas como entradas comentadas
-`#   path: value`, em vez de desaparecer, para que uma renomeação deixe seu
-valor antigo visível para migração manual (o scanner de Test.ConfigNaming
-ignora linhas de comentários, portanto uma chave ali deixa de falhar na
-verificação de chaves obsoletas).
+O modelo fornece os comentários, as linhas em branco e a ordem dos
+mapeamentos do YAML reconciliado. O renderizador substitui os valores
+do operador nos caminhos do modelo e mantém as configurações removidas
+como entradas comentadas. A verificação de chaves obsoletas ignora
+esses comentários. O histórico preserva o arquivo anterior byte a byte.
 
 <a id="4213a0b3-0047"></a>
 
@@ -1471,7 +1444,7 @@ e memorizada não seja duplicada por uma ilimitada feita de fora.
 
 ## test/modules/Test.Diagnostic.psm1: Invoke-GuestDiagnosticCapture
 
-Resolva uma vez a URL do status-service do hospedeiro e passe-a a AMBOS os
+Resolva uma vez a URL do host-service do hospedeiro e passe-a a AMBOS os
 níveis SSH como alternativa de bootstrap via curl -- um bootstrap apenas
 no nível de console deixa uma lacuna quando SSH está saudável, mas o convidado
 ainda não extraiu o tarball yuruna (por exemplo, o watchdog do ciclo foi
@@ -1583,7 +1556,7 @@ uma vez, e o número impresso na interface, em /api/hostinfo e em todo conteúdo
 de diagnóstico fica congelado naquele momento por toda a vida da VM.
 
 Isso torna a BUSCA toda a questão. O seed cloud-init obtém o checkout deste
-hospedeiro do status service (/yuruna-archive.tar.gz) e, como alternativa,
+hospedeiro do host service (/yuruna-archive.tar.gz) e, como alternativa,
 clona o mirror público do github quando o hospedeiro não responde. O mirror
 é um snapshot de release -- fica atrás do checkout de trabalho pelo tempo
 desde a última publicação --, portanto a alternativa troca silenciosamente
@@ -1704,14 +1677,14 @@ sinal real: algo perde o endereço deste hospedeiro e lhe devolve o mesmo.
 ## test/modules/Test.HostAddressBeacon.psm1: Get-HostAddressStabilityReport
 
 Sem histórico de endereços. Qual das duas situações ocorre depende de o
-status service já ter sido iniciado aqui: iniciá-lo materializa
-.status-service.ps1 no diretório de runtime, e o beacon desacoplado de
+host service já ter sido iniciado aqui: iniciá-lo materializa
+.host-service.ps1 no diretório de runtime, e o beacon desacoplado de
 endereços do hospedeiro grava sua primeira linha quando observa um endereço
 pela primeira vez. Sem marcador é o estado esperado de um hospedeiro recém
 configurado -- diga isso claramente e não peça nada, porque não há o que
 fazer -- e também o estado estável de um hospedeiro deliberadamente executado
-com status service desabilitado (statusService.enabled false ou
--NoStatusService), portanto a mensagem não deve afirmar que nenhum ciclo
+com host service desabilitado (hostService.enabled false ou
+-NoHostService), portanto a mensagem não deve afirmar que nenhum ciclo
 executou, apenas que o registro não começou. Um marcador sem histórico
 significa que um serviço iniciado nunca registrou, o que merece um aviso,
 e não apenas uma informação consultiva: um hospedeiro não monitorado é
@@ -1804,13 +1777,13 @@ que retorna o hospedeiro ao estado anterior, não uma suposição de padrão.
    a barreira deve verificá-los novamente.
 8. Proteções pmset ampliadas (Power Nap, standby, autopoweroff, hibernate, ...)
    aplicadas por Set-MacHostConditionSet. A barreira as verifica novamente
-   pela mesma Get-MacPmsetGuardList aplicada por Set-, portanto o conjunto
-   verificado é exatamente o aplicado, e um hospedeiro com desvio falha aqui,
-   em vez de apagar a tela do UTM durante a execução. Uma chave ausente de
-   'pmset -g custom' (dependente da versão do macOS) é ignorada aqui mesmo
-   quando Set- força sua gravação (AlwaysApply): um Mac sem tampa nunca expõe
-   disablesleep, e falhar na barreira por uma chave que esse hospedeiro não
-   pode ter bloquearia um desktop perfeitamente válido para testes.
+   por meio da mesma Get-MacPmsetGuardList usada por Set-MacHostConditionSet.
+   O conjunto verificado é exatamente o aplicado, e um hospedeiro com desvio
+   falha aqui, antes que a tela do UTM apague durante a execução. A barreira
+   ignora uma chave ausente de 'pmset -g custom' (dependente da versão do macOS),
+   mesmo quando Set-MacHostConditionSet força sua gravação (AlwaysApply).
+   Um Mac sem tampa nunca expõe disablesleep. Falhar na barreira por uma
+   chave que esse hospedeiro não pode ter bloquearia um desktop válido para testes.
    Um laptop que volta a 0 lista a chave, portanto ainda falha aqui.
 
 <a id="4213a0b3-0066"></a>
@@ -2067,7 +2040,7 @@ Módulo irmão Windows de Test.HostCondition.psm1: aplica E verifica as
 pré-condições por hospedeiro para testes não supervisionados de VMs em
 host.windows.hyper-v (serviço Hyper-V, tempo limite da tela, bloqueio por
 inatividade, relógio do hospedeiro, regras de firewall para ICMPv4 + a porta
-TCP de status-service e -- quando YURUNA_VIRTUAL_DISPLAY está definido --
+TCP de host-service e -- quando YURUNA_VIRTUAL_DISPLAY está definido --
 escala de tela/texto = 100% para que HiDPI não prejudique OCR em capturas de
 tela de VMs), mais a sondagem apenas informativa da rede de convidados,
 despachada pela fachada pelo campo NetworkHealth. Carregado pela fachada
@@ -2272,7 +2245,7 @@ do Write-Information interno, de outro modo, substitui qualquer
 Busca sem alterar a árvore de trabalho. Novas tentativas com espera linear
 progressiva após falha: no macOS, Application Firewall bloqueia conexões
 TCP de saída logo após um processo abrir um novo socket de escuta
-(status service, encaminhadores de caching-proxy-service). Aparece como
+(host service, encaminhadores de caching-proxy-service). Aparece como
 "Couldn't
 connect / No route to host" nas primeiras buscas de um executor novo e
 se recuperou após uma espera de 5s em execuções observadas. 5 novas
@@ -2442,7 +2415,7 @@ Reparo do hospedeiro: a declaração da sequência de reparo, o trabalhador de r
 tudo de que um chamador precisa em torno dele (orçamento, veredito e código de saída, projeção pública
 do progresso, resolução de contexto e identidade, fechamento dos comandos).
 
-O módulo não mantém nenhuma importação de driver. O processo filho do status service gerado o carrega
+O módulo não mantém nenhuma importação de driver. O processo filho do host service gerado o carrega
 por Import-RouteModule para anunciar a capacidade sem nunca
 chamar Initialize-YurunaHost; carregar um driver ali forçaria a importação de
 Test.CachingProxyService e executaria a verificação de cobertura de contrato desse driver
@@ -2475,7 +2448,7 @@ qual política imutável, o que cada tentativa fez, o que interrompeu e ainda
 deve restaurar, e quais IDs de solicitação estão encerrados definitivamente.
 
   * Tudo fica sob a raiz de estado privada ($HOME/.yuruna/host-repair),
-    fora de qualquer árvore servida pelo status service; o arquivo público de
+    fora de qualquer árvore servida pelo host service; o arquivo público de
     progresso no diretório do runtime é uma projeção e nunca
     tem autoridade.
   * Um registro com checksum e número de geração (Test.CriticalRecord) contém
@@ -2590,22 +2563,16 @@ Ctrl+U é VKILL (descartar a linha de entrada atual), e Ctrl+C é VINTR
 
 <a id="testmodulestestlabpsm1-lab-level-knowledge-shared-by-the-lab-entry-points-what-a-lab-vault-records"></a>
 
-## test/modules/Test.Lab.psm1: Conhecimento do laboratório compartilhado pelos pontos de entrada do laboratório: o que um cofre do laboratório registra,
+## test/modules/Test.Lab.psm1: Configurações e credenciais do laboratório
 
-Conhecimento do laboratório compartilhado pelos pontos de entrada do laboratório: o que um cofre do laboratório registra,
-onde os laboratórios de uma máquina colocam seu armazenamento e quais credenciais a máquina
-já mantém. Um módulo é responsável pelo formato do cofre do laboratório para que um leitor e um gravador
-não possam divergir sobre ele.
-
-Os dois cofres acessados por este módulo NÃO são intercambiáveis:
-  * o cofre do LABORATÓRIO (lab.<name>.vault.yml) é por laboratório e deliberadamente pode ser COPIADO
-    para as outras máquinas do laboratório;
-  * o cofre do HOSPEDEIRO (vault.yml) é por máquina e é o que a infraestrutura de testes lê.
-Quando contêm a mesma credencial, devem concordar, e essa é a razão da existência de
-Get-YurunaMachineCredential -- veja sua descrição.
-
-Tudo aqui é SOMENTE LEITURA. Nada neste módulo cria, altera ou
-armazena uma credencial.
+Este módulo lê as configurações da versão 3 em
+`config/current/lab.<name>.yml` e as credenciais dos compartilhamentos
+em `vault/current/lab.<name>.vault.yml`. O cofre do laboratório pode
+ser copiado para outras máquinas do laboratório. O harness de testes
+lê o `vault/current/vault.yml` do próprio hospedeiro. Quando os cofres
+contêm a mesma credencial, `Get-YurunaMachineCredential` verifica se
+elas coincidem. O módulo deixa a criação e a rotação de credenciais
+a cargo de quem o chama.
 
 <a id="4213a0b3-0091"></a>
 
@@ -3105,8 +3072,8 @@ todos.
 
 ## test/modules/Test.Notify.psm1: Get-FailureEventData
 
-URL da pasta do ciclo: o nome base do log do ciclo acrescentado ao ponto de montagem do status
-server. Os consumidores podem ir diretamente da notificação
+URL da pasta do ciclo: o nome base do log do ciclo acrescentado ao ponto de montagem do serviço
+do hospedeiro. Os consumidores podem ir diretamente da notificação
 à transcrição HTML + artefatos.
 
 Precedência da URL base:
@@ -3115,7 +3082,7 @@ Precedência da URL base:
      exposto por um proxy reverso, um nome de hospedeiro com túnel ou um IP
      LAN). Um corretor LLM fora do hospedeiro pode seguir o link.
   2. http://<HOST_FQDN>:8080 -- melhor estimativa a partir do
-     nome de hospedeiro registrado pelo ciclo + a porta padrão do serviço de status,
+     nome de hospedeiro registrado pelo ciclo + a porta padrão do serviço do hospedeiro,
      quando o nome de hospedeiro é conhecido. Funciona na maioria das LANs em que o nome de
      hospedeiro do painel é resolvido.
   3. http://localhost:8080/ -- alternativa de último recurso. Útil somente
@@ -3714,7 +3681,7 @@ Interno: uma autorização sudo ativa para assumir a porta, ou $false.
 
 sudo lê sua senha em /dev/tty, NÃO em stdin -- portanto uma solicitação feita
 em uma execução cuja saída é capturada (toda ativação de serviço chamada por
-Start-YurunaStatusServiceIfEnabled, todo ciclo do executor) imprime em um log
+Start-YurunaHostServiceIfEnabled, todo ciclo do executor) imprime em um log
 que ninguém está observando e depois espera por uma tecla que ninguém sabe que deve pressionar. A
 sondagem, portanto, é sempre `-n`, e o único lugar que pode realmente pedir entrada é
 condicionado a Test-YurunaCanPrompt: uma pessoa que possa tanto VER a pergunta quanto
@@ -3780,14 +3747,14 @@ continua fazendo o possível em ambos os casos.
 
 ## test/modules/Test.Prelude.psm1: Initialize-YurunaEntryPointModuleSet
 
-Módulos necessários ao código status-service do pai (que não é o servidor
+Módulos necessários ao código host-service do pai (que não é o servidor
 desacoplado): Test.YurunaDir para Initialize-YurunaRuntimeDir /
 Initialize-YurunaLogDir, Test.VMUtility para auxiliares de IP / porta,
 Test.CachingProxyService para auxiliares de arquivo de estado + sondagem, Test.HostContract
 para Get-HostType + Initialize-YurunaHost. Test.PortOwner é
 consumido mais adiante no arquivo (Resolve-PortOrphan), portanto também é
 incluído aqui -- uma passagem de inicialização carrega todos os módulos
-necessários ao pai. O processo filho status-service desacoplado
+necessários ao pai. O processo filho host-service desacoplado
 importa seus próprios módulos a partir de uma here-string e não é
 afetado por esse conjunto.
 
@@ -4383,7 +4350,7 @@ do ciclo --, portanto somente LogFile é capturado aqui.
 ## test/modules/Test.RunnerInnerLoop.psm1: Invoke-RunnerInnerCycle
 
 Reafirme o driver do hospedeiro na sessão GLOBAL antes do laço de convidados.
-Os scripts filhos invocados com & logo acima (reinicialização de status-service, a
+Os scripts filhos invocados com & logo acima (reinicialização de host-service, a
 varredura de VMs Remove-TestVMFiles) executam aninhados no estado de sessão
 deste módulo, onde uma importação com -Force sem -Global retira o driver do hospedeiro da
 tabela global (a classe de regressão de remoção legada). Chamadas do contrato do hospedeiro
@@ -4647,7 +4614,7 @@ seu encerramento independentemente de EOF em stdout.
 
 A inicialização anterior pelo operador de chamada podia travar quando o chamador
 capturava o fluxo de sucesso: o PowerShell fornecia um pipe anônimo para stdout,
-e o status service do interno herdava a extremidade de gravação por meio de
+e o host service do interno herdava a extremidade de gravação por meio de
 `Start-Process -RedirectStandard*`. No Windows, o serviço podia manter esse pipe
 aberto após o interno registrar "about to exit with code 0", impedindo a mensagem
 "outer runner back in control" e o próximo ciclo. O desacoplamento POSIX
@@ -4723,9 +4690,9 @@ quando um ponto de interrupção cooperativo suspende o ciclo, e removido ao
 retomar. Se o operador reiniciar apenas Start-TestRunner.ps1
 enquanto uma interrupção estiver suspensa, o arquivo permanece e o Gate #1 da primeira etapa do
 novo ciclo entende que uma interrupção ainda está ativa --
-bloqueando o ciclo em um marcador inexistente. A inicialização do status service
+bloqueando o ciclo em um marcador inexistente. A inicialização do host service
 também remove esse arquivo, mas o executor pode iniciar
-sem o status service; a limpeza aqui mantém os dois caminhos de inicialização
+sem o host service; a limpeza aqui mantém os dois caminhos de inicialização
 coerentes. Isso não ocorre em um ciclo de verificação prévia: um reparo arquiva por conta própria o
 marcador de um executor interno recuperado e deixa intacto o de um interno sobrevivente.
 
@@ -4746,19 +4713,19 @@ execução INTERATIVA posterior neste shell recusar silenciosamente solicitar en
 
 <a id="4213a0b3-010f"></a>
 
-## test/modules/Test.RunnerOuterLoop.psm1: Arquivamento no pool-storage, modo COPY (melhor esforço, DESANEXADO)
+## test/modules/Test.RunnerOuterLoop.psm1: Arquivamento no pool-storage, modo COPY (SÍNCRONO, com limite de tempo)
 
-Iniciar o arquivador que esvazia a fila acumulada em seu PRÓPRIO processo independente, para que um
-NAS lento ou ausente NUNCA atrase o próximo ciclo. O esvaziamento evita duplicação por conta própria
-(arquivo de bloqueio de instância única), falha imediatamente se o compartilhamento estiver inacessível, copia
-atomicamente todos os ciclos ainda não arquivados e não faz nada a menos que os três
-caminhos do grupo estejam configurados. Uma falha de inicialização não é fatal. A forma de desvinculação reproduz
-Start-StatusService.ps1 (entrada stdin vazia no Windows para que o filho não mantenha
-conhost preso; nohup e grupo de processos próprio no macOS/Linux).
+Copiar a fila acumulada dentro do ciclo, enquanto o ciclo ainda mantém o
+compartilhamento do grupo montado, para que a liberação no fim do ciclo não
+encontre nada deste hospedeiro ainda gravando ali e um hospedeiro pausado não
+mantenha nenhuma pasta aberta no servidor. A cópia deixa de iniciar novas cópias
+de ciclos após 10 minutos; os ciclos que ela não alcançou continuam pendentes no
+ledger e são copiados no fim do próximo ciclo. O esvaziamento falha imediatamente
+se o compartilhamento estiver inacessível, copia atomicamente todos os ciclos
+ainda não arquivados, mantém todas as pastas locais e nunca causa falha do ciclo.
 
-O modo MOVE é deliberadamente excluído aqui: ele exclui pastas locais, portanto precisa
-executar de forma síncrona (abaixo), onde seu resultado ainda pode causar falha do ciclo; além disso,
-uma cópia independente executada ao lado dele disputaria as mesmas pastas.
+O modo MOVE segue o ramo acima: ele exclui pastas locais, portanto seu resultado
+pode causar falha do ciclo, e ele não tem limite de tempo.
 
 <a id="4213a0b3-0110"></a>
 
@@ -4848,7 +4815,7 @@ CreateProcess, e o pwsh filho recebe -File C:\Users\Yuruna e sai com código 64
 com: The argument 'C:\Users\Yuruna' is not recognized as the name of a
 script file. O externo interpreta isso como um ciclo com falha, portanto um hospedeiro cujo caminho
 contém um espaço nunca conclui um ciclo. É a mesma inclusão prévia de aspas das inicializações independentes
-de esvaziamento/envio acima e de Start-StatusService.ps1.
+de esvaziamento/envio acima e de Start-HostService.ps1.
 
 <a id="4213a0b3-0115"></a>
 
@@ -4863,7 +4830,7 @@ o processo morre imediatamente, no meio do ciclo. Um filho de ciclo não deve
 solicitar entrada alguma; por isso, o laço de entrada é recusado em vez de tentar sobreviver a ele.
 Todas as opções suportadas do operador são encaminhadas ao filho de cada ciclo, não
 apenas -Cycle: uma opção omitida aqui -- um caminho de configuração personalizado,
--NoStatusService, -NoConfigGate, um intervalo entre ciclos ou nível de log diferente do padrão --
+-NoHostService, -NoConfigGate, um intervalo entre ciclos ou nível de log diferente do padrão --
 reverte silenciosamente ao padrão próprio de Invoke-TestCycleRunner.ps1 em cada
 ciclo. ContainsKey protege cada uma para que um chamador (um teste unitário ou uma estrutura
 State antiga) que omita uma chave mantenha o padrão do próprio script, em vez de
@@ -4920,7 +4887,7 @@ com uma edição de configuração ou um novo commit: as duas coisas que plausiv
 
 ## test/modules/Test.RunnerOuterLoop.psm1: Invoke-RunnerOuterLoop
 
-Gatilho 4: status-service /control/start-cycle a partir
+Gatilho 4: host-service /control/start-cycle a partir
 da interface. O endpoint vê o runner.pid deste externo como
 ativo e não inicia um substituto; sem esta
 consulta, esse caminho deixaria o botão "Start cycle" da
@@ -5455,7 +5422,7 @@ possa defini-lo diretamente.
 
 ## test/modules/Test.SequenceEngine.psm1: Invoke-Sequence
 
-Canal de retorno para reiniciar o ciclo: o endpoint /control/start-cycle do status service
+Canal de retorno para reiniciar o ciclo: o endpoint /control/start-cycle do host service
 define esta sinalização enquanto encerra as VMs em andamento. O laço de intervalo
 entre ciclos em Invoke-TestRunnerInnerLoop já interrompe ao vê-la, mas,
 se a solicitação chegar enquanto um ciclo estiver executando etapas, o
@@ -6638,7 +6605,7 @@ corrompida sob um nome com timestamp, para que um operador (ou mecanismo de corr
 possa compará-la ao documento novo, em vez de encontrar apenas
 contadores zerados silenciosamente. O timestamp tem precisão de milissegundos para
 tolerar rotações no mesmo segundo (disputa entre escritas com
-o status service). Emitir um evento NDJSON no ndjson do ciclo
+o host service). Emitir um evento NDJSON no ndjson do ciclo
 atual, para que painéis / mecanismos de correção autônomos vejam
 a lacuna explicitamente, em vez de inferi-la pela ausência de uma
 entrada do histórico.
@@ -6679,7 +6646,7 @@ timestamps ISO.
 
 ## test/modules/Test.Status.psm1: Write-StatusJson
 
-Nome temporário único por escritor: os processos do executor e do status-service
+Nome temporário único por escritor: os processos do executor e do host-service
 gravam status.json; portanto, um "$File.tmp" fixo compartilhado
 permite que Move-Item de um processo renomeie o temporário parcialmente escrito pelo outro.
 Um sufixo PID+GUID mantém privado o temporário de cada escritor; a renomeação para
@@ -6715,11 +6682,11 @@ outro. O único sinal "estou aninhado?" é o identificador herdado
 $env:YURUNA_CYCLE_CONTEXT; sua ausência == proprietário independente.
 
 O mesmo bloqueio cobre todos os outros escritores do documento inteiro:
-as rotas de pausa do serviço de status e o worker de início de ciclo
+as rotas de pausa do serviço do hospedeiro e o worker de início de ciclo
 (Update-StatusDocumentField), a marcação de falha do executor externo
 (Update-RunnerFaultStatus), a limpeza de falha pelo bloqueio de configuração
 (Write-ConfigGateArtifact) e a regravação de `repoUrl` na inicialização do
-serviço (Start-StatusService.ps1, por Update-StatusDocumentField), para que
+serviço (Start-HostService.ps1, por Update-StatusDocumentField), para que
 uma marcação e uma rota não percam os campos uma da outra.
 
 <a id="4213a0b3-0181"></a>
@@ -6860,7 +6827,7 @@ um chamador não inicializou todo o caminho do executor. -Global para que um cha
 que já importou Test.YurunaDir em sua própria sessão continue vendo
 Initialize-YurunaRuntimeDir depois -- uma reimportação com -Force sem
 -Global remove a vinculação do chamador para o escopo privado de Test.VMUtility,
-exatamente o que quebrou Start-StatusService.ps1 com "Initialize-
+exatamente o que quebrou Start-HostService.ps1 com "Initialize-
 YurunaRuntimeDir is not recognized".
 
 <a id="4213a0b3-018a"></a>
@@ -7506,11 +7473,10 @@ nenhuma etapa da execução olha para o arquivo hosts.
 
 O que isso custa: 'ypool-nas' é um NOME, e o mesmo nome significa o NAS em uma máquina
 que costumava ter um e significa esta máquina em uma máquina que agora serve seus
-próprios compartilhamentos. Todos os outros valores são idênticos entre esses dois
-mundos -- caminho do compartilhamento, conta, ponto de montagem --; assim, uma linha
-obsoleta não falha: ela é BEM-SUCEDIDA contra o servidor errado. O alias é a única
-coisa que decide qual dos dois, e é aqui que ele é feito concordar com o armazenamento
-que o operador acabou de escolher.
+próprios compartilhamentos. Caminho do compartilhamento, conta e ponto de
+montagem são idênticos nas duas situações. Com uma linha obsoleta, a operação
+é bem-sucedida no servidor errado. O alias determina qual servidor será usado.
+Esta etapa o ajusta ao armazenamento que o operador acabou de escolher.
 
 `-Requires 'storage'`, sobre o RESULTADO e não sobre a resposta. Condicionada à
 resposta, esta etapa publica os dois nomes de servidor em loopback em uma máquina onde

@@ -30,8 +30,8 @@
     {
       "id": "status-pause-generated",
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "nextOwner": "G2-01",
@@ -67,11 +67,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -109,7 +109,7 @@
         "code:aggregator.ingest_disabled:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
         "code:aggregator.invalid_hostid_or_area:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
         "code:aggregator.invalid_hostid:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
-        "code:aggregator.invalid_statusport:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
+        "code:aggregator.invalid_hostserviceport:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
         "code:aggregator.invalid_target_address_detail:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
         "code:aggregator.invalid_target_url:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
         "code:aggregator.lab_token_exchange_disabled:producer:test/extension/pool-aggregator-service/internal/routes/labtoken.go",
@@ -164,6 +164,28 @@
       ]
     },
     {
+      "id": "catalog-boundaries-configuration",
+      "kind": "catalog-boundary",
+      "status": "implemented",
+      "owner": "G2-01",
+      "verification": "test/modules/Test.HostServiceResponsiveness.Tests.ps1",
+      "slices": [],
+      "domains": [
+        "host-service",
+        "runner",
+        "status-ui"
+      ],
+      "consumers": [
+        "code:status.config_leaf_readonly:consumer:test/status/yuruna.common.js",
+        "code:status.config_leaf_readonly:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.config_revision_conflict:consumer:test/status/yuruna.common.js",
+        "code:status.config_revision_conflict:producer:test/modules/Test.CachingProxyService.psm1",
+        "code:status.config_revision_conflict:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.config_revision_required:consumer:test/status/yuruna.common.js",
+        "code:status.config_revision_required:producer:test/service/Invoke-HostServiceRuntime.ps1"
+      ]
+    },
+    {
       "id": "catalog-boundaries-download",
       "kind": "catalog-boundary",
       "status": "implemented",
@@ -194,8 +216,8 @@
       "verification": "test/modules/Test.HostRepair.Tests.ps1",
       "slices": [],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -211,8 +233,8 @@
         "code:host_repair.available:consumer:test/status/yuruna.common.js",
         "code:host_repair.available:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.available:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.available:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:host_repair.body_timeout:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.available:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:host_repair.body_timeout:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.busy:consumer:test/modules/Test.HostRepairTrigger.psm1",
         "code:host_repair.busy:consumer:test/status/yuruna.common.js",
         "code:host_repair.busy:producer:test/modules/Invoke-StartCycleWorker.ps1",
@@ -220,7 +242,7 @@
         "code:host_repair.busy:producer:test/modules/Test.StatusControlRoute.psm1",
         "code:host_repair.capability_unavailable:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.capability_unavailable:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.capability_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.capability_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.capturing:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.claimed:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.cleanup_failed:producer:test/modules/Invoke-StartCycleWorker.ps1",
@@ -260,7 +282,7 @@
         "code:host_repair.internal_error:producer:test/modules/Invoke-HostDiagnosticWorker.ps1",
         "code:host_repair.internal_error:producer:test/modules/Invoke-StartCycleWorker.ps1",
         "code:host_repair.internal_error:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.internal_error:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.internal_error:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.invalid_json:producer:test/modules/Test.StatusControlRoute.psm1",
         "code:host_repair.invalid_value:producer:test/modules/Test.StatusControlRoute.psm1",
         "code:host_repair.invalid:producer:test/modules/Test.HostRepairAuth.psm1",
@@ -268,25 +290,25 @@
         "code:host_repair.journal_unreadable:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.launcher_failed:consumer:test/status/yuruna.common.js",
         "code:host_repair.launcher_failed:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.launcher_failed:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:host_repair.listener_busy:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.launcher_failed:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:host_repair.listener_busy:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.listener_dependency_missing:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.listener_dependency_missing:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.listener_dependency_missing:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.lock_busy:producer:test/modules/Invoke-StartCycleWorker.ps1",
         "code:host_repair.missing:producer:test/modules/Test.HostRepairAuth.psm1",
         "code:host_repair.missing:producer:test/modules/Test.StatusControlRoute.psm1",
         "code:host_repair.no_qualified_rung:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.no_qualified_rung:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.no_qualified_rung:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.no_qualified_rung:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.not_spawned:consumer:test/status/yuruna.common.js",
         "code:host_repair.not_spawned:producer:test/modules/Invoke-StartCycleWorker.ps1",
         "code:host_repair.partial:consumer:test/status/yuruna.common.js",
         "code:host_repair.partial:producer:test/modules/Test.HostOperationJournal.psm1",
         "code:host_repair.partial:producer:test/modules/Test.HostRepair.psm1",
-        "code:host_repair.payload_too_large:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.payload_too_large:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.pending:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.pending:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:host_repair.private_state_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.pending:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:host_repair.private_state_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.probing:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.protocol_unreadable:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.protocol_unreadable:producer:test/modules/Test.StatusControlRoute.psm1",
@@ -317,9 +339,9 @@
         "code:host_repair.repair_remote_unprovisioned:producer:test/modules/Test.HostRepairAuth.psm1",
         "code:host_repair.repair_remote_unqualified:producer:test/modules/Test.HostRepairAuth.psm1",
         "code:host_repair.repair_tier_not_remote:producer:test/modules/Test.HostRepairAuth.psm1",
-        "code:host_repair.repair_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.repair_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.repair_verifier_failed:producer:test/modules/Test.HostRepairAuth.psm1",
-        "code:host_repair.repair_verifier_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.repair_verifier_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.repaired:consumer:test/modules/Test.HostRepairTrigger.psm1",
         "code:host_repair.repaired:consumer:test/status/yuruna.common.js",
         "code:host_repair.repaired:producer:test/modules/Test.HostOperationJournal.psm1",
@@ -361,20 +383,20 @@
         "code:host_repair.terminal:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.unavailable:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.unavailable:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.unknown:producer:test/modules/Test.HostRepair.psm1",
         "code:host_repair.unknown:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.unknown:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.unknown:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.unqualified:producer:test/modules/Test.HostRepairAuth.psm1",
         "code:host_repair.unqualified:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_repair.unqualified:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_repair.unqualified:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_repair.unsupported_field:producer:test/extension/extension-sdk/strictjson/strings.go",
         "code:host_repair.unsupported_field:producer:test/extension/pool-control-service/server/internal/httpsrv/hostrepair.go",
         "code:host_repair.unsupported_field:producer:test/extension/pool-control-service/server/internal/httpsrv/mcp.go",
         "code:host_repair.unsupported_field:producer:test/modules/Test.StatusControlRoute.psm1",
         "code:host_repair.unsupported_host:producer:test/modules/Test.HostRepair.psm1",
-        "code:host_repair.unsupported_host:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:host_repair.unsupported_media_type:producer:test/service/Invoke-StatusServiceRuntime.ps1"
+        "code:host_repair.unsupported_host:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:host_repair.unsupported_media_type:producer:test/service/Invoke-HostServiceRuntime.ps1"
       ]
     },
     {
@@ -441,8 +463,8 @@
       "verification": "test/modules/Test.HostUpdateController.Tests.ps1",
       "slices": [],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -460,7 +482,7 @@
         "code:host_update.console_state_unknown:producer:test/modules/Test.HostUpdateStep.psm1",
         "code:host_update.controller_absent:consumer:test/status/yuruna.common.js",
         "code:host_update.controller_absent:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:host_update.controller_absent:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_update.controller_absent:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_update.diagnostic_hold:producer:test/modules/Test.HostOperationJournal.psm1",
         "code:host_update.diagnostic_hold:producer:test/modules/Test.HostUpdate.psm1",
         "code:host_update.diagnostic_hold:producer:test/modules/Test.HostUpdateStep.psm1",
@@ -560,7 +582,7 @@
         "code:host_update.scope_unavailable:consumer:test/status/yuruna.common.js",
         "code:host_update.scope_unavailable:producer:test/modules/Test.HostOperationJournal.psm1",
         "code:host_update.scope_unavailable:producer:test/modules/Test.HostUpdate.psm1",
-        "code:host_update.scope_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_update.scope_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_update.session_unusable:producer:test/modules/Test.StatusControlRoute.psm1",
         "code:host_update.start_listener:producer:test/lab/Invoke-HostUpdateStep.ps1",
         "code:host_update.start_listener:producer:test/modules/Test.HostOperationJournal.psm1",
@@ -587,7 +609,7 @@
         "code:host_update.tmux:producer:test/modules/Test.InnerSpawn.psm1",
         "code:host_update.tmux:producer:test/modules/Test.SingleInstance.psm1",
         "code:host_update.update_proof_missing:consumer:test/status/yuruna.common.js",
-        "code:host_update.update_proof_missing:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:host_update.update_proof_missing:producer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:host_update.update_source:producer:test/lab/Invoke-HostUpdateStep.ps1",
         "code:host_update.update_source:producer:test/modules/Test.HostOperationJournal.psm1",
         "code:host_update.update_source:producer:test/modules/Test.HostUpdate.psm1",
@@ -706,60 +728,60 @@
       "kind": "catalog-boundary",
       "status": "implemented",
       "owner": "G2-01",
-      "verification": "test/modules/Test.StatusServiceLocale.Tests.ps1",
+      "verification": "test/modules/Test.HostServiceLocale.Tests.ps1",
       "slices": [],
       "domains": [
-        "status-service"
+        "host-service"
       ],
       "consumers": [
         "code:status.api_another_start_cycle_request_is_in_progress_3f51d139:producer:test/modules/Test.StatusControlRoute.psm1",
-        "code:status.api_authentication_extension_unavailable_2ece9896:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_body_must_be_a_json_object_831ab327:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_could_not_pack_folder_detail_268ee848:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_could_not_read_body_aa31dc00:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_detail_caf3c2c2:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_diagnostic_failed:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_expected_diagnostics_folder_filename_5f581c78:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_filename_must_match_system_diagnostic_id_txt_ec048334:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_forbidden_78342a09:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_forbidden_deny_list_1c7d1cfa:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_forbidden_directory_listing_disabled_5d107f5b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_invalid_json_detail_c907dfc3:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_method_not_allowed_be4fb6a2:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_method_not_allowed_post_the_dump_body_fa73866b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_no_break_active_bc29bdab:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_no_caching_proxy_service_ca_resolvable_f924b0aa:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_no_cycle_results_folder_folder_on_this_host_51798923:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_no_lab_hold_is_active_49dd8185:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_no_stored_credential_for_that_user_on_this_host_3f8ab13b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_not_a_cycle_results_archive_name_395b9777:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_path_escapes_log_dir_355b2034:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_path_escapes_log_root_13754cf8:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_payload_too_large_1_mb_350b49df:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_payload_too_large_256_kb_ad49d5cd:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_payload_too_large_4_mb_3455f869:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_payload_too_large_5_mb_ab90ca52:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_post_required_663cc07c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_project_repo_not_present_on_host_885e6338:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_put_or_post_required_1f919659:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_sidecar_write_failed_0ce361a9:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_test_config_yml_not_found_3b38d785:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_write_failed_detail_c07681e1:producer:test/service/Invoke-StatusServiceRuntime.ps1",
-        "code:status.api_yaml_parse_failed_detail_363d5cf4:producer:test/service/Invoke-StatusServiceRuntime.ps1"
+        "code:status.api_authentication_extension_unavailable_2ece9896:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_body_must_be_a_json_object_831ab327:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_could_not_pack_folder_detail_268ee848:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_could_not_read_body_aa31dc00:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_detail_caf3c2c2:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_diagnostic_failed:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_expected_diagnostics_folder_filename_5f581c78:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_filename_must_match_system_diagnostic_id_txt_ec048334:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_forbidden_78342a09:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_forbidden_deny_list_1c7d1cfa:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_forbidden_directory_listing_disabled_5d107f5b:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_invalid_json_detail_c907dfc3:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_method_not_allowed_be4fb6a2:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_method_not_allowed_post_the_dump_body_fa73866b:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_no_break_active_bc29bdab:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_no_caching_proxy_service_ca_resolvable_f924b0aa:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_no_cycle_results_folder_folder_on_this_host_51798923:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_no_lab_hold_is_active_49dd8185:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_no_stored_credential_for_that_user_on_this_host_3f8ab13b:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_not_a_cycle_results_archive_name_395b9777:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_path_escapes_log_dir_355b2034:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_path_escapes_log_root_13754cf8:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_payload_too_large_1_mb_350b49df:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_payload_too_large_256_kb_ad49d5cd:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_payload_too_large_4_mb_3455f869:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_payload_too_large_5_mb_ab90ca52:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_post_required_663cc07c:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_project_repo_not_present_on_host_885e6338:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_put_or_post_required_1f919659:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_sidecar_write_failed_0ce361a9:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_test_config_yml_not_found_3b38d785:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_write_failed_detail_c07681e1:producer:test/service/Invoke-HostServiceRuntime.ps1",
+        "code:status.api_yaml_parse_failed_detail_363d5cf4:producer:test/service/Invoke-HostServiceRuntime.ps1"
       ]
     },
     {
@@ -861,11 +883,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -884,11 +906,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -905,8 +927,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -924,8 +946,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -944,11 +966,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -965,8 +987,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -984,8 +1006,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1017,7 +1039,7 @@
         "code:repository_access.denied:producer:test/modules/Test.RunnerInnerLoop.psm1",
         "code:repository_access.readable:producer:test/modules/Test.HostGit.psm1",
         "code:repository_access.unconfigured:producer:test/modules/Test.HostGit.psm1",
-        "code:repository_access.unprobed:consumer:test/service/Invoke-StatusServiceRuntime.ps1",
+        "code:repository_access.unprobed:consumer:test/service/Invoke-HostServiceRuntime.ps1",
         "code:repository_access.unprobed:producer:test/modules/Test.HostGit.psm1"
       ]
     },
@@ -1059,11 +1081,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1096,8 +1118,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1149,11 +1171,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1171,8 +1193,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1192,11 +1214,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1215,11 +1237,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1238,11 +1260,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1261,11 +1283,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1285,11 +1307,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1308,11 +1330,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1329,8 +1351,8 @@
         "status-pause-generated"
       ],
       "domains": [
+        "host-service",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1350,11 +1372,11 @@
       ],
       "domains": [
         "extension-sdk",
+        "host-service",
         "pool-aggregator",
         "pool-control",
         "project-config",
         "runner",
-        "status-service",
         "status-ui"
       ],
       "consumers": [
@@ -1460,7 +1482,7 @@
       "path": "test/extension/pool-aggregator-service/internal/routes/routes.go",
       "code": "aggregator.failed_to_encode_result",
       "role": "producer",
-      "matchCount": 1
+      "matchCount": 2
     },
     {
       "id": "code:aggregator.failed_to_encode_scrape_targets:producer:test/extension/pool-aggregator-service/internal/routes/routes.go",
@@ -1544,11 +1566,11 @@
       "matchCount": 2
     },
     {
-      "id": "code:aggregator.invalid_statusport:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
+      "id": "code:aggregator.invalid_hostserviceport:producer:test/extension/pool-aggregator-service/internal/routes/ingest.go",
       "finding": "catalog-boundaries-aggregator",
       "source": "code-registry",
       "path": "test/extension/pool-aggregator-service/internal/routes/ingest.go",
-      "code": "aggregator.invalid_statusport",
+      "code": "aggregator.invalid_hostserviceport",
       "role": "producer",
       "matchCount": 1
     },
@@ -2165,19 +2187,19 @@
       "matchCount": 3
     },
     {
-      "id": "code:host_repair.available:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.available:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.available",
       "role": "producer",
       "matchCount": 2
     },
     {
-      "id": "code:host_repair.body_timeout:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.body_timeout:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.body_timeout",
       "role": "producer",
       "matchCount": 1
@@ -2264,10 +2286,10 @@
       "matchCount": 2
     },
     {
-      "id": "code:host_repair.capability_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.capability_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.capability_unavailable",
       "role": "producer",
       "matchCount": 1
@@ -2669,10 +2691,10 @@
       "matchCount": 4
     },
     {
-      "id": "code:host_repair.internal_error:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.internal_error:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.internal_error",
       "role": "producer",
       "matchCount": 6
@@ -2750,19 +2772,19 @@
       "matchCount": 4
     },
     {
-      "id": "code:host_repair.launcher_failed:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.launcher_failed:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.launcher_failed",
       "role": "producer",
       "matchCount": 5
     },
     {
-      "id": "code:host_repair.listener_busy:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.listener_busy:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.listener_busy",
       "role": "producer",
       "matchCount": 3
@@ -2777,10 +2799,10 @@
       "matchCount": 4
     },
     {
-      "id": "code:host_repair.listener_dependency_missing:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.listener_dependency_missing:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.listener_dependency_missing",
       "role": "producer",
       "matchCount": 9
@@ -2849,10 +2871,10 @@
       "matchCount": 1
     },
     {
-      "id": "code:host_repair.no_qualified_rung:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.no_qualified_rung:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.no_qualified_rung",
       "role": "producer",
       "matchCount": 1
@@ -2948,10 +2970,10 @@
       "matchCount": 4
     },
     {
-      "id": "code:host_repair.payload_too_large:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.payload_too_large:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.payload_too_large",
       "role": "producer",
       "matchCount": 3
@@ -2966,19 +2988,19 @@
       "matchCount": 2
     },
     {
-      "id": "code:host_repair.pending:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.pending:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.pending",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:host_repair.private_state_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.private_state_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.private_state_unavailable",
       "role": "producer",
       "matchCount": 4
@@ -3407,10 +3429,10 @@
       "matchCount": 1
     },
     {
-      "id": "code:host_repair.repair_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.repair_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.repair_unavailable",
       "role": "producer",
       "matchCount": 2
@@ -3434,10 +3456,10 @@
       "matchCount": 2
     },
     {
-      "id": "code:host_repair.repair_verifier_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.repair_verifier_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.repair_verifier_unavailable",
       "role": "producer",
       "matchCount": 2
@@ -3848,10 +3870,10 @@
       "matchCount": 7
     },
     {
-      "id": "code:host_repair.unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.unavailable",
       "role": "producer",
       "matchCount": 2
@@ -3884,10 +3906,10 @@
       "matchCount": 12
     },
     {
-      "id": "code:host_repair.unknown:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.unknown:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.unknown",
       "role": "producer",
       "matchCount": 5
@@ -3920,10 +3942,10 @@
       "matchCount": 3
     },
     {
-      "id": "code:host_repair.unqualified:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.unqualified:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.unqualified",
       "role": "producer",
       "matchCount": 3
@@ -3974,19 +3996,19 @@
       "matchCount": 1
     },
     {
-      "id": "code:host_repair.unsupported_host:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.unsupported_host:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.unsupported_host",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:host_repair.unsupported_media_type:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_repair.unsupported_media_type:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-repair",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_repair.unsupported_media_type",
       "role": "producer",
       "matchCount": 2
@@ -4118,10 +4140,10 @@
       "matchCount": 1
     },
     {
-      "id": "code:host_update.controller_absent:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_update.controller_absent:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-update",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_update.controller_absent",
       "role": "producer",
       "matchCount": 1
@@ -5018,10 +5040,10 @@
       "matchCount": 3
     },
     {
-      "id": "code:host_update.scope_unavailable:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_update.scope_unavailable:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-update",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_update.scope_unavailable",
       "role": "producer",
       "matchCount": 1
@@ -5261,10 +5283,10 @@
       "matchCount": 1
     },
     {
-      "id": "code:host_update.update_proof_missing:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:host_update.update_proof_missing:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-host-update",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "host_update.update_proof_missing",
       "role": "producer",
       "matchCount": 1
@@ -6161,10 +6183,10 @@
       "matchCount": 2
     },
     {
-      "id": "code:repository_access.unprobed:consumer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:repository_access.unprobed:consumer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "P-02",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "repository_access.unprobed",
       "role": "consumer",
       "matchCount": 1
@@ -6467,425 +6489,488 @@
       "matchCount": 1
     },
     {
-      "id": "code:status.api_authentication_extension_unavailable_2ece9896:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_authentication_extension_unavailable_2ece9896:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_authentication_extension_unavailable_2ece9896",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_body_must_be_a_json_object_831ab327:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_body_must_be_a_json_object_831ab327:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_body_must_be_a_json_object_831ab327",
       "role": "producer",
-      "matchCount": 1
+      "matchCount": 3
     },
     {
-      "id": "code:status.api_could_not_pack_folder_detail_268ee848:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_could_not_pack_folder_detail_268ee848:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_could_not_pack_folder_detail_268ee848",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_could_not_read_body_aa31dc00:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_could_not_read_body_aa31dc00:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_could_not_read_body_aa31dc00",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_detail_caf3c2c2:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_detail_caf3c2c2:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_detail_caf3c2c2",
       "role": "producer",
-      "matchCount": 1
+      "matchCount": 2
     },
     {
-      "id": "code:status.api_diagnostic_failed:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_diagnostic_failed:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_diagnostic_failed",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_expected_diagnostics_folder_filename_5f581c78:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_expected_diagnostics_folder_filename_5f581c78:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_expected_diagnostics_folder_filename_5f581c78",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_failure_folder_not_found_runner_must_have_created_it_f_2d632e5e",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_filename_must_match_system_diagnostic_id_txt_ec048334:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_filename_must_match_system_diagnostic_id_txt_ec048334:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_filename_must_match_system_diagnostic_id_txt_ec048334",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_folder_segment_contains_traversal_or_backslash_0ada7fa5",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_follow_guidance_at_https_yuruna_link_42185271_0007_ed03dcd1",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_forbidden_78342a09:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_forbidden_78342a09:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_forbidden_78342a09",
       "role": "producer",
       "matchCount": 2
     },
     {
-      "id": "code:status.api_forbidden_deny_list_1c7d1cfa:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_forbidden_deny_list_1c7d1cfa:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_forbidden_deny_list_1c7d1cfa",
       "role": "producer",
       "matchCount": 3
     },
     {
-      "id": "code:status.api_forbidden_directory_listing_disabled_5d107f5b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_forbidden_directory_listing_disabled_5d107f5b:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_forbidden_directory_listing_disabled_5d107f5b",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_forbidden_missing_x_yuruna_request_header_cross_site_r_c47c4ea5",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_forbidden_probe_target_must_be_a_private_loopback_rfc1_2c763dac",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_invalid_json_detail_c907dfc3:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_invalid_json_detail_c907dfc3:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_invalid_json_detail_c907dfc3",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_invalid_upload_path_must_end_in_log_txt_json_err_crash_7020967c",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_method_not_allowed_be4fb6a2:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_method_not_allowed_be4fb6a2:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_method_not_allowed_be4fb6a2",
       "role": "producer",
-      "matchCount": 7
+      "matchCount": 9
     },
     {
-      "id": "code:status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_method_not_allowed_post_the_checkpoint_body_85c8aecf",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_method_not_allowed_post_the_dump_body_fa73866b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_method_not_allowed_post_the_dump_body_fa73866b:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_method_not_allowed_post_the_dump_body_fa73866b",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_no_break_active_bc29bdab:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_no_break_active_bc29bdab:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_no_break_active_bc29bdab",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_no_caching_proxy_service_ca_resolvable_f924b0aa:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_no_caching_proxy_service_ca_resolvable_f924b0aa:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_no_caching_proxy_service_ca_resolvable_f924b0aa",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_no_cycle_cycle_in_the_retained_log_history_99ad14e2",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_no_cycle_results_folder_folder_on_this_host_51798923:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_no_cycle_results_folder_folder_on_this_host_51798923:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_no_cycle_results_folder_folder_on_this_host_51798923",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_no_lab_hold_is_active_49dd8185:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_no_lab_hold_is_active_49dd8185:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_no_lab_hold_is_active_49dd8185",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_no_stored_credential_for_that_user_on_this_host_3f8ab13b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_no_stored_credential_for_that_user_on_this_host_3f8ab13b:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_no_stored_credential_for_that_user_on_this_host_3f8ab13b",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_not_a_cycle_results_archive_name_395b9777:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_not_a_cycle_results_archive_name_395b9777:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_not_a_cycle_results_archive_name_395b9777",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_path_escapes_log_dir_355b2034:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_path_escapes_log_dir_355b2034:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_path_escapes_log_dir_355b2034",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_path_escapes_log_root_13754cf8:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_path_escapes_log_root_13754cf8:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_path_escapes_log_root_13754cf8",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_payload_too_large_1_mb_350b49df:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_payload_too_large_1_mb_350b49df:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_payload_too_large_1_mb_350b49df",
       "role": "producer",
-      "matchCount": 2
+      "matchCount": 4
     },
     {
-      "id": "code:status.api_payload_too_large_256_kb_ad49d5cd:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_payload_too_large_256_kb_ad49d5cd:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_payload_too_large_256_kb_ad49d5cd",
       "role": "producer",
       "matchCount": 2
     },
     {
-      "id": "code:status.api_payload_too_large_4_mb_3455f869:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_payload_too_large_4_mb_3455f869:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_payload_too_large_4_mb_3455f869",
       "role": "producer",
       "matchCount": 2
     },
     {
-      "id": "code:status.api_payload_too_large_5_mb_ab90ca52:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_payload_too_large_5_mb_ab90ca52:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_payload_too_large_5_mb_ab90ca52",
       "role": "producer",
       "matchCount": 2
     },
     {
-      "id": "code:status.api_post_required_663cc07c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_post_required_663cc07c:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_post_required_663cc07c",
       "role": "producer",
       "matchCount": 5
     },
     {
-      "id": "code:status.api_project_repo_not_present_on_host_885e6338:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_project_repo_not_present_on_host_885e6338:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_project_repo_not_present_on_host_885e6338",
       "role": "producer",
       "matchCount": 2
     },
     {
-      "id": "code:status.api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_proof_mismatch_wrong_or_stale_internal_authentication__9dcc8f9b",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_put_or_post_required_1f919659:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_put_or_post_required_1f919659:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_put_or_post_required_1f919659",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_sidecar_write_failed_0ce361a9:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_sidecar_write_failed_0ce361a9:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_sidecar_write_failed_0ce361a9",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_test_config_yml_not_found_3b38d785:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_test_config_yml_not_found_3b38d785:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_test_config_yml_not_found_3b38d785",
       "role": "producer",
-      "matchCount": 1
+      "matchCount": 2
     },
     {
-      "id": "code:status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_test_configservicesync_test_config_could_not_be_loaded_084ff97c",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_test_poolstorage_test_config_could_not_be_loaded_in_th_108a1c6c",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_user_nonce_and_proof_query_parameters_are_required_1a7f21f9",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_user_not_referenced_by_this_host_s_networkstorage_conf_08561dd3",
       "role": "producer",
       "matchCount": 1
     },
     {
-      "id": "code:status.api_write_failed_detail_c07681e1:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_write_failed_detail_c07681e1:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_write_failed_detail_c07681e1",
       "role": "producer",
-      "matchCount": 7
+      "matchCount": 8
     },
     {
-      "id": "code:status.api_yaml_parse_failed_detail_363d5cf4:producer:test/service/Invoke-StatusServiceRuntime.ps1",
+      "id": "code:status.api_yaml_parse_failed_detail_363d5cf4:producer:test/service/Invoke-HostServiceRuntime.ps1",
       "finding": "catalog-boundaries-status",
       "source": "code-registry",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "code": "status.api_yaml_parse_failed_detail_363d5cf4",
+      "role": "producer",
+      "matchCount": 2
+    },
+    {
+      "id": "code:status.config_leaf_readonly:consumer:test/status/yuruna.common.js",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/status/yuruna.common.js",
+      "code": "status.config_leaf_readonly",
+      "role": "consumer",
+      "matchCount": 1
+    },
+    {
+      "id": "code:status.config_leaf_readonly:producer:test/service/Invoke-HostServiceRuntime.ps1",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
+      "code": "status.config_leaf_readonly",
+      "role": "producer",
+      "matchCount": 3
+    },
+    {
+      "id": "code:status.config_revision_conflict:consumer:test/status/yuruna.common.js",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/status/yuruna.common.js",
+      "code": "status.config_revision_conflict",
+      "role": "consumer",
+      "matchCount": 1
+    },
+    {
+      "id": "code:status.config_revision_conflict:producer:test/modules/Test.CachingProxyService.psm1",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/modules/Test.CachingProxyService.psm1",
+      "code": "status.config_revision_conflict",
+      "role": "producer",
+      "matchCount": 4
+    },
+    {
+      "id": "code:status.config_revision_conflict:producer:test/service/Invoke-HostServiceRuntime.ps1",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
+      "code": "status.config_revision_conflict",
+      "role": "producer",
+      "matchCount": 3
+    },
+    {
+      "id": "code:status.config_revision_required:consumer:test/status/yuruna.common.js",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/status/yuruna.common.js",
+      "code": "status.config_revision_required",
+      "role": "consumer",
+      "matchCount": 1
+    },
+    {
+      "id": "code:status.config_revision_required:producer:test/service/Invoke-HostServiceRuntime.ps1",
+      "finding": "catalog-boundaries-configuration",
+      "source": "code-registry",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
+      "code": "status.config_revision_required",
       "role": "producer",
       "matchCount": 1
     },
@@ -7208,6 +7293,12 @@
     },
     {
       "wireCode": "host_repair.active",
+      "path": "automation/Yuruna.Configuration.psm1",
+      "matchCount": 7,
+      "reason": "Extension manifest key that selects the active implementation."
+    },
+    {
+      "wireCode": "host_repair.active",
       "path": "host/ubuntu.kvm/Enable-TestAutomation.ps1",
       "matchCount": 2,
       "reason": "systemd states of the libvirtd and yuruna-host-controller units (systemctl is-active); not the host-repair state."
@@ -7268,12 +7359,6 @@
     },
     {
       "wireCode": "host_repair.active",
-      "path": "test/modules/Test.Capability.psm1",
-      "matchCount": 1,
-      "reason": "Key of the capability area configuration; not the host-repair state."
-    },
-    {
-      "wireCode": "host_repair.active",
       "path": "test/modules/Test.Extension.psm1",
       "matchCount": 2,
       "reason": "Key of the extension area configuration; not the host-repair state."
@@ -7298,6 +7383,12 @@
     },
     {
       "wireCode": "host_repair.active",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
+      "matchCount": 3,
+      "reason": "The extension manifest active field separated from framework-managed fields by the configuration route."
+    },
+    {
+      "wireCode": "host_repair.active",
       "path": "test/service/Start-CachingProxyServiceVM.ps1",
       "matchCount": 1,
       "reason": "systemd state of libvirtd checked before the service VM starts; not the host-repair state."
@@ -7311,8 +7402,8 @@
     {
       "wireCode": "host_repair.active",
       "path": "test/status/yuruna.common.js",
-      "matchCount": 1,
-      "reason": "The Diagnostics page reads the host-update capability state (update.state), not the repair's repair.state."
+      "matchCount": 2,
+      "reason": "Host update capability state and extension configuration field name read by the status page."
     },
     {
       "wireCode": "host_repair.active",
@@ -7382,7 +7473,7 @@
     },
     {
       "wireCode": "host_repair.busy",
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "matchCount": 1,
       "reason": "Liveness-lease verdict of the status listener; not a host-repair state."
     },
@@ -7713,7 +7804,7 @@
     {
       "wireCode": "host_repair.failed",
       "path": "test/modules/Test.RunnerInnerLoop.psm1",
-      "matchCount": 6,
+      "matchCount": 5,
       "reason": "Configuration reload result, cycle readiness and the cycle verdict; not a host-repair verdict."
     },
     {
@@ -7898,9 +7989,9 @@
     },
     {
       "wireCode": "host_repair.idle",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "matchCount": 1,
-      "reason": "Runner liveness classification in the status service runtime; not the host-repair state."
+      "reason": "Runner liveness classification in the host service runtime; not the host-repair state."
     },
     {
       "wireCode": "host_repair.idle",
@@ -7928,6 +8019,12 @@
     },
     {
       "wireCode": "host_repair.invalid",
+      "path": "automation/Yuruna.Configuration.psm1",
+      "matchCount": 2,
+      "reason": "Configuration secret format state reported by the secret resolver."
+    },
+    {
+      "wireCode": "host_repair.invalid",
       "path": "test/extension/pool-control-service/server/internal/httpsrv/hostupdate.go",
       "matchCount": 1,
       "reason": "State of the pool-control record in the host-update capability; not the host-repair verifier key state."
@@ -7946,9 +8043,21 @@
     },
     {
       "wireCode": "host_repair.invalid",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/modules/Test.Syzygy.psm1",
       "matchCount": 2,
-      "reason": "State of the pool-control record in the host-update capability; not the host-repair verifier key state."
+      "reason": "GitHub authentication verdict and configuration secret format state used during Syzygy discovery."
+    },
+    {
+      "wireCode": "host_repair.invalid",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
+      "matchCount": 3,
+      "reason": "Host update capability and displayed configuration secret format states."
+    },
+    {
+      "wireCode": "host_repair.invalid",
+      "path": "test/Test-Config.ps1",
+      "matchCount": 1,
+      "reason": "Configuration secret format state handled by the validator."
     },
     {
       "wireCode": "host_repair.invalid",
@@ -7958,7 +8067,7 @@
     },
     {
       "wireCode": "host_repair.invalid_value",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "matchCount": 2,
       "reason": "Host-update body refusal reason for a remote request without requestId; not a host-repair value."
     },
@@ -7970,7 +8079,7 @@
     },
     {
       "wireCode": "host_repair.journal_unreadable",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "matchCount": 1,
       "reason": "Fallback of the host-update summary in control-status (reason journal_unreadable, remote missing); not the host-repair capability."
     },
@@ -8126,7 +8235,7 @@
     },
     {
       "wireCode": "host_repair.missing",
-      "path": "test/service/Invoke-StatusServiceRuntime.ps1",
+      "path": "test/service/Invoke-HostServiceRuntime.ps1",
       "matchCount": 1,
       "reason": "Fallback of the host-update summary in control-status (reason journal_unreadable, remote missing); not the host-repair capability."
     },
@@ -8297,6 +8406,12 @@
       "path": "test/modules/Test.Status.psm1",
       "matchCount": 5,
       "reason": "Guest and step status and failure class in status.json; not a host-repair value."
+    },
+    {
+      "wireCode": "host_repair.pending",
+      "path": "test/modules/Test.WebSession.psm1",
+      "matchCount": 1,
+      "reason": "Answer of the fixed select function's checking run that an option would be selected; not a host-repair value."
     },
     {
       "wireCode": "host_repair.pending",
@@ -9050,7 +9165,7 @@
     },
     {
       "wireCode": "host_repair.unavailable",
-      "path": "test/service/Start-StatusService.ps1",
+      "path": "test/service/Start-HostService.ps1",
       "matchCount": 1,
       "reason": "Operator message argument when the framework checkout has no readable origin remote; not the host-repair availability."
     },
@@ -9089,6 +9204,12 @@
       "path": "automation/Yuruna.Result.psm1",
       "matchCount": 6,
       "reason": "Failure-class enumeration of the result manifest; not the host-repair state."
+    },
+    {
+      "wireCode": "host_repair.unknown",
+      "path": "automation/Yuruna.SingleFlightLock.psm1",
+      "matchCount": 2,
+      "reason": "Lock state when the lock file cannot be classified; not the host-repair state."
     },
     {
       "wireCode": "host_repair.unknown",
@@ -9524,12 +9645,6 @@
     },
     {
       "wireCode": "host_repair.unknown",
-      "path": "test/modules/Test.SingleFlightLock.psm1",
-      "matchCount": 2,
-      "reason": "Lock state when the lock file cannot be classified; not the host-repair state."
-    },
-    {
-      "wireCode": "host_repair.unknown",
       "path": "test/modules/Test.SingleInstance.psm1",
       "matchCount": 4,
       "reason": "Spawn-gate state when the gate cannot be read; not the host-repair state."
@@ -9551,6 +9666,12 @@
       "path": "test/modules/Test.StatusFirewall.psm1",
       "matchCount": 1,
       "reason": "Firewall platform fallback; not the host-repair state."
+    },
+    {
+      "wireCode": "host_repair.unknown",
+      "path": "test/modules/Test.Syzygy.psm1",
+      "matchCount": 4,
+      "reason": "GitHub token check verdict when GitHub did not answer; not the host-repair state."
     },
     {
       "wireCode": "host_repair.unknown",
@@ -9870,8 +9991,8 @@
     "blockerCount": 15,
     "openBlockerCount": 0,
     "displayOnlyCount": 10,
-    "catalogBoundaryCount": 13,
-    "consumerCount": 647,
-    "literalExclusionCount": 446
+    "catalogBoundaryCount": 14,
+    "consumerCount": 654,
+    "literalExclusionCount": 452
   }
 }

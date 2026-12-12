@@ -59,14 +59,14 @@ entregar o resultado a `genisoimage` (KVM), `hdiutil makehybrid`
 | `HOSTNAME_PLACEHOLDER` | parâmetro `-Hostname`, recorrendo a `-VMName` quando vazio | Torna-se `identity.hostname` (autoinstall) ou o nome de máquina para AL2023 / caching-proxy-service. Uma sequência o define ao declarar `variables.hostname`, que o planejador propaga para `New-VM`; sem isso, o convidado recebe o nome da VM. Um nome de máquina fixado diverge do nome da VM, e a consulta `name=` em `dhcpd_leases` do UTM usa o nome que o convidado cadastrou: blocos ainda registrados sob o nome da VM pertencem a antecessores, portanto uma consulta apenas pelo nome da VM retorna um endereço inativo, em vez de falhar explicitamente. Por isso, a descoberta lê o nome fixado na ISO de seed do pacote, tenta esse nome primeiro e rejeita concessões fora de uma sub-rede ativa de interface do hospedeiro. |
 | `INSTANCE_ID_PLACEHOLDER` | parâmetro `-VMName` | Apenas meta-data. Deliberadamente NÃO é o nome de máquina: o cloud-init trata um instance-id alterado como uma nova instância, e duas VMs podem legitimamente compartilhar um nome de máquina fixado. |
 | `USERNAME_PLACEHOLDER` | parâmetro `-Username` (padrão por convidado; veja `Test.Ssh\Get-GuestSshUser`) | Conta criada pelo autoinstall (Ubuntu Server 24.04) ou pelo bloco `users:` do cloud-init (AL2023). O mesmo nome aparece em `passwd --expire`, `sudoers.d/90-yuruna-<user>` e nas sequências de interface gráfica. |
-| `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (encapsula `openssl passwd -6 -- <vault-password>`) | Formato SHA-512 (`$6$`). A senha em texto simples vem de `Get-Password -Username <user>` no cofre persistente de autenticação (`test/status/extension/authentication/vault.yml`). O KVM respeita `$YURUNA_GUEST_PASSWORD` como alternativa ao cofre em execuções avulsas de desenvolvimento. O separador `--` preserva senhas que começam com hífen; veja "Hash de senhas: armadilha do hífen inicial em argv" abaixo. |
+| `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (encapsula `openssl passwd -6 -- <vault-password>`) | Formato SHA-512 (`$6$`). A senha em texto simples vem de `Get-Password -Username <user>` no cofre persistente de autenticação (`vault/current/vault.yml`). O KVM respeita `$YURUNA_GUEST_PASSWORD` como alternativa ao cofre em execuções avulsas de desenvolvimento. O separador `--` preserva senhas que começam com hífen; veja "Hash de senhas: armadilha do hífen inicial em argv" abaixo. |
 | `PLAINTEXT_PASSWORD_PLACEHOLDER` | A mesma origem acima (caminho AL2023) | Usado em `chpasswd:` para AL2023, onde o módulo do cloud-init aceita o formato de texto simples e força sua expiração no primeiro login (padrão de chpasswd: `expire: true`). |
 | `SSH_AUTHORIZED_KEY_PLACEHOLDER` | `test/status/ssh/yuruna_ed25519.pub` (gerado automaticamente se ausente) por meio de `Test.Ssh\Get-YurunaSshPublicKey` | Uma única linha ed25519; inserida em autoinstall.ssh.authorized-keys (Ubuntu) e no bloco `users:` do cloud-init para o usuário de teste (AL2023). É a mesma chave usada para autenticação pelo caminho de diagnóstico após falhas (`Test.Diagnostic\Invoke-RemoteDiagnosticsKeySsh`) -- arquivos de chave por hospedeiro o quebrariam silenciosamente. |
 | `APT_PROXY_BLOCK_PLACEHOLDER` | Construído por hospedeiro por New-VM.ps1 | Bloco `apt:` de várias linhas. Substituído por substring (sem reconhecer tokens), portanto a cadeia literal NÃO DEVE aparecer em nenhum outro lugar do arquivo. |
 | `CACHING_PROXY_URL_PLACEHOLDER` | parâmetro `-CachingProxyServiceUrl` | Cadeia vazia quando nenhum caching-proxy-service está acessível; nesse caso, os blocos `if [ -n ... ]` de user-data não fazem nada. |
 | `CA_CERT_BASE64_PLACEHOLDER` | Todos os três hospedeiros -- CA obtida pelo hospedeiro e incorporada em base64 | Vazio quando a obtenção da CA falha; então, o apt por HTTPS ignora o cache. |
-| `YURUNA_STATUS_SERVICE_IP_PLACEHOLDER` | Descoberta do IP do hospedeiro por melhor esforço | Torna-se `/etc/yuruna/host.env` e a entrada `yuruna-host` de `/etc/hosts`. |
-| `YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER` | `test/test.config.yml:statusService.port` (padrão 8080) | O mesmo. |
+| `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` | Descoberta do IP do hospedeiro por melhor esforço | Torna-se `/etc/yuruna/host.env` e a entrada `yuruna-host` de `/etc/hosts`. |
+| `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER` | `config/current/test.config.yml:hostService.port` (padrão 8080) | O mesmo. |
 | `YURUNA_RETRY_LIB_BASE64_PLACEHOLDER` / `YURUNA_VERSIONS_BASE64_PLACEHOLDER` / `YURUNA_FAE_BASE64_PLACEHOLDER` / `YURUNA_NETWORK_BASE64_PLACEHOLDER` / `YURUNA_HOST_LOCATE_BASE64_PLACEHOLDER` | Preenchidos automaticamente por `Get-YurunaGuestScriptBase64` | Os cinco auxiliares de convidado `automation/*.sh`, incorporados como entradas `write_files` em base64. As seeds também instalam o lançador `yfe` em `/usr/local/bin/yfe`. |
 | `YURUNA_HOST_ID_PLACEHOLDER` | Preenchido automaticamente a partir de `$env:YURUNA_RUNTIME_DIR/host.uuid` | A identidade do hospedeiro que um convidado informa quando precisa reencontrar um hospedeiro cujo endereço mudou. Vazio quando o laboratório não tem diretório de grupo, resultado que é suportado. Um chamador que já resolveu o ID (as seeds de VMs de serviço) o informa e tem prioridade. |
 | `YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER` | Preenchido automaticamente a partir de `$env:YURUNA_CACHING_PROXY_SERVICE_IP` | O mesmo caminho de localização; vazio quando a variável não está definida. |
@@ -119,8 +119,8 @@ durante o autoinstall com um diagnóstico confuso.
 | Arquivo | Papel |
 |---|---|
 | `host/vmconfig/ubuntu.server.base.user-data` | A base compartilhada -- igual para Ubuntu Server 24 e 26. Contém linhas de âncora como `# === YURUNA_OVERLAY_NETWORK ===`, substituídas pelo combinador. |
-| `host/vmconfig/ubuntu.server.hyperv.overlay.yml` | Overlay por hospedeiro: lista de bloqueio de `hv_balloon` + fixação do framebuffer `hyperv_fb`. |
-| `host/vmconfig/ubuntu.server.kvm.overlay.yml` | Overlay por hospedeiro: comando inicial para impedir o apagamento do VT + `consoleblank=0` + linha de comando GRUB segura para framebuffer. |
+| `host/vmconfig/ubuntu.server.hyperv.overlay.yml` | Overlay por hospedeiro com um bloco `network:` que fixa o DHCP pelo MAC em `en*` e `eth*`. O serviço `yuruna-serial-journal.service` e um argumento `console=` indicam a UART da COM1 (`ttyS0`, ou `ttyAMA0` em ARM64). Também configura o I/O inseguro do dpkg, bloqueia `hv_balloon` e fixa o framebuffer `hyperv_fb`. |
+| `host/vmconfig/ubuntu.server.kvm.overlay.yml` | Overlay por hospedeiro com um bloco `network:` que fixa o DHCP pelo MAC em `en*` e `eth*`. Um late-command instala `qemu-guest-agent` por melhor esforço. Um comando inicial impede o apagamento do VT, e a linha de comando do GRUB inclui `consoleblank=0` e configurações seguras para o framebuffer. |
 | `host/vmconfig/ubuntu.server.utm.overlay.yml` | Overlay por hospedeiro: bloco `network:` que fixa DHCP IPv4 e recusa RA IPv6; `shutdown: poweroff`, para que o executor inicie a frio o sistema instalado; `yuruna-serial-journal.service`, que copia o journal para o console serial PL011. |
 | `host/vmconfig/amazon.linux.2023.base.user-data` | A base compartilhada de AL2023. Usa `runcmd:` do cloud-init (AL2023 inicia uma imagem de nuvem pré-compilada, em vez de executar um autoinstall no estilo Ubuntu), com seu próprio conjunto de âncoras. |
 | `host/vmconfig/amazon.linux.2023.hyperv.overlay.yml` | Overlay de AL2023 por hospedeiro (Hyper-V). |
@@ -238,7 +238,7 @@ Ordem recomendada (um convidado pode omitir os tópicos que não se aplicam):
 pelo caching-proxy-service local. O escopo importa: `proxy:` de nível superior também
 exporta `http_proxy`/`https_proxy` para o ambiente de late-commands, o que quebra
 `wget https://...` com proxies que recusam CONNECT e encaminharia
-a consulta ao status-service do hospedeiro pelo cache.
+a consulta ao host-service do hospedeiro pelo cache.
 
 `New-VM.ps1` injeta o bloco em `APT_PROXY_BLOCK_PLACEHOLDER` com
 `geoip: false` e um espelho `primary` fixado; a linha `proxy:` é
@@ -518,7 +518,7 @@ Força TODO o HTTP/HTTPS público a passar pelo cache. Variáveis de ambiente de
 (PAM, `/etc/profile.d`, `DefaultEnvironment` do systemd), além de um
 REJECT do iptables para acesso direto a 80/443, cobrem aplicativos que ignoram
 `http_proxy` (snap, alguns binários Go, atualizadores automáticos de navegadores). RFC1918
-e link-local continuam acessíveis, para que o cache, o status service yuruna-host
+e link-local continuam acessíveis, para que o cache, o host service yuruna-host
 e os serviços da LAN continuem funcionando. Condicional a um
 `CACHING_PROXY_URL_PLACEHOLDER` não vazio -- sem cache, as regras são
 ignoradas e o tráfego segue diretamente.
@@ -556,7 +556,7 @@ Os overlays Hyper-V e KVM correspondem aos nomes `en*` e `eth*` e fixam
 `dhcp-identifier: mac` e `critical: true` sem aplicar a política de RA IPv6
 do UTM. `critical: true` impede que o kernel expire o endereço pelo seu
 próprio relógio enquanto a concessão ainda é válida; veja
-[Why the DHCP address is pinned as critical](../network.md#4220a755-000b).
+[Por que o endereço DHCP é marcado como crítico](../network.md#4220a755-000b).
 
 Apenas o backend QEMU do macOS precisa disso: em
 QEMU + `-netdev vmnet-shared`, a implementação VMnet do hospedeiro envia anúncios de
@@ -1136,16 +1136,16 @@ a VM fica para sempre em "Finished cloud-final.service", sem prompt de login
 ```
 mkdir -p /etc/yuruna
 cat > /etc/yuruna/host.env <<EOF
-YURUNA_STATUS_SERVICE_IP=YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-YURUNA_STATUS_SERVICE_PORT=YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER
+YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
+YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
 EOF
-grep -q yuruna-host /etc/hosts || echo "YURUNA_STATUS_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts
+grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts
 ```
 
 Dois artefatos gravados para o laço de iteração de desenvolvimento:
 
 - `/etc/yuruna/host.env` -- os scripts de convidado carregam esse arquivo para preferir o
-  status service local ao GitHub. `Test-YurunaHost.ps1` é a
+  host service local ao GitHub. `Test-YurunaHost.ps1` é a
   verificação dentro do convidado que confirma se essas coordenadas ainda são válidas.
 - Entrada `yuruna-host` em `/etc/hosts` -- um nome estável que sobrevive à mudança de endereços por DHCP
   durante a sessão do convidado.
@@ -1217,11 +1217,11 @@ Fonte: [`automation/yuruna-host-locate.sh`](../../automation/yuruna-host-locate.
 
 ```
 cat >> /etc/wgetrc <<EOF
-no_proxy = YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
+no_proxy = YURUNA_HOST_SERVICE_IP_PLACEHOLDER
 EOF
 ```
 
-Proteção redundante para a consulta ao status-service do hospedeiro. `apt:proxy` do subiquity
+Proteção redundante para a consulta ao host-service do hospedeiro. `apt:proxy` do subiquity
 (ou o ambiente de AL2023) pode vazar como `http_proxy` para o
 sistema instalado. Sem `no_proxy`, um `fetch-and-execute.sh` no convidado
 que não tenha `--no-proxy` encaminha a consulta `/livecheck` pelo
@@ -1269,7 +1269,7 @@ Todos os cinco auxiliares `automation/*.sh` são instalados no diretório canôn
   [Fornecimento manual do digest](../../guest/README.md#supplying-the-digest-by-hand)).
 - `yuruna-network.sh` -- diagnóstico de rede do convidado e liberação de concessões
   DHCP.
-- `yuruna-host-locate.sh` -- resolve novamente o endereço do status-service
+- `yuruna-host-locate.sh` -- resolve novamente o endereço do host-service
   do hospedeiro. Incorporado à seed, em vez de baixado, porque é ele que decide de onde
   o convidado obtém o código.
 
@@ -1336,12 +1336,12 @@ DEVEM ser os dois últimos late-commands.
 
 ```
 error-commands:
-  - <PUT subiquity / curtin / cloud-init logs to the host status service>
+  - <PUT subiquity / curtin / cloud-init logs to the host service>
 ```
 
 Executa no ambiente do instalador live quando o subiquity aborta a
 instalação. Envia por POST os arquivos de curtin / cloud-init / falhas ao endpoint
-`/log-upload/` do status service do hospedeiro, para que a falha subjacente (`apt-get`
+`/log-upload/` do host service do hospedeiro, para que a falha subjacente (`apt-get`
 com saída 100, espelho 5xx, divergência de soma de hash) apareça no painel, em vez
 de ser perdida quando o instalador entra em um shell.
 
@@ -1349,11 +1349,11 @@ de ser perdida quando o instalador entra em um shell.
   ser, ele próprio, a causa da falha.
 - Falhas por arquivo são ignoradas (`|| true`), para que um envio inválido não
   oculte o próximo.
-- `HOST_IP` / `HOST_PORT` incorporados a partir de `YURUNA_STATUS_SERVICE_IP_PLACEHOLDER` /
-  `YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER`; se qualquer um estiver vazio, o bloco
+- `HOST_IP` / `HOST_PORT` incorporados a partir de `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` /
+  `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER`; se qualquer um estiver vazio, o bloco
   termina antecipadamente com 0 (não há destino para o envio).
 
-Organização dos conjuntos de arquivos no status service:
+Organização dos conjuntos de arquivos no host service:
 `installer-fail/<hostname>/<UTC-timestamp>/<file>`.
 
 Capture `mounts-at-failure.txt` antes que as consultas de rede ou os envios atrasem
@@ -2114,9 +2114,9 @@ Regra provisionada de unified-alerting do Grafana (pasta `Yuruna`) que dispara q
 
 ### Coordenadas do hospedeiro Yuruna para obtenção de fontes
 
-Coordenadas do hospedeiro Yuruna (status service). Incorporadas à seed por New-VM.ps1 da plataforma (Get-GuestReachableHostIp + statusService.port). O bloco de compilação runcmd abaixo carrega isso para obter as fontes do coletor e do interpretador da árvore de trabalho LOCAL do hospedeiro (http://IP:PORT/yuruna-repo/) -- o repositório do hospedeiro é a fonte de verdade, portanto uma reconstrução nunca espera pelo espelho GitHub privado->público. A mesma resolução de fetch-and-execute.sh. IP/PORT vazios (coordenadas indisponíveis, por exemplo, status service desabilitado) recorrem ao GitHub raw.
+O `New-VM.ps1` da plataforma incorpora à seed o endereço do serviço Syzygy acessível ao convidado e a porta `syzygyService.port`. O bloco `runcmd` consulta `/livecheck` e obtém as fontes do coletor e do interpretador na árvore de trabalho local do Syzygy em `http://IP:PORT/yuruna-repo/`. Se faltarem as coordenadas ou o serviço Syzygy estiver inacessível, a compilação obtém os arquivos diretamente no GitHub raw, usando o repositório e o commit do checkout de provisionamento.
 
-`--no-proxy` é necessário no caminho do hospedeiro: o IP do hospedeiro é privado, e o próprio squid desta VM está em `offline_mode`, portanto encaminhar essa obtenção por um proxy falharia. Carregar `host.env` é seguro aqui -- apenas chaves incorporadas pelo hospedeiro (o id do hospedeiro, os endereços e a porta do status service e do proxy de cache, o hash da CA, o repositório e a referência do framework), nunca texto livre do operador (um valor malformado abortaria a fase runcmd).
+`--no-proxy` é necessário no caminho do hospedeiro: o IP do hospedeiro é privado, e o próprio squid desta VM está em `offline_mode`, portanto encaminhar essa obtenção por um proxy falharia. Carregar `host.env` é seguro aqui -- apenas chaves incorporadas pelo hospedeiro (o id do hospedeiro, o endereço e a porta do serviço Syzygy, o endereço do proxy de cache, o hash da CA, o repositório e a referência do framework), nunca texto livre do operador (um valor malformado abortaria a fase `runcmd`).
 
 Esta VM de cache consulta o diretório do grupo por loopback porque o agregador executa localmente. O resolvedor de endereços de hospedeiros rejeita endereços loopback retornados como endereço anunciado de um hospedeiro, não loopback como endereço de escuta do próprio diretório. O local do diretório é uma propriedade da topologia de serviços desta VM e não depende de sua concessão DHCP.
 
@@ -2134,7 +2134,7 @@ Painel Yuruna hosts. INCORPORADO (como squid.json), para que seja implantado pel
 
 ### Ajuste automático dos quadros do painel Yuruna hosts
 
-As alturas dos quadros são fixadas no JSON do painel, e uma altura fixa por linha não acompanha grupos de tamanhos diferentes. `yuruna-fit-pool-dashboard.py` lê a contagem de hospedeiros informada pelo coletor no Prometheus por loopback, recalcula a altura de cada quadro pela geometria da grade do painel (um quadro de `h` unidades tem `38h - 8` px de altura, descontando a moldura da interface, a linha de cabeçalho da tabela e -- na linha do tempo -- o eixo x e a legenda), reposiciona em sequência os quadros abaixo dele e reescreve `/var/lib/grafana/dashboards/pool.json` atomicamente. Apenas os três quadros por hospedeiro mudam: os cartões de resumo no topo -- incluindo "Lab token" (ID de quadro 18), que incorpora a saúde do próprio coletor -- têm altura fixa de 4 unidades, e a sequência começa na borda inferior deles, lida do painel, em vez de presumida, pois [o banner da marca](#grafana-dashboard-brand-tile) fica acima deles e os move para baixo. As alturas são arredondadas PARA CIMA: um quadro alguns px alto demais mostra espaço vazio; um alguns px baixo demais mostra uma barra de rolagem, e apenas a barra é um defeito. Os valores `gridPos.h` incorporados acima são apenas o padrão anterior ao coletor. Um coletor inativo não informa hospedeiros, de forma indistinguível de um grupo vazio, portanto uma contagem zero deixa o arquivo intacto, em vez de reduzir cada quadro a seu cabeçalho. As contagens de linhas acompanham a janela PADRÃO de 24h do painel; um intervalo maior escolhido no seletor de tempo ainda pode mostrar um hospedeiro antigo e gerar rolagem.
+As alturas dos quadros são fixadas no JSON do painel, e uma altura fixa por linha não acompanha grupos de tamanhos diferentes. `yuruna-fit-pool-dashboard.py` lê a contagem de hospedeiros informada pelo coletor no Prometheus por loopback, recalcula a altura de cada quadro pela geometria da grade do painel (um quadro de `h` unidades tem `38h - 8` px de altura, descontando a moldura da interface, a linha de cabeçalho da tabela e -- na linha do tempo -- o eixo x e a legenda), reposiciona em sequência os quadros abaixo dele e reescreve `/var/lib/grafana/dashboards/pool.json` atomicamente. O ajuste redimensiona os três quadros por hospedeiro e reposiciona abaixo deles as linhas recolhidas e seu conteúdo. Os cartões de resumo no topo têm altura fixa de 4 unidades, incluindo "Lab token" (ID de quadro 18), que também mostra o estado do coletor. O ajuste lê no painel a borda inferior dos cartões para posicionar a sequência de quadros. Os cartões ficam sob [o banner da marca](#grafana-dashboard-brand-tile). As alturas são arredondadas PARA CIMA: um quadro alguns px alto demais mostra espaço vazio; um alguns px baixo demais mostra uma barra de rolagem, e apenas a barra é um defeito. Os valores `gridPos.h` incorporados acima são apenas o padrão anterior ao coletor. A tabela “Pool hosts” e a linha do tempo mantêm as alturas anteriores quando a contagem de hospedeiros do grupo é zero ou está indisponível. O quadro “Extension hosts” usa sua própria contagem de linhas, inclusive em laboratórios sem hospedeiros no grupo. Quando a contagem de extensões é zero e a contagem de hospedeiros do grupo é zero ou está indisponível, o ajuste usa a métrica de integridade do coletor para decidir se redimensiona o quadro “Extension hosts” à altura correspondente a zero linhas. As contagens de linhas acompanham a janela PADRÃO de 24h do painel; um intervalo maior escolhido no seletor de tempo ainda pode mostrar um hospedeiro antigo e gerar rolagem.
 
 <a id="429f3d06-0057"></a>
 
@@ -2239,7 +2239,7 @@ Quatro armadilhas tratadas por este script:
   portanto a sequência de tentativas é inofensiva no caminho horário, onde tem sucesso na
   primeira tentativa.
 - **IP incorporado do hospedeiro desatualizado.** Quando a obtenção não retorna nada, uma consulta a
-  `http://<host>:<statusPort>/livecheck` distingue "hospedeiro acessível, mas
+  `http://<host>:<hostServicePort>/livecheck` distingue "hospedeiro acessível, mas
   serviço de configuração inativo" de "hospedeiro inacessível no IP incorporado"
   (causado por uma mudança DHCP do hospedeiro), para que o rastro indique o reparo
   real.
@@ -2262,7 +2262,7 @@ montagem não está montado no momento.
 
 Observação sobre carregamento: `/etc/yuruna/host.env` contém apenas chaves
 incorporadas pelo hospedeiro (o id do hospedeiro, os endereços e a porta do
-status service e do proxy de cache, o hash da CA, o repositório e a referência
+host service e do proxy de cache, o hash da CA, o repositório e a referência
 do framework), gravadas a partir de valores validados e nunca de texto livre do
 operador, portanto carregá-lo é seguro. Arquivos de ambiente fornecidos pelo operador devem ter seus valores extraídos com sed.
 
@@ -2286,7 +2286,7 @@ de provas de controle, manteria /ingest em 503, ocultaria o Lab token no painel
 e faria o controle remoto de cada novo hospedeiro receber 403. O hospedeiro que
 cria o proxy torna-se o primeiro membro inscrito no laboratório; os demais
 recebem o mesmo valor pelo Lab token do painel: em cada um deles, execute
-`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceStatusService`
+`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceHostService`
 com o código que o cartão Lab token mostra.
 
 <a id="429f3d06-0060"></a>
@@ -2367,9 +2367,9 @@ somente com endereços IP no SAN do certificado.
 
 ### Resolver a URL do agregador no painel de grupos
 
-Resolva a URL base do agregador do painel Yuruna hosts. Os links de dados "open cycle results" e "share cycle results" da linha do tempo apontam para os redirecionamentos /go/cycle e /go/cycle-share deste proxy, que resolvem no servidor o IP ATUAL de cada hospedeiro, para que os links sobrevivam a uma mudança de IP do hospedeiro. O IP LAN do próprio proxy só é conhecido na inicialização (DHCP), portanto substitua-o aqui. Idempotente: uma nova execução não encontra marcador. O provedor de painéis sincroniza novamente o arquivo editado, portanto isso pode ocorrer antes ou depois de grafana-server iniciar.
+Resolva a URL base do agregador do painel Yuruna hosts. Na linha do tempo, o link "Open results or diagnostics for this host at this time" usa `/go/host-event` para abrir os resultados arquivados de um ciclo ou usar o endereço atual do hospedeiro para abrir resultados e diagnósticos diretamente nele. O link "Share cycle results" usa `/go/cycle-share`, e "Open host status page" usa `/go/host`. Os links de extensões usam `/go/stash` para resolver o endereço atual do serviço. O endereço IP do proxy na rede local fica disponível após a inicialização. O cloud-init insere esse endereço na consulta e no valor atual da variável. Uma nova execução já não encontra o marcador. O provedor de painéis sincroniza novamente o arquivo editado mesmo que o Grafana já esteja em execução.
 
-**Sempre http sem criptografia, mesmo depois que o agregador tem seu certificado folha TLS.** Os links do painel só alcançam os redirecionamentos `/go/*` do agregador, que levam o navegador do operador às páginas de status dos hospedeiros por HTTP sem criptografia. Um trecho https aqui colocaria uma tela intermediária de CA do proxy (os navegadores dos operadores não confiam na CA do proxy) antes de cada clique em hospedeiro, sem proteger nada que o próximo trecho já não transmita em texto simples. O agregador responde a ambos os protocolos em :9400, portanto os clientes que usam tokens mantêm seu TLS.
+**O painel usa HTTP sem criptografia na URL do agregador.** Assim, os operadores podem seguir os links do painel sem passar pelo aviso de certificado da CA do proxy no navegador. O agregador responde por HTTP na porta 9400 e também por HTTPS quando o certificado e a chave TLS estão disponíveis. Os clientes que enviam tokens usam TLS.
 
 <a id="429f3d06-0066"></a>
 
@@ -2647,7 +2647,7 @@ Confirme que os temporizadores que controlam a frequência de 24 horas estão at
 
 ### Instalação do binário zot e ativação
 
-Instalação do zot (obtenção do binário + ativação systemd). ZOT_VERSION é fixado para reprodutibilidade, e o binário baixado só é instalado quando o seu SHA-256 corresponde a `ZOT_SHA256_AMD64` ou `ZOT_SHA256_ARM64`; uma divergência não deixa nenhum arquivo para trás. Os hashes ficam fixados no seed em vez de baixados junto com o binário, para que um artefato de release substituído não possa atestar a si mesmo. Para atualizar: leia https://github.com/project-zot/zot/releases, inclusive as mudanças de sync e compat, verifique se os nomes dos artefatos ainda correspondem a `zot-linux-{amd64,arm64}` (NÃO `-minimal` -- a extensão sync é necessária para cache pull-through sob demanda), altere ZOT_VERSION e copie os dois hashes do `checksums.sha256.txt` da release, depois faça o commit: o hook de pre-commit executa `python3 tools/Test-ZotRelease.py`, que baixa a release fixada uma vez, sincroniza as imagens de teste pela tabela de roteamento do seed com o próprio autoteste de sincronização do seed e registra a aprovação que o gate de release exige (veja [When a zot release cannot sync the lab's images](../caching.md#when-a-zot-release-cannot-sync-the-labs-images)). Um host pode instalar outra release no lugar, por meio de `vmStart.cachingProxyZotVersion` e `vmStart.cachingProxyZotSha256`; o binário então só é instalado quando corresponde a esse checksum. Depois que o zot inicia, `zot-sync-selftest.py --heal` sincroniza as imagens de teste por ele e publica o veredito em `/cache-health` e `/zot-meta`. O download do binário vai DIRETAMENTE ao GitHub (não pelo próprio squid desta VM -- dependência circular) e ocorre uma vez por construção de VM, portanto a transferência de ~220 MB não se repete.
+Instalação do zot (obtenção do binário + ativação systemd). ZOT_VERSION é fixado para reprodutibilidade, e o binário baixado só é instalado quando o seu SHA-256 corresponde a `ZOT_SHA256_AMD64` ou `ZOT_SHA256_ARM64`; uma divergência não deixa nenhum arquivo para trás. Os hashes ficam fixados no seed em vez de baixados junto com o binário, para que um artefato de release substituído não possa atestar a si mesmo. Para atualizar: leia https://github.com/project-zot/zot/releases, inclusive as mudanças de sync e compat, verifique se os nomes dos artefatos ainda correspondem a `zot-linux-{amd64,arm64}` (NÃO `-minimal` -- a extensão sync é necessária para cache pull-through sob demanda), altere ZOT_VERSION e copie os dois hashes do `checksums.sha256.txt` da release, depois faça o commit: o hook de pre-commit executa `python3 tools/Test-ZotRelease.py`, que baixa a release fixada uma vez, sincroniza as imagens de teste pela tabela de roteamento do seed com o próprio autoteste de sincronização do seed e registra a aprovação que o gate de release exige (veja [Quando uma versão do zot não consegue sincronizar as imagens do laboratório](../caching.md#when-a-zot-release-cannot-sync-the-labs-images)). Um host pode instalar outra release no lugar, por meio de `vmStart.cachingProxyZotVersion` e `vmStart.cachingProxyZotSha256`; o binário então só é instalado quando corresponde a esse checksum. Depois que o zot inicia, `zot-sync-selftest.py --heal` sincroniza as imagens de teste por ele e publica o veredito em `/cache-health` e `/zot-meta`. O download do binário vai DIRETAMENTE ao GitHub (não pelo próprio squid desta VM -- dependência circular) e ocorre uma vez por construção de VM, portanto a transferência de ~220 MB não se repete.
 
 Sem uma conta Docker Hub configurada, remova `credentialsFile` do JSON do zot antes de excluir o arquivo de credencial. Uma sequência interrompida então deixa um arquivo não usado, em vez de uma configuração que referencia um arquivo ausente e impede o zot de iniciar. A reescrita do JSON deve preservar a ordem de `registries[]`, pois esse vetor é a tabela de roteamento das origens. Ative o pré-aquecimento após a ativação, em vez de esperar pelo primeiro conjunto frio durante cloud-init.
 
@@ -2681,7 +2681,7 @@ Entre aspas simples: o `: ` isolado após "ready" faz o YAML interpretar o escal
 ## Tópicos da seed do Stash-service
 
 Tópicos de `host/vmconfig/stash-service.base.user-data`, acessados pela seed como
-`# --- REGION: https://yuruna.link/429f3d06-0086`.
+`# See https://yuruna.link/429f3d06-0086`.
 
 <a id="429f3d06-0086"></a>
 
@@ -2699,7 +2699,7 @@ Em uma rede em bridge, o hospedeiro não observa nenhuma concessão DHCP, portan
 
 A inicialização é um script controlado por uma unidade systemd, em vez de etapas `runcmd` diretas. `runcmd` é um módulo do cloud-init POR INSTÂNCIA, e o instance-id desta seed é constante, portanto `runcmd` tem exatamente UMA tentativa durante a vida da VM: uma inicialização interrompida no meio -- a VM parada enquanto o cloud-init ainda compila o daemon -- nunca é tentada novamente. Todas as inicializações seguintes a ignoram, cloud-init ainda informa `status: done, errors: []`, e a VM permanece incompleta para sempre, sem daemon, sem unidade e sem nada que indique a causa. Controlada por systemd, uma inicialização interrompida termina na próxima inicialização da VM.
 
-Portanto, o script é idempotente por construção e seguro para executar novamente; é a ÚNICA parte que instala o daemon. Cada estágio define `+e` e informa os resultados, em vez de abortar, para que um estágio que não termina (um compartilhamento inacessível, um status service do hospedeiro inativo) deixe os seguintes livres para fazer o que ainda conseguem.
+Portanto, o script é idempotente por construção e seguro para executar novamente; é a ÚNICA parte que instala o daemon. Cada estágio define `+e` e informa o resultado. Se um estágio não puder terminar porque o compartilhamento está inacessível ou as fontes do framework estão indisponíveis, os estágios seguintes podem executar as tarefas restantes.
 
 <a id="429f3d06-0088"></a>
 
@@ -3057,6 +3057,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

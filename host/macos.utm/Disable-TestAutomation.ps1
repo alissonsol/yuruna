@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d0dcad-5f1c-4177-8e40-8f43c9920e55
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -62,15 +62,9 @@ Import-Module (Join-Path $RepoRoot 'automation/Yuruna.Common.psm1')             
 if (-not (Assert-SafeToDisable)) { exit 1 }
 
 # --- REGION: Host update in progress
-# A claimed host update has stopped the runner, or is about to start it, and
-# only its controller finishes that. Ending the controller here would leave
-# the host with no runner and nothing to start one. A queued update is no
-# reason to refuse: once the controller is gone nothing claims it, and it
-# expires on its own. The controller can still claim it before its session
-# ends, so the queue is read again after that. A journal that cannot be read
-# can hide a claimed update, so it refuses too.
-# A module imported inside another one is not visible here, so each module
-# this script calls is imported by name.
+# See https://yuruna.link/42f909ad-002b
+# Keep the controller available for claimed updates and refuse an unreadable
+# journal. Recheck after asking it to stop, because it can claim work during shutdown.
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.SingleFlightLock.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostOperationJournal.psm1') -Force -DisableNameChecking
 Import-Module (Join-Path $RepoRoot 'test/modules/Test.HostUpdate.psm1') -Force -DisableNameChecking
@@ -87,7 +81,9 @@ if ($queue.Claimed) {
 
 # --- REGION: Read captured host settings
 $state = Read-HostAutomationState
-if (-not $state) {
+if ($state) {
+    Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_97b7a77dbbb6e9c9' -Arguments @{ capturedUtc = "$($state.capturedUtc)" })
+} else {
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_b151e82086a9c67b')
     Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_2679edd915af22f8')
 }
@@ -129,14 +125,8 @@ if (-not $WhatIfPreference) {
 
 # --- REGION: Host controller
 # See https://yuruna.link/42f909ad-002b
-# Removed with or without a capture: Enable deploys the controller files and
-# the sudoers entry, so nothing of the operator's is in them. macOS registers
-# no job: the controller runs in the session yuruna-controller that a runner
-# start created, and ending the session ends it. Nothing here can start a
-# controller again (only a runner start from the desktop session can), so an
-# update claimed while the session ends keeps every file and refuses. The
-# temporary rule and the entry go only once no controller runs: a running
-# one could claim an update that needs them.
+# Setup owns the controller files and sudoers entry. Keep them while the
+# desktop session may still run or if it claimed an update during shutdown.
 $controllerRoot = Get-HostUpdateControllerRoot -NoCreate
 if ($PSCmdlet.ShouldProcess('yuruna-controller', (Format-YurunaOperatorMessage -Key 'host.operator_f61cceb0afee5ae4'))) {
     $session = Stop-HostUpdateControllerSession -Confirm:$false
@@ -322,7 +312,7 @@ Restore-Knob -Name 'networktime' -Description 'Network time' -Apply {
 
 # --- REGION: Services (opt-in)
 if ($StopServices) {
-    Stop-YurunaServiceVMSet -RepoRoot $RepoRoot -Cmdlet $PSCmdlet -Restored $restored -Skipped $skipped
+    Stop-YurunaServiceVMSet -RepoRoot $RepoRoot -Cmdlet $Script:DisableCmdlet -Restored $restored -Skipped $skipped
 }
 
 # --- REGION: Report

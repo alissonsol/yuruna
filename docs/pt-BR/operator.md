@@ -51,8 +51,8 @@ pwsh install/setup.ps1
 Ele pergunta o que não consegue inferir (standalone ou laboratório,
 configurações do hospedeiro, onde fica o armazenamento) e então executa
 [A.3](#a3-habilitar-a-automação-de-testes)-[A.7](#a7-iniciar-o-serviço-stash)
-em ordem, terminando no portão do `Test-Config`. No Windows, ele se
-relança elevado uma vez. Não executa nenhum ciclo --
+em ordem, terminando com a validação do `Test-Config`. No Windows, ele é
+executado novamente uma vez com privilégios elevados. Não executa nenhum ciclo --
 [A.8](#a8-executar-um-ciclo-de-teste)-[A.9](#a9-executar-ciclos-contínuos)
 continuam sendo sua tarefa. Reexecutar é seguro e adota VMs de serviço
 saudáveis; `-Rebuild` força a substituição delas (~15 minutos para o
@@ -146,7 +146,7 @@ máquina apenas hospede serviços.*
 
 ### A.4 Configurar e validar
 
-Edite o `test/test.config.yml` -- no mínimo `repositories.projectUrl`
+Edite o `config/current/test.config.yml` -- no mínimo `repositories.projectUrl`
 (e `GH_TOKEN` se for privado) e `guestSequence` -- e então valide
 ([B.6](#b6-configurar-e-validar)):
 
@@ -279,7 +279,7 @@ Acompanhe o progresso no painel de status que ele inicia em
 
 A ordem do início rápido é deliberada: cada etapa valida a anterior, e
 verificações baratas rodam antes das caras (validação da configuração
-antes da compilação da VM do caching-proxy-service). Cada etapa abaixo
+antes da criação da VM do caching-proxy-service). Cada etapa abaixo
 nomeia seu script e aponta para o documento de referência que detém os
 detalhes.
 
@@ -302,7 +302,7 @@ Ele precisa do pwsh 7; seu preflight falha a execução se o
 | [A.1](#a1-instalar-o-framework) instalar o framework | Não -- bootstrapper, à mão, primeiro |
 | [A.2](#a2-criar-o-usuário-de-teste) criar o usuário de teste | Não -- `New-LocalTestUser.ps1`, à mão, primeiro |
 | [A.3](#a3-habilitar-a-automação-de-testes) habilitar a automação de testes | Sim -- executa `Enable-TestAutomation -SkipPoolStorage`, a menos que `runTests: false` |
-| [A.4](#a4-configurar-e-validar) configurar e validar | Em parte -- cria ou atualiza o `test/test.config.yml` a partir do template e termina no portão do `Test-Config`; as edições no meio continuam sendo suas |
+| [A.4](#a4-configurar-e-validar) configurar e validar | Em parte. Cria ou atualiza o `config/current/test.config.yml` a partir do template e termina com a validação do `Test-Config`. Faça as edições intermediárias manualmente. |
 | [A.5](#a5-criar-o-armazenamento-do-pool-e-do-stash) armazenamento do grupo e do stash | Sim para `kind: local` -- executa o `New-LocalLabStorage`. Para `kind: nas` ele apenas **monta** o que `networkStorage.*` já nomeia |
 | [A.6](#a6-iniciar-o-serviço-caching-proxy) caching-proxy-service | Sim -- adota uma VM saudável; caso contrário a substitui, espera até 15 minutos pelo serviço agregador de grupo e então grava `vmStart.cachingProxyIp`. `-Rebuild` força a substituição |
 | [A.7](#a7-iniciar-o-serviço-stash) serviço stash | Sim -- adota uma VM saudável ou substitui uma não saudável, a menos que o armazenamento tenha sido pulado. `-Rebuild` força a substituição |
@@ -332,8 +332,8 @@ reexecutar é seguro.
 tomam a decisão de reaproveitamento. Uma VM saudável é adotada em
 segundos; uma VM não saudável, meio removida ou ausente é substituída.
 Use `-Rebuild` para forçar a substituição que aplica a configuração de
-seed alterada. Reserve cerca de 15 minutos para recompilar o proxy. Uma
-execução só remove um serviço que ela vai recompilar, então uma
+seed alterada. Reserve cerca de 15 minutos para recriar a VM do proxy. Uma
+execução só remove um serviço que ela vai recriar, então uma
 reexecução standalone deixa em funcionamento o serviço pool-control de
 um laboratório anterior.
 
@@ -358,8 +358,8 @@ lugar.
 
 Qualquer outra coisa que falhe gera um aviso, é registrada na lista
 Failed final e a execução continua. **Uma lista Failed não vazia sai
-com código diferente de zero** -- incluindo um portão `Test-Config` que
-falhou -- de modo que o código de saída nunca declara pronto um hospedeiro
+com código diferente de zero**, inclusive se a validação do `Test-Config`
+falhar. Assim, o código de saída nunca declara pronto um hospedeiro
 quebrado. Corrija o que a lista nomeia e execute novamente.
 
 Uma etapa que não pôde rodar porque algo de que ela depende falhou é
@@ -379,10 +379,10 @@ O script declara `-AnswerFile`, `-logLevel`, `-LogPath` e `-Rebuild`;
 nenhuma elevação é necessária e o arquivo de respostas não é gravado
 (as perguntas continuam sendo feitas).
 
-`-Rebuild` derruba e recompila todas as VMs de serviço que a execução
+`-Rebuild` derruba e recria todas as VMs de serviço que a execução
 tocar, em vez de adotar uma saudável. É assim que um endereço ou uma
 credencial alterada chega a um convidado, porque a seed é gravada no
-momento da compilação. Isso também torna uma reexecução cara -- cerca
+momento da criação da VM. Isso também torna uma reexecução cara -- cerca
 de 15 minutos para o proxy, mais um cache Squid frio -- então
 descarte-o ao reexecutar para corrigir algo que o proxy não grava na
 seed. O cabeçalho do log da execução registra os switches com que cada
@@ -400,11 +400,11 @@ existente (usado pelo relançamento elevado do Windows).
 #### Execuções não assistidas: o arquivo de respostas
 
 Uma execução sem `-AnswerFile` salva o que você respondeu em
-`install/setup.answers.standalone.yml`. Forneça esse arquivo de volta
+`config/current/setup.answers.standalone.yml`. Forneça esse arquivo de volta
 para repetir a execução sem perguntas:
 
 ```
-pwsh install/setup.ps1 -AnswerFile install/setup.answers.standalone.yml
+pwsh install/setup.ps1 -AnswerFile config/current/setup.answers.standalone.yml
 ```
 
 Uma execução não assistida com `storage.kind: local` precisa incluir
@@ -560,7 +560,7 @@ Os scripts podem funcionar com versões mais antigas, mas os testes usaram as fi
 Comandos: [A.1](#a1-instalar-o-framework); os comandos de uma linha
 pertencem ao [install/README.md](../../install/README.md), também em
 <https://yuruna.link/420f54a5>. O instalador instala as dependências,
-clona o framework e semeia o `test/test.config.yml` quando ausente. A
+clona o framework e semeia o `config/current/test.config.yml` quando ausente. A
 primeira habilitação do Hyper-V dispara RESTART REQUIRED -- reinicie
 antes de continuar. Como alternativa, faça `git clone` e execute você
 mesmo o `install/<host>.{ps1,sh}` correspondente; instalações com
@@ -635,19 +635,20 @@ precisa de escala de 100%. Detalhes:
 
 ### B.6 Configurar e validar
 
-Edite o `test/test.config.yml` (criado a partir de
-`test/test.config.yml.template`; referência de parâmetros:
-[test-config.md](../test-config.md)). Mínimo para uma primeira execução:
-`repositories.projectUrl` (e `GH_TOKEN` se for privado), `guestSequence`.
-Depois valide:
+Execute `pwsh test/Test-Config.ps1` para criar
+`config/current/test.config.yml` se o instalador ainda não o tiver criado.
+Edite o arquivo atual. Para a primeira execução, defina
+`repositories.projectUrl` e `guestSequence`, além de `GH_TOKEN` se o projeto
+for privado. Veja a referência completa em
+[configuração de testes](../test-config.md). Depois valide:
 
 ```
 pwsh test/Test-Config.ps1
 ```
 
-Verifica a configuração e as configurações de `test/extension/*`, sonda
-a acessibilidade de GitHub e Resend, e dispara uma notificação de teste
-de fumaça (`-SkipSend` para apenas validar). Corrija todos os FAIL
+O comando verifica a configuração do hospedeiro e as configurações
+efetivas das extensões, testa o acesso ao GitHub e ao Resend e envia uma
+notificação de teste. Use `-SkipSend` para apenas validar. Corrija todos os FAIL
 antes de prosseguir -- isto leva segundos e a próxima etapa leva muitos
 minutos.
 
@@ -745,7 +746,7 @@ verificada).
 pwsh test/service/Start-CachingProxyServiceVM.ps1
 ```
 
-Compila a VM `yuruna-caching-proxy-service` e expõe as portas 80
+Cria a VM `yuruna-caching-proxy-service` e expõe as portas 80
 (certificado CA), 3128/3129 (Squid), 3000 (Grafana), 9302 (acompanhamento ao vivo do parser).
 Elevado no Windows; não elevado no macOS. Defina
 `vmStart.cachingProxyIp` no `test.config.yml` com o IP do proxy para
@@ -767,17 +768,17 @@ compartilhamento `yuruna.stash` de
 então prepare isso primeiro. Sem login; apenas redes confiáveis. Guia
 do usuário: [stash-guide.md](../stash-guide.md).
 
-Executá-lo de novo, ou executar os scripts de pool-control e do agente de
-download, mantém uma VM que serve a compilação atual ou que ainda a está
-compilando, avaliada no endereço que o driver do host resolve agora;
-`-ForceRebuild` recompila mesmo assim, e uma VM em serviço compilada a
-partir de outro snapshot do framework é recompilada. Uma recompilação
-primeiro executa o compilador com `-PlanOnly`, de modo que uma chave SSH,
-senha do cofre, modelo de seed ou rede de convidado ausente a interrompe
-enquanto a VM em funcionamento ainda é anunciada. A compilação em si é
-limitada (`YURUNA_SERVICE_VM_BUILD_TIMEOUT_SECONDS`, 90 minutos por
-padrão; a do proxy de cache também), e um valor de seed que ela precisou gravar vazio é relatado como
-uma inicialização degradada em vez de uma limpa.
+Ao executar esse script novamente ou executar os scripts de pool-control e
+download-agent, uma VM da versão atual é preservada, inclusive durante seu
+provisionamento. A verificação usa o endereço que o driver do hospedeiro
+resolve naquele momento. `-ForceRebuild` força a recriação, e uma VM em
+serviço provisionada com outro snapshot do framework também é recriada.
+Primeiro, o script de criação da VM é executado com `-PlanOnly`. Se faltar
+uma chave SSH, uma senha no cofre, um modelo de seed ou uma rede de convidado,
+o processo é interrompido enquanto a VM em funcionamento continua anunciada.
+A criação tem um limite de tempo (`YURUNA_SERVICE_VM_BUILD_TIMEOUT_SECONDS`,
+90 minutos por padrão), inclusive para o proxy de cache. Se for preciso
+gravar um valor de seed vazio, o script relata uma inicialização degradada.
 
 <a id="42ad660e-001f"></a>
 
@@ -808,7 +809,7 @@ processo interno novo, repete; em caso de falha, pausa até que novos
 commits cheguem ou um tempo limite passe
 ([runner-outer-loop.md](../runner-outer-loop.md)). Ele inicia
 automaticamente o painel de status em `http://<host>:8080/` -- sem
-etapa separada de `Start-StatusService.ps1`.
+etapa separada de `Start-HostService.ps1`.
 
 ---
 
@@ -842,20 +843,18 @@ legitimamente não roda nenhum serviço stash, então ausente significa
 "não é tarefa deste hospedeiro"; só uma VM registrada mas parada é algo que
 este hospedeiro detém e não conseguiu iniciar. A espera de saúde da varredura
 é deliberadamente não autoritativa -- um convidado recém-retomado pode
-demorar a reabrir seu listener, e os portões reais rodam depois e detêm
-o veredito.
+demorar a reabrir seu listener. As verificações posteriores determinam
+o resultado final.
 
-**Inicie o que já está compilado; não recompile.** Uma recompilação
-custa ~15 minutos e joga fora um cache Squid quente; um início custa
-segundos e o preserva. Recompilar é a escalada para uma VM que não
-sobe, nunca a primeira resposta para uma que está apenas desligada.
+**Inicie as VMs existentes primeiro.** Recriar uma VM leva cerca de
+15 minutos e descarta o cache do Squid. Iniciar a VM leva segundos e
+preserva o cache. Recrie a VM quando ela não conseguir iniciar.
 
 Em um hospedeiro sem nenhum ciclo em execução para fazer isso por você -- uma
 estação de trabalho usada interativamente, ou uma máquina recém
 reiniciada antes de uma execução manual -- levante-as com os scripts
 comuns de [A.6](#a6-iniciar-o-serviço-caching-proxy) e
-[A.7](#a7-iniciar-o-serviço-stash), que adotam uma VM saudável em vez
-de recompilá-la.
+[A.7](#a7-iniciar-o-serviço-stash), que reaproveitam uma VM saudável.
 
 ---
 
@@ -944,30 +943,30 @@ senha vive sob sua própria chave de cofre:
 | `yuruna-stash-service` | `stash-admin` |
 | `yuruna-download-agent-service` | `download-agent-service-admin` |
 
-(`yuruna-pool-control-service` aparece quando um laboratório compila
+(`yuruna-pool-control-service` aparece quando um laboratório cria
 essa VM -- [lab-operator.md](../lab-operator.md).) O `Start-Syzygy.ps1`
 nomeia as mesmas VMs `yuruna-<role>-N`
 ([test/lab/README.md](../../test/lab/README.md)) com os mesmos
 administradores. Uma única conta
-compartilhada significaria uma única entrada no cofre: compilar
+compartilhada significaria uma única entrada no cofre: criar
 qualquer VM sobrescreveria a senha com que as outras foram
 provisionadas, e os logins de console delas parariam de funcionar
 silenciosamente.
 
-O painel do serviço download-agent protege suas ações mutantes com o
+O painel do serviço download-agent protege as ações que alteram estado com o
 **Lab token** rotativo de 6 caracteres do painel de hospedeiros do Yuruna --
-verificado com o agregador de grupo, nunca armazenado no cofre; nada
-para cunhar ou rotacionar à mão
+verificado pelo agregador de grupo e mantido fora do cofre. A criação e
+a rotação do token são automáticas
 ([download-agent.md](../download-agent.md#unlocking-the-actions)). Uma
-entrada `download-agent-service-passcode` obsoleta de uma compilação
+entrada `download-agent-service-passcode` obsoleta de uma versão
 anterior pode ser excluída; nada a lê.
 
 Uma VM cuja seed nomeou um administrador diferente o mantém até ser
-recompilada -- os nomes acima valem a partir da próxima compilação de
+recriada. Os nomes acima valem a partir da próxima criação de
 cada VM. O `Move-CachingProxyService.ps1` conversa com duas VMs de
 cache ao mesmo tempo, então passe `-OldUser` quando a conta da VM de
 origem for diferente do padrão. Remova uma entrada de cofre superada
-somente depois que toda VM provisionada com ela tiver sido recompilada.
+somente depois que toda VM provisionada com ela tiver sido recriada.
 
 O `users.yml.template` declara todos os quatro. Um `users.yml`
 existente não é reinicializado -- as novas entradas do template são
@@ -983,6 +982,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Última revisão: 2026.12.07
+Última revisão: 2026.12.11
 
 Voltar para [Yuruna](../../README.md)

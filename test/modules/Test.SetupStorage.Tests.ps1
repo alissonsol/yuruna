@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d688a7-5a4c-4a38-bf7b-1bde823ce93b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,6 +20,7 @@ BeforeAll {
     $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.ConfigServiceSync.psm1') -Force -Global -DisableNameChecking
+    Import-Module (Join-Path $repoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
     Import-Module powershell-yaml -ErrorAction Stop
     $setupAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'install/setup.ps1')
     # The NAS functions setup.ps1 calls live in Test.LabStorageSetup, which a lab
@@ -28,7 +29,7 @@ BeforeAll {
     $storageAst = Get-YurunaTestFileAst -Path (Join-Path $repoRoot 'test/modules/Test.LabStorageSetup.psm1')
     foreach ($source in @(
         @{ Ast = $storageAst; Names = @('Resolve-LabNasStorageTier', 'Set-LabNasStorageConfig', 'Initialize-LabNasCredential', 'Save-LabNasCredential', 'Invoke-LabNasStorage', 'Set-LabNasHostAlias') },
-        @{ Ast = $setupAst; Names = @('Initialize-SetupElevation') })) {
+        @{ Ast = $setupAst; Names = @('Initialize-SetupElevation', 'Initialize-SetupElevationOnce') })) {
         foreach ($wanted in $source.Names) {
             $name = $wanted
             $definition = $source.Ast.FindAll({ param($n)
@@ -50,6 +51,8 @@ BeforeAll {
     }
     function Write-SetupDetail { param([string]$Message) $script:Messages.Add($Message) }
     function Write-SetupWarning { param([string]$Message) $script:Messages.Add($Message) }
+    function Write-SetupSudoNotice { param([AllowEmptyString()][string]$Message = '') $script:Messages.Add("NOTICE $Message") }
+    function Get-YurunaSudoPrompt { param([string]$Reason) "PROMPT($Reason)" }
     function Write-SetupVerbose { param([string]$Message) $script:Messages.Add($Message) }
     function Format-YurunaOperatorMessage { param([string]$Key, [hashtable]$Arguments) $null = $Arguments; $Key }
     function Import-SetupModule { param([string]$Name) $null = $Name }
@@ -120,6 +123,8 @@ BeforeAll {
         $script:Unattended = $false
         $script:SudoExitCode = 1
         $script:SudoCalls = [Collections.Generic.List[string]]::new()
+        $script:SetupElevationResult = $null
+        $script:SetupElevationAsked = $false
         $script:SudoersCalls = [Collections.Generic.List[bool]]::new()
         $script:SudoersResult = @{ Action = 'installed'; Message = 'fixture installed' }
         $script:MountCalls = [Collections.Generic.List[object]]::new()
@@ -228,9 +233,9 @@ Describe 'NAS storage coordinates' {
         $original = ConvertTo-Yaml $script:Config
         [IO.File]::WriteAllText($path, $original)
         $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm')
-        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $tier -Report ${function:Write-SetupMessage}
+        $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $tier -Report ${function:Write-SetupMessage}
         Assert-Equal $original ([IO.File]::ReadAllText($path))
-        Assert-False (Test-Path -LiteralPath "$path.setup-storage.backup") 'no backup or rewrite for an unchanged file'
+        Assert-False (Test-Path -LiteralPath "$path.previous") 'no previous version or rewrite for an unchanged file'
     }
     It 'reports replacements before writing and preserves comments and unrelated configuration' {
         $path = Join-Path $TestDrive 'replace.yml'
@@ -238,7 +243,7 @@ Describe 'NAS storage coordinates' {
         [IO.File]::WriteAllText($path, $original)
         $script:ReportConfigPath = $path
         $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool' -StashNetworkPath '//new/stash')
-        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $tier -Report ${function:Write-SetupMessage}
+        $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $tier -Report ${function:Write-SetupMessage}
         $actual = [IO.File]::ReadAllText($path)
         $doc = ConvertFrom-Yaml $actual
         Assert-Equal '//new/pool' $doc.networkStorage.poolStorageNetworkPath
@@ -250,24 +255,27 @@ Describe 'NAS storage coordinates' {
         Assert-True (($script:Messages -join "`n") -like '*stashStorageNetworkPath: //nas-stash/work/stash -> //new/stash*')
         Assert-True ($script:ContentsAtReport.Count -ge 2) 'both replacements are reported before writing'
         foreach ($seen in $script:ContentsAtReport) { Assert-Equal $original $seen 'the report precedes the disk change' }
-        Assert-Equal $original ([IO.File]::ReadAllText("$path.setup-storage.backup"))
+        $versions = @(Get-ChildItem -LiteralPath "$path.previous" -Filter '*-setup-storage.yml' -File)
+        Assert-Equal 1 $versions.Count
+        Assert-Equal $original ([IO.File]::ReadAllText($versions[0].FullName))
+        Assert-False (Test-Path -LiteralPath "$path.setup-storage.backup")
     }
     It 'reports a value it replaces and keeps the blanks it fills off the console, when the caller names no reporter' {
         $path = Join-Path $TestDrive 'lab-fill.yml'
         foreach ($key in 'poolStorageNetworkPath', 'poolStorageNetworkUser', 'poolStorageLocalPath') { $script:Config.networkStorage[$key] = '' }
         $script:Config.networkStorage.stashStorageNetworkPath = '//old/stash'
         [IO.File]::WriteAllText($path, (ConvertTo-Yaml $script:Config))
-        $record = @(Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Confirm:$false -Verbose 4>&1 6>&1)
+        $record = @(Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $script:Tier -Confirm:$false -Verbose 4>&1 6>&1)
         $shown = @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData })
         $detail = @($record | Where-Object { $_ -is [Management.Automation.VerboseRecord] } | ForEach-Object Message | Where-Object { $_ -like 'networkStorage.*' })
-        Assert-StringEqual -Expected "networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable at $path.setup-storage.backup" -Actual ($shown -join '|')
+        Assert-StringEqual -Expected "networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable in $path.previous" -Actual ($shown -join '|')
         Assert-StringEqual -Expected 'networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.poolStorageNetworkUser: (blank) -> pool-user|networkStorage.poolStorageLocalPath: (blank) -> /custom/pool' -Actual ($detail -join '|')
         Assert-Equal '//nas-pool/work/pool' (ConvertFrom-Yaml ([IO.File]::ReadAllText($path))).networkStorage.poolStorageNetworkPath
     }
     It 'shows nothing for a configuration it only fills, when the caller names no reporter' {
         $path = Join-Path $TestDrive 'lab-new.yml'
         [IO.File]::WriteAllText($path, "repositories:`n  projectUrl: file:///operator/project`n")
-        $record = @(Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Confirm:$false 6>&1)
+        $record = @(Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $script:Tier -Confirm:$false 6>&1)
         Assert-Equal 0 @($record | Where-Object { $_ -is [Management.Automation.InformationRecord] }).Count
         Assert-Equal '//nas-stash/work/stash' (ConvertFrom-Yaml ([IO.File]::ReadAllText($path))).networkStorage.stashStorageNetworkPath
     }
@@ -276,17 +284,17 @@ Describe 'NAS storage coordinates' {
         $script:Config.networkStorage.poolStorageNetworkPath = ''
         $script:Config.networkStorage.stashStorageNetworkPath = '//old/stash'
         [IO.File]::WriteAllText($path, (ConvertTo-Yaml $script:Config))
-        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Report ${function:Write-SetupMessage} -Confirm:$false
-        Assert-StringEqual -Expected "networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable at $path.setup-storage.backup" -Actual ($script:Messages -join '|')
+        $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $script:Tier -Report ${function:Write-SetupMessage} -Confirm:$false
+        Assert-StringEqual -Expected "networkStorage.poolStorageNetworkPath: (blank) -> //nas-pool/work/pool|networkStorage.stashStorageNetworkPath: //old/stash -> //nas-stash/work/stash|Previous storage configuration is recoverable in $path.previous" -Actual ($script:Messages -join '|')
     }
     It 'does not write or create backups in a preview' {
         $path = Join-Path $TestDrive 'preview.yml'
         $original = ConvertTo-Yaml $script:Config
         [IO.File]::WriteAllText($path, $original)
         $script:Tier[0].NetworkPath = '//new/pool'
-        $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $script:Tier -Report ${function:Write-SetupMessage} -WhatIf
+        $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $script:Tier -Report ${function:Write-SetupMessage} -WhatIf
         Assert-Equal $original ([IO.File]::ReadAllText($path))
-        Assert-False (Test-Path -LiteralPath "$path.setup-storage.backup")
+        Assert-False (Test-Path -LiteralPath "$path.previous")
     }
     It 'applies the coordinates to the file as another process left it while waiting for the config lock, and journals what it replaces' {
         $path = Join-Path $TestDrive 'locked.yml'
@@ -297,7 +305,7 @@ Describe 'NAS storage coordinates' {
             Wait-ConfigLockHolderReady -Job $job -ReadyPath $ready
             $tier = @(Resolve-LabNasStorageTier -Config $script:Config -HostType 'host.ubuntu.kvm' -NetworkPath '//new/pool')
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            $null = Set-LabNasStorageConfig -ConfigPath $path -Tier $tier -Report ${function:Write-SetupMessage}
+            $null = Set-LabNasStorageConfig -ConfigPath $path -RepoRoot $TestDrive -Tier $tier -Report ${function:Write-SetupMessage}
             $watch.Stop()
             $edited = [string]($job | Wait-Job -Timeout 60 | Receive-Job)
         } finally { $job | Remove-Job -Force -ErrorAction SilentlyContinue }
@@ -305,8 +313,8 @@ Describe 'NAS storage coordinates' {
         $doc = ConvertFrom-Yaml ([IO.File]::ReadAllText($path))
         Assert-Equal '//new/pool' $doc.networkStorage.poolStorageNetworkPath 'this writer''s change landed'
         Assert-Equal 'file:///operator/edited' $doc.repositories.projectUrl 'the other process''s edit survives'
-        $entries = @(Get-ChildItem -LiteralPath "$path.journal" -Filter '*-setup-storage.backup' -File -ErrorAction SilentlyContinue)
-        Assert-Equal 1 $entries.Count 'one journal entry under the writer''s name'
+        $entries = @(Get-ChildItem -LiteralPath "$path.previous" -Filter '*-setup-storage.yml' -File -ErrorAction SilentlyContinue)
+        Assert-Equal 1 $entries.Count 'one previous version under the writer''s name'
         Assert-Equal $edited ([IO.File]::ReadAllText($entries[0].FullName)) 'the entry holds the bytes read after the holder released the lock'
     }
 }
@@ -418,7 +426,7 @@ Describe 'both NAS mounts and their failures' {
             -NetworkPath '//selected/pool' -StashNetworkPath '//selected/stash')
         # The extracted production actions consume these through dynamic scope.
         $null = $TestRoot, $RepoRoot, $storageKind, $projectUrl, $nasCredentialError, $nasAddressError, $nasAddresses, $nasStorageTiers
-        foreach ($namePart in @('Create or refresh test/test.config.yml', 'Mount the NAS share')) {
+        foreach ($namePart in @('Create or refresh test.config.yml', 'Mount the NAS share')) {
             $part = $namePart
             $call = $setupAst.FindAll({ param($n)
                 $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Invoke-SetupStep' -and
@@ -472,7 +480,32 @@ Describe 'setup sudo authorization' {
         $null = Initialize-SetupElevation
         Assert-Equal 2 $script:SudoCalls.Count
         Assert-Equal '-n -v' $script:SudoCalls[0]
-        Assert-Equal '-v' $script:SudoCalls[1]
+        Assert-Equal '-p PROMPT(make the setup changes listed above) -v' $script:SudoCalls[1]
+    }
+    It 'announces the ask in the notice color with every reason, before sudo prompts' -Skip:$IsWindows {
+        $null = Initialize-SetupElevation -Reason @('first reason', 'second reason')
+        $notice = @($script:Messages | Where-Object { $_ -like 'NOTICE *' })
+        Assert-True ($notice -contains 'NOTICE   * first reason') ($script:Messages -join ' | ')
+        Assert-True ($notice -contains 'NOTICE   * second reason') ($script:Messages -join ' | ')
+        Assert-True ($notice -contains 'NOTICE automation.operator_6300fb1f8affd460') 'with no questions left, the notice says so'
+    }
+    It 'asks once per run and says nothing about the terminal being authorized after its own ask' -Skip:$IsWindows {
+        $script:SudoExitCode = 0
+        Assert-True (Initialize-SetupElevation -Reason @('early') -QuestionsFollow)
+        $script:Messages.Clear()
+        Assert-True (Initialize-SetupElevation -Reason @('late'))
+        Assert-Equal 1 $script:SudoCalls.Count 'the second call reuses the first answer'
+        Assert-Equal 0 @($script:Messages | Where-Object { $_ -match 'already authorized' }).Count ($script:Messages -join ' | ')
+    }
+    It 'keeps the questions-done line until the questions are done' -Skip:$IsWindows {
+        $script:SudoCalls.Clear()
+        function sudo { $script:SudoCalls.Add(($args -join ' ')); $global:LASTEXITCODE = if ($script:SudoCalls.Count -eq 1) { 1 } else { 0 } }
+        Assert-True (Initialize-SetupElevation -Reason @('early') -QuestionsFollow)
+        Assert-Equal 0 @($script:Messages | Where-Object { $_ -match '6300fb1f8affd460' }).Count 'questions still follow the early ask'
+        $script:Messages.Clear()
+        Assert-True (Initialize-SetupElevation -Reason @('late'))
+        Assert-Equal 2 $script:SudoCalls.Count 'one probe and one prompt in the whole run'
+        Assert-Equal 1 @($script:Messages | Where-Object { $_ -match '6300fb1f8affd460' }).Count ($script:Messages -join ' | ')
     }
     It 'reuses an already authorized terminal without another password prompt' -Skip:$IsWindows {
         $script:SudoExitCode = 0

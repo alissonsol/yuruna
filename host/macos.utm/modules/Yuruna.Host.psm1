@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bd906d-30b3-44f2-9020-fea9dbf0805f
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2950,7 +2950,7 @@ function Remove-HostProxy {
         Write-Warning (Format-YurunaOperatorMessage -Key 'host.operator_172e01672f44afab' -FormatValues ($svc, $webEnabled, $sslEnabled, $webProbe.TrimEnd(), $sslProbe.TrimEnd()) -FormatBindings @{ svc = '0'; webEnabled = '1'; sslEnabled = '2'; trimEnd = '3'; trimEnd2 = '4' })
         return $false
     }
-    Write-Information (Format-YurunaOperatorMessage -Key 'host.operator_d4f53d6a06fdcc8f' -Arguments @{ svc = "$svc" })
+    Write-Verbose (Format-YurunaOperatorMessage -Key 'host.operator_d4f53d6a06fdcc8f' -Arguments @{ svc = "$svc" })
     $backupPath = Get-HostProxyBackupPath
     if (Test-Path -LiteralPath $backupPath) {
         Remove-Item -LiteralPath $backupPath -Force -ErrorAction SilentlyContinue
@@ -3036,7 +3036,7 @@ $null = Assert-YurunaHostContractCoverage -HostType 'macos.utm' `
     'Wait-VMIp','Get-VMIp','Get-VMMac','Update-GuestNeighborCache',
     'Get-ExternalNetwork','New-ExternalNetwork','Test-CacheVMOnExternalNetwork',
     'Add-PortMap','Remove-PortMap','Get-BestHostIp','Get-GuestReachableHostIp',
-    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVmIp','Get-HostLanPrefix',
+    'Test-CachingProxyServiceAvailable','Get-CachingProxyServiceVmIp',
     'Set-HostProxy','Clear-HostProxy','Remove-HostProxy','Get-HostProxyBackupPath','Assert-Virtualization',
     'Test-VirtualizationResponsive','Start-VirtualizationServiceIfStopped'
 )

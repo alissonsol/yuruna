@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b8405a-5067-4b26-aad4-fe6a74c84f58
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -449,7 +449,7 @@ Describe 'install/ubuntu.kvm.sh --unattended' -Skip:(-not $IsLinux) {
         $primeReturn = Get-LineIndex -Lines $lines -Text '  if (( ${YURUNA_UNATTENDED:-0} )); then' -From $prime
         Assert-True ($primeReturn -lt $sudoV[0]) 'the unattended branch of yuruna_prime_sudo comes before its sudo -v'
         Assert-True ($lines[($primeReturn + 1)..($primeReturn + 3)] -contains '    return 0') 'that branch returns before the prompt'
-        Assert-Match -Pattern '(?s)if \(\( YURUNA_UNATTENDED \)\); then\n  log "Leaving the status service running \(unattended\)"\nelse\n  log "Stopping anything[^\n]+\n  capture_installer_state\n  stop_yuruna_processes\nfi' -Actual $text
+        Assert-Match -Pattern '(?s)if \(\( YURUNA_UNATTENDED \)\); then\n  log "Leaving the host service running \(unattended\)"\nelse\n  log "Stopping anything[^\n]+\n  capture_installer_state\n  stop_yuruna_processes\nfi' -Actual $text
         $preflight = Get-LineIndex -Lines $lines -Text '# --- REGION: Preflight: an unattended run needs a provisioned host'
         $refusal = Get-LineIndex -Lines $lines -Text '    refuse runner_present "A Yuruna runner is still running; an unattended run stops nothing."' -From $preflight
         Assert-True ($refusal -lt (Get-LineIndex -Lines $lines -Text '# --- REGION: Preflight: system requirements')) 'a live runner is refused by the unattended preflight, before the first change'
@@ -823,7 +823,7 @@ git status
         Assert-True ($scan.Code[(& $at '# git reset in a comment')] -notmatch 'git') 'a comment is not code'
     }
 
-    It 'leaves the status service, the runner and UTM alone, and captures nothing' -Skip:$IsWindows {
+    It 'leaves the host service, the runner and UTM alone, and captures nothing' -Skip:$IsWindows {
         $span = Get-MacSpan -From 'PRESERVE_SERVICE_VM=0' -To '# --- REGION: Install platform packages'
         $stub = @'
 yuruna_require_install_mode() { :; }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42944d84-a340-428d-8b14-0273934cf4fc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -333,8 +333,7 @@ Write-CleanupMessage ""
 if ($Force) {
     Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_7fe1c2acfba18375')
 } else {
-    $confirmation = Read-Host (Format-YurunaOperatorMessage -Key 'host.operator_67b2df91dc3bcc59')
-    if ($confirmation -ne "YES") {
+    if (-not (Read-YurunaYesNo -Question (Format-YurunaOperatorMessage -Key 'host.operator_67b2df91dc3bcc59') -Destructive)) {
         Write-CleanupMessage (Format-YurunaOperatorMessage -Key 'host.operator_ac15f0cb601d9a5f')
         exit ([int]($errors -gt 0))
     }

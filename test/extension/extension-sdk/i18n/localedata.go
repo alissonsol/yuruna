@@ -54,5 +54,5 @@ const generatedDefault = "en-US"
 const generatedMaxTagLength = 35
 const generatedMaxHeaderLength = 512
 
-const generatedCatalogVersion = "2026.12.07"
-const generatedCatalogHash = "a34ca845dfe2d1a820e5e79fe4866a878ca13b9b17288bd91d1a7b8dd9146f54"
+const generatedCatalogVersion = "2026.12.11"
+const generatedCatalogHash = "086d4e75880893a1362ac4d9685a5ca120b2f1de9f266138b540dc2e0d3decf0"

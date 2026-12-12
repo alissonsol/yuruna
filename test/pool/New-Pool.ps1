@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42509e7a-733b-48f3-a663-0952f4326255
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -21,9 +21,10 @@
     Create or update a pool in the LAN pool-configuration store (pools.yml).
 .DESCRIPTION
     Pool admin CLI. Clones/pulls the WRITABLE configuration repo, upserts a pool entry
-    (poolId + poolGuid + displayName + configuredState; members and repositories are
-    preserved on update), schema-validates pools.yml, then commits + pushes. Set
-    the pool's framework and project repositories with Set-PoolRepository.ps1.
+    (poolId + poolGuid + displayName + configuredState), validates pools.yml, then
+    commits and pushes. An update replaces displayName and configuredState only
+    when they are passed, and preserves members and repositories. Set the pool's
+    framework and project repositories with Set-PoolRepository.ps1.
     Runners PULL this configuration read-only over HTTP and never write it. Run on the
     proxy (or with a writable -ConfigurationGitUrl) so the push succeeds. See
     docs/pool-storage.md.
@@ -36,10 +37,8 @@
     Local working clone. Defaults to <runtime>/pool-configuration-admin.
 .PARAMETER IfMissing
     Create the pool only when it does not exist yet; leave an existing one
-    exactly as it is and exit 0. For callers that ENSURE a pool rather than
-    author one -- setup.ps1 runs on every re-run, and without this the plain
-    upsert would reset a pool an operator had deliberately set to 'paused' or
-    'drain' back to the -ConfiguredState default on each pass.
+    exactly as it is and exit 0 without a commit. Use this when an existing
+    pool meets the caller's needs, as in setup.ps1 and Start-Syzygy.ps1.
 .EXAMPLE
     ./New-Pool.ps1 -PoolId lab -DisplayName 'Lab pool' -ConfigurationGitUrl /var/lib/yuruna/pool-configuration.git
 .EXAMPLE
@@ -124,11 +123,16 @@ if ($pool -and $IfMissing) {
     exit $ExitOk
 }
 if ($pool) {
-    # Only overwrite displayName when the caller actually passed -DisplayName; re-running
-    # New-Pool just to change configuredState must not wipe an existing name (members and
-    # repositories are already preserved on update).
-    if ($PSBoundParameters.ContainsKey('DisplayName')) { $pool['displayName'] = $DisplayName }
-    $pool['configuredState'] = $ConfiguredState
+    # Defaults apply on creation. An update preserves operator settings unless
+    # the caller passes a replacement, which is reported before publishing.
+    if ($PSBoundParameters.ContainsKey('DisplayName') -and $pool['displayName'] -cne $DisplayName) {
+        Write-Information "pools.$PoolId.displayName: $($pool['displayName']) -> $DisplayName" -InformationAction Continue
+        $pool['displayName'] = $DisplayName
+    }
+    if ($PSBoundParameters.ContainsKey('ConfiguredState') -and $pool['configuredState'] -cne $ConfiguredState) {
+        Write-Information "pools.$PoolId.configuredState: $($pool['configuredState']) -> $ConfiguredState" -InformationAction Continue
+        $pool['configuredState'] = $ConfiguredState
+    }
     $action = 'update'
 } else {
     # Mint a stable 42-prefixed pool GUID once, at creation.
@@ -147,5 +151,6 @@ if ($pool) {
 $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: $action $PoolId" -Confirm:$false
 if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
 
-Write-Information "Pool '$PoolId' ${action}d (configuredState=$ConfiguredState)." -InformationAction Continue
+$storedState = if ($pool -and $pool['configuredState']) { $pool['configuredState'] } else { $ConfiguredState }
+Write-Information "Pool '$PoolId' ${action}d (configuredState=$storedState)." -InformationAction Continue
 exit $ExitOk

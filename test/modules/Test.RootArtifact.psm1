@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42551ffa-1dbb-4832-a894-196282de212c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -370,7 +370,7 @@ function Get-YurunaRootArtifact {
         Repository root, for the ownership scan of the directories a run writes.
     .PARAMETER Port
         Service ports to check for a foreign listener. Callers pass the CONFIGURED
-        statusService/configService ports so a checkout on a non-default port is
+        hostService/configService ports so a checkout on a non-default port is
         not checked against the wrong one.
     .OUTPUTS
         pscustomobject[] with Kind, Blocking, Summary, Detail, Remedy, Items.

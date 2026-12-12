@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b7c714-750f-4b13-9c64-3f688f1db47d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -88,25 +88,35 @@ foreach ($p in @($doc['pools'])) {
 }
 $changed = $false
 if ($oldPool) {
-    $members = @($oldPool['members'] | Where-Object { $_ -ne $old })
+    $previousMembers = @($oldPool['members'])
+    $members = @($previousMembers | Where-Object { $_ -ne $old })
     if (-not $newPool) { $members = @($members + $new) }
+    $poolId = $oldPool['poolId']
+    Write-Information "pools.$poolId.members: $($previousMembers -join ', ') -> $($members -join ', ')" -InformationAction Continue
     $oldPool['members'] = $members
     # The canary role moves with the identity only when the new id is a member of
     # the same pool afterwards.
     $replacement = if (-not $newPool -or [object]::ReferenceEquals($newPool, $oldPool)) { $new } else { '' }
-    $null = Update-YurunaPoolRingCanary -Pool $oldPool -HostId $old -NewHostId $replacement
+    $ring = $oldPool['frameworkRing']
+    $previousCanaries = if ($ring -is [System.Collections.IDictionary]) { $ring['canaryMembers'] }
+    if (Update-YurunaPoolRingCanary -Pool $oldPool -HostId $old -NewHostId $replacement) {
+        Write-Information "pools.$poolId.frameworkRing.canaryMembers: $($previousCanaries -join ', ') -> $($ring['canaryMembers'] -join ', ')" -InformationAction Continue
+    }
     $changed = $true
 }
 $auto = $doc['autoEnrollment']
 if (($auto -is [System.Collections.IDictionary]) -and (@($auto['excluded']) -contains $old)) {
-    $excluded = @($auto['excluded'] | Where-Object { $_ -ne $old })
+    $previousExcluded = @($auto['excluded'])
+    $excluded = @($previousExcluded | Where-Object { $_ -ne $old })
     if ($excluded -notcontains $new) { $excluded = @($excluded + $new) }
+    Write-Information "autoEnrollment.excluded: $($previousExcluded -join ', ') -> $($excluded -join ', ')" -InformationAction Continue
     $auto['excluded'] = $excluded
     $changed = $true
 }
 if (-not $changed) { exit $ExitOk }
 
 # --- REGION: Save, commit and push
+Write-Information 'The previous pools.yml values are in the configuration store Git history.' -InformationAction Continue
 $pub = Publish-YurunaPoolDocChange -ConfigurationDir $t.ConfigurationDir -RelPath 'pools.yml' -Doc $doc -SchemaName 'pools.schema.yml' -Message "pool: hand over $old to $new" -Confirm:$false
 if (-not $pub.Ok) { Write-Error $pub.Error -ErrorAction Continue; exit $ExitFailure }
 exit $ExitOk

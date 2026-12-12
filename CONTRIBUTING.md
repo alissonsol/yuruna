@@ -118,9 +118,10 @@ No assistance is provided for migrating changes made in the public repositories 
 
 ### 2. **Configure for local development**
 
-  - Copy `yuruna/test/test.config.yml.template` to
-   `yuruna/test/test.config.yml` (gitignored).
-  - To use local project changes in tests, change the projectUrl in `test.config.yml`.
+  - From the Yuruna checkout root, run `pwsh test/Test-Config.ps1` to create
+    the gitignored `config/current/test.config.yml` if it is missing.
+  - To use local project changes in tests, edit `repositories.projectUrl` in
+    `config/current/test.config.yml`.
 
     - Example for Windows
       ```
@@ -148,10 +149,10 @@ No assistance is provided for migrating changes made in the public repositories 
 Leave `ghToken: ""` if both `frameworkUrl` and `projectUrl` are public. You
 need it only when a guest has to read a **private** repo -- either to clone
 the framework/project, or to fetch its update script from GitHub when the host
-status service is unreachable.
+host service is unreachable.
 
 **Use a read-only, fine-grained token scoped to exactly those two repositories.**
-This token is copied onto every test VM and served by the status service on
+This token is copied onto every test VM and served by the host service on
 `/control/test-config`, so anything that can reach the host on port 8080 can read
 it. Its blast radius should be "read these two repos", nothing more -- the guests
 only ever pull.
@@ -192,13 +193,13 @@ Two constraints before you generate one:
 The token never travels over the VM console (the host screenshots and OCRs that
 into the published run log) -- guests receive it on the cloud-init seed. It also
 stays out of `~/.gitconfig`, out of remote URLs, and out of the process list.
-`test/test.config.yml` is gitignored, so the real value is never committed; only
+`config/current/test.config.yml` is gitignored, so the real value is never committed; only
 the empty `ghToken: ""` in the template is.
 
   - If you modify files that guest VMs fetch
    via the [fetch-and-execution contract](https://yuruna.link/42fa6f45-0002),
    commit your changes before testing
-   so the VM can download them via the status service "interceptor" (see
+   so the VM can download them via the host service "interceptor" (see
    [Testing changes from a branch](#testing-changes-from-a-branch)).
   - In the diagnostics for any running test sequence, check the `Yuruna version` and `Project version` fields at the start of the `YURUNA PROJECT` section.
 
@@ -208,9 +209,9 @@ the empty `ghToken: ""` in the template is.
    subscriber lists are split between a checked-in template and a
    gitignored runtime file:
     - **Template (checked in):**
-   `test/extension/notification/transports.yml.template`.
+   `config/template/transports.yml.template`.
     - **Runtime (gitignored):**
-   `test/status/extension/notification/transports.yml`.
+   `config/current/transports.yml`.
     - Copy the template to the runtime location and fill in
    `transports.resend.apiKey`, `transports.resend.fromEmail`, plus the
    `subscribers["cycle.failure"]` list.
@@ -218,17 +219,17 @@ the empty `ghToken: ""` in the template is.
    [Test Runner -- Nerd-Level Details](test/read.more.md) for the full notification
    setup. Test-user credentials are managed by the
    `test/extension/authentication/` extension (the live vault.yml is at
-   `test/status/extension/authentication/vault.yml`, gitignored;
+   `vault/current/vault.yml`, gitignored;
    persists across cycles to simulate an external auth provider).
 
 ### 4. **Project work**
 
-  - As long as your local `frameworkUrl` points to the "`yurunadev`" repository, it is business as usual with Git, with the bonus of **all committed changes** being served to your guests via the "status service interceptor".
+  - As long as your local `frameworkUrl` points to the "`yurunadev`" repository, it is business as usual with Git, with the bonus of **all committed changes** being served to your guests via the "host service interceptor".
 
 ### 5. **Running Tests**
 
   - If not using a local caching-proxy-service, set the address of that server --
-    durably via `vmStart.cachingProxyIp` in `test/test.config.yml` (probed
+    durably via `vmStart.cachingProxyIp` in `config/current/test.config.yml` (probed
     first at cycle start), or for the session only via the fallback env var
     (consulted only when the config key is empty or unreachable):
     ```
@@ -241,7 +242,7 @@ the empty `ghToken: ""` in the template is.
 
 #### **Ensuring local changes are used in tests**
 
-  - If the projectUrl points to an external site (like `GitHub.com`), the "status service interceptor" doesn't serve its local commits. Why? You can clone that remote repository into multiple local folders -- which one would hold the code you want "intercepted"?
+  - If the projectUrl points to an external site (like `GitHub.com`), the "host service interceptor" doesn't serve its local commits. Why? You can clone that remote repository into multiple local folders -- which one would hold the code you want "intercepted"?
     - Solutions:
       - Serve the folder you want as a git repository using the git daemon.
         ```
@@ -266,7 +267,7 @@ the empty `ghToken: ""` in the template is.
 
   - Start the Yuruna caching-proxy-service
     - Locally: `test/service/Start-CachingProxyServiceVM.ps1`
-    - For a remote cache: set `vmStart.cachingProxyIp` in `test/test.config.yml`, or the fallback env var (see step 5)
+    - For a remote cache: set `vmStart.cachingProxyIp` in `config/current/test.config.yml`, or the fallback env var (see step 5)
     - Test: `test/Test-CachingProxyService.ps1`
   - Single test loop: `test/Invoke-TestProject.ps1`
   - For unattended tests, see the [Test runner](docs/runner-outer-loop.md) documentation.
@@ -296,7 +297,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
   via `pwsh tools/Invoke-Lint.ps1`. It scans git-tracked (and new, non-ignored)
   files only, so generated/runtime trees that are not source and not the merge
   gate -- the per-cycle clone (`project/`), the runtime dir
-  (`test/status/runtime/`, incl. the generated `.status-service.ps1`), pool
+  (`test/status/runtime/`, incl. the generated `.host-service.ps1`), pool
   build outputs -- are excluded without a hand-maintained list. (Bare
   `Invoke-ScriptAnalyzer -Path . -Recurse` ignores `.gitignore` and floods the
   output with those pre-existing, non-gate findings on a tree where the harness
@@ -480,7 +481,7 @@ workarounds collected during development live in [Yuruna Workarounds](docs/worka
 
 **Interceptor**
 
-  The interceptor lets you test local commits without pushing them. If you used the "fetch-and-execute" pattern, the status service "intercepts" your requests and serves the local commits affecting the framework. Even for the development repository, you don't want to push untested changes. More details in the "[Fetch-and-execution contract](https://yuruna.link/42fa6f45-0002)" definition.
+  The interceptor lets you test local commits without pushing them. If you used the "fetch-and-execute" pattern, the host service "intercepts" your requests and serves the local commits affecting the framework. Even for the development repository, you don't want to push untested changes. More details in the "[Fetch-and-execution contract](https://yuruna.link/42fa6f45-0002)" definition.
 
 **Testing workload scripts** (self-contained):
 
@@ -530,6 +531,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](README.md)

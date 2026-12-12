@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f7b847-f2dc-43ee-b9f7-f70bdc728c72
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,6 +60,7 @@ param(
 if ($IsWindows -and $env:YURUNA_KEEP_CONSOLE_ENCODING -ne '1') { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) }
 
 Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $ErrorActionPreference = "Stop"
 $ExplicitPrefix = $PSBoundParameters.ContainsKey('Prefix')
 $TestRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -77,12 +78,12 @@ function Write-Status {
 
 # See https://yuruna.link/42010605-0030
 if (-not $ExplicitPrefix) {
-    $configPath = Join-Path $TestRoot 'test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot (Split-Path -Parent $TestRoot)
     if (Test-Path $configPath) {
         try {
             Import-Module powershell-yaml -Global -Verbose:$false -ErrorAction Stop
             Import-Module (Join-Path $ModulesDir 'Test.Config.psm1') -Force -Global -ErrorAction Stop
-            $cfg = Get-Content -Raw $configPath | ConvertFrom-Yaml -Ordered
+            $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath
             $Prefix = Resolve-CleanupVmNamePrefix -VmStart $cfg.vmStart
         } catch {
             Write-Verbose "Could not read the cleanup prefixes from $configPath`: $_"

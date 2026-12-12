@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4220d762-3e46-4f5b-808c-166adb4d8b1b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
     (the squid-cgi web UI was dropped in Ubuntu 26.04).
 
     Mirrors the Ubuntu UTM New-VM.ps1 pattern, minus:
-      * nested-virt preflight (squid needs no KVM)
+      * macOS version, chip and UTM version checks (only UTM presence is checked)
       * installer ISO drive (cloud image is already bootable)
       * blank qemu-img disk (we use the resized qcow2 cloud image)
 
@@ -113,7 +113,8 @@ if (-not $PlanOnly) { New-Item -ItemType Directory -Force -Path $GuestDir | Out-
 $UtmDir = "$GuestDir/$VMName.utm"
 $DataDir = "$UtmDir/Data"
 
-# UTM presence check (no nested-virt / M3 check -- squid needs neither).
+# --- REGION: Environment checks
+# UTM presence check.
 $utmPlist = "/Applications/UTM.app/Contents/Info.plist"
 if (-not (Test-Path $utmPlist)) {
     Write-Error (Format-YurunaOperatorMessage -Key 'host.operator_b17b4a09c8f6f0f6') -ErrorAction Continue
@@ -177,7 +178,7 @@ $NetworkMode = Resolve-UtmNetworkMode
 
 # --- REGION: Yuruna host coordinates
 # See https://yuruna.link/4220a755-001b
-# Bake the status-service address reachable through the selected guest network.
+# Bake the host-service address reachable through the selected guest network.
 # YURUNA_GUEST_REACHABLE_HOST_IP overrides the host address.
 if ($env:YURUNA_GUEST_REACHABLE_HOST_IP) {
     $YurunaHostIp = $env:YURUNA_GUEST_REACHABLE_HOST_IP
@@ -187,7 +188,7 @@ if ($env:YURUNA_GUEST_REACHABLE_HOST_IP) {
 if (-not $YurunaHostIp) { $YurunaHostIp = '' }
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Config.psm1') -Global -Force
 Import-Module (Join-Path $_repoRootForExt 'test/modules/Test.Locale.psm1') -Global -Force
-$_statusSeed = Get-YurunaStatusServiceSeed -RepoRoot $_repoRootForExt
+$_statusSeed = Get-YurunaHostServiceSeed -RepoRoot $_repoRootForExt -Service Syzygy
 $YurunaHostPort = $_statusSeed.Port
 $tc = $_statusSeed.Config
 $serviceLanguage = Resolve-SeedLanguageTag -Config $tc
@@ -432,8 +433,8 @@ $UserData = New-CloudInitUserData `
         SSH_AUTHORIZED_KEY_PLACEHOLDER = $SshAuthorizedKey
         PASSWORD_PLACEHOLDER           = $AdminPassword
         YURUNA_GRAFANA_ADMIN_PASSWORD_PLACEHOLDER = $grafanaAdminPassword
-        YURUNA_STATUS_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
-        YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
+        YURUNA_SYZYGY_SERVICE_IP_PLACEHOLDER     = $YurunaHostIp
+        YURUNA_SYZYGY_SERVICE_PORT_PLACEHOLDER   = $YurunaHostPort
         YPOOL_NAS_REPLICATE_PLACEHOLDER     = $ypoolNasReplicate
         YPOOL_NAS_NETWORK_PATH_PLACEHOLDER  = $ypoolNasNetPath
         YPOOL_NAS_NETWORK_USER_PLACEHOLDER  = $ypoolNasUser

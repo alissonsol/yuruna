@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	// A host's status service builds every listing in PowerShell and serves one
+	// A host's host service builds every listing in PowerShell and serves one
 	// request at a time, so a large history bucket can take seconds and a reply
 	// is waited for far longer than a live probe would be.
 	backfillRequestTimeout = 60 * time.Second
@@ -239,7 +239,7 @@ func archiveFolders(root, hostID string) (map[string]string, bool) {
 	return out, readable
 }
 
-// pacer spaces the requests one host receives. Its status service is a single
+// pacer spaces the requests one host receives. Its host service is a single
 // PowerShell listener that also answers the collector's poll and the operator's
 // browser, so the backfill never sends it a second request before the interval
 // has passed.

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bb2613-9d4e-4ac0-aeb2-0784a83e7a8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2377,16 +2377,11 @@ function Get-HostRepositoryAccess {
     return [pscustomobject]@{ Access = ''; AccessState = 'denied'; Source = $result.Reason; Url = $link }
 }
 
-# PSGallery modules the host installs, pinned by version and by the SHA-512 of the
-# package the gallery publishes for that version (its OData PackageHash, base64).
-# Installing "whatever PSGallery resolves to" lets a new upload, or anything that
-# answers for the gallery, change the code every runner imports. To move a pin,
-# read the new version's PackageHash from
-#   https://www.powershellgallery.com/api/v2/Packages(Id='<name>',Version='<version>')
-# and compare it with the SHA-512 of the downloaded .nupkg. The host installers
-# under install/ carry their own copy of the powershell-yaml pin (each runs
-# before any checkout) and tools/Install-TestModule.ps1 its own copy of the
-# PSScriptAnalyzer pin; Test.HostGitInstall keeps every copy equal to this table.
+# PSGallery modules the host installs, pinned by version and by the SHA-512 the
+# gallery publishes for that version's package (PackageHash, base64). The host
+# installers and tools/Install-TestModule.ps1 carry their own copies, which
+# Test.HostGitInstall keeps equal to this table.
+# See https://yuruna.link/429fb30b-0016
 $script:YurunaGalleryModulePin = @{
     'powershell-yaml'  = @{ Version = '0.4.12'; Sha512 = 'Vc5DLyw7hLsCL6yFlSvzsdUUWmgfqoM35XmRavtKOz37GHBg3p+vWxaO/9wS8MbptzWspdUBcVRGSqAdlJmtUg==' }
     'PSScriptAnalyzer' = @{ Version = '1.25.0'; Sha512 = '5/tXMmLmBLqymRSuYpIdJLl8L4i1GbQSd7QD72zhY/FLfRs23HNEmmjlrlqNlQKJGxDCZBMf0YE63ym/ExwWYw==' }
@@ -2569,7 +2564,7 @@ function Install-PSScriptAnalyzerIfMissing {
 function Get-YurunaFrameworkArchiveExcludePath {
     <#
     .SYNOPSIS
-        The paths the framework archive leaves out, shared by the status
+        The paths the framework archive leaves out, shared by the host
         service's /yuruna-archive.tar.gz route and the seed renderer's digest
         so both describe the same bytes.
     #>
@@ -2585,7 +2580,7 @@ function Export-YurunaGitArchive {
         Write the committed content of one commit as a tar.gz with its origin
         and revision sidecars. Returns @{ Ok; Commit; Error }.
     .DESCRIPTION
-        The one construction of a framework or project archive. The status
+        The one construction of a framework or project archive. The host
         service streams what it writes, and Get-YurunaGitArchiveDigest hashes
         it, so a digest seeded into a service VM matches the bytes the host
         later serves for that commit: git archive is deterministic for a commit

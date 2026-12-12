@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bcda77-08ce-3c8e-a78b-3476cd1c4efc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -59,6 +59,9 @@
     'status.api_another_start_cycle_request_is_in_progress_3f51d139' = '另一个启动周期请求正在处理中'
     'status.api_authentication_extension_unavailable_2ece9896' = '身份验证扩展不可用'
     'status.api_body_must_be_a_json_object_831ab327' = '请求正文必须是JSON对象'
+    'status.api_config_leaf_readonly' = '请在主机上更改此配置设置。'
+    'status.api_config_revision_conflict' = '此配置在读取后已更改。请重新加载文档。'
+    'status.api_config_revision_required' = '需要配置修订版本。请重新加载文档后再保存。'
     'status.api_could_not_pack_folder_detail_268ee848' = @(
         '无法打包'
         @{
@@ -336,7 +339,23 @@
     'status.caching_proxy_test_timed_out_15_s_not_reachable_from_this_host_65801a65' = '缓存代理测试超时（15 s）——是否无法从此宿主机访问？'
     'status.commit' = '提交'
     'status.config' = '配置'
+    'status.config_add_user' = '添加用户'
+    'status.config_conflict_title' = '此文档已在主机上更改'
+    'status.config_document_picker' = '配置文档'
+    'status.config_documents_title' = '配置 — Yuruna'
+    'status.config_edits_at_risk' = @(
+        '继续将丢弃 '
+        @{
+            'arg' = 'count'
+            'type' = 'integer'
+            'trust' = 'internal'
+        }
+        ' 个已编辑的值。'
+    )
+    'status.config_field_active' = '活动扩展'
+    'status.config_field_address' = '订阅者地址'
     'status.config_field_alwaysredownload' = '始终重新下载（alwaysRedownload）'
+    'status.config_field_apikey' = 'API 密钥'
     'status.config_field_armwindowhours' = '配置项armWindowHours'
     'status.config_field_autoremediation' = '自动修复（autoRemediation）'
     'status.config_field_autorepairafterstalls' = '停滞后自动修复（autoRepairAfterStalls）'
@@ -346,32 +365,43 @@
     'status.config_field_chardelayms' = '字符延迟毫秒数（charDelayMs）'
     'status.config_field_cleanupvmnameprefixes' = '清理虚拟机名称前缀（cleanupVmNamePrefixes）'
     'status.config_field_configservice' = '配置服务（configService）'
+    'status.config_field_configurationgitpath' = '配置 Git 仓库路径'
     'status.config_field_configurationgiturl' = '配置项configurationGitUrl'
+    'status.config_field_corporate' = '企业标识'
+    'status.config_field_createdutc' = '创建时间（UTC）'
     'status.config_field_cycledelayseconds' = '周期延迟秒数（cycleDelaySeconds）'
     'status.config_field_discoveryintervalseconds' = '发现间隔秒数（discoveryIntervalSeconds）'
+    'status.config_field_domain' = '域'
     'status.config_field_downloadagentservice' = '下载代理服务（downloadAgentService）'
     'status.config_field_enabled' = '已启用（enabled）'
     'status.config_field_failuresbeforealert' = '触发告警的失败次数（failuresBeforeAlert）'
     'status.config_field_failurestoquarantine' = '触发隔离的失败次数（failuresToQuarantine）'
     'status.config_field_frameworkurl' = '框架网址（frameworkUrl）'
     'status.config_field_freshnessseconds' = '新鲜度秒数（freshnessSeconds）'
+    'status.config_field_fromemail' = '发件人电子邮件'
     'status.config_field_ghtoken' = 'GitHub令牌（ghToken）'
     'status.config_field_guestquarantine' = '客户机隔离（guestQuarantine）'
     'status.config_field_guestsequence' = '客户机序列（guestSequence）'
+    'status.config_field_hostservice' = '宿主机服务（hostService）'
+    'status.config_field_lab' = '实验室'
     'status.config_field_labhealth' = '实验室健康状况（labHealth）'
     'status.config_field_language' = '语言（language）'
     'status.config_field_localclonepath' = '本地克隆路径（localClonePath）'
+    'status.config_field_localospasswordref' = '本地操作系统密码引用'
+    'status.config_field_localosuser' = '本地操作系统用户'
     'status.config_field_loglevel' = '日志级别（logLevel）'
     'status.config_field_maxattempts' = '最大尝试次数（maxAttempts）'
     'status.config_field_maxattemptspercycle' = '每周期最大尝试次数（maxAttemptsPerCycle）'
     'status.config_field_maxholdattempts' = '配置项maxHoldAttempts'
     'status.config_field_minintervalseconds' = '最小间隔秒数（minIntervalSeconds）'
     'status.config_field_movelogstopoolstorage' = '将日志移至池存储（moveLogsToPoolStorage）'
+    'status.config_field_name' = '名称'
     'status.config_field_networkstorage' = '网络存储（networkStorage）'
     'status.config_field_notification' = '通知（notification）'
     'status.config_field_perflog' = '性能日志（perfLog）'
     'status.config_field_pollseconds' = '轮询秒数（pollSeconds）'
     'status.config_field_pool' = '池（pool）'
+    'status.config_field_poolpath' = '池路径'
     'status.config_field_poolstoragelocalpath' = '池存储本地路径（poolStorageLocalPath）'
     'status.config_field_poolstoragenetworkpath' = '池存储网络路径（poolStorageNetworkPath）'
     'status.config_field_poolstoragenetworkuser' = '池存储网络用户（poolStorageNetworkUser）'
@@ -384,26 +414,99 @@
     'status.config_field_refreshseconds' = '刷新间隔秒数（refreshSeconds）'
     'status.config_field_repositories' = '仓库（repositories）'
     'status.config_field_require' = '要求（require）'
+    'status.config_field_resend' = 'Resend'
+    'status.config_field_sam' = 'SAM 帐户名'
     'status.config_field_scanintervalseconds' = '扫描间隔秒数（scanIntervalSeconds）'
+    'status.config_field_schemaversion' = '架构版本'
     'status.config_field_screenhistorysize' = '屏幕历史记录容量（screenHistorySize）'
+    'status.config_field_secrets' = '密钥'
+    'status.config_field_service' = '服务'
     'status.config_field_skipcycles' = '跳过周期（skipCycles）'
     'status.config_field_starttimeoutseconds' = '启动超时秒数（startTimeoutSeconds）'
+    'status.config_field_stashpath' = '暂存路径'
     'status.config_field_stashstoragelocalpath' = '存储服务的本地存储路径（stashStorageLocalPath）'
     'status.config_field_stashstoragenetworkpath' = '存储服务的网络存储路径（stashStorageNetworkPath）'
     'status.config_field_stashstoragenetworkuser' = '存储服务的网络存储用户（stashStorageNetworkUser）'
-    'status.config_field_statusservice' = '状态服务（statusService）'
     'status.config_field_steptimeoutseconds' = '步骤超时秒数（stepTimeoutSeconds）'
     'status.config_field_stoponfailure' = '失败时停止（stopOnFailure）'
+    'status.config_field_strict' = '要求已声明的用户'
+    'status.config_field_subscribers' = '订阅者'
     'status.config_field_successesbeforerearm' = '重新启用前的成功次数'
     'status.config_field_testcycle' = '测试周期（testCycle）'
     'status.config_field_testvmnameprefix' = '测试虚拟机名称前缀（testVmNamePrefix）'
     'status.config_field_timeoutseconds' = '超时秒数（timeoutSeconds）'
+    'status.config_field_transport' = '传输方式'
+    'status.config_field_transports' = '传输方式'
+    'status.config_field_upn' = '用户主体名称'
+    'status.config_field_users' = '用户'
+    'status.config_field_vaultkey' = '保险库键'
     'status.config_field_vmcommunication' = '虚拟机通信（vmCommunication）'
     'status.config_field_vmimage' = '虚拟机镜像（vmImage）'
     'status.config_field_vmstart' = '虚拟机启动（vmStart）'
     'status.config_field_vncport' = 'VNC端口（vncPort）'
     'status.config_field_warmresume' = '热恢复'
+    'status.config_host_only' = '在主机上编辑'
+    'status.config_invalid_response' = '主机返回了无效的配置响应。'
+    'status.config_keep_edits' = '2 保留我的编辑'
     'status.config_loading' = '正在加载…'
+    'status.config_not_created' = '尚未创建此文档。'
+    'status.config_override' = @(
+        @{
+            'arg' = 'source'
+            'type' = 'detail'
+            'trust' = 'internal'
+        }
+        ' 将此值覆盖为 '
+        @{
+            'arg' = 'value'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。'
+    )
+    'status.config_override_launch_record' = '运行器启动记录'
+    'status.config_override_pool_manifest' = '池清单'
+    'status.config_pool_overlays_hidden' = '此处不显示 testCycle 的池覆盖值。'
+    'status.config_read_only' = '只读'
+    'status.config_reload_edits' = '1 重新加载并丢弃我的编辑'
+    'status.config_reload_required' = '再次保存前请重新加载此文档。'
+    'status.config_revision_missing' = '主机未提供修订版本。请重新加载后再保存。'
+    'status.config_secret_dangling' = '保险库条目缺失'
+    'status.config_secret_host_steps' = @(
+        '1. 在主机上运行 '
+        @{
+            'arg' = 'command'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 并输入密钥。2. 将 '
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 设为 '
+        @{
+            'arg' = 'reference'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        '。'
+    )
+    'status.config_secret_on_host' = '请在主机上编辑此密钥。'
+    'status.config_secret_reference' = @(
+        @{
+            'arg' = 'key'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' 的保险库引用'
+    )
+    'status.config_secret_reference_invalid' = '请输入 vault: 引用，使用字母、数字、点、下划线或连字符。'
+    'status.config_secret_set' = '已设置'
+    'status.config_secret_unset' = '未设置'
+    'status.config_switch_edits' = '1 切换并丢弃我的编辑'
+    'status.config_switch_title' = '切换配置文档'
     'status.config_type_array' = @(
         '数组（'
         @{
@@ -449,6 +552,9 @@
         }
         '）'
     )
+    'status.config_user_name' = '逻辑用户名'
+    'status.config_user_name_in_use' = '此用户名已被使用。'
+    'status.config_user_name_invalid' = '请使用字母、数字、点、下划线或连字符。'
     'status.control_host_token_missing' = '此宿主机尚无内部身份验证密钥。'
     'status.control_instructions' = @(
         '此宿主机仅接受来自宿主机本地浏览器（'
@@ -500,7 +606,7 @@
             'trust' = 'internal'
         }
     )
-    'status.control_verifier_unavailable' = '此宿主机的status service无法加载其令牌验证器（请检查宿主机上的test/status/runtime/server.err）。'
+    'status.control_verifier_unavailable' = '此宿主机的host service无法加载其令牌验证器（请检查宿主机上的test/status/runtime/server.err）。'
     'status.could_not_check_the_cycle_folder_first' = '无法先检查周期文件夹。 '
     'status.could_not_determine_runner_status_value1_save_and_start_cycle_any' = @(
         '无法确定运行器状态（'
@@ -1209,7 +1315,7 @@
         }
     }
     'status.host_update_countdown' = @(
-        '状态服务正在重启；预计 '
+        '宿主机服务正在重启；预计 '
         @{
             'arg' = 'seconds'
             'type' = 'integer'
@@ -1403,7 +1509,7 @@
             )
             'host_type' = '此类宿主机尚不支持宿主机更新。'
             'journal_unreadable' = '宿主机无法读取其操作日志；请检查宿主机。'
-            'listener_dependency_missing' = '状态服务未能加载宿主机更新所需的内容；请在宿主机上重启它。'
+            'listener_dependency_missing' = '宿主机服务未能加载宿主机更新所需的内容；请在宿主机上重启它。'
             'other' = @(
                 '此宿主机不提供宿主机更新（'
                 @{
@@ -1697,7 +1803,7 @@
                     'type' = 'integer'
                     'trust' = 'internal'
                 }
-                '个周期缺少各步骤的计时数据，每个周期显示为单个灰色条形。这通常意味着独立运行的status-service进程版本早于'
+                '个周期缺少各步骤的计时数据，每个周期显示为单个灰色条形。这通常意味着独立运行的host-service进程版本早于'
                 @{
                     'arg' = 'endpoint'
                     'type' = 'detail'
@@ -1795,7 +1901,7 @@
     'status.pill_start_guestos' = '启动操作系统'
     'status.pill_start_guestworkload' = '工作负载'
     'status.preflight_failed' = '预检失败'
-    'status.process_environment_value_the_status_service_inherited_at_startup' = 'status service在启动时继承的进程环境变量值。此处为只读，仅用作备用来源：周期开始时会先探测上方的vmStart.cachingProxyIp字段，若其:3128响应，则优先使用该字段。对于配置字段为空的宿主机，请在启动Start-TestRunner.ps1的shell中导出此变量。'
+    'status.process_environment_value_the_host_service_inherited_at_startup' = 'host service在启动时继承的进程环境变量值。此处为只读，仅用作备用来源：周期开始时会先探测上方的vmStart.cachingProxyIp字段，若其:3128响应，则优先使用该字段。对于配置字段为空的宿主机，请在启动Start-TestRunner.ps1的shell中导出此变量。'
     'status.quarantine_pinned' = @(
         '因同类故障反复发生而被隔离（在有新提交前跳过；固定在'
         @{
@@ -2060,7 +2166,7 @@
     'status.the_archive_is_built_from_server_logs_only_and_downloaded_to_this' = '归档文件仅由服务器日志生成，并下载到本机。不包含本次浏览会话的任何数据。'
     'status.the_control_proof_expired_re_open_this_host_from_the_dashboard_li' = '控制凭证已过期。请通过仪表板链接重新打开此宿主机，以获取新凭证。'
     'status.the_control_proof_was_rejected_it_may_have_been_minted_with_a_dif' = '控制证明被拒绝。生成证明时使用的内部身份验证密钥可能与此宿主机持有的不同；使用test/lab/Set-LabToken.ps1重新注册可使两者一致。'
-    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = '宿主机无法加载控制凭证验证器；请检查status service日志。'
+    'status.the_host_could_not_load_its_control_proof_verifier_check_the_stat' = '宿主机无法加载控制凭证验证器；请检查host service日志。'
     'status.the_share_sheet_expired_while_the_host_packed_the_folder' = '宿主机打包文件夹期间，分享面板已过期。 '
     'status.this_browser_could_not_attach_the_file_to_a_message_itself' = '此浏览器无法自动将文件附加到消息中。 '
     'status.this_cycle_is_still_running_the_archive_will_hold_what_has_been_w' = '此周期仍在运行。归档文件将包含截至目前已写入的内容。'

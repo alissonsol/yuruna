@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4235cf39-20c0-270a-724d-9125095a5d8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -2438,7 +2438,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        '''). Any host enrolled against an earlier proxy still holds the OLD key, so it shows as ''onsite (token mismatch)'' on the Yuruna hosts dashboard, its Host links answer 403, and its pool CA enrollment stays pending. To re-enroll such a host, run on it: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceStatusService, with this proxy''s address and the 6-character code on the Lab token tile of its Yuruna hosts dashboard. After re-enrolling them, run on this host the start that built this proxy to complete their pool CA enrollment: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab).'
+        '''). Any host enrolled against an earlier proxy still holds the OLD key, so it shows as ''onsite (token mismatch)'' on the Yuruna hosts dashboard, its Host links answer 403, and its pool CA enrollment stays pending. To re-enroll such a host, run on it: pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -CachingProxyService <proxy-address> -BounceHostService, with this proxy''s address and the 6-character code on the Lab token tile of its Yuruna hosts dashboard. After re-enrolling them, run on this host the start that built this proxy to complete their pool CA enrollment: pwsh test/lab/Start-Syzygy.ps1 for a Syzygy, or pwsh test/service/Start-CachingProxyServiceVM.ps1 for any other proxy (add -Lab if install/setup.ps1 built it for a lab).'
     )
     'host.operator_20be2f035272a5ea' = @(
         '  Launching userspace forwarder: '
@@ -2749,7 +2749,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_29aa1547e4e4c25c' = 'Install them now with apt-get? [y/N]'
+    'host.operator_29aa1547e4e4c25c' = 'Install them now with apt-get?'
     'host.operator_29c6b97f1b20760c' = 'proxy). Confirm completion with ''squidclient mgr:storedir'''
     'host.operator_29fdf0ffc1344091' = "YURUNA_VIRTUAL_DISPLAY is not enabled. Leave it off if this host always has a`nconnected monitor while tests run. If it will operate WITHOUT a connected`ndisplay (headless box, closed laptop lid, or a KVM switch that can drop the`nmonitor mid-run), enable it so each test cycle attaches a virtual display and`nscreen-capture/OCR doesn't go all-black:`n`n  # persist across sessions (this script runs elevated). The runner reads this`n  # scope directly, so it takes effect on the next cycle even when launched from`n  # this shell -- though 'dir env:' won't show it until you open a new terminal:`n  [Environment]::SetEnvironmentVariable('YURUNA_VIRTUAL_DISPLAY', 'true', 'Machine')`n`n  # or just this shell, for a one-off run (not persisted):`n  `$env:YURUNA_VIRTUAL_DISPLAY = 'true'`n`nSee docs/host-hyperv.md for what it attaches (checksum-pinned usbmmidd_v2) and the manual fallbacks."
     'host.operator_2a896884b1a21323' = @(
@@ -2955,7 +2955,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ''' is set but no cache IP resolved; guest boots CA-less and will rely on the host status-service CA self-heal.'
+        ''' is set but no cache IP resolved; guest boots CA-less and will rely on the host-service CA self-heal.'
     )
     'host.operator_3127c22c5596f553' = @(
         'Invalid Hostname '''
@@ -3992,7 +3992,7 @@
     'host.operator_4fcc5a4693566633' = '  To stop this recurring: re-run with YURUNA_EXTERNAL_BRIDGE_SKIP=1,'
     'host.operator_4ffbf7056dde8493' = 'Send-Key -Mechanism ssh: not meaningful for SSH (use Send-Text with the typed command).'
     'host.operator_500559b43c00e9b5' = ' One or more UTM VMs are currently running:'
-    'host.operator_503158d3bf5fcbd6' = 'Delete the status-service rule Yuruna added'
+    'host.operator_503158d3bf5fcbd6' = 'Delete the host-service rule Yuruna added'
     'host.operator_50978cbbff00be18' = @(
         'Rename-VM: PlistBuddy could not update UTM Registry for UUID '
         @{
@@ -4831,7 +4831,7 @@
             'trust' = 'external'
         }
     )
-    'host.operator_67b2df91dc3bcc59' = 'Type YES to delete all listed items, or anything else to cancel'
+    'host.operator_67b2df91dc3bcc59' = 'Delete all listed items?'
     'host.operator_67dd1ec8d0469702' = 'The libvirt default network, and any guests defined on this host'
     'host.operator_67f1fe22f87fb1a8' = 'Restore-VMDiskSnapshot: qemu-img not on PATH (brew install qemu).'
     'host.operator_681c2451182fe9d4' = @(
@@ -5855,7 +5855,7 @@
     'host.operator_88043c49f7b71195' = @(
         'ufw allow '
         @{
-            'arg' = 'statusPort'
+            'arg' = 'hostServicePort'
             'type' = 'detail'
             'trust' = 'external'
         }
@@ -9211,7 +9211,7 @@
         }
         ') -- it stays ACTIVE on an unusable bridge, and guests attached to it will not get DHCP.'
     )
-    'host.operator_f2bb24df290cd0c1' = '  Guest boots CA-less; it will self-heal the CA from the host status service at update time. HTTP caching via :3128 unaffected.'
+    'host.operator_f2bb24df290cd0c1' = '  Guest boots CA-less; it will self-heal the CA from the host service at update time. HTTP caching via :3128 unaffected.'
     'host.operator_f303b03da5066386' = @(
         'Self-heal: releasing '''
         @{
@@ -10478,5 +10478,28 @@
             'trust' = 'internal'
         }
         ' seconds.'
+    )
+    'host.windows_iso_agent_manual_folder' = @(
+        '     (or save the ISO to the download agent''s folder, so every host can use it: '
+        @{
+            'arg' = 'folder'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ')'
+    )
+    'host.windows_iso_agent_unavailable' = @(
+        '  The download agent at '
+        @{
+            'arg' = 'agentBaseUrl'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
+        ' cannot download the Windows 11 ISO: '
+        @{
+            'arg' = 'reason'
+            'type' = 'detail'
+            'trust' = 'external'
+        }
     )
 }

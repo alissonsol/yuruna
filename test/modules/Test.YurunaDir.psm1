@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4201fdd8-53b7-4416-b2a6-1f61d3cff3af
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -68,7 +68,7 @@ function Initialize-YurunaRuntimeDir {
         $env:YURUNA_RUNTIME_DIR holds the small operationally-interesting
         state files: status.json, *.pid files, control.*-pause flags,
         ipaddresses.txt, caching-proxy-service.txt, server.err, host.uuid,
-        host-network.txt, host-network.json, and the detached status-service
+        host-network.txt, host-network.json, and the detached host-service
         script. Keeping these separate from
         $env:YURUNA_LOG_DIR (which contains bulky HTML transcripts and OCR
         debug artifacts) makes investigations faster -- you don't sift
@@ -76,7 +76,7 @@ function Initialize-YurunaRuntimeDir {
 
         Default location is <testRoot>/status/runtime/ so the status HTTP
         server can serve the files at /runtime/<name>. Callers can override
-        by setting $env:YURUNA_RUNTIME_DIR before import; the status service
+        by setting $env:YURUNA_RUNTIME_DIR before import; the host service
         then maps /runtime/* onto the overridden path.
     .OUTPUTS
         System.String. The resolved $env:YURUNA_RUNTIME_DIR path.

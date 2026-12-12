@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42861ba7-21b4-45b8-96e4-6615fceded8a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -128,7 +128,7 @@ function Resolve-HyperVGuestSwitch {
     return 'fixture-switch'
 }
 function Get-GuestReachableHostIp { return '192.0.2.1' }
-function Get-YurunaStatusServiceSeed { return @{ Port = '8080'; Config = @{} } }
+function Get-YurunaHostServiceSeed { return @{ Port = '8080'; Config = @{} } }
 function Get-YurunaPoolSeedValue { Write-FixtureMutation 'host-id'; Write-FixtureMutation 'vault'; return @{} }
 function Get-YurunaStashSeedValue { Write-FixtureMutation 'host-id'; Write-FixtureMutation 'vault'; return @{} }
 function Resolve-SeedLanguageTag { return 'en-US' }
@@ -1037,7 +1037,7 @@ Describe 'Stop-ConfigService follows the lifecycle opening' {
         try {
             $env:YURUNA_RUNTIME_DIR = $runtime
             $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-ConfigService.ps1') -WhatIf 2>&1
-            Assert-Equal 0 $LASTEXITCODE -Because 'the script takes -WhatIf, as Stop-StatusService does'
+            Assert-Equal 0 $LASTEXITCODE -Because 'the script takes -WhatIf, as Stop-HostService does'
         } finally {
             Restore-YurunaTestEnvironment -Saved $previous
         }
@@ -1045,16 +1045,16 @@ Describe 'Stop-ConfigService follows the lifecycle opening' {
     }
 }
 
-Describe 'Stop-StatusService follows the lifecycle opening' {
+Describe 'Stop-HostService follows the lifecycle opening' {
     It 'changes nothing under -WhatIf, its marker included' {
         $runtime = Join-Path $TestDrive 'status-runtime'
         [void](New-Item -ItemType Directory -Path $runtime)
-        $marker = Join-Path $runtime 'status-service.json'
+        $marker = Join-Path $runtime 'host-service.json'
         [IO.File]::WriteAllText($marker, '{}')
         $previous = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         try {
             $env:YURUNA_RUNTIME_DIR = $runtime
-            $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-StatusService.ps1') -WhatIf
+            $null = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File (Join-Path $script:RepoRoot 'test/service/Stop-HostService.ps1') -WhatIf
         } finally {
             Restore-YurunaTestEnvironment -Saved $previous
         }

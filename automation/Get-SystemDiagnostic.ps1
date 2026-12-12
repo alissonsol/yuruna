@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420783b4-e34a-4b51-b88e-e01fa3738a91
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -458,6 +458,82 @@ function Resolve-DiagnosticSupportedLocale {
     return ''
 }
 
+function Get-DiagnosticConfigPath {
+    [OutputType([string])]
+    param([AllowEmptyString()][string]$ModuleRoot)
+
+    # A snapshot can carry its own catalogs even though the live configuration
+    # belongs to the checkout that started it.
+    $repo = if ($ModuleRoot -and [IO.File]::Exists((Join-Path $ModuleRoot 'test/Start-TestRunner.ps1'))) {
+        $ModuleRoot
+    } else {
+        $env:YURUNA_ROOT
+    }
+    if (-not $repo) { return '' }
+    try {
+        $repo = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($repo))
+        $defaultPath = Join-Path $repo 'config/current/test.config.yml'
+        if (-not $env:YURUNA_CONFIG_PATH) { return $defaultPath }
+        $override = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:YURUNA_CONFIG_PATH))
+    } catch {
+        Write-Verbose 'The configuration path could not be resolved.'
+        return ''
+    }
+
+    # Follow links in each target as well as in the path passed by the runner.
+    function Resolve-DiagnosticConfigAlias {
+        param([string]$FullPath)
+        $separators = [char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+        $root = [IO.Path]::GetPathRoot($FullPath)
+        $pending = [Collections.Generic.List[string]]::new()
+        $pending.AddRange($FullPath.Substring($root.Length).Split($separators))
+        $current = $root
+        $links = 0
+        $missing = $false
+        while ($pending.Count -gt 0) {
+            $part = $pending[0]
+            $pending.RemoveAt(0)
+            if ($part -in '', '.') { continue }
+            if ($part -eq '..') {
+                $parent = [IO.Path]::GetDirectoryName($current)
+                $current = if ($parent) { $parent } else { $root }
+                continue
+            }
+            $candidate = [IO.Path]::Combine($current, $part)
+            if (-not $missing) {
+                $target = ([IO.FileInfo]::new($candidate)).LinkTarget
+                if ($target) {
+                    $links++
+                    if ($links -gt 40) { throw 'Too many configuration path links.' }
+                    $rest = $pending.ToArray()
+                    $pending.Clear()
+                    if ([IO.Path]::IsPathRooted($target)) {
+                        $current = [IO.Path]::GetPathRoot($target)
+                        $target = $target.Substring($current.Length)
+                    }
+                    $pending.AddRange($target.Split($separators))
+                    $pending.AddRange($rest)
+                    continue
+                }
+                $missing = -not ([IO.Directory]::Exists($candidate) -or [IO.File]::Exists($candidate))
+            }
+            $current = $candidate
+        }
+        return $current
+    }
+
+    $comparison = if ([OperatingSystem]::IsLinux()) { [StringComparison]::Ordinal } else { [StringComparison]::OrdinalIgnoreCase }
+    if ([string]::Equals($override, $defaultPath, $comparison)) { return $override }
+    try {
+        $legacy = Resolve-DiagnosticConfigAlias -FullPath (Join-Path $repo 'test/test.config.yml')
+        $selected = Resolve-DiagnosticConfigAlias -FullPath $override
+        if ([string]::Equals($selected, $legacy, $comparison)) { return $defaultPath }
+    } catch {
+        Write-Verbose 'The configuration override links could not be resolved.'
+    }
+    return $override
+}
+
 function Get-DiagnosticOperatorLocale {
     <#
     .SYNOPSIS
@@ -475,7 +551,7 @@ function Get-DiagnosticOperatorLocale {
     if ($script:DiagnosticOperatorLocale) { return $script:DiagnosticOperatorLocale }
     $manifest = Get-DiagnosticLocaleManifest
     $language = 'auto'
-    $configuration = if ($script:DiagnosticTextRoot) { Join-Path $script:DiagnosticTextRoot 'test/test.config.yml' } else { '' }
+    $configuration = Get-DiagnosticConfigPath -ModuleRoot $script:DiagnosticTextRoot
     if ($configuration -and [IO.File]::Exists($configuration)) {
         try {
             $match = [regex]::Match([IO.File]::ReadAllText($configuration), '(?m)^language:\s*["'']?([A-Za-z0-9-]+)["'']?\s*(?:#.*)?$')
@@ -783,11 +859,11 @@ function Get-DiagnosticEmbeddedMessage {
         'MpDWqoYcwgEVodbfgHB31X3270+r8hgLrWyJh9hTyedd6vptYA1+zrWcNG9RfzZieSoVShFngwdAVexBm7hQTUUwfFIsTJhP'
         'Q0nOI21wNCt4W1w/C32Rbm+XWm+QF9kzuFNv/eP8q/5XD7xu4Jo8kLWOY7/Bu1bLv33H+qWrBbh/31u+wtW2tfVK269vkTXf'
         'WhfXoptsFxsLrDRK9lMtWFqr7cJ/huk42Nqequo+vn+KZPSv9F43JIx0lRaQo9mu8wMMjxbBJHYEF5US0g2m0uQKmJHuVcZv'
-        'XoGsjLGu8w1p3QzprQ3prdFL250RmYlm4QFhfmRpb8bnDG8VivR+RgmX/z01/BEeTctXzq8FWlmw9cOp9/j8epVSUpz1Un9l'
-        'v18tIX4a8n+V+2UWYfscfEu6bEqv4Xu/949cfNh5IVNOcgHfzOj+P7IQ/5lWi/r/e/eStZVEEr0r00G7t/m13q4pbYvi7FuY'
-        'GQ0L87vmadpjDf7P4tu8+HhkOT0yQyklnpq4nHq89SdgjU1fPPJE7Un+8vVZbu/O1AejUs3/uY8S8PUtqMqXSyq40nZkhJ5d'
-        'KhhWv1M9Pe70IySfVn21W5z0lJDX0X8/UAZFSdSokBZZO3LnnNX9cekOf6wkhjvC1q/Rm0E6TKxoHgEifqYGRSVwIoWCKA6V'
-        'QS0d81tdt38Pj+rRsPDdV4G4/rLVi8PfaminyUuuLV2jFOvf6KpTJrSRYvE1NW589eK//w9zGTScq/0AAA=='
+        'XoGsjLGu8w1p3QzprQ3prdFL250RmYlm4QFhfmRpb8bnDG8VivR+RgmX/z01/BEeTctXzq8FWlmQ9VOLcE8HK3t8Jb1eKT3O'
+        'yqm/cgSgFhM/F3nCyhEzy7F9Ir45XUClV/O93/tHLkPswRAsJ+GAb2Z+/x9Zkv9M60b9/727ytqaIrHelRGhfdz8Wm/clMBF'
+        'mfYtDI4GiPld8zTtsRr/Zxk+dhnyGHPKZIbySjw/8Tv1yOtPwCSbvnjkidqT/OXrs9zenbMPRqqaE3QfTeDrW1DVMJdUhKUt'
+        'ygh9vFSArH6n+nzc6VFIfq76ardg6SlhsKP/fqBMi5KtUWEuMnnk4jmr++NyHv5YyQ53xK5fo1+DdJhs0TwCWPxMTYtKYEcK'
+        'GVG8KoNkOua3upb/Hm7Vo6Hiu68Csf5lqyGHv9XQU5OXXG+6RjPWv9GVqExyIxXja2rm+OrFf/8fmuYyCL/9AAA='
         # <<< embedded en-US messages
     ) -join ''
     $table = @{}
@@ -1231,6 +1307,42 @@ function Get-RegistryResidencyShortfall {
     return , $shortfall
 }
 
+function Get-PackageMirrorIndexAnswer {
+    <#
+    .SYNOPSIS
+        The HTTP response an origin refused a directory-index probe with, when
+        that refusal still proves the origin answered.
+    .DESCRIPTION
+        Ubuntu's mirrors refuse a listing of dists/ with 403 from most
+        addresses, so on a host with no release codename to build an object
+        URL from, that 403 is the normal answer to the index probe. Only a 403
+        the origin sent counts: a proxy's own refusal (Squid marks it with an
+        X-Squid-Error header), a 407 and any other status never reached the
+        origin or proves nothing about it, and a proxy answers 502 or 504 for
+        an origin it could not reach. A DNS, connection or timeout failure
+        carries no response at all. An object probe stays strict: apt fetches
+        that InRelease object, so any error status there is the failure apt
+        meets.
+    .OUTPUTS
+        [System.Net.Http.HttpResponseMessage] the answer, or $null when the
+        failure counts against the origin.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Net.Http.HttpResponseMessage])]
+    param([Parameter(Mandatory)][System.Exception]$Exception, [switch]$ObjectProbe)
+
+    if ($ObjectProbe) { return $null }
+    # Invoke-WebRequest raises HttpResponseException only for a response with
+    # an error status; a transport failure surfaces as HttpRequestException or,
+    # for -TimeoutSec, TaskCanceledException, neither of which has a response.
+    if ($Exception -isnot [Microsoft.PowerShell.Commands.HttpResponseException]) { return $null }
+    $response = $Exception.Response
+    if (-not $response) { return $null }
+    if ([int]$response.StatusCode -ne 403) { return $null }
+    if ($response.Headers.Contains('X-Squid-Error')) { return $null }
+    return $response
+}
+
 function Get-ProblemJson {
     [OutputType([string])]
     param()
@@ -1330,10 +1442,10 @@ function Invoke-WithDeadline {
     } finally {
         try { Remove-Job -Job $job -Force -ErrorAction SilentlyContinue } catch { $null = $_ }
     }
+    # --- REGION: https://yuruna.link/423ef7f5-0003
     # The native exit code is recovered by Invoke-Tool from the tail of Output
     # (its scriptblock appends $LASTEXITCODE), not from this result -- so there is
     # deliberately no ExitCode key here to imply a signal this never populated.
-    # --- REGION: https://yuruna.link/423ef7f5-0003
     return @{ TimedOut = $false; Output = $out }
 }
 
@@ -3709,8 +3821,6 @@ try {
 
             # Azure core infrastructure endpoints
             'eastus.blob.core.windows.net',
-            'lgmsapewus2.blob.core.windows.net',
-            'lgmsapeweu.blob.core.windows.net',
 
             # Google Cloud Storage locational endpoints
             'us-central1-storage.googleapis.com',
@@ -3948,6 +4058,9 @@ try {
                 # No codename to build an object URL from (non-Ubuntu host or
                 # guest). The index still proves the origin answers, but it
                 # cannot exercise the object path, so it is weaker evidence.
+                # Ubuntu's mirrors refuse this listing with 403 from most
+                # addresses, so a refusal counts as an answer here; see
+                # Get-PackageMirrorIndexAnswer.
                 @(
                     'http://ports.ubuntu.com/ubuntu-ports/dists/',
                     'http://archive.ubuntu.com/ubuntu/dists/',
@@ -4018,8 +4131,15 @@ try {
                     if ($sw.ElapsedMilliseconds -ge $plainSlowMs) { $plainSlow += $t }
                 } catch {
                     $sw.Stop()
-                    Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_f18af6f34851269c' -FormatValues ($t, $sw.ElapsedMilliseconds, $_.Exception.Message) -FormatBindings @{ t = '0,-64'; elapsedMilliseconds = '1'; message = '2' })
-                    $plainFailures += $t
+                    $indexAnswer = Get-PackageMirrorIndexAnswer -Exception $_.Exception -ObjectProbe:([bool]$codename)
+                    if ($indexAnswer) {
+                        $slowNote = if ($sw.ElapsedMilliseconds -ge $plainSlowMs) { '  <-- SLOW' } else { '' }
+                        Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_dba4f2e3a437938b' -FormatValues ($t, [int]$indexAnswer.StatusCode, [long]$indexAnswer.Content.Headers.ContentLength, $sw.ElapsedMilliseconds, '', $slowNote) -FormatBindings @{ t = '0,-64'; statusCode = '1'; rawContentLength = '2'; elapsedMilliseconds = '3'; cacheNote = '4'; slowNote = '5' })
+                        if ($sw.ElapsedMilliseconds -ge $plainSlowMs) { $plainSlow += $t }
+                    } else {
+                        Write-Output (Format-YurunaOperatorMessage -Key 'automation.operator_f18af6f34851269c' -FormatValues ($t, $sw.ElapsedMilliseconds, $_.Exception.Message) -FormatBindings @{ t = '0,-64'; elapsedMilliseconds = '1'; message = '2' })
+                        $plainFailures += $t
+                    }
                 }
             }
             # Name the path in the problem text. "mirror unreachable" means very
@@ -5654,7 +5774,7 @@ try {
                 }
             }
             # Tarball-extracted trees have no .git/, so fall back to the
-            # sidecar the status service's archive route injects via `git archive --add-file`.
+            # sidecar the host service's archive route injects via `git archive --add-file`.
             $marker = Join-Path -Path $RepoPath -ChildPath '.yuruna-origin'
             if (Test-Path -LiteralPath $marker) {
                 $line = Get-Content -LiteralPath $marker -TotalCount 1 -ErrorAction SilentlyContinue

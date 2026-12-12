@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421a21ac-638b-4121-a908-7c26df6a9e86
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,7 +44,7 @@
     it to use the default VM path.
 .PARAMETER Port
     UI/API port for -HostSideProof only (the VM serves on :80). Default 8090 (kept
-    clear of the status service's 8080).
+    clear of the host service's 8080).
 .PARAMETER AggregatorUrl
     Pool-aggregator service base URL for the beacon, -HostSideProof only (the VM reads its
     aggregator URL from config via the seed). Optional (empty disables the beacon;
@@ -159,10 +159,8 @@ if ($PSCmdlet.ShouldProcess($binPath, 'go build pool-control-service')) {
 # The configuration URL + host id come from config / the runtime identity.
 $configurationGitUrl = ''
 try {
-    if ($env:YURUNA_CONFIG_PATH -and (Test-Path -LiteralPath $env:YURUNA_CONFIG_PATH) -and (Get-Command ConvertFrom-Yaml -ErrorAction SilentlyContinue)) {
-        $cfg = Get-Content -Raw -LiteralPath $env:YURUNA_CONFIG_PATH | ConvertFrom-Yaml -Ordered
-        if ($cfg -and $cfg['pool'] -and $cfg['pool']['configurationGitUrl']) { $configurationGitUrl = [string]$cfg['pool']['configurationGitUrl'] }
-    }
+    $cfg = Get-YurunaConfigContent -Id test-config -RepoRoot $repoRoot -Path $paths.ConfigPath
+    if ($cfg -and $cfg['pool'] -and $cfg['pool']['configurationGitUrl']) { $configurationGitUrl = [string]$cfg['pool']['configurationGitUrl'] }
 } catch { Write-Verbose "configurationGitUrl lookup: $($_.Exception.Message)" }
 $hostId = Get-YurunaHostId
 Set-Variable -Name '__YurunaHostId' -Scope Global -Value $hostId
@@ -173,7 +171,7 @@ Import-Module (Join-Path $ModulesDir 'Test.Capability.psm1') -Global -Force
 # Canonicalizing at this launcher boundary also keeps the native argument free
 # of shell/path syntax; unsupported-but-well-formed tags remain a deliberate
 # config lock and are refused by the daemon's compiled locale authority.
-$hostStatusSeed = Get-YurunaStatusServiceSeed -RepoRoot $repoRoot
+$hostStatusSeed = Get-YurunaHostServiceSeed -RepoRoot $repoRoot
 try { $poolControlLanguage = Resolve-SeedLanguageTag -Config $hostStatusSeed.Config }
 catch { Write-Error $_ -ErrorAction Continue; exit $ExitFailure }
 

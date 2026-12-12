@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f71118-c871-4ce5-99f5-744301324e82
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -115,8 +115,8 @@ Describe 'Native SSH subprocess lifecycle' {
         $ticks = [Collections.Generic.List[long]]::new()
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $idle = { $ticks.Add($clock.ElapsedMilliseconds) }.GetNewClosure()
-        $r = Invoke-BoundedNativeCommand -FilePath /bin/bash -TimeoutSeconds 15 `
-            -ArgumentList @('-c', 'printf started; sleep 2; printf done') -IdleHandler $idle
+        $r = Invoke-BoundedNativeCommand -FilePath $script:Pwsh -TimeoutSeconds 15 `
+            -ArgumentList @('-NoProfile', '-Command', '[Console]::Write("started"); Start-Sleep 2; [Console]::Write("done")') -IdleHandler $idle
         $r.ExitCode | Should -Be 0
         $r.StdOut | Should -Be 'starteddone'
         $ticks.Count | Should -BeGreaterOrEqual 2 -Because 'a two-second silence spans several half-second slices'
@@ -127,7 +127,7 @@ Describe 'Native SSH subprocess lifecycle' {
     It 'records a failing idle observer and stops calling it' {
         $seen = @{ Count = 0 }
         $idle = { $seen.Count++; throw 'console unavailable' }.GetNewClosure()
-        $r = Invoke-BoundedNativeCommand -FilePath /bin/bash -TimeoutSeconds 15 -ArgumentList @('-c', 'sleep 2') -IdleHandler $idle
+        $r = Invoke-BoundedNativeCommand -FilePath $script:Pwsh -TimeoutSeconds 15 -ArgumentList @('-NoProfile', '-Command', 'Start-Sleep 2') -IdleHandler $idle
         $r.ExitCode | Should -Be 0
         $seen.Count | Should -Be 1
         $r.OutputHandlerError | Should -Be 'console unavailable'

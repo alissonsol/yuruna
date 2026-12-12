@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fa6f61-9143-4a1d-9bdb-005d250ec17e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,7 +24,7 @@ BeforeAll {
     Import-Module (Join-Path $script:Root 'automation/Yuruna.Globalization.psm1') -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.Perf.psm1') -Force
     Import-Module (Join-Path $PSScriptRoot 'Test.PerfAggregate.psm1') -Force
-    Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Force
+    Import-Module (Join-Path $script:Root 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
     function Get-PerfTestRow {
         param([int]$Ordinal = 1, [long]$Start = 0, [long]$End = 1000,
             [int]$Parent = 0, [string]$Outcome = 'pass', [string]$Invocation = '')
@@ -216,9 +216,9 @@ Describe 'Performance checkpoint identity' {
     }
 }
 
-Describe 'Generated status service performance route' {
+Describe 'Generated host service performance route' {
     It 'returns separate legacy runs with truthful totals from the actual generated handler' {
-        Mock Read-TestConfig { @{ testCycle = @{ recentDisplayCount = 30 } } }
+        Mock Get-YurunaConfigContent { @{ testCycle = @{ recentDisplayCount = 30 } } }
         $statusDir = Join-Path $TestDrive 'status'
         $cyclesDir = Join-Path $statusDir 'perf/cycles'
         $null = New-Item $cyclesDir -ItemType Directory -Force
@@ -229,7 +229,7 @@ Describe 'Generated status service performance route' {
             Get-PerfTestRow -Ordinal 3 -Start ($base + 3000) -End ($base + 4000)
         }
         $rows | ForEach-Object { $_ | ConvertTo-Json -Compress } | Set-Content (Join-Path $cyclesDir 'cycle.jsonl')
-        $server = [IO.File]::ReadAllText((Join-Path $script:Root 'test/service/Invoke-StatusServiceRuntime.ps1'))
+        $server = [IO.File]::ReadAllText((Join-Path $script:Root 'test/service/Invoke-HostServiceRuntime.ps1'))
         $parseErrors = $null
         $ast = [Management.Automation.Language.Parser]::ParseInput($server, [ref]$null, [ref]$parseErrors)
         @($parseErrors).Count | Should -Be 0
@@ -242,7 +242,7 @@ Describe 'Generated status service performance route' {
         $selectedConfigPath = Join-Path $TestDrive 'selected.config.yml'
         $handler = [scriptblock]::Create('param($req, $res, $repoRoot, $path, $statusDir, $testConfigFile) $perfAggregatesCache = $null; foreach ($once in 1) {' + $route.Extent.Text + '}')
         & $handler @{ HttpMethod = 'GET' } $res $script:Root 'control/perf-aggregates' $statusDir $selectedConfigPath
-        Should -Invoke Read-TestConfig -Times 1 -Exactly -ParameterFilter { $Path -eq $selectedConfigPath }
+        Should -Invoke Get-YurunaConfigContent -Times 1 -Exactly -ParameterFilter { $Id -eq 'test-config' -and $Path -eq $selectedConfigPath }
         $result = [Text.Encoding]::UTF8.GetString($res.OutputStream.ToArray()) | ConvertFrom-Json
         $result.sequences.startup.Count | Should -Be 4
         @($result.sequences.startup | Where-Object { $_.durationMs -ne 3000 -or $_.failCount -ne 0 }).Count | Should -Be 0
@@ -258,9 +258,9 @@ Describe 'Generated status service performance route' {
     }
 }
 
-Describe 'Status server checkpoint ingestion' {
+Describe 'Host service checkpoint ingestion' {
     It 'preserves bounded execution identities in the written sidecar' {
-        $server = [IO.File]::ReadAllText((Join-Path $script:Root 'test/service/Invoke-StatusServiceRuntime.ps1'))
+        $server = [IO.File]::ReadAllText((Join-Path $script:Root 'test/service/Invoke-HostServiceRuntime.ps1'))
         $ast = [Management.Automation.Language.Parser]::ParseInput($server, [ref]$null, [ref]$null)
         $writer = $ast.Find({ param($node)
             $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Invoke-PerfCheckpointWrite'

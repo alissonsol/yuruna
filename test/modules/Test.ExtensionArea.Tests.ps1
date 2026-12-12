@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fa8d36-e7cb-4b28-93b8-d483c23cdcb4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -54,6 +54,7 @@ $script:RepoRoot = Split-Path -Parent $TestRoot
 
 Import-Module (Join-Path $here 'Test.Extension.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 
 # The three areas whose default.psm1 ships a reachability pre-flight, paired
 # with the verb each one exports for it.
@@ -130,7 +131,7 @@ Describe 'every shipped extension area' {
         }
     }
 
-    It 'declares a config.yml that validates against the extension schema' {
+    It 'ships a manifest template that validates against the extension schema' {
         # The schema is what the manifest reader assumes it is reading. A
         # mistyped service key parses as YAML, reads back as $null, and turns
         # into a missing VM in a roster the reboot sweep trusts.
@@ -142,14 +143,13 @@ Describe 'every shipped extension area' {
         $areas = @(Get-ExtensionAreaName)
         Assert-True ($areas.Count -ge 7) "expected the shipped areas, found $($areas.Count)"
         foreach ($area in $areas) {
-            $config = Join-Path (Join-Path (Join-Path $script:RepoRoot 'test') 'extension') $area |
-                Join-Path -ChildPath "$area.config.yml"
+            $config = Get-YurunaConfigPath -Id "extension:$area" -RepoRoot $script:RepoRoot -Template
             $docJson = Get-Content -Raw -LiteralPath $config | ConvertFrom-Yaml -Ordered | ConvertTo-Json -Depth 32
             $valid = $false
             $reason = ''
             try { $valid = Test-Json -Json $docJson -Schema $schemaJson -ErrorAction Stop }
             catch { $reason = $_.Exception.Message }
-            Assert-True $valid "$area.config.yml is schema-valid $reason"
+            Assert-True $valid "$area.config.yml.template is schema-valid $reason"
         }
     }
 }
@@ -197,8 +197,7 @@ Describe 'every declared beacon cadence' {
         $unit = @{ ns = 1e-9; us = 1e-6; ms = 1e-3; s = 1; m = 60; h = 3600 }
         $checked = 0
         foreach ($area in (Get-ExtensionAreaName)) {
-            $config = Join-Path (Join-Path (Join-Path $script:RepoRoot 'test') 'extension') $area |
-                Join-Path -ChildPath "$area.config.yml"
+            $config = Get-YurunaConfigPath -Id "extension:$area" -RepoRoot $script:RepoRoot -Template
             $text = Get-Content -Raw -LiteralPath $config
             if ($text -notmatch '(?m)^\s*beaconInterval:\s*([0-9]+)([a-z]+)\s*$') { continue }
             $checked++

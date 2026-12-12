@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f8b2a8-0c1c-45bf-b7d3-7239488c88e5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -273,7 +273,12 @@ function Start-VMSerialCapture {
             port = $port; logPath = $logPath; armedUtc = [DateTime]::UtcNow.ToString('o'); connectAttempts = 0; connectedCount = 0
             lastConnectUtc = $null; lastDisconnectUtc = $null; lastError = $null; bytesRead = 0L; rotations = 0; updatedUtc = $null
         }
-        [System.IO.File]::WriteAllText($statePath, ($armed | ConvertTo-Json -Compress))
+        # The account is replaced by a rename, never rewritten in place: an
+        # arming reads it to decide whether to keep a reader, and a read that
+        # found it truncated would replace a reader that serves the port.
+        $armedNext = "$statePath.$PID.next"
+        [System.IO.File]::WriteAllText($armedNext, ($armed | ConvertTo-Json -Compress))
+        [System.IO.File]::Move($armedNext, $statePath, $true)
         # Its first output is its process id and start time, the identity a stop
         # kills it by when it does not honor the stop request.
         $null = Start-Job -Name "yuruna-serial-$VMName" -ScriptBlock {
@@ -292,10 +297,18 @@ function Start-VMSerialCapture {
             $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
             $buffer = [byte[]]::new(16384)
             $sinceSave = [System.Diagnostics.Stopwatch]::StartNew()
+            # Replaced by a rename, as the arming writes it, so a read never
+            # finds it half-written.
+            $stateNext = "$StatePath.$PID.next"
             $save = {
                 $state.updatedUtc = [DateTime]::UtcNow.ToString('o')
-                try { [System.IO.File]::WriteAllText($StatePath, ($state | ConvertTo-Json -Compress)) }
-                catch { $state.lastError = "state: $($_.Exception.Message)" }
+                try {
+                    [System.IO.File]::WriteAllText($stateNext, ($state | ConvertTo-Json -Compress))
+                    [System.IO.File]::Move($stateNext, $StatePath, $true)
+                } catch {
+                    $state.lastError = "state: $($_.Exception.Message)"
+                    try { [System.IO.File]::Delete($stateNext) } catch { Write-Verbose "state: $stateNext was not removed: $($_.Exception.Message)" }
+                }
                 $sinceSave.Restart()
             }
             & $save

@@ -136,7 +136,7 @@ unless this machine only hosts services.*
 
 ### A.4 Configure and validate
 
-Edit `test/test.config.yml` -- at minimum `repositories.projectUrl`
+Edit `config/current/test.config.yml` -- at minimum `repositories.projectUrl`
 (and `GH_TOKEN` if private) and `guestSequence` -- then validate
 ([B.6](#b6-configure-and-validate)):
 
@@ -283,7 +283,7 @@ place. It needs pwsh 7; its preflight fails the run if
 | [A.1](#a1-install-the-framework) install the framework | No -- bootstrapper, by hand, first |
 | [A.2](#a2-create-the-test-user) create the test user | No -- `New-LocalTestUser.ps1`, by hand, first |
 | [A.3](#a3-enable-test-automation) enable test automation | Yes -- runs `Enable-TestAutomation -SkipPoolStorage`, unless `runTests: false` |
-| [A.4](#a4-configure-and-validate) configure and validate | Partly -- creates or refreshes `test/test.config.yml` from the template and ends on the `Test-Config` gate; the edits in between are still yours |
+| [A.4](#a4-configure-and-validate) configure and validate | Partly -- creates or refreshes `config/current/test.config.yml` from the template and ends on the `Test-Config` gate; the edits in between are still yours |
 | [A.5](#a5-create-pool-and-stash-storage) pool and stash storage | Yes for `kind: local` -- runs `New-LocalLabStorage`. For `kind: nas` it only **mounts** what `networkStorage.*` already names |
 | [A.6](#a6-start-the-caching-proxy-service) caching-proxy-service | Yes -- adopts a healthy VM; otherwise replaces it, waits up to 15 minutes for the pool-aggregator service, then writes `vmStart.cachingProxyIp`. `-Rebuild` forces replacement |
 | [A.7](#a7-start-the-stash-service) stash service | Yes -- adopts a healthy VM or replaces an unhealthy one, unless storage was skipped. `-Rebuild` forces replacement |
@@ -375,11 +375,11 @@ relaunch).
 #### Unattended runs: the answer file
 
 A run without `-AnswerFile` saves what you answered to
-`install/setup.answers.standalone.yml`. Feed that back to repeat the
+`config/current/setup.answers.standalone.yml`. Feed that back to repeat the
 run without prompts:
 
 ```
-pwsh install/setup.ps1 -AnswerFile install/setup.answers.standalone.yml
+pwsh install/setup.ps1 -AnswerFile config/current/setup.answers.standalone.yml
 ```
 
 An unattended `storage.kind: local` run must include
@@ -532,7 +532,7 @@ Scripts may work with older versions, but tests used the pinned ones.
 Commands: [A.1](#a1-install-the-framework); the one-liners are owned
 by [install/README.md](../install/README.md), also at
 <https://yuruna.link/420f54a5>. The installer installs dependencies,
-clones the framework, and seeds `test/test.config.yml` when absent.
+clones the framework, and seeds `config/current/test.config.yml` when absent.
 First-time Hyper-V enablement triggers RESTART REQUIRED -- reboot
 before continuing. Alternatively `git clone` and run the matching
 `install/<host>.{ps1,sh}` yourself; signature-checked installs and
@@ -603,19 +603,19 @@ changes -- OCR needs 100% scaling. Details:
 
 ### B.6 Configure and validate
 
-Edit `test/test.config.yml` (created from
-`test/test.config.yml.template`; parameter reference:
-[test-config.md](test-config.md)). Minimum for a first run:
-`repositories.projectUrl` (and `GH_TOKEN` if private), `guestSequence`.
-Then validate:
+Run `pwsh test/Test-Config.ps1` to create `config/current/test.config.yml`
+if the installer has yet to create it. Edit the current file. For the
+first run, set `repositories.projectUrl` and `guestSequence`, and set
+`GH_TOKEN` if the project is private. See [test configuration](test-config.md)
+for the full reference. Then validate:
 
 ```
 pwsh test/Test-Config.ps1
 ```
 
-Checks the config and the `test/extension/*` configs, probes GitHub and
-Resend reachability, and fires a smoke-test notification (`-SkipSend`
-to validate only). Fix every FAIL before moving on -- this takes seconds
+This checks the host configuration and effective extension settings,
+probes GitHub and Resend reachability, and fires a smoke-test notification.
+Use `-SkipSend` to validate only. Fix every FAIL before moving on -- this takes seconds
 and the next step takes many minutes.
 
 <a id="42ad660e-001c"></a>
@@ -760,7 +760,7 @@ The resilient outer loop: pulls the framework, runs a cycle in a fresh
 inner process, repeats; on failure it pauses until new commits land or
 a timeout passes ([runner-outer-loop.md](runner-outer-loop.md)). It auto-starts the
 status dashboard at `http://<host>:8080/` -- no separate
-`Start-StatusService.ps1` step.
+`Start-HostService.ps1` step.
 
 ---
 
@@ -920,6 +920,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

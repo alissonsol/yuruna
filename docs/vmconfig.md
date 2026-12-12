@@ -55,14 +55,14 @@ handing the result to `genisoimage` (KVM), `hdiutil makehybrid`
 | `HOSTNAME_PLACEHOLDER` | `-Hostname` parameter, falling back to `-VMName` when empty | Becomes `identity.hostname` (autoinstall) or the hostname for AL2023 / caching-proxy-service. A sequence sets it by declaring `variables.hostname`, which the planner cascades to `New-VM`; without it the guest is named after the VM. A pinned hostname diverges from the VM name, and the UTM `dhcpd_leases` `name=` lookup keys off the name the guest registered: blocks still filed under the VM name belong to predecessors, so a VM-name-only lookup returns a dead address rather than failing outright. Discovery therefore reads the pinned name from the bundle's seed ISO, tries it first, and rejects leases not on a live host-interface subnet. |
 | `INSTANCE_ID_PLACEHOLDER` | `-VMName` parameter | meta-data only. Deliberately NOT the hostname: cloud-init treats a changed instance-id as a new instance, and two VMs may legitimately share a pinned hostname. |
 | `USERNAME_PLACEHOLDER` | `-Username` parameter (per-guest default; see `Test.Ssh\Get-GuestSshUser`) | Account created by autoinstall (Ubuntu Server 24.04) or by the cloud-init `users:` block (AL2023). Same name appears in `passwd --expire`, `sudoers.d/90-yuruna-<user>`, and the GUI sequences. |
-| `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (wraps `openssl passwd -6 -- <vault-password>`) | SHA-512 (`$6$`) form. Plaintext password comes from `Get-Password -Username <user>` against the persistent authentication vault (`test/status/extension/authentication/vault.yml`). KVM honors `$YURUNA_GUEST_PASSWORD` as a vault bypass for ad hoc dev runs. The `--` separator preserves passwords beginning with a dash; see "Password hashing: argv leading-dash trap" below. |
+| `HASH_PLACEHOLDER` | `Yuruna.Common\ConvertTo-Sha512CryptHash` (wraps `openssl passwd -6 -- <vault-password>`) | SHA-512 (`$6$`) form. Plaintext password comes from `Get-Password -Username <user>` against the persistent authentication vault (`vault/current/vault.yml`). KVM honors `$YURUNA_GUEST_PASSWORD` as a vault bypass for ad hoc dev runs. The `--` separator preserves passwords beginning with a dash; see "Password hashing: argv leading-dash trap" below. |
 | `PLAINTEXT_PASSWORD_PLACEHOLDER` | Same as above (AL2023 path) | Used inside `chpasswd:` for AL2023, where the cloud-init module accepts the plaintext form and force-expires it on first login (chpasswd default `expire: true`). |
 | `SSH_AUTHORIZED_KEY_PLACEHOLDER` | `test/status/ssh/yuruna_ed25519.pub` (auto-generated if missing) via `Test.Ssh\Get-YurunaSshPublicKey` | Single ed25519 line; placed under autoinstall.ssh.authorized-keys (Ubuntu) and the cloud-init `users:` block for the test user (AL2023). Same key the post-failure diagnostics path (`Test.Diagnostic\Invoke-RemoteDiagnosticsKeySsh`) authenticates with -- per-host key files would silently break it. |
 | `APT_PROXY_BLOCK_PLACEHOLDER` | Built per-host by New-VM.ps1 | Multi-line `apt:` block. Substring-replaced (not token-aware), so the literal string MUST NOT appear anywhere else in the file. |
 | `CACHING_PROXY_URL_PLACEHOLDER` | `-CachingProxyServiceUrl` parameter | Empty string when no caching-proxy-service is reachable; the `if [ -n ... ]` blocks in user-data are no-ops in that case. |
 | `CA_CERT_BASE64_PLACEHOLDER` | All three hosts -- host-fetched CA, base64-embedded | Empty when CA fetch failed; HTTPS apt then bypasses the cache. |
-| `YURUNA_STATUS_SERVICE_IP_PLACEHOLDER` | Best-effort host IP discovery | Becomes `/etc/yuruna/host.env` and the `yuruna-host` `/etc/hosts` entry. |
-| `YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER` | `test/test.config.yml:statusService.port` (default 8080) | Same. |
+| `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` | Best-effort host IP discovery | Becomes `/etc/yuruna/host.env` and the `yuruna-host` `/etc/hosts` entry. |
+| `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER` | `config/current/test.config.yml:hostService.port` (default 8080) | Same. |
 | `YURUNA_RETRY_LIB_BASE64_PLACEHOLDER` / `YURUNA_VERSIONS_BASE64_PLACEHOLDER` / `YURUNA_FAE_BASE64_PLACEHOLDER` / `YURUNA_NETWORK_BASE64_PLACEHOLDER` / `YURUNA_HOST_LOCATE_BASE64_PLACEHOLDER` | Auto-populated from `Get-YurunaGuestScriptBase64` | The five `automation/*.sh` guest helpers, embedded as base64 `write_files` entries. The seeds also install the `yfe` launcher at `/usr/local/bin/yfe`. |
 | `YURUNA_HOST_ID_PLACEHOLDER` | Auto-populated from `$env:YURUNA_RUNTIME_DIR/host.uuid` | The host identity a guest quotes when it has to find its way back to a host whose address moved. Empty when the lab has no pool directory, which is a supported outcome. A caller that already resolved the id (the service-VM seeds) passes it and wins. |
 | `YURUNA_CACHING_PROXY_SERVICE_IP_PLACEHOLDER` | Auto-populated from `$env:YURUNA_CACHING_PROXY_SERVICE_IP` | Same locate path; empty when the variable is unset. |
@@ -109,8 +109,8 @@ mid-autoinstall with a confusing diagnostic.
 | File | Role |
 |---|---|
 | `host/vmconfig/ubuntu.server.base.user-data` | The shared base -- same for Ubuntu Server 24 and 26. Contains anchor lines like `# === YURUNA_OVERLAY_NETWORK ===` that the merger replaces. |
-| `host/vmconfig/ubuntu.server.hyperv.overlay.yml` | Per-host overlay: `hv_balloon` denylist + `hyperv_fb` framebuffer pin. |
-| `host/vmconfig/ubuntu.server.kvm.overlay.yml` | Per-host overlay: VT-blanking early-command + `consoleblank=0` + fb-safe GRUB cmdline. |
+| `host/vmconfig/ubuntu.server.hyperv.overlay.yml` | Per-host overlay with a `network:` block that pins DHCP by MAC on `en*` and `eth*`. `yuruna-serial-journal.service` and a `console=` argument name the COM1 UART (`ttyS0`, or `ttyAMA0` on ARM64). Also sets dpkg unsafe I/O, blocks `hv_balloon`, and pins the `hyperv_fb` framebuffer. |
+| `host/vmconfig/ubuntu.server.kvm.overlay.yml` | Per-host overlay with a `network:` block that pins DHCP by MAC on `en*` and `eth*`. A best-effort late command installs `qemu-guest-agent`. An early command prevents VT blanking, and the GRUB command line adds `consoleblank=0` and framebuffer-safe settings. |
 | `host/vmconfig/ubuntu.server.utm.overlay.yml` | Per-host overlay: `network:` block pinning IPv4 DHCP and refusing IPv6 RA; `shutdown: poweroff`, so the runner cold-starts the installed system; `yuruna-serial-journal.service`, which copies the journal to the PL011 serial console. |
 | `host/vmconfig/amazon.linux.2023.base.user-data` | The shared AL2023 base. Uses cloud-init `runcmd:` (AL2023 boots a prebuilt cloud image rather than running an Ubuntu-style autoinstall), with its own anchor set. |
 | `host/vmconfig/amazon.linux.2023.hyperv.overlay.yml` | Per-host AL2023 overlay (Hyper-V). |
@@ -217,7 +217,7 @@ Recommended order (a guest may omit topics that don't apply):
 through the local caching-proxy-service. Scope matters: top-level `proxy:` also
 exports `http_proxy`/`https_proxy` into late-commands' env, which breaks
 `wget https://...` against proxies that refuse CONNECT and would route
-the host status-service probe through the cache.
+the host-service probe through the cache.
 
 `New-VM.ps1` injects the block at `APT_PROXY_BLOCK_PLACEHOLDER` with
 `geoip: false` plus a pinned `primary` mirror; the `proxy:` line is
@@ -474,7 +474,7 @@ Forces ALL public HTTP/HTTPS through the cache. System-wide proxy env
 vars (PAM, `/etc/profile.d`, systemd `DefaultEnvironment`) plus an
 iptables REJECT on direct 80/443 to catch apps that ignore
 `http_proxy` (snap, some Go binaries, browser auto-updaters). RFC1918
-and link-local stay reachable so the cache, yuruna-host status service,
+and link-local stay reachable so the cache, yuruna-host service,
 and LAN services keep working. Conditional on a non-empty
 `CACHING_PROXY_URL_PLACEHOLDER` -- without a cache the rules are
 skipped and traffic flows direct.
@@ -1051,16 +1051,16 @@ forever (cloud-init issue #2158, lp #1804957). `status --wait` in
 ```
 mkdir -p /etc/yuruna
 cat > /etc/yuruna/host.env <<EOF
-YURUNA_STATUS_SERVICE_IP=YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
-YURUNA_STATUS_SERVICE_PORT=YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER
+YURUNA_HOST_SERVICE_IP=YURUNA_HOST_SERVICE_IP_PLACEHOLDER
+YURUNA_HOST_SERVICE_PORT=YURUNA_HOST_SERVICE_PORT_PLACEHOLDER
 EOF
-grep -q yuruna-host /etc/hosts || echo "YURUNA_STATUS_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts
+grep -q yuruna-host /etc/hosts || echo "YURUNA_HOST_SERVICE_IP_PLACEHOLDER yuruna-host" >> /etc/hosts
 ```
 
 Two artifacts written for the dev iteration loop:
 
 - `/etc/yuruna/host.env` -- guest scripts source this to prefer the
-  local status service over GitHub. `Test-YurunaHost.ps1` is the
+  local host service over GitHub. `Test-YurunaHost.ps1` is the
   in-guest probe that verifies these coordinates are still valid.
 - `/etc/hosts` `yuruna-host` entry -- a stable name that survives DHCP
   renumbering inside the guest's session.
@@ -1130,11 +1130,11 @@ Source: [`automation/yuruna-host-locate.sh`](../automation/yuruna-host-locate.sh
 
 ```
 cat >> /etc/wgetrc <<EOF
-no_proxy = YURUNA_STATUS_SERVICE_IP_PLACEHOLDER
+no_proxy = YURUNA_HOST_SERVICE_IP_PLACEHOLDER
 EOF
 ```
 
-Belt-and-suspenders for the host status-service probe. subiquity's
+Belt-and-suspenders for the host-service probe. subiquity's
 `apt:proxy` (or AL2023's environment) can leak as `http_proxy` into the
 installed system. Without `no_proxy`, an in-guest `fetch-and-execute.sh`
 that lacks `--no-proxy` routes the `/livecheck` probe through the
@@ -1180,7 +1180,7 @@ All five `automation/*.sh` helpers land in the canonical
   [Supplying the digest by hand](../guest/README.md#supplying-the-digest-by-hand)).
 - `yuruna-network.sh` -- guest network diagnostics and DHCP lease
   release.
-- `yuruna-host-locate.sh` -- re-resolves the host's status-service
+- `yuruna-host-locate.sh` -- re-resolves the host's host-service
   address. Seeded rather than fetched because it is what decides where
   the guest fetches code from.
 
@@ -1241,11 +1241,11 @@ MUST be the final two late-commands.
 
 ```
 error-commands:
-  - <PUT subiquity / curtin / cloud-init logs to the host status service>
+  - <PUT subiquity / curtin / cloud-init logs to the host service>
 ```
 
 Runs in the live-installer environment when subiquity aborts the
-install. POSTs the curtin / cloud-init / crash files to the host status
+install. POSTs the curtin / cloud-init / crash files to the host
 service's `/log-upload/` endpoint so the underlying failure (`apt-get`
 exit 100, mirror 5xx, hash-sum mismatch) shows in the dashboard instead
 of being lost when the installer drops to a shell.
@@ -1254,11 +1254,11 @@ of being lost when the installer drops to a shell.
   itself be the failure.
 - Per-file failures are swallowed (`|| true`) so one bad upload does not
   mask the next.
-- `HOST_IP` / `HOST_PORT` baked from `YURUNA_STATUS_SERVICE_IP_PLACEHOLDER` /
-  `YURUNA_STATUS_SERVICE_PORT_PLACEHOLDER`; if either is empty the block
+- `HOST_IP` / `HOST_PORT` baked from `YURUNA_HOST_SERVICE_IP_PLACEHOLDER` /
+  `YURUNA_HOST_SERVICE_PORT_PLACEHOLDER`; if either is empty the block
   early-exits 0 (nothing to upload to).
 
-Bucket layout on the status service:
+Bucket layout on the host service:
 `installer-fail/<hostname>/<UTC-timestamp>/<file>`.
 
 Capture `mounts-at-failure.txt` before the network probes or uploads can delay
@@ -1938,9 +1938,9 @@ Provisioned Grafana unified-alerting rule (`Yuruna` folder) that fires when the 
 
 ### Yuruna host coordinates for source fetch
 
-Yuruna host (status service) coordinates. Baked into the seed by the platform New-VM.ps1 (Get-GuestReachableHostIp + statusService.port). The runcmd build block below sources this to fetch the collector + parser source from the LOCAL host working tree (http://IP:PORT/yuruna-repo/) -- the host repo is the source of truth, so a rebuild never waits on the private->public GitHub mirror. Same resolution as fetch-and-execute.sh. Empty IP/PORT (coordinates unavailable, e.g. status service disabled) fall back to GitHub raw.
+The platform `New-VM.ps1` bakes the guest-reachable Syzygy service address and `syzygyService.port` into the seed. The `runcmd` block probes `/livecheck` and fetches the collector and parser source from the Syzygy's local working tree at `http://IP:PORT/yuruna-repo/`. With missing coordinates or an unreachable Syzygy service, the build fetches the provisioning checkout's repository and commit from GitHub raw.
 
-`--no-proxy` is required on the host path: the host IP is private and this VM's own squid is in `offline_mode`, so routing that fetch through a proxy would fail. Sourcing `host.env` is safe here -- host-baked keys only (the host id, the status service and caching-proxy addresses and port, the CA hash, the framework repository and ref), never operator free-text (a malformed value would abort the runcmd phase).
+`--no-proxy` is required on the host path: the host IP is private and this VM's own squid is in `offline_mode`, so routing that fetch through a proxy would fail. Sourcing `host.env` is safe here -- host-baked keys only (the host id, the Syzygy service address and port, the caching-proxy address, the CA hash, the framework repository and ref), never operator free-text (a malformed value would abort the runcmd phase).
 
 This cache VM consults the pool directory on loopback because the aggregator runs locally. The host-address resolver rejects loopback addresses returned as a host's advertised address, not loopback as the directory's own listening address. The directory location is a property of this VM's service topology and does not depend on its DHCP lease.
 
@@ -1954,7 +1954,7 @@ Yuruna hosts dashboard. INLINED (like squid.json) so it deploys from the local u
 
 ### Yuruna hosts dashboard panel autofit
 
-Panel heights are fixed in dashboard JSON, and one fixed height per row does not scale across pool sizes. `yuruna-fit-pool-dashboard.py` reads the host count the collector is reporting through Prometheus on loopback, recomputes each panel's height from the dashboard grid geometry (a panel of `h` units is `38h - 8` px tall, less the chrome, the table header row, and -- on the timeline -- the x-axis and legend), re-stacks the panels below it, and rewrites `/var/lib/grafana/dashboards/pool.json` atomically. Only the three per-host panels move: the summary tiles across the top -- including "Lab token" (panel id 18), which folds in the collector's own health -- are a fixed 4 units tall and the stack starts at their bottom edge, read off the dashboard rather than assumed, because [the brand banner](#grafana-dashboard-brand-tile) sits above them and moves them down. Heights round UP: a panel a few px too tall shows blank space, one a few px too short shows a scrollbar, and only the scrollbar is a defect. The `gridPos.h` values inlined above are only the pre-collector default. A collector that is down reports no hosts, indistinguishable from an empty pool, so a zero count leaves the file untouched rather than collapsing every panel to its header. Row counts track the dashboard's DEFAULT 24h window; a wider range picked in the time picker can still surface an older host and scroll.
+Panel heights are fixed in dashboard JSON, and one fixed height per row does not scale across pool sizes. `yuruna-fit-pool-dashboard.py` reads the host count the collector is reporting through Prometheus on loopback, recomputes each panel's height from the dashboard grid geometry (a panel of `h` units is `38h - 8` px tall, less the chrome, the table header row, and -- on the timeline -- the x-axis and legend), re-stacks the panels below it, and rewrites `/var/lib/grafana/dashboards/pool.json` atomically. The fitter resizes the three per-host panels and repositions the collapsed rows and their contents below them. The summary tiles across the top, including "Lab token" (panel id 18), which folds in the collector's own health, are a fixed 4 units tall. The fitter reads their bottom edge from the dashboard to place the stack below the tiles, which sit below [the brand banner](#grafana-dashboard-brand-tile). Heights round UP: a panel a few px too tall shows blank space, one a few px too short shows a scrollbar, and only the scrollbar is a defect. The `gridPos.h` values inlined above are only the pre-collector default. The Pool hosts table and timeline keep their last heights when the Pool count is zero or unavailable. Extension hosts uses its own row count, including in labs without Pool workers. When the extension count is zero and the Pool count is zero or unavailable, the fitter uses the collector health metric to decide whether to resize Extension hosts to its zero-row height. Row counts track the dashboard's DEFAULT 24h window; a wider range picked in the time picker can still surface an older host and scroll.
 
 <a id="429f3d06-0057"></a>
 
@@ -2043,7 +2043,7 @@ Four traps this script encodes:
   so the burst is harmless on the hourly path, where it succeeds on the
   first try.
 - **Stale baked host IP.** When the fetch yields nothing, a probe of
-  `http://<host>:<statusPort>/livecheck` separates "host reachable but
+  `http://<host>:<hostServicePort>/livecheck` separates "host reachable but
   the config service is down" from "host unreachable at the baked IP"
   (which a host DHCP change causes), so the breadcrumb names the actual
   repair.
@@ -2065,7 +2065,7 @@ Remount happens only when the reported version changed or the mount
 point is not currently mounted.
 
 Sourcing note: `/etc/yuruna/host.env` holds only host-baked keys (the host
-id, the status service and caching-proxy addresses and port, the CA hash, the
+id, the host service and caching-proxy addresses and port, the CA hash, the
 framework repository and ref), written from validated values and never from
 operator free-text, so sourcing it is safe. Operator-supplied env files must instead be sed-extracted.
 
@@ -2087,7 +2087,7 @@ show no Lab token on the dashboard, and turn every joining host's remote
 control into a 403). The building host becomes the lab's first enrolled
 member; every other host receives the same value through the dashboard's
 Lab token: on each of them, run
-`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceStatusService`
+`pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService <proxy-address> -BounceHostService`
 with the code the Lab token tile shows.
 
 <a id="429f3d06-0060"></a>
@@ -2156,9 +2156,9 @@ or only IP addresses.
 
 ### Resolve pool dashboard aggregator URL
 
-Resolve the Yuruna hosts dashboard's aggregator base URL. The timeline's "open cycle results" and "share cycle results" data links point at this proxy's /go/cycle and /go/cycle-share redirects, which resolve each host's CURRENT IP server-side, so the links survive a host IP change. The proxy's own LAN IP is known only at boot (DHCP), so substitute it here. Idempotent: a re-run finds no placeholder. The dashboard provider re-syncs the edited file, so this may land before or after grafana-server starts.
+Resolve the Yuruna hosts dashboard's aggregator base URL. The timeline's "Open results or diagnostics for this host at this time" link uses `/go/host-event`, which can open archived cycle results or use the host's current address for live results and diagnostics. "Share cycle results" uses `/go/cycle-share`, and "Open host status page" uses `/go/host`. Extension links use `/go/stash` to resolve the current service address. The proxy's LAN IP is available after boot, so cloud-init substitutes it in both the variable's query and current value. A rerun finds no placeholder. The dashboard provider resyncs the edited file even if Grafana has already started.
 
-**Always plain http, even once the aggregator has its TLS leaf.** The dashboard links only reach the aggregator's `/go/*` redirects, which land the operator's browser on plain-http host status pages. An https hop here would put a proxy-CA interstitial (operator browsers do not trust the proxy CA) in front of every host click while protecting nothing the next hop does not already carry in clear. The aggregator answers both protocols on :9400, so token-bearing clients keep their TLS.
+**The dashboard uses plain HTTP for its aggregator URL.** This lets operators follow dashboard links without a proxy CA certificate interstitial. The aggregator serves HTTP on port 9400 and adds HTTPS when its TLS certificate and key are available. Clients that send tokens use TLS.
 
 <a id="429f3d06-0066"></a>
 
@@ -2404,7 +2404,7 @@ Single-quoted: the bare `: ` after "ready" makes YAML parse the scalar as a mapp
 ## Stash-service seed topics
 
 Topics for `host/vmconfig/stash-service.base.user-data`, reached from the seed as
-`# --- REGION: https://yuruna.link/429f3d06-0086`.
+`# See https://yuruna.link/429f3d06-0086`.
 
 <a id="429f3d06-0086"></a>
 
@@ -2418,7 +2418,7 @@ On a bridged network the host observes no DHCP lease, so it cannot report this V
 
 The bring-up is a script driven by a systemd unit rather than inline `runcmd` steps. `runcmd` is a PER-INSTANCE cloud-init module and this seed's instance-id is a constant, so `runcmd` gets exactly ONE attempt in the life of the VM: a bring-up interrupted partway -- the VM stopped while cloud-init is still compiling the daemon -- is never retried. Every later boot skips it, cloud-init still reports `status: done, errors: []`, and the VM stays permanently half-built with no daemon, no unit, and nothing naming the cause. Driven by systemd instead, an interrupted bring-up finishes next boot.
 
-The script is therefore idempotent by construction and safe to re-run; it is the ONLY thing that installs the daemon. Each stage sets `+e` and reports rather than aborting, so a stage that cannot finish (an unreachable share, a host status service that is down) leaves the later stages free to do what they still can.
+The script is therefore idempotent by construction and safe to re-run; it is the ONLY thing that installs the daemon. Each stage sets `+e` and reports rather than aborting, so a stage that cannot finish (an unreachable share or unavailable framework source) leaves the later stages free to do what they still can.
 
 <a id="429f3d06-0088"></a>
 
@@ -2735,6 +2735,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

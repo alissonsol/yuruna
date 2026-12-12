@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4285ea0b-cf26-4402-b8af-aa598d20d4c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test status-service statusjson encoding bom pester
+.TAGS yuruna test host-service statusjson encoding bom pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -18,7 +18,7 @@
 
 <#
 .SYNOPSIS
-    The parent repoUrl writer in Start-StatusService.ps1 writes status.json BOM-less,
+    The parent repoUrl writer in Start-HostService.ps1 writes status.json BOM-less,
     matching the detached server and the canonical Write-YurunaStateFile sidecar encoding.
 .DESCRIPTION
     The launcher's repoUrl rewrite runs against a private status file through
@@ -32,14 +32,15 @@ BeforeAll {
 $here = Split-Path -Parent $PSCommandPath
 Import-Module (Join-Path $here 'Test.Assert.psm1') -Force -Global -DisableNameChecking
 Import-Module (Join-Path $here 'Test.Status.psm1') -Force -DisableNameChecking
-$script:sss = Join-Path (Split-Path -Parent $here) 'service/Start-StatusService.ps1'
+Import-Module (Join-Path $here '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
+$script:sss = Join-Path (Split-Path -Parent $here) 'service/Start-HostService.ps1'
 $ast = Get-YurunaTestFileAst -Path $script:sss
 $rewrites = @($ast.FindAll({ param($node)
     $node -is [Management.Automation.Language.IfStatementAst] -and
-    $node.Clauses[0].Item1.Extent.Text -eq '-not $NonDestructive -and (Test-Path $StatusFile)'
+    $node.Clauses[0].Item1.Extent.Text -eq '-not $NonDestructive -and -not $SyzygyRole -and (Test-Path $StatusFile)'
 }, $true))
 if ($rewrites.Count -ne 1) { throw 'The launcher must contain one non-refresh repoUrl rewrite.' }
-$script:RepoUrlRewrite = [scriptblock]::Create('param($StatusFile, $TestRoot, $ModulesDir, $NonDestructive)' + "`n" + $rewrites[0].Extent.Text)
+$script:RepoUrlRewrite = [scriptblock]::Create('param($StatusFile, $RepoRoot, $ServerConfigPath, $ModulesDir, $NonDestructive, $SyzygyRole = $false)' + "`n" + $rewrites[0].Extent.Text)
 
 }
 
@@ -63,7 +64,8 @@ Describe 'svc-status: the parent repoUrl writer writes status.json BOM-less' {
                 $doc = @{ repoUrl = 'git@github.com:fixture/example.git'; overallStatus = 'pass'
                     guests = @(@{ name = 'vm-1'; lastFailure = @{ errorMessage = $description } }) }
                 [IO.File]::WriteAllText($path, ($doc | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($true))
-                $null = & $script:RepoUrlRewrite -StatusFile $path -TestRoot $dir -ModulesDir $here -NonDestructive $false
+                $null = & $script:RepoUrlRewrite -StatusFile $path -RepoRoot $dir -ServerConfigPath (Join-Path $dir 'operator.config.yml') `
+                    -ModulesDir $here -NonDestructive $false
                 $bytes = [IO.File]::ReadAllBytes($path)
                 ($bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeFalse
                 $rewritten = [Text.UTF8Encoding]::new($false, $true).GetString($bytes) | ConvertFrom-Json

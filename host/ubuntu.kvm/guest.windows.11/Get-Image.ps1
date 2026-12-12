@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422c7a57-c395-4a3c-9648-066af9dbee1a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -82,6 +82,8 @@ Import-Module -Name (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScript
 
 # --- REGION: Seek the base image
 $downloadPage = 'https://www.microsoft.com/en-us/software-download/windows11'
+$agentUnavailableReason = ''
+$agentManualFolder      = ''
 if (-not (Test-Path -LiteralPath $winIso)) {
     # --- REGION: https://yuruna.link/42e220c4-0003
     # Reject ARM-labeled media; an x64 image need not carry an architecture token.
@@ -107,7 +109,8 @@ if (-not (Test-Path -LiteralPath $winIso)) {
     }
 }
 if (-not (Test-Path -LiteralPath $winIso)) {
-    # --- REGION: https://yuruna.link/42ec97cd-0005
+    # --- REGION: Try the download agent
+    # See https://yuruna.link/42ec97cd-0005
     $agentStagingFile = Join-Path $downloadDir 'downloaded.iso'
     # The host driver carries the download-agent client. It is imported again
     # further down for the virtio-win fetch; here the import is guarded because
@@ -162,7 +165,11 @@ if (-not (Test-Path -LiteralPath $winIso)) {
             } elseif ($agentResult) {
                 # 'unavailable' is what a working agent answers for a family it
                 # does not hold, the documented steady state for Windows 11.
+                # The agent's reason and its drop folder go into the banner
+                # below: a copy placed there is adopted and served to every host.
                 Write-Verbose "Download agent at $agentBaseUrl answered '$($agentResult.outcome)'; the Windows 11 ISO stays a manual download."
+                $agentUnavailableReason = [string]$agentResult.unavailableReason
+                $agentManualFolder      = [string]$agentResult.manualFallbackFolder
             }
         }
     }
@@ -172,6 +179,9 @@ if (-not (Test-Path -LiteralPath $winIso)) {
 if (-not (Test-Path -LiteralPath $winIso)) {
     Write-Output ""
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_9a9f6a0905ffda91')
+    if ($agentUnavailableReason) {
+        Write-Output (Format-YurunaOperatorMessage -Key 'host.windows_iso_agent_unavailable' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; reason = "$agentUnavailableReason" })
+    }
     Write-Output ""
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_3344aaf03bd51440' -Arguments @{ downloadPage = "$downloadPage" })
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_1deaa24f39b6e1b2')
@@ -181,6 +191,9 @@ if (-not (Test-Path -LiteralPath $winIso)) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_641d4bde8dc788c6')
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_cfc1589048d71445' -Arguments @{ winIso = "$winIso" })
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_a9e197e13deba921' -Arguments @{ downloadDir = "$downloadDir" })
+    if ($agentManualFolder) {
+        Write-Output (Format-YurunaOperatorMessage -Key 'host.windows_iso_agent_manual_folder' -Arguments @{ folder = "$agentManualFolder" })
+    }
     Write-Output ""
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_957da187da3adef7')
     $message = Format-YurunaOperatorMessage -Key 'host.operator_2148bcc575bad4ac' -Arguments @{ winIso = "$winIso" }
@@ -209,7 +222,8 @@ $virtioSha256 = '303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949
 Import-Module -Name (Join-Path (Split-Path -Parent $PSScriptRoot) "modules/Yuruna.Host.psm1") -Force
 Import-Module -Name (Join-Path $PSScriptRoot '../../../automation/Yuruna.Retry.psm1') -Force
 
-# --- REGION: https://yuruna.link/42ec97cd-0004
+# --- REGION: Try the download agent
+# See https://yuruna.link/42ec97cd-0004
 # See https://yuruna.link/42e220c4-0003
 # Ask the download agent before probing the origin; retain the direct-download fallback.
 $tmp = Join-Path $downloadDir 'virtio-win.iso.part'
@@ -271,6 +285,7 @@ if ((Get-Command -Name Resolve-DownloadAgentEndpoint -ErrorAction SilentlyContin
     }
 }
 
+# --- REGION: https://yuruna.link/42ec97cd-0006
 if ($virtioAgentSkipped) {
     Write-Output (Format-YurunaOperatorMessage -Key 'host.operator_442b393595a79113' -Arguments @{ agentBaseUrl = "$agentBaseUrl"; virtioIso = "$virtioIso" })
 } elseif (-not $virtioAgentServed -and (Test-DownloadAlreadyCurrent -SourceUrl $virtioUrl -BaseImageFile $virtioIso -OriginFile $virtioOrigin)) {
@@ -320,6 +335,7 @@ if ($virtioAgentSkipped) {
         Write-Error $message -ErrorAction Continue
         exit 1
     }
+    # --- REGION: Preserve previous and finalize
     # The sentinel below vouches for the media, so it follows only a swap that
     # is proven to have put the downloaded bytes there.
     try {
@@ -330,8 +346,9 @@ if ($virtioAgentSkipped) {
         Write-Error $message -ErrorAction Continue
         exit 1
     }
+    # --- REGION: https://yuruna.link/42ec97cd-0006
     if ($virtioAgentServed) {
-        # --- REGION: https://yuruna.link/42e220c4-0003
+        # See https://yuruna.link/42e220c4-0003
         # Preserve the agent's origin URL and timestamp without probing the origin again.
         Write-ImageSentinel -SourceUrl $virtioAgentUrl -OriginFile $virtioOrigin -SizeBytes $size -LastModified $virtioAgentLastModified -Confirm:$false
     } else {

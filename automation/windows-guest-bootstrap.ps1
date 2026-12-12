@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ae98ea-d3b9-46df-ad7b-f011055484ff
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -38,8 +38,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 # what let the resolver repair the address.
 Set-Content -Path (Join-Path $dir 'host.env') -Encoding Ascii -Value @"
 YURUNA_HOST_ID=__HOST_ID__
-YURUNA_STATUS_SERVICE_IP=__STATUS_IP__
-YURUNA_STATUS_SERVICE_PORT=__STATUS_PORT__
+YURUNA_HOST_SERVICE_IP=__HOST_SERVICE_IP__
+YURUNA_HOST_SERVICE_PORT=__HOST_SERVICE_PORT__
 YURUNA_CACHING_PROXY_SERVICE_IP=__CACHE_IP__
 YURUNA_GITHUB_REPO=__GITHUB_REPO__
 YURUNA_GITHUB_REF=__GITHUB_REF__
@@ -47,7 +47,7 @@ YURUNA_FRAMEWORK_URL=__FRAMEWORK_URL__
 YURUNA_PROJECT_URL=__PROJECT_URL__
 "@
 
-# The host's guest-channel key: the resolver accepts a status service only when
+# The host's guest-channel key: the resolver accepts a host service only when
 # it proves this key, so a directory answer cannot move this guest to another
 # responder. Empty for a host that has none, which leaves the probe unverified.
 Set-Content -Path (Join-Path $dir 'guest-channel.key') -Encoding Ascii -Value '__GUEST_CHANNEL_KEY__'

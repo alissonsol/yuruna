@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42000a1f-befc-4d18-abeb-86563a85b9be
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -91,7 +91,7 @@ BeforeAll {
             }
         }
         $config = Join-Path $layout.work 'test.config.yml'
-        [IO.File]::WriteAllText($config, "testCycle: {}`nstatusService:`n  enabled: false`n")
+        [IO.File]::WriteAllText($config, "testCycle: {}`nhostService:`n  enabled: false`n")
         $environment = @{
             HOME = $layout.home; YURUNA_RUNTIME_DIR = $layout.runtime; YURUNA_LOG_DIR = $layout.log; TMPDIR = $layout.tmp
             XDG_CACHE_HOME = $layout.'pwsh-cache'; XDG_DATA_HOME = $layout.'pwsh-data'; XDG_CONFIG_HOME = $layout.'pwsh-config'
@@ -173,7 +173,7 @@ BeforeAll {
             Justification = 'Test fixture: writes a configuration snapshot envelope into a scratch runtime.')]
         param([string]$Runtime, [string]$Source)
         $name = '.test.config.snapshot.' + [Guid]::NewGuid().ToString('N').Substring(0, 12) + '.json'
-        $body = @{ sourcePath = $Source; publisherPid = 1; config = @{ testCycle = @{}; statusService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
+        $body = @{ sourcePath = $Source; publisherPid = 1; config = @{ testCycle = @{}; hostService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
         [IO.File]::WriteAllText((Join-Path $Runtime $name), $body)
     }
 }
@@ -202,8 +202,8 @@ foreach (`$row in @(Get-HostRepairRequiredCommand -HostType `$hostType)) {
     `$c = Get-Command `$row.Name -ErrorAction SilentlyContinue
     'ROW:{0}|{1}|{2}' -f `$row.Name, `$row.Module, `$(if (`$c) { `$c.Source } else { 'MISSING' })
 }
-`$config = Read-TestConfig -Path '$($fixture.Config)'
-'YAML:' + [bool]`$config['statusService']['enabled']
+`$config = Get-YurunaConfigContent -Id test-config -Path '$($fixture.Config)'
+'YAML:' + [bool]`$config['hostService']['enabled']
 "@
         $run = Invoke-EntryProcess -Fixture $fixture -Command $command
         $rows = @($run.Output -split "`n" | Where-Object { $_.StartsWith('ROW:') } | ForEach-Object { $_.Substring(4).Trim() })
@@ -213,7 +213,7 @@ foreach (`$row in @(Get-HostRepairRequiredCommand -HostType `$hostType)) {
             if ($source -ne $module) { "$name comes from '$source', recorded as '$module'" }
         }
         Assert-NoFinding @($findings) 'every required command resolves from its recorded module'
-        Assert-True ($run.Output -match 'YAML:False') 'Read-TestConfig reads a fixture through powershell-yaml'
+        Assert-True ($run.Output -match 'YAML:False') 'Get-YurunaConfigContent reads a fixture through powershell-yaml'
     }
 
     It 'fails closed, with a nonzero exit, when a module of the set is missing' {
@@ -300,21 +300,22 @@ Describe 'configuration resolution' -Skip:$IsWindows {
         Assert-Equal $fixture.Config $preview.Plan['context']['configPath']
     }
 
-    It 'uses one snapshot envelope, refuses several sources and a missing one, and otherwise takes the default' {
+    It 'uses the resolved configuration and ignores leftover snapshot envelopes' {
         $fixture = New-EntryEnvironment
-        $none = Get-PreviewPlan -Fixture $fixture
-        Assert-Equal 'default' $none.Plan['context']['configSource']
-        Add-EntryEnvelope -Runtime $fixture.Runtime -Source $fixture.Config
-        Assert-Equal 'snapshot-envelope' (Get-PreviewPlan -Fixture $fixture).Plan['context']['configSource']
+        $fixture.Environment.YURUNA_CONFIG_PATH = $fixture.Config
         $other = Join-Path $fixture.Work 'other.yml'
         [IO.File]::WriteAllText($other, "testCycle: {}`n")
         Add-EntryEnvelope -Runtime $fixture.Runtime -Source $other
-        $ambiguous = Get-PreviewPlan -Fixture $fixture
-        Assert-Equal 'config-ambiguous' $ambiguous.Plan['context']['reason']
-        Assert-Equal 1 (Invoke-EntryProcess -Fixture $fixture).ExitCode 'an executing run refuses an ambiguous configuration'
-        Get-ChildItem -LiteralPath $fixture.Runtime -Force -Filter '.test.config.snapshot.*' | Remove-Item -Force
-        Add-EntryEnvelope -Runtime $fixture.Runtime -Source (Join-Path $fixture.Work 'gone.yml')
-        Assert-Equal 'config-missing' (Get-PreviewPlan -Fixture $fixture).Plan['context']['reason']
+        Add-EntryEnvelope -Runtime $fixture.Runtime -Source $fixture.Config
+        $preview = Get-PreviewPlan -Fixture $fixture
+        Assert-Equal 'default' $preview.Plan['context']['configSource']
+        Assert-Equal $fixture.Config $preview.Plan['context']['configPath']
+
+        Remove-Item -LiteralPath $fixture.Config
+        $missing = Get-PreviewPlan -Fixture $fixture
+        Assert-Equal 'config-missing' $missing.Plan['context']['reason']
+        Assert-Equal $fixture.Config $missing.Plan['context']['configPath']
+        Assert-Equal 1 (Invoke-EntryProcess -Fixture $fixture).ExitCode
     }
 
     It 'refuses a runtime other than the one this account registered' {

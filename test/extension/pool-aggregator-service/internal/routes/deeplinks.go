@@ -294,7 +294,7 @@ func (s *Server) HandleGoStash(w http.ResponseWriter, r *http.Request) {
 	// service reached us from that address) outranks the owning host's
 	// registration, which lags a cycle behind its own service; the registration
 	// answers whenever nothing is announcing, including when the service's
-	// status service is down and the announce is all there is.
+	// host service is down and the announce is all there is.
 	var target string
 	s.st.Do(func(view *poolstate.View) {
 		target = extensions.TargetFor(view, s.announceTtl, hostID, area, time.Now())

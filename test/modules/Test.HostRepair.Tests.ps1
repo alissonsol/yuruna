@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4253a1e0-9103-4f16-8461-710adf91da65
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -506,8 +506,10 @@ Describe 'command closure and the module set' {
 
     It 'reports every missing command and its module, and leaves out executing-only rows in preview' {
         $rows = @(Get-HostRepairRequiredCommand -Stage Startup)
-        Assert-True ('Read-TestConfig' -in @($rows.Name))
-        Assert-False ('Read-TestConfig' -in @(Get-HostRepairRequiredCommand -Stage Startup -Preview).Name)
+        Assert-True ('Get-YurunaConfigContent' -in @($rows.Name))
+        $preview = @(Get-HostRepairRequiredCommand -Stage Startup -Preview)
+        Assert-False ('Get-YurunaConfigContent' -in $preview.Name)
+        Assert-Equal 'Yuruna.Configuration' (@($preview | Where-Object Name -eq 'Get-YurunaConfigPath'))[0].Module
         Assert-Equal 'powershell-yaml' (@($rows | Where-Object { $_.Name -eq 'ConvertFrom-Yaml' })[0].Module)
         $script = @"
 Import-Module '$($script:ModulePath)' -DisableNameChecking
@@ -541,7 +543,8 @@ Describe 'Resolve-HostRepairContext' {
             $test = Join-Path $root 'repo/test'
             $null = New-Item -ItemType Directory -Path (Join-Path $test 'modules') -Force
             $null = New-Item -ItemType Directory -Path (Join-Path $test 'status/runtime') -Force
-            $config = Join-Path $test 'test.config.yml'
+            $config = Join-Path $root 'repo/config/current/test.config.yml'
+            $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
             [IO.File]::WriteAllText($config, "testCycle: {}`n")
             $homeDir = Join-Path $root 'home'
             $null = New-Item -ItemType Directory -Path $homeDir
@@ -554,11 +557,11 @@ Describe 'Resolve-HostRepairContext' {
         function Add-Envelope {
             param([string]$Runtime, [string]$Source, [int]$PublisherPid = 1)
             $name = '.test.config.snapshot.' + [Guid]::NewGuid().ToString('N').Substring(0, 12) + '.json'
-            $body = @{ sourcePath = $Source; publisherPid = $PublisherPid; config = @{ testCycle = @{}; statusService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
+            $body = @{ sourcePath = $Source; publisherPid = $PublisherPid; config = @{ testCycle = @{}; hostService = @{ enabled = $false } } } | ConvertTo-Json -Depth 5 -Compress
             [IO.File]::WriteAllText((Join-Path $Runtime $name), $body)
         }
-        $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
-        Remove-Item -LiteralPath Env:YURUNA_RUNTIME_DIR -ErrorAction SilentlyContinue
+        $script:SavedRuntimeDir = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_CONFIG_PATH'
+        Remove-Item -LiteralPath Env:YURUNA_RUNTIME_DIR, Env:YURUNA_CONFIG_PATH -ErrorAction SilentlyContinue
         $script:Deadline = New-YurunaDeadline -TotalMilliseconds 60000
     }
     AfterAll {
@@ -585,28 +588,54 @@ Describe 'Resolve-HostRepairContext' {
         Assert-Equal $fixture.Config $context.ConfigPath
     }
 
-    It 'uses one snapshot envelope, refuses several distinct sources and a recorded source that is gone' {
+    It 'ignores leftover snapshot envelopes and keeps the active configuration path' {
         $fixture = New-ContextFixture
-        $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
+        $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR', 'YURUNA_CONFIG_PATH'
         $env:YURUNA_RUNTIME_DIR = $fixture.Runtime
+        $env:YURUNA_CONFIG_PATH = $null
         try {
             $other = Join-Path $fixture.Root 'other.yml'
             [IO.File]::WriteAllText($other, "testCycle: {}`n")
             Add-Envelope -Runtime $fixture.Runtime -Source $other
-            Add-Envelope -Runtime $fixture.Runtime -Source (Join-Path $fixture.Root 'repo/test/extension/x/x.config.yml')
-            $one = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
-            Assert-Equal 'snapshot-envelope' $one.ConfigSource
-            Assert-Equal $other $one.ConfigPath
-            Assert-Equal 'environment' $one.RuntimeSource
             Add-Envelope -Runtime $fixture.Runtime -Source $fixture.Config
-            $two = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
-            Assert-False $two.Resolved
-            Assert-Equal 'config-ambiguous' $two.Reason
-            Assert-Equal 2 $two.ConfigCandidateCount
-            Get-ChildItem -LiteralPath $fixture.Runtime -Force -Filter '.test.config.snapshot.*' | Remove-Item -Force
-            Add-Envelope -Runtime $fixture.Runtime -Source (Join-Path $fixture.Root 'gone.yml')
-            Assert-Equal 'config-missing' (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline).Reason
+            $context = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+            Assert-True $context.Resolved $context.Reason
+            Assert-Equal 'default' $context.ConfigSource
+            Assert-Equal $fixture.Config $context.ConfigPath
+            Assert-Equal 'environment' $context.RuntimeSource
+
+            Remove-Item -LiteralPath $fixture.Config
+            $missing = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Preview -Deadline $script:Deadline
+            Assert-Equal 'config-missing' $missing.Reason
+            Assert-Equal $fixture.Config $missing.ConfigPath
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
+    }
+
+    It 'admits a missing managed default from <Source> and refuses a missing custom path' -ForEach @(
+        @{ Source = 'recovery-record' }, @{ Source = 'launch-record' }
+    ) {
+        $fixture = New-ContextFixture
+        Remove-Item -LiteralPath $fixture.Config
+        $script:RecordedFixtureConfig = Join-Path $fixture.Paths.TestRoot 'test.config.yml'
+        $arguments = @{ Paths = $fixture.Paths; HostType = 'host.ubuntu.kvm'; Preview = $true; Deadline = $script:Deadline }
+        if ($Source -eq 'launch-record') {
+            Mock -ModuleName Test.HostRepair Read-YurunaRunnerLaunchRecord {
+                [pscustomobject]@{ Valid = $true; Record = @{ parameters = @{ ConfigPath = $script:RecordedFixtureConfig } } }
+            }
+        } else { $arguments.RecoveryConfigPath = $script:RecordedFixtureConfig }
+
+        $managed = Resolve-HostRepairContext @arguments
+        Assert-True $managed.Resolved $managed.Reason
+        Assert-Equal $Source $managed.ConfigSource
+        Assert-Equal $fixture.Config $managed.ConfigPath
+        Assert-False (Test-Path -LiteralPath $fixture.Config) 'cycle startup owns seeding the managed file'
+
+        $script:RecordedFixtureConfig = Join-Path $fixture.Root 'missing-operator.yml'
+        if ($Source -eq 'recovery-record') { $arguments.RecoveryConfigPath = $script:RecordedFixtureConfig }
+        $external = Resolve-HostRepairContext @arguments
+        Assert-False $external.Resolved
+        Assert-Equal 'config-missing' $external.Reason
+        Assert-Equal $script:RecordedFixtureConfig $external.ConfigPath
     }
 
     It 'refuses a missing runtime, a runtime other than the request''s, and one other than the registered owner' {
@@ -667,19 +696,13 @@ Describe 'Resolve-HostRepairContext' {
         $savedEnvironment = Save-YurunaTestEnvironment -Name 'YURUNA_RUNTIME_DIR'
         $env:YURUNA_RUNTIME_DIR = $fixture.Runtime
         try {
-            $other = Join-Path $fixture.Root 'other.yml'
-            [IO.File]::WriteAllText($other, "testCycle: {}`n")
-            Add-Envelope -Runtime $fixture.Runtime -Source $other
-            Add-Envelope -Runtime $fixture.Runtime -Source $fixture.Config
-            Assert-Equal 'config-ambiguous' (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Deadline $script:Deadline).Reason
+            Remove-Item -LiteralPath $fixture.Config
+            Assert-Equal 'config-missing' (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -Deadline $script:Deadline).Reason
             $dispose = Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -NoConfig -Deadline $script:Deadline
             Assert-True $dispose.Resolved $dispose.Reason
             Assert-Null $dispose.ConfigPath
             Assert-Equal $fixture.Runtime $dispose.RuntimeDir
             Assert-Equal (Join-Path $fixture.Home '.yuruna/host-repair/host-operation.lock') $dispose.LifetimeLockPath
-            Get-ChildItem -LiteralPath $fixture.Runtime -Force -Filter '.test.config.snapshot.*' | Remove-Item -Force
-            Add-Envelope -Runtime $fixture.Runtime -Source (Join-Path $fixture.Root 'gone.yml')
-            Assert-True (Resolve-HostRepairContext -Paths $fixture.Paths -HostType host.ubuntu.kvm -NoConfig -Deadline $script:Deadline).Resolved 'a deleted configuration does not block it either'
         } finally { Restore-YurunaTestEnvironment -Saved $savedEnvironment }
     }
 }
@@ -720,7 +743,7 @@ Describe 'Get-HostRepairOperatorIdentity' {
     }
 }
 
-Describe 'Start-HostOperationStatusService' {
+Describe 'Start-HostOperationHostService' {
     BeforeAll {
         function New-FakeListenerRepo {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -728,21 +751,21 @@ Describe 'Start-HostOperationStatusService' {
             param([string]$Body)
             $root = New-ScratchDir -Prefix 'svc'
             $null = New-Item -ItemType Directory -Path (Join-Path $root 'test/service') -Force
-            [IO.File]::WriteAllText((Join-Path $root 'test/service/Start-StatusService.ps1'), $Body)
+            [IO.File]::WriteAllText((Join-Path $root 'test/service/Start-HostService.ps1'), $Body)
             $root
         }
     }
 
     It 'reports disabled for port 0, unavailable without a non-destructive mode, and a deadline with no time left' {
         $deadline = New-YurunaDeadline -TotalMilliseconds 60000
-        Assert-Equal 'disabled' (Start-HostOperationStatusService -RepoRoot $script:RepoRoot -RuntimeDir '/tmp' -Port 0 -ResultPath '/tmp/x' -Deadline $deadline -Confirm:$false).Outcome
+        Assert-Equal 'disabled' (Start-HostOperationHostService -RepoRoot $script:RepoRoot -RuntimeDir '/tmp' -Port 0 -ResultPath '/tmp/x' -Deadline $deadline -Confirm:$false).Outcome
         $plain = New-FakeListenerRepo -Body "param([int]`$Port)`n"
-        $missing = Start-HostOperationStatusService -RepoRoot $plain -RuntimeDir '/tmp' -Port 8080 -ResultPath (Join-Path $plain 'r.json') -Deadline $deadline -Confirm:$false
+        $missing = Start-HostOperationHostService -RepoRoot $plain -RuntimeDir '/tmp' -Port 8080 -ResultPath (Join-Path $plain 'r.json') -Deadline $deadline -Confirm:$false
         Assert-Equal 'unavailable' $missing.Outcome
         Assert-Equal 'non-destructive-mode-missing' $missing.Reason
         $safe = New-FakeListenerRepo -Body "param([switch]`$NonDestructive, [int]`$Port, [string]`$ResultPath, [long]`$DeadlineTickMs)`n"
         $spent = New-YurunaDeadline -TotalMilliseconds 0
-        Assert-Equal 'deadline-exhausted' (Start-HostOperationStatusService -RepoRoot $safe -RuntimeDir '/tmp' -Port 8080 -ResultPath (Join-Path $safe 'r.json') -Deadline $spent -Confirm:$false).Outcome
+        Assert-Equal 'deadline-exhausted' (Start-HostOperationHostService -RepoRoot $safe -RuntimeDir '/tmp' -Port 8080 -ResultPath (Join-Path $safe 'r.json') -Deadline $spent -Confirm:$false).Outcome
     }
 
     It 'runs the non-destructive mode as a bounded child and reads only its result file' {
@@ -755,13 +778,13 @@ exit 0
 '@
         $root = New-FakeListenerRepo -Body $body
         $runtime = New-ScratchDir -Prefix 'svc'
-        $result = Start-HostOperationStatusService -RepoRoot $root -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $root 'result.json') -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+        $result = Start-HostOperationHostService -RepoRoot $root -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $root 'result.json') -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
         Assert-Equal 'existing-ready' $result.Outcome
         Assert-Equal $runtime $result.Reason 'the child received the owning runtime directory'
         Assert-Equal 4242 $result.Pid
         Assert-False $result.ShaMatches
         $garbage = New-FakeListenerRepo -Body "param([switch]`$NonDestructive, [int]`$Port, [string]`$ResultPath, [long]`$DeadlineTickMs)`n[IO.File]::WriteAllText(`$ResultPath, 'nope')`n"
-        $unreadable = Start-HostOperationStatusService -RepoRoot $garbage -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $garbage 'result.json') -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+        $unreadable = Start-HostOperationHostService -RepoRoot $garbage -RuntimeDir $runtime -Port 8123 -ResultPath (Join-Path $garbage 'result.json') -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
         Assert-Equal 'unavailable' $unreadable.Outcome
         Assert-Equal 'result-unreadable' $unreadable.Reason
     }
@@ -775,9 +798,9 @@ exit 0
             $script:ListenerVector.Add((@($PesterBoundParameters['ArgumentList']) -join '|'))
             @{ ExitCode = 0; StdOut = ''; StdErr = ''; Started = $true; TimedOut = $false; DeadlineExhausted = $false }
         }
-        $null = Start-HostOperationStatusService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline $deadline -Confirm:$false
-        $null = Start-HostOperationStatusService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline $deadline -ReplaceWedged -Confirm:$false
-        $repair = (@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', (Join-Path $root 'test/service/Start-StatusService.ps1'), '-NonDestructive', '-Port', '8123',
+        $null = Start-HostOperationHostService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline $deadline -Confirm:$false
+        $null = Start-HostOperationHostService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline $deadline -ReplaceWedged -Confirm:$false
+        $repair = (@('-NoLogo', '-NoProfile', '-NonInteractive', '-File', (Join-Path $root 'test/service/Start-HostService.ps1'), '-NonDestructive', '-Port', '8123',
             '-ResultPath', $resultPath, '-DeadlineTickMs', "$([long]$deadline.ExpiryTick)") -join '|')
         Assert-Equal -Expected $repair -Actual $script:ListenerVector[0] 'the repair''s start is the vector it always had'
         Assert-Equal -Expected "$repair|-ReplaceWedged" -Actual $script:ListenerVector[1] 'a host update also replaces a wedged listener'
@@ -788,7 +811,7 @@ exit 0
         $resultPath = Join-Path $silent 'result.json'
         $earlier = @{ schemaVersion = 1; outcome = 'existing-ready'; pid = 4242; startTimeUnixMs = 1 } | ConvertTo-Json -Compress
         [IO.File]::WriteAllText($resultPath, $earlier)
-        $removed = Start-HostOperationStatusService -RepoRoot $silent -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+        $removed = Start-HostOperationHostService -RepoRoot $silent -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
         Assert-Equal 'unavailable' $removed.Outcome 'a child that wrote nothing has no outcome of its own'
         Assert-Equal 'result-unreadable' $removed.Reason
     }
@@ -807,7 +830,7 @@ exit 0
         if ($IsWindows) { (Get-Item -LiteralPath $resultPath).IsReadOnly = $true }
         else { [IO.File]::SetUnixFileMode($resultDir, [IO.UnixFileMode]'UserRead, UserExecute') }
         try {
-            $stale = Start-HostOperationStatusService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
+            $stale = Start-HostOperationHostService -RepoRoot $root -RuntimeDir '/tmp' -Port 8123 -ResultPath $resultPath -Deadline (New-YurunaDeadline -TotalMilliseconds 60000) -Confirm:$false
         } finally {
             if ($IsWindows) { (Get-Item -LiteralPath $resultPath).IsReadOnly = $false }
             else { [IO.File]::SetUnixFileMode($resultDir, [IO.UnixFileMode]'UserRead, UserWrite, UserExecute') }

@@ -17,16 +17,16 @@ import (
 	"time"
 )
 
-// Host is one machine the sweep confirmed is running a Yuruna status service.
+// Host is one machine the sweep confirmed is running a Yuruna host service.
 //
 // Address is the only field a probe always yields, so it is the fallback
 // identity: a host whose registration record could not be read is still a host
 // worth monitoring, and dropping it because it would not name itself would hide
 // exactly the half-configured machine an operator most wants to see.
 type Host struct {
-	// Address is the IP the status service answered on.
+	// Address is the IP the host service answered on.
 	Address string `json:"address"`
-	// BaseURL is the status-service base ("http://ip:port"), the same shape the
+	// BaseURL is the host-service base ("http://ip:port"), the same shape the
 	// aggregator reports for a registered host, so a consumer that already
 	// reads one can read the other without a second code path.
 	BaseURL string `json:"baseUrl"`
@@ -56,9 +56,9 @@ func (h Host) Key() string {
 	return h.Address
 }
 
-// baseKey is the host's status-service base with a trailing slash trimmed, or
+// baseKey is the host's host-service base with a trailing slash trimmed, or
 // "" when the probe reported none. It is the store's second identity: one
-// address:port can hold exactly one status service, so two entries sharing a
+// address:port can hold exactly one host service, so two entries sharing a
 // base key are the same machine seen under two names.
 func (h Host) baseKey() string {
 	return strings.TrimSuffix(strings.TrimSpace(h.BaseURL), "/")
@@ -204,7 +204,7 @@ func (s *Store) Add(h Host, now time.Time) bool {
 // whose last sighting is older, folding the earliest first-seen of the ones it
 // recognizes as the same machine into the survivor. Caller holds the mutex.
 //
-// One address:port holds one status service, so an older entry still claiming
+// One address:port holds one host service, so an older entry still claiming
 // this base URL is not a second machine -- it is this one under an id it has
 // since stopped reporting (a reimage or a re-clone re-keys a host, because the
 // id lives in the runtime directory), or a sighting that could not read an id

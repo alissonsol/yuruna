@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4271842b-e024-4afd-9528-b8212179e1c4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -22,7 +22,7 @@ BeforeAll {
                 param($node)
                 $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
                 $node.Name -in @('Read-NativeRunnerState', 'Set-NativeOutageMode',
-                    'New-NativeOutageLogStream', 'Read-NativeOutageLog')
+                    'New-NativeOutageLogStream', 'Read-NativeOutageLog', 'Resolve-NativeOutagePython')
             }, $true)) { . ([scriptblock]::Create($definition.Extent.Text)) }
 }
 
@@ -177,7 +177,7 @@ Describe 'Native outage observations use production state records' {
         [IO.File]::WriteAllText($ConfigPath, '{}')
         [IO.File]::WriteAllText((Join-Path $target test/Start-TestRunner.ps1), @'
 [CmdletBinding()]
-param([string]$ConfigPath, [switch]$NoStatusService, [switch]$NoGitPull, [string]$logLevel)
+param([string]$ConfigPath, [switch]$NoHostService, [switch]$NoGitPull, [string]$logLevel)
 $module = New-Module -ScriptBlock {
     function Invoke-RecoveryProbe { Write-Verbose 'Repository access recovered; ending the transient network hold.' }
     Export-ModuleMember -Function Invoke-RecoveryProbe
@@ -223,6 +223,32 @@ Invoke-RecoveryProbe
         $record.streak | Should -Be 0
     }
 
+    It 'serves the relay with the first Python that runs, not the first that resolves' {
+        # The Windows app execution alias for python3 resolves as an application
+        # yet exits 9009 without running anything.
+        $alias = Join-Path $TestDrive alias-bin
+        $installed = Join-Path $TestDrive installed-bin
+        [IO.Directory]::CreateDirectory($alias) | Out-Null
+        [IO.Directory]::CreateDirectory($installed) | Out-Null
+        if ($IsWindows) {
+            [IO.File]::WriteAllText((Join-Path $alias python3.cmd), "@exit /b 9009`r`n")
+            [IO.File]::WriteAllText((Join-Path $installed python.cmd), "@exit /b 0`r`n")
+            $expected = Join-Path $installed python.cmd
+        } else {
+            [IO.File]::WriteAllText((Join-Path $alias python3), "#!/bin/sh`nexit 127`n")
+            [IO.File]::WriteAllText((Join-Path $installed python), "#!/bin/sh`nexit 0`n")
+            & chmod +x (Join-Path $alias python3) (Join-Path $installed python)
+            $expected = Join-Path $installed python
+        }
+        $savedPath = Save-YurunaTestEnvironment -Name 'PATH'
+        try {
+            $env:PATH = $alias + [IO.Path]::PathSeparator + $installed
+            Resolve-NativeOutagePython | Should -BeExactly $expected
+            $env:PATH = $alias
+            { Resolve-NativeOutagePython } | Should -Throw '*Python 3.8 or newer*'
+        } finally { Restore-YurunaTestEnvironment -Saved $savedPath }
+    }
+
     It 'changes only the owned relay control and preserves unrelated files' {
         $control = Join-Path $TestDrive control.json
         $unrelated = Join-Path $TestDrive operator.json
@@ -259,7 +285,7 @@ Describe 'Standalone native guest adapter programs remain executable' {
         $program.Count | Should -Be 1
         $path = Join-Path $TestDrive remote-guest.py
         [IO.File]::WriteAllText($path, $program[0].Value.Replace('__PAYLOAD__', "'{}'"))
-        $process = Invoke-BoundedNativeCommand -FilePath python3 `
+        $process = Invoke-BoundedNativeCommand -FilePath (Resolve-NativeOutagePython) `
             -ArgumentList @('-c', 'import ast,pathlib,sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())', $path) -TimeoutSeconds 10
         $process.ExitCode | Should -Be 0 -Because $process.StdErr
     }

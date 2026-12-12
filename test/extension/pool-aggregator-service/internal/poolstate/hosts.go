@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"yuruna.com/test/extension/pool-aggregator-service/internal/hostpoll"
 	"yuruna.com/test/extension/pool-aggregator-service/internal/incident"
 )
 
@@ -106,6 +107,59 @@ func (v *View) RecordFail(hostID string, rec incident.FailRec) {
 		sort.SliceStable(fw, func(i, j int) bool { return fw[i].At.Before(fw[j].At) })
 	}
 	v.FailWindow[hostID] = fw
+}
+
+// SyzygyReading is one poll's reading of the Syzygy service. Err says why the
+// configuration or the identity read failed and is "" when the identity was
+// confirmed; RegErr says why the registration read failed after that.
+type SyzygyReading struct {
+	Configured bool
+	// BaseURL is where the Syzygy answered, or the configured address when
+	// it did not; ConfiguredBaseURL is always the address host.env names.
+	BaseURL           string
+	ConfiguredBaseURL string
+	ExpectedHostID    string // YURUNA_HOST_ID; "" when host.env carries none
+	Err               string
+	Identity          hostpoll.SyzygyIdentity
+	RegOK             bool
+	RegErr            string
+	ActiveExtensions  []string
+	ExtensionTargets  map[string]string
+}
+
+// RecordSyzygy merges one poll's reading into the Syzygy view. An unusable
+// configuration clears the view: with no address there is no Syzygy to
+// describe. A confirmed identity refreshes it, and a registration miss keeps
+// the previous registration only while the same machine answers. A failed read
+// keeps the last confirmed identity and registration, like a host row that
+// stops answering, until ttl passes without a confirmation or until host.env
+// expects a different machine.
+func (v *View) RecordSyzygy(r SyzygyReading, now time.Time, ttl time.Duration) {
+	if !r.Configured {
+		v.Syzygy = SyzygyView{LastError: r.Err}
+		return
+	}
+	sv := &v.Syzygy
+	sv.Configured, sv.BaseURL, sv.ConfiguredBaseURL = true, r.BaseURL, r.ConfiguredBaseURL
+	if r.Err == "" {
+		if sv.HostId != r.Identity.HostID {
+			sv.ActiveExtensions, sv.ExtensionTargets = nil, nil
+		}
+		sv.Reachable, sv.LastError, sv.LastSeenUnixMs = true, "", now.UnixMilli()
+		sv.HostId, sv.HostType, sv.Version = r.Identity.HostID, r.Identity.HostType, r.Identity.Version
+		if r.RegOK {
+			sv.ActiveExtensions, sv.ExtensionTargets = r.ActiveExtensions, r.ExtensionTargets
+		} else {
+			sv.LastError = r.RegErr
+		}
+		return
+	}
+	sv.Reachable, sv.LastError = false, r.Err
+	stale := now.UnixMilli()-sv.LastSeenUnixMs > ttl.Milliseconds()
+	if stale || (r.ExpectedHostID != "" && sv.HostId != r.ExpectedHostID) {
+		sv.HostId, sv.HostType, sv.Version = "", "", ""
+		sv.LastSeenUnixMs, sv.ActiveExtensions, sv.ExtensionTargets = 0, nil, nil
+	}
 }
 
 // PoolLabel is the pool hostID advertises in its registration record when

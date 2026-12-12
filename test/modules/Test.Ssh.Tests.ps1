@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42539169-cf17-4eb5-b0d6-c972156d3841
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -521,7 +521,10 @@ Describe 'Read-only harness SSH key inspection' {
             else { Microsoft.PowerShell.Management\Test-Path -LiteralPath $LiteralPath }
         }
         Mock Test-Path -ModuleName Test.Ssh {
-            Write-Error -Message 'fixture key path access denied' -Category PermissionDenied
+            # A mock body runs in the suite's scope, so honor the caller's -ErrorAction
+            # the way the real cmdlet would instead of the runner's ambient preference.
+            $errorAction = if ($PesterBoundParameters.ContainsKey('ErrorAction')) { $PesterBoundParameters.ErrorAction } else { $ErrorActionPreference }
+            Write-Error -Message 'fixture key path access denied' -Category PermissionDenied -ErrorAction $errorAction
             return $false
         } -ParameterFilter { [IO.Path]::GetFileName($LiteralPath) -in @('yuruna_ed25519', 'yuruna_ed25519.pub') }
         $before = Get-SshFixtureSnapshot -Path $script:KeyFixtureRoot
@@ -552,6 +555,12 @@ Describe 'Read-only harness SSH key inspection' {
     It 'hardens an existing native key without replacing its material' {
         New-SshFixturePair -Path $script:PrivateKey
         if ($IsWindows) {
+            # Windows OpenSSH writes a protected DACL, while the MSYS ssh-keygen that
+            # Git for Windows puts on PATH leaves the inherited one. Give the fixture
+            # the Windows OpenSSH shape whichever ssh-keygen created it.
+            $nativeAcl=[IO.FileSystemAclExtensions]::GetAccessControl([IO.FileInfo]::new($script:PrivateKey))
+            $nativeAcl.SetAccessRuleProtection($true,$true)
+            [IO.FileSystemAclExtensions]::SetAccessControl([IO.FileInfo]::new($script:PrivateKey),$nativeAcl)
             $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
             $initial=Get-Acl -LiteralPath $script:PrivateKey
             $initial.AreAccessRulesProtected | Should -BeTrue

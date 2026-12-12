@@ -17,6 +17,7 @@
       echo "${GW} hyperv-host" >> /etc/hosts
     fi
 # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
+  # --- REGION: Install the Hyper-V KVP daemon
   # Re-run apt-get update first (the linux-cloud-tools dep can appear only after a refresh), then tolerate failure -- IP discovery falls back to ARP.
   - DEBIAN_FRONTEND=noninteractive apt-get update || true
   # Single-quoted so YAML doesn't parse `yuruna:` inside the echo as a

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426320d8-dc62-428b-b9cf-8db7e3184dd2
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -28,9 +28,10 @@ Describe 'Syzygy lab discovery' {
             pool = 'lab-west'
             hosts = @(
                 @{ hostId = $script:otherId; reachable = $true; baseUrl = 'http://192.0.2.20:8080' }
-                @{ hostId = $script:builderId; reachable = $true; baseUrl = 'http://192.0.2.10:8180' }
             )
         }
+        # The Syzygy is not a pool host: the aggregator reports it apart.
+        $script:syzygy = @{ configured = $true; reachable = $true; hostId = $script:builderId; baseUrl = 'http://192.0.2.10:8180' }
         $script:registry = @{
             pool = 'lab-west'
             areas = @{
@@ -42,6 +43,7 @@ Describe 'Syzygy lab discovery' {
         }
         $script:unavailableManagement = $false
         $script:olderAggregator = $false
+        $script:labCodes = @(@{ metric = @{ pool = 'lab-west'; token = 'west42' } })
         Mock -ModuleName Test.SyzygyDiscovery Invoke-RestMethod {
             switch ($Uri.AbsolutePath) {
                 '/api/v1/pool-status' {
@@ -49,9 +51,13 @@ Describe 'Syzygy lab discovery' {
                     return $script:status
                 }
                 '/api/v1/extension-hosts' { return $script:registry }
+                '/api/v1/syzygy' { return $script:syzygy }
                 '/api/hostinfo' {
                     if ($script:unavailableManagement) { throw 'management port is not forwarded' }
                     return @{ ok = $true; localHostId = $script:builderId }
+                }
+                '/api/datasources/proxy/uid/yuruna-prometheus/api/v1/query' {
+                    return @{ status = 'success'; data = @{ resultType = 'vector'; result = $script:labCodes } }
                 }
                 default { throw "Unexpected test route $Uri" }
             }
@@ -66,12 +72,12 @@ Describe 'Syzygy lab discovery' {
         $lab.GrafanaBaseUrl | Should -BeExactly 'http://cache.example:3000'
         $lab.ReferenceHost | Should -BeExactly '192.0.2.10'
         $lab.ReferenceHostId | Should -BeExactly $script:builderId
-        $lab.StatusPort | Should -Be 8180
+        $lab.ReferencePort | Should -Be 8180
         $lab.PoolControlBaseUrl | Should -BeExactly 'http://192.0.2.92:8085'
         $lab.DownloadAgentBaseUrl | Should -BeExactly 'http://192.0.2.93'
         $lab.StashBaseUrl | Should -BeExactly 'http://192.0.2.94'
         $lab.PoolConfigurationGitUrl | Should -BeExactly 'https://cache.example:8443/pool-configuration.git'
-        Should -Invoke Invoke-RestMethod -ModuleName Test.SyzygyDiscovery -Times 3 -Exactly -ParameterFilter {
+        Should -Invoke Invoke-RestMethod -ModuleName Test.SyzygyDiscovery -Times 4 -Exactly -ParameterFilter {
             $Method -eq 'Get' -and $NoProxy -and $MaximumRedirection -eq 0 -and $TimeoutSec -eq 5 -and $Uri.Host -eq 'cache.example'
         }
         Should -Invoke Invoke-RestMethod -ModuleName Test.SyzygyDiscovery -Times 1 -Exactly -ParameterFilter {
@@ -92,7 +98,7 @@ Describe 'Syzygy lab discovery' {
     }
 
     It 'keeps IPv6 authorities bracketed and returns a bare reference address' {
-        $script:status.hosts[1].baseUrl = 'http://[2001:db8::10]:8180'
+        $script:syzygy.baseUrl = 'http://[2001:db8::10]:8180'
         $lab = Get-YurunaSyzygyLab -Address '2001:db8::90'
         $lab.ProxyAddress | Should -BeExactly '2001:db8::90'
         $lab.ProxyBaseUrl | Should -BeExactly 'http://[2001:db8::90]'
@@ -136,9 +142,73 @@ Describe 'Syzygy lab discovery' {
         { Get-YurunaSyzygyLab -Address '192.0.2.90' } | Should -Throw '*did not identify the host*'
     }
 
-    It 'refuses a builder status address pointing to loopback' {
-        $script:status.hosts[1].baseUrl = 'http://127.0.0.1:8080'
+    It 'refuses a builder Syzygy service address pointing to loopback' {
+        $script:syzygy.baseUrl = 'http://127.0.0.1:8081'
         { Get-YurunaSyzygyLab -Address '192.0.2.90' } | Should -Throw '*points to this machine*'
+    }
+
+    It 'accepts this machine''s addresses only when the Syzygy reads its own lab' {
+        $script:syzygy.baseUrl = 'http://127.0.0.1:8081'
+        $script:registry.areas['pool-control-service'].target = 'http://127.0.0.1:8091'
+        $lab = Get-YurunaSyzygyLab -Address '127.0.0.1' -AllowThisMachine
+        $lab.ReferenceBaseUrl | Should -BeExactly 'http://127.0.0.1:8081'
+        $lab.PoolControlBaseUrl | Should -BeExactly 'http://127.0.0.1:8091'
+        $lab.ProxyBaseUrl | Should -BeExactly 'http://127.0.0.1'
+    }
+
+    It 'refuses a Syzygy entry that is <Case>, and says why' -ForEach @(
+        @{ Case = 'not configured'; Field = 'configured'; Value = $false; Reason = '*names no Syzygy service address*' }
+        @{ Case = 'unreachable'; Field = 'reachable'; Value = $false; Reason = '*has not read http://192.0.2.10:8180 yet*' }
+        @{ Case = 'another machine'; Field = 'hostId'; Value = '42abc1234567890123456789abcd5678'; Reason = '*answers as host 42abc1234567890123456789abcd5678, not host 42abc1234567890123456789abcd1234*' }
+        @{ Case = 'without an address'; Field = 'baseUrl'; Value = ''; Reason = '*reports no Syzygy service address*' }
+    ) {
+        Mock -ModuleName Test.SyzygyDiscovery Start-Sleep {}
+        $script:syzygy[$Field] = $Value
+        { Get-YurunaSyzygyLab -Address '192.0.2.90' -SyzygyWaitSeconds 0 } | Should -Throw '*does not reach the Syzygy service*'
+        { Get-YurunaSyzygyLab -Address '192.0.2.90' -SyzygyWaitSeconds 0 } | Should -Throw $Reason
+        Should -Invoke Start-Sleep -ModuleName Test.SyzygyDiscovery -Times 0 -Exactly
+    }
+
+    It 'reports the aggregator''s last error on one bounded line' {
+        Mock -ModuleName Test.SyzygyDiscovery Start-Sleep {}
+        $script:syzygy.reachable = $false
+        $script:syzygy.lastError = "Get `"http://192.0.2.10:8180/syzygy.json`": dial tcp 192.0.2.10:8180: connect: connection refused`r`nnext line" + ('x' * 300)
+        $failure = { Get-YurunaSyzygyLab -Address '192.0.2.90' -SyzygyWaitSeconds 0 } | Should -Throw -PassThru
+        $failure.Exception.Message | Should -BeLike '*its last read of http://192.0.2.10:8180 failed (Get "http://192.0.2.10:8180/syzygy.json": dial tcp*connection refused  next line*...). Run Start-Syzygy.ps1 on that host.'
+        $failure.Exception.Message | Should -Not -Match '[\r\n]'
+        $failure.Exception.Message | Should -Not -Match 'x{201}'
+    }
+
+    It 'waits for the aggregator to confirm a Syzygy service it has not read yet' {
+        Mock -ModuleName Test.SyzygyDiscovery Start-Sleep {}
+        $script:reads = 0
+        Mock -ModuleName Test.SyzygyDiscovery Invoke-RestMethod -ParameterFilter { $Uri.AbsolutePath -eq '/api/v1/syzygy' } {
+            $script:reads++
+            if ($script:reads -le 2) { return @{ configured = $true; reachable = $false; hostId = ''; baseUrl = 'http://192.0.2.10:8180'; lastError = '' } }
+            return $script:syzygy
+        }
+        $lab = Get-YurunaSyzygyLab -Address '192.0.2.90' -InformationVariable waited
+        $lab.ReferenceBaseUrl | Should -BeExactly 'http://192.0.2.10:8180'
+        $script:reads | Should -Be 3
+        Should -Invoke Start-Sleep -ModuleName Test.SyzygyDiscovery -Times 2 -Exactly
+        @($waited).Count | Should -Be 1 -Because 'one line tells the operator why setup pauses'
+        "$waited" | Should -BeLike 'Waiting up to 90 s for the Syzygy aggregator to confirm the Syzygy service: it has not read http://192.0.2.10:8180 yet.'
+    }
+
+    It 'gives up after the wait with the reason the aggregator still reports' {
+        Mock -ModuleName Test.SyzygyDiscovery Start-Sleep {}
+        $script:syzygy.reachable = $false
+        $script:syzygy.lastError = 'context deadline exceeded'
+        { Get-YurunaSyzygyLab -Address '192.0.2.90' -SyzygyWaitSeconds 12 } |
+            Should -Throw '*its last read of http://192.0.2.10:8180 failed (context deadline exceeded)*'
+        # 12 s at one read every 5 s: the first read and three more.
+        Should -Invoke Start-Sleep -ModuleName Test.SyzygyDiscovery -Times 3 -Exactly
+        Should -Invoke Invoke-RestMethod -ModuleName Test.SyzygyDiscovery -Times 4 -Exactly -ParameterFilter { $Uri.AbsolutePath -eq '/api/v1/syzygy' }
+    }
+
+    It 'never takes the reference host from a pool host row' {
+        $script:status.hosts += @{ hostId = $script:builderId; reachable = $true; baseUrl = 'http://192.0.2.11:8080' }
+        (Get-YurunaSyzygyLab -Address '192.0.2.90').ReferenceHost | Should -BeExactly '192.0.2.10'
     }
 
     It 'reports no download-agent address when the service is <State>' -ForEach @(
@@ -150,6 +220,85 @@ Describe 'Syzygy lab discovery' {
         $lab = Get-YurunaSyzygyLab -Address '192.0.2.90'
         $lab.DownloadAgentBaseUrl | Should -BeExactly ''
         $lab.PoolControlBaseUrl | Should -BeExactly 'http://192.0.2.92:8085'
+    }
+}
+
+Describe 'Syzygy lab readiness for joining hosts' {
+    BeforeEach {
+        $script:builderId = '42abc1234567890123456789abcd1234'
+        $script:reads = 0
+        # The Syzygy reads its own lab: its Syzygy service is this machine.
+        $script:syzygy = @{ configured = $true; reachable = $true; hostId = $script:builderId; baseUrl = 'http://127.0.0.1:8081' }
+        $script:registry = @{
+            pool = 'lab-west'
+            areas = @{
+                'pool-control-service' = @{ target = 'http://192.0.2.92'; suppressed = $false }
+                'download-agent-service' = @{ target = 'http://192.0.2.93'; suppressed = $false }
+                'stash-service' = @{ target = 'http://192.0.2.94'; suppressed = $false }
+            }
+            services = @()
+        }
+        $script:labCodes = @(@{ metric = @{ pool = 'lab-west'; token = 'west42' } })
+        Mock -ModuleName Test.SyzygyDiscovery Start-Sleep {}
+        Mock -ModuleName Test.SyzygyDiscovery Invoke-RestMethod {
+            switch ($Uri.AbsolutePath) {
+                '/api/v1/pool-status' { $script:reads++; return @{ pool = 'lab-west'; hosts = @() } }
+                '/api/v1/extension-hosts' { return $script:registry }
+                '/api/v1/syzygy' { return $script:syzygy }
+                '/api/hostinfo' { return @{ ok = $true; localHostId = $script:builderId } }
+                '/api/datasources/proxy/uid/yuruna-prometheus/api/v1/query' {
+                    return @{ status = 'success'; data = @{ resultType = 'vector'; result = $script:labCodes } }
+                }
+                default { throw "Unexpected test route $Uri" }
+            }
+        }
+    }
+
+    It 'returns the lab once a joining host''s discovery and the lab code both succeed' {
+        $lab = Wait-YurunaSyzygyLabDiscoverable -Address 'Lab dashboard (LAN-direct cache VM): http://192.0.2.90/' -RequiredService 'stash-service', 'download-agent-service'
+        $lab.ReferenceBaseUrl | Should -BeExactly 'http://127.0.0.1:8081'
+        $lab.StashBaseUrl | Should -BeExactly 'http://192.0.2.94'
+        Should -Invoke Start-Sleep -ModuleName Test.SyzygyDiscovery -Times 0 -Exactly
+        Should -Invoke Invoke-RestMethod -ModuleName Test.SyzygyDiscovery -Times 1 -Exactly -ParameterFilter { $Uri.Port -eq 3000 }
+    }
+
+    It 'waits for <Case>' -ForEach @(
+        @{ Case = 'the aggregator to confirm the Syzygy service'; Arrange = { $script:syzygy.reachable = $false; $script:syzygy.lastError = 'connection refused' } }
+        @{ Case = 'a started service to enter the registry'; Arrange = { $script:registry.areas.Remove('stash-service') } }
+        @{ Case = 'the pool-control service to enter the registry'; Arrange = { $script:registry.areas.Remove('pool-control-service') } }
+        @{ Case = 'a fresh lab code on the dashboard'; Arrange = { $script:labCodes = @() } }
+    ) {
+        $savedSyzygy = $script:syzygy.Clone(); $savedRegistry = $script:registry.areas.Clone(); $savedCodes = $script:labCodes
+        . $Arrange
+        Mock -ModuleName Test.SyzygyDiscovery Start-Sleep {
+            # Ready after the second read.
+            $script:syzygy = $savedSyzygy; $script:registry.areas = $savedRegistry; $script:labCodes = $savedCodes
+        }
+        $lab = Wait-YurunaSyzygyLabDiscoverable -Address '192.0.2.90' -RequiredService 'stash-service' -TimeoutSeconds 60
+        $lab.PoolName | Should -BeExactly 'lab-west'
+        $script:reads | Should -Be 2
+        Should -Invoke Start-Sleep -ModuleName Test.SyzygyDiscovery -Times 1 -Exactly
+    }
+
+    It 'fails after the timeout with the last reason: <Case>' -ForEach @(
+        @{ Case = 'unconfirmed service'; Arrange = { $script:syzygy.reachable = $false; $script:syzygy.lastError = 'connection refused' }; Reason = '*its last read of http://127.0.0.1:8081 failed (connection refused)*' }
+        @{ Case = 'missing services'; Arrange = { $script:registry.areas.Remove('stash-service'); $script:registry.areas.Remove('download-agent-service') }; Reason = '*the service registry does not list stash-service or download-agent-service yet' }
+        @{ Case = 'another Syzygy'; Arrange = { $script:syzygy.baseUrl = 'http://192.0.2.10:8081' }; Reason = '*the aggregator names the Syzygy service at http://192.0.2.10:8081, not this machine' }
+        @{ Case = 'no lab code'; Arrange = { $script:labCodes = @() }; Reason = '*unique, fresh lab code*' }
+    ) {
+        . $Arrange
+        $failure = { Wait-YurunaSyzygyLabDiscoverable -Address '192.0.2.90' -RequiredService 'stash-service', 'download-agent-service' -TimeoutSeconds 25 } | Should -Throw -PassThru
+        $failure.Exception.Message | Should -BeLike 'Joining hosts cannot discover this lab after 25 s: *'
+        $failure.Exception.Message | Should -BeLike $Reason
+        # 25 s at one read every 10 s: the first read and three more.
+        $script:reads | Should -Be 4
+        Should -Invoke Start-Sleep -ModuleName Test.SyzygyDiscovery -Times 3 -Exactly
+    }
+
+    It 'ignores services that did not start' {
+        $script:registry.areas.Remove('stash-service')
+        $script:registry.areas.Remove('download-agent-service')
+        (Wait-YurunaSyzygyLabDiscoverable -Address '192.0.2.90' -TimeoutSeconds 0).StashBaseUrl | Should -BeExactly ''
     }
 }
 

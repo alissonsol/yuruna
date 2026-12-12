@@ -167,7 +167,7 @@
         Y.notice('error', window.YurunaI18n.t("pool.could_not_forget_that_host_value1", {value1: (e.message)}));
       });
     });
-    // The address links to the host's own status service, which for a host that
+    // The address links to the host's own host service, which for a host that
     // registered with nobody is the only way to reach it. No base means the
     // prober did not say which port answered, and plain text beats a link that
     // cannot work.

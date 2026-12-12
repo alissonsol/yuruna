@@ -3,6 +3,16 @@
   "domain": "configsync",
   "locale": "he-IL",
   "messages": {
+    "configsync.config_shared_secret_unavailable": {
+      "message": "ההגדרה {path}: מארח הייחוס לא סיפק ערך סודי מאומת. הערך המקומי נשמר.",
+      "origin": "machine",
+      "sourceHash": "1b033232dc198afd40fb2c9d801d667ec5b08e28238f68a4b7a26adb795ca236"
+    },
+    "configsync.config_shared_secret_replaced": {
+      "message": "ההגדרה {path}: {previous} -> <set>",
+      "origin": "machine",
+      "sourceHash": "c7c7f2c1f36e5dae02052ec23860687de7dffd8fc41322adbfd5c7b595f9b72b"
+    },
     "configsync.credential_action": {
       "sourceHash": "141cae2a72c4faeb5f5a5a5644ec3e40a3cb00b9c79c84d57913c868177f0326",
       "select": {
@@ -55,8 +65,9 @@
       "message": "בקשת vault-credential נכשלה: {message}"
     },
     "configsync.operator_21a32e8df2354bc6": {
-      "sourceHash": "ce99ff21ef0593fdcc33d348ef34cd842b7fe36f0048de64948203c167615046",
-      "message": "הוזן אסימון מעבדה, אך אף שירות שרת מתווך עם מטמון שמארח זה מציין לא השיב ב-:9400, ולכן לא ניתן לממש אותו כאן. הירשמו בנפרד והריצו שוב את הסנכרון הזה: pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ {code} ⁦-CachingProxyService⁩ ⁦<proxy-address>⁩ ⁦-BounceStatusService⁩"
+      "sourceHash": "a56c33415396d0c2a14cce33371250923bdb40cc826507f92f3ff249540626d2",
+      "origin": "machine",
+      "message": "הוזן אסימון מעבדה, אך אף שירות שרת מתווך עם מטמון שמארח זה מציין לא השיב ב-:9400, ולכן לא ניתן לממש אותו כאן. הירשמו בנפרד והריצו שוב את הסנכרון הזה: pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ {code} ⁦-CachingProxyService⁩ ⁦<proxy-address>⁩ ⁦-BounceHostService⁩"
     },
     "configsync.operator_21d662e284475037": {
       "sourceHash": "deb792ee47a182ea9cfc45029bcb4747256a053c89ed82068c6c607eda51ba10",
@@ -99,8 +110,9 @@
       "message": "⁦Test-Config.ps1⁩ דיווח על כשלים (קוד יציאה {validationExit}); עיינו בפלט שלו לעיל."
     },
     "configsync.operator_67b60623c8140b5b": {
-      "sourceHash": "d4625d9914289739bcede0683acfd3d6208f848648f48de05118bec4490a2f3a",
-      "message": "לא מוגדר מפתח אימות פנימי אצל {referenceHost}, ולכן הוא אינו יכול לספק פרטי הזדהות למארח עמית. רשמו את שני המארחים באמצעות אסימון המעבדה שמוצג בלוח הבקרה של מארחי Yuruna (אצל {referenceHost2}: pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceStatusService⁩), ולאחר מכן הריצו סנכרון זה שוב."
+      "sourceHash": "f279e9de27eac1c6296e52a3de1cc4153f7fe4dda4843456adc0354b0f4f632e",
+      "origin": "machine",
+      "message": "לא מוגדר מפתח אימות פנימי אצל {referenceHost}, ולכן הוא אינו יכול לספק פרטי הזדהות למארח עמית. רשמו את שני המארחים באמצעות אסימון המעבדה שמוצג בלוח הבקרה של מארחי Yuruna (אצל {referenceHost2}: pwsh test⁦/lab/Set-LabToken.ps1⁩ ⁦-LabToken⁩ ⁦<dashboard-code>⁩ ⁦-BounceHostService⁩), ולאחר מכן הריצו סנכרון זה שוב."
     },
     "configsync.operator_69ca94406cbb5c1f": {
       "sourceHash": "0cb4cd9cc816ef2cacd2048d4c05096cb0b242fc84c8da6e836acf3629af5215",
@@ -191,8 +203,9 @@
       "message": "⁦Sync-HostConfiguration⁩: פלטפורמה לא נתמכת."
     },
     "configsync.operator_a693215e036db1c5": {
-      "sourceHash": "723a62e3cf4747bbf880cfa242905087d33131e9252ccf51d0b0d1785f37945c",
-      "message": "host-aliases: המארח {referenceHost} לא הצליח לספק את מפת השמות לכתובות IP של networkStorage שלו ({reason}). יש להזין ידנית כל שם שלא ניתן לפענח כאן; הפעלה מחדש של status service אצל {referenceHost} (test⁦/service/Start-StatusService.ps1⁩ ⁦-Restart⁩) פותרת זאת בדרך כלל."
+      "sourceHash": "ff38e61cc35a76c6566e726c9644540f0f0cdcd1998c460de2b0511d6dcb3dd9",
+      "origin": "machine",
+      "message": "host-aliases: המארח {referenceHost} לא הצליח לספק את מפת השמות לכתובות IP של networkStorage שלו ({reason}). יש להזין ידנית כל שם שלא ניתן לפענח כאן; הפעלה מחדש של host service אצל {referenceHost} (test⁦/service/Start-HostService.ps1⁩ ⁦-Restart⁩) פותרת זאת בדרך כלל."
     },
     "configsync.operator_a98b32ec2329c210": {
       "sourceHash": "df1516b58bc5487e9bcb153feff628a3364efe3b574a793a40c2eaff0f24f0aa",

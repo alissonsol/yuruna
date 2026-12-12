@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421267e3-f5fa-3558-ead4-2600d7d08c6a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -19,6 +19,15 @@
 # locale: pt-BR  domain: automation
 
 @{
+    'automation.config_github_token_unreadable' = @(
+        'Não foi possível resolver o token do GitHub em '
+        @{
+            'arg' = 'path'
+            'type' = 'identifier'
+            'trust' = 'external'
+        }
+        '. A imagem inicial do convidado será gerada sem token.'
+    )
     'automation.deploy_phase_reused' = @(
         'A fase '
         @{
@@ -991,7 +1000,7 @@
         ' falhou -- esta máquina NÃO está totalmente configurada. A lista de erros acima nomeia cada uma.'
     )
     'automation.operator_2cf639068f11200e' = @(
-        'downloadAgentService.enabled: false in test/test.config.yml ignora o agente de download sozinho'
+        'downloadAgentService.enabled: false in config/current/test.config.yml ignora o agente de download sozinho'
         @{
             'arg' = 'daSize'
             'type' = 'detail'
@@ -1253,7 +1262,7 @@
         's; os resultados abaixo podem estar incompletos.'
     )
     'automation.operator_3a9c0f6767b77dc5' = @(
-        'YURUNA_STATUS_SERVICE_IP faltando ou vazio no '
+        'YURUNA_HOST_SERVICE_IP faltando ou vazio no '
         @{
             'arg' = 'hostEnvFile'
             'type' = 'detail'
@@ -1262,13 +1271,13 @@
     )
     'automation.operator_3ae794313d668573' = 'sonda de compilação: OK (binário produzido; Vision OCR caminho rápido pode construir)'
     'automation.operator_3afa1715b4f04e1b' = @(
-        'host.env: YURUNA_STATUS_SERVICE_IP='
+        'host.env: YURUNA_HOST_SERVICE_IP='
         @{
             'arg' = 'hostIp'
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' YURUNA_STATUS_SERVICE_PORT='
+        ' YURUNA_HOST_SERVICE_PORT='
         @{
             'arg' = 'hostPort'
             'type' = 'detail'
@@ -1843,7 +1852,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ', mas YURUNA_STATUS_SERVICE_IP é '
+        ', mas YURUNA_HOST_SERVICE_IP é '
         @{
             'arg' = 'hostIp'
             'type' = 'detail'
@@ -1869,7 +1878,7 @@
         }
     )
     'automation.operator_55a6da533049c54d' = @(
-        '/livecheck JSON não se identifica como yuruna-status-service (service='''
+        '/livecheck JSON não se identifica como yuruna-host-service (service='''
         @{
             'arg' = 'service'
             'type' = 'detail'
@@ -2182,7 +2191,7 @@
         }
     )
     'automation.operator_655a3cbad32833be' = 'Esta configuração precisa de sudo uma vez, agora, para:'
-    'automation.operator_657d36ac7fd4580a' = 'Certifique-se de que o serviço de status está rodando no host primeiro:'
+    'automation.operator_657d36ac7fd4580a' = 'Certifique-se de que o serviço do hospedeiro está rodando no host primeiro:'
     'automation.operator_659703929bd102c5' = @(
         'O '
         @{
@@ -2409,7 +2418,7 @@
             'trust' = 'external'
         }
     )
-    'automation.operator_74cd64678d9ced5d' = 'O serviço de estado da máquina não é acessível. A correção suportada é reconstruir'
+    'automation.operator_74cd64678d9ced5d' = 'O serviço do hospedeiro não é acessível. A correção suportada é reconstruir'
     'automation.operator_74de2e28a089729b' = 'libvirt guest networks (folhas, pontes, dnsmasq)'
     'automation.operator_7547f4a3d66ac1fb' = @(
         'REGISTRO: a própria sonda manifesto do cache não obteve resposta dentro de '
@@ -2620,7 +2629,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' (correspondências YURUNA_STATUS_SERVICE_IP).'
+        ' (correspondências YURUNA_HOST_SERVICE_IP).'
     )
     'automation.operator_806ec1c40ae4b734' = 'DOCKER: daemon não acessível (a informação do doca foi mal-sucedida).'
     'automation.operator_80a91c7136b5ea24' = @(
@@ -2671,7 +2680,7 @@
     )
     'automation.operator_82c987150223392e' = 'O Docker não está em execução ou não é saudável.'
     'automation.operator_83e94a134a825b6e' = @(
-        'YURUNA_STATUS_SERVICE_PORT faltando ou vazio no '
+        'YURUNA_HOST_SERVICE_PORT faltando ou vazio no '
         @{
             'arg' = 'hostEnvFile'
             'type' = 'detail'
@@ -5327,6 +5336,27 @@
             'trust' = 'external'
         }
     )
+    'automation.prompt_choice' = 'Opção'
+    'automation.prompt_default_option' = @(
+        @{
+            'arg' = 'label'
+            'type' = 'text'
+            'trust' = 'internal'
+        }
+        ' (padrão)'
+    )
+    'automation.prompt_destructive_confirm' = @(
+        'Confirme esta ação destrutiva digitando '
+        @{
+            'arg' = 'word'
+            'type' = 'token'
+            'trust' = 'internal'
+        }
+    )
+    'automation.prompt_destructive_confirmed' = 'Confirmado. Prosseguindo; isso pode levar algum tempo.'
+    'automation.prompt_destructive_word' = 'CONFIRMAR'
+    'automation.prompt_no' = 'Não'
+    'automation.prompt_yes' = 'Sim'
     'automation.retry_already_applied' = @(
         @{
             'arg' = 'label'
@@ -5679,7 +5709,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' imagem(ns) de teste recusada(s)). Executar de novo não resolve. Correções que não exigem alterar código: no cache, execute sudo /usr/local/bin/zot-sync-selftest.py --heal; ou defina vmStart.cachingProxyZotVersion e vmStart.cachingProxyZotSha256 em test/test.config.yml com uma versão do zot que funcione e reconstrua o cache; ou atualize o Yuruna e reconstrua o cache. Detalhes: '
+        ' imagem(ns) de teste recusada(s)). Executar de novo não resolve. Correções que não exigem alterar código: no cache, execute sudo /usr/local/bin/zot-sync-selftest.py --heal; ou defina vmStart.cachingProxyZotVersion e vmStart.cachingProxyZotSha256 em config/current/test.config.yml com uma versão do zot que funcione e reconstrua o cache; ou atualize o Yuruna e reconstrua o cache. Detalhes: '
         @{
             'arg' = 'healthUrl'
             'type' = 'detail'
@@ -5711,7 +5741,7 @@
             'type' = 'detail'
             'trust' = 'external'
         }
-        ' imagem(ns) de teste recusada(s)). Executar de novo não resolve. Correções que não exigem alterar código: altere /etc/zot/config.json no cache conforme a linha do log do zot na página de saúde, reinicie o zot e execute sudo /usr/local/bin/zot-sync-selftest.py; ou defina vmStart.cachingProxyZotVersion e vmStart.cachingProxyZotSha256 em test/test.config.yml com uma versão do zot que funcione e reconstrua o cache; ou atualize o Yuruna e reconstrua o cache. Detalhes: '
+        ' imagem(ns) de teste recusada(s)). Executar de novo não resolve. Correções que não exigem alterar código: altere /etc/zot/config.json no cache conforme a linha do log do zot na página de saúde, reinicie o zot e execute sudo /usr/local/bin/zot-sync-selftest.py; ou defina vmStart.cachingProxyZotVersion e vmStart.cachingProxyZotSha256 em config/current/test.config.yml com uma versão do zot que funcione e reconstrua o cache; ou atualize o Yuruna e reconstrua o cache. Detalhes: '
         @{
             'arg' = 'healthUrl'
             'type' = 'detail'

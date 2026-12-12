@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 420cb71b-a0c8-4471-9a53-9f8a03416299
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -60,6 +60,7 @@ BeforeAll {
         $LASTEXITCODE -eq 0 -and "$version" -match '^Python 3\.(1[1-9]|[2-9]\d)'
     } | Select-Object -First 1
     $script:Node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $script:Tofu = Get-Command tofu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     # A failing program's output becomes the failure message, and a console
     # color sequence there stops Pester writing the result file, so the run reads
     # as an incomplete suite instead of as the failure it is.
@@ -107,6 +108,8 @@ Describe 'the test programs beside the tools still pass' {
     }
 
     It 'passes the automation contracts' {
+        # The contracts end by applying a configuration through OpenTofu.
+        if (-not $script:Tofu) { Set-ItResult -Skipped -Because 'OpenTofu is not installed'; return }
         $programClock=[Diagnostics.Stopwatch]::StartNew()
         $programExitCode=$null
         Write-TestProgramProgress -Program 'tools/tests/medium_contracts.ps1' -Phase start

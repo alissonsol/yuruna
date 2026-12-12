@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42f9c779-1132-4dfb-9658-60cfc646620d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,21 +17,15 @@
 #requires -version 7
 
 # Loader for pluggable extension areas under test/extension/<area>/.
-# Each area's <area>.config.yml names the active .psm1 modules; this
-# module imports them and exposes their public functions to the caller
-# via -Global import.
+# The effective extension document names the active modules. Import them
+# with global scope so their public methods are visible to each caller.
 
 # Repo root = three levels above this file (test/modules/Test.Extension.psm1).
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 $script:RepoRoot     = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $script:ExtensionDir = Join-Path $script:RepoRoot 'test/extension'
 
-# Mtime-keyed cache for parsed <Area>.config.yml. Hit on every ${ext:...}
-# expansion and per callExtension step; without the cache the YAML is re-
-# parsed each time. Mirrors Test.Config.psm1's pattern but skips the
-# content-hash check -- these files are small (<1 KB) and not subject to
-# the same-size + same-mtime race the test-config cache defends against.
-$script:ExtensionConfigCache = @{}
 $script:LastExtensionHostLookup = @{ Area = ''; Outcome = 'none'; Detail = ''; Uri = '' }
 
 <#
@@ -51,28 +45,25 @@ function Resolve-ExtensionAreaDir {
 
 <#
 .SYNOPSIS
-    Reads the <Area>.config.yml for an area as an ordered dictionary.
-    Throws if the file is missing or has no 'active' entries.
+    Read the framework manifest with the operator's active module list.
+    A discovered area needs a manifest template and at least one active module.
 .PARAMETER Area
-    Area name (e.g. 'authentication', 'notification'). The config file
-    is named "<Area>.config.yml" in the area directory.
+    Extension area name, for example 'authentication' or 'notification'.
 #>
 function Read-ExtensionConfig {
     param([Parameter(Mandatory)][string]$Area)
-    $dir  = Resolve-ExtensionAreaDir -Area $Area
-    $file = Join-Path $dir "$Area.config.yml"
-    if (-not (Test-Path $file)) { throw "$Area.config.yml missing for area '$Area' at $file." }
-    $resolved = (Resolve-Path -LiteralPath $file).Path
-    $mtime    = (Get-Item -LiteralPath $resolved).LastWriteTimeUtc
-    if ($script:ExtensionConfigCache.ContainsKey($resolved)) {
-        $entry = $script:ExtensionConfigCache[$resolved]
-        if ($entry.Mtime -eq $mtime) { return $entry.Config }
+    $dir = Resolve-ExtensionAreaDir -Area $Area
+    try {
+        $cfg = Get-YurunaConfigContent -Id "extension:$Area" -RepoRoot $script:RepoRoot -ThrowOnError
+    } catch {
+        if ($_.Exception.Message -eq 'config-id-invalid: the extension area does not have a manifest template.') {
+            throw "$Area.config.yml missing for area '$Area' in $dir."
+        }
+        throw
     }
-    $cfg = Get-Content -Raw $resolved | ConvertFrom-Yaml -Ordered
     if (-not $cfg.Contains('active') -or -not $cfg.active -or @($cfg.active).Count -eq 0) {
         throw "$Area.config.yml for area '$Area' has no 'active' entries."
     }
-    $script:ExtensionConfigCache[$resolved] = @{ Mtime = $mtime; Config = $cfg }
     return $cfg
 }
 
@@ -291,10 +282,8 @@ function Resolve-ExtensionMethod {
     Discovery primitive: an entry point that wants to load "every
     declared extension" (instead of hard-coding a list of areas in
     its own bootstrap) calls Get-ExtensionAreaName + Import-Extension
-    in a loop. An area is recognized by having a `<area>.config.yml`
-    file at test/extension/<area>/<area>.config.yml -- bare
-    directories without that file are ignored so a half-staged
-    contribution can sit on disk without affecting the runtime.
+    in a loop. An area is recognized by its code directory and the
+    corresponding config/template/<area>.config.yml.template.
 
     Pair with Import-ConfiguredExtension when the caller just wants
     "load all of them" semantics.
@@ -305,18 +294,14 @@ function Get-ExtensionAreaName {
     [CmdletBinding()]
     [OutputType([string[]], [object[]])]
     param()
-    if (-not (Test-Path -LiteralPath $script:ExtensionDir)) { return @() }
-    $names = @()
-    foreach ($dir in (Get-ChildItem -LiteralPath $script:ExtensionDir -Directory -ErrorAction SilentlyContinue | Sort-Object Name)) {
-        $cfg = Join-Path $dir.FullName "$($dir.Name).config.yml"
-        if (Test-Path -LiteralPath $cfg) { $names += $dir.Name }
+    foreach ($document in (Get-YurunaConfigDocumentList -Family extension -RepoRoot $script:RepoRoot)) {
+        $document.Id.Substring('extension:'.Length)
     }
-    return $names
 }
 
 <#
 .SYNOPSIS
-    Imports every extension area that exposes a <area>.config.yml.
+    Imports every extension area with a manifest template.
 .DESCRIPTION
     Single-call bootstrap for entry points that want all configured
     extensions loaded with -Global semantics. Each area's failure is

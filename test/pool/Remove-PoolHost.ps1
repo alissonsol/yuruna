@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 427d5433-30b3-40c0-aa3e-59e31c0c828b
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -29,7 +29,7 @@
 .PARAMETER Force
     Override the safety refusals (own uuid / recently-seen record).
 .PARAMETER ConfigPath
-    test.config.yml to read the pool storage path from (default: next to test/).
+    test.config.yml to read the pool storage path from (default: the file YURUNA_CONFIG_PATH names, else config/current/test.config.yml).
 .PARAMETER ConfigurationGitUrl
     Writable URL/path of the bare configuration repo for the membership strip. Defaults
     to pool.configurationGitUrl from test.config.yml. When neither is set, the storage
@@ -89,6 +89,7 @@ $ExitFailure = Get-EntryPointExitCode -Outcome Failure
 # the clean exit-code path.
 Import-Module powershell-yaml -ErrorAction Stop
 
+# --- REGION: Validate the arguments
 $canonicalHostId = ConvertTo-YurunaHostId -Value $HostId
 if (-not $canonicalHostId) {
     Write-Error (Format-YurunaOperatorMessage -Key 'runner.operator_5641829b01e1eb6c' -Arguments @{ hostId = "$HostId" }) -ErrorAction Continue
@@ -102,7 +103,7 @@ $shownHostId = Format-YurunaHostId -HostId $HostId
 
 # --- REGION: Resolve the pool storage path from test.config.yml
 $cfg = $null
-if (Test-Path -LiteralPath $ConfigPath) { $cfg = Read-TestConfig -Path $ConfigPath }
+if (Test-Path -LiteralPath $ConfigPath) { $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath }
 # A GC tool only needs the poolStorageLocalPath to reach the share; whether this
 # host archives in copy or move mode is irrelevant to deleting another host's records.
 $storage = if ($cfg) { Get-YurunaPoolStorageConfig -Config $cfg } else { $null }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 429770ab-d272-43a0-985e-672863545e2c
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -417,7 +417,7 @@ function Get-YurunaLogPreamble {
     .DESCRIPTION
         The <pre> wraps long lines (pre-wrap) so a wide command line or URL in
         the transcript does not force horizontal scrolling. The cache-control
-        meta tags MIRROR the HTTP headers the status service already sends
+        meta tags MIRROR the HTTP headers the host service already sends
         (`Cache-Control: no-store, no-cache, must-revalidate`) so a bfcache
         (back/forward) restore, a mirrored copy, or a direct file:// open still
         re-fetches instead of showing a stale in-progress log. Meta tags are
@@ -631,7 +631,7 @@ function Start-LogFile {
         # Persist the cycle folder URL on the status doc so the dashboard
         # can build per-guest tile links without re-deriving the format.
         # During the cycle the on-disk folder is <base>.incomplete/; the
-        # status service's directory listing serves it under that path,
+        # host service's directory listing serves it under that path,
         # so the URL has to include the suffix. Stop-LogFile updates
         # the URL to the bare <base>/ after the clean-close rename.
         if (Get-Command Set-CycleFolderUrl -ErrorAction SilentlyContinue) {

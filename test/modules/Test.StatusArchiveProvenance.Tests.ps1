@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ebb62d-e1a8-4c57-811c-f982498db617
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test status service archive provenance revision pester
+.TAGS yuruna test host service archive provenance revision pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -35,12 +35,12 @@ Import-Module powershell-yaml -ErrorAction Stop
 
 $script:RepoRoot    = Get-YurunaTestRepoRoot -SuiteDirectory $here
 Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
-$script:ServicePath = Join-Path $script:RepoRoot 'test/service/Start-StatusService.ps1'
-$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+$script:ServicePath = Join-Path $script:RepoRoot 'test/service/Start-HostService.ps1'
+$script:RuntimePath = Join-Path $script:RepoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
 $script:DiagnosticsGoPath = Join-Path $script:RepoRoot `
     'test/extension/pool-control-service/server/internal/httpsrv/diagnostics.go'
 
-# The status service runtime the launcher runs.
 $script:ServerText = [IO.File]::ReadAllText($script:RuntimePath)
 $script:ServerAst = [Management.Automation.Language.Parser]::ParseInput($script:ServerText, [ref]$null, [ref]$null)
 
@@ -164,7 +164,7 @@ Describe 'the committed-content tarball names the commit it was cut from' {
                 "line $($_.Extent.StartLineNumber), column $($_.Extent.StartColumnNumber): $($_.Message)"
             })
         Assert-NoFinding $findings `
-            'the expanded server here-string does not parse as the status-service child will parse it'
+            'the expanded server here-string does not parse as the host-service child will parse it'
     }
 
     It 'wires both public archive routes to the shared streamer and the intended repository' {
@@ -284,17 +284,17 @@ Describe 'the committed-content tarball names the commit it was cut from' {
         $repo = New-ArchiveFixtureRepo -OriginUrl $(if ($Source -eq 'origin') { $remote } else { 'https://example.invalid/fallback/repo.git' })
         try {
             $RepoRoot = $repo.Path
-            $TestRoot = Join-Path $repo.Path 'test'
-            $null = New-Item -ItemType Directory -Path $TestRoot
+            $ServerConfigPath = Join-Path $RepoRoot 'operator.config.yml'
             $StatusFile = Join-Path $repo.Path 'status.json'
             [IO.File]::WriteAllText($StatusFile, '{}')
             if ($Source -eq 'status') { [IO.File]::WriteAllText($StatusFile, (@{ repoUrl = $remote } | ConvertTo-Json)) }
-            if ($Source -eq 'config') { [IO.File]::WriteAllText((Join-Path $TestRoot 'test.config.yml'), "repositories:`n  frameworkUrl: '$remote'`n") }
+            if ($Source -eq 'config') { [IO.File]::WriteAllText($ServerConfigPath, "repositories:`n  frameworkUrl: '$remote'`n") }
             $ModulesDir = Join-Path $script:RepoRoot 'test/modules'
             $NonDestructive = $false
-            $null = $RepoRoot, $ModulesDir, $NonDestructive # Read by the extracted production startup block.
+            $SyzygyRole = $false
+            $null = $RepoRoot, $ServerConfigPath, $ModulesDir, $NonDestructive, $SyzygyRole # Read by the extracted production startup block.
             $ast = [Management.Automation.Language.Parser]::ParseFile($script:ServicePath, [ref]$null, [ref]$null)
-            $block = $ast.Find({ param($node) $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -eq '-not $NonDestructive -and (Test-Path $StatusFile)' }, $true)
+            $block = $ast.Find({ param($node) $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -eq '-not $NonDestructive -and -not $SyzygyRole -and (Test-Path $StatusFile)' }, $true)
             Assert-NotNull $block
             $output = @(. ([scriptblock]::Create($block.Extent.Text)) *>&1) -join "`n"
             $json = [IO.File]::ReadAllText($StatusFile)
@@ -307,16 +307,16 @@ Describe 'the committed-content tarball names the commit it was cut from' {
         $repo = New-ArchiveFixtureRepo -OriginUrl 'https://example.invalid/fallback/repo.git'
         try {
             $RepoRoot = $repo.Path
-            $TestRoot = Join-Path $repo.Path 'test'
-            $null = New-Item -ItemType Directory -Path $TestRoot
-            [IO.File]::WriteAllText((Join-Path $TestRoot 'test.config.yml'), "repositories:`n  frameworkUrl: '../local-source.git'`n")
+            $ServerConfigPath = Join-Path $RepoRoot 'operator.config.yml'
+            [IO.File]::WriteAllText($ServerConfigPath, "repositories:`n  frameworkUrl: '../local-source.git'`n")
             $StatusFile = Join-Path $repo.Path 'status.json'
             [IO.File]::WriteAllText($StatusFile, '{"repoUrl":"https://user:PRIVATE_FIXTURE_TOKEN@example.invalid/old.git"}')
             $ModulesDir = Join-Path $script:RepoRoot 'test/modules'
             $NonDestructive = $false
-            $null = $RepoRoot, $ModulesDir, $NonDestructive # Read by the extracted production startup block.
+            $SyzygyRole = $false
+            $null = $RepoRoot, $ServerConfigPath, $ModulesDir, $NonDestructive, $SyzygyRole # Read by the extracted production startup block.
             $ast = [Management.Automation.Language.Parser]::ParseFile($script:ServicePath, [ref]$null, [ref]$null)
-            $block = $ast.Find({ param($node) $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -eq '-not $NonDestructive -and (Test-Path $StatusFile)' }, $true)
+            $block = $ast.Find({ param($node) $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -eq '-not $NonDestructive -and -not $SyzygyRole -and (Test-Path $StatusFile)' }, $true)
             Assert-NotNull $block
             $output = @(. ([scriptblock]::Create($block.Extent.Text)) *>&1) -join "`n"
             $json = [IO.File]::ReadAllText($StatusFile)

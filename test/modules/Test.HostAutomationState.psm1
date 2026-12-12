@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4292f906-bf44-485f-9134-f35f5dced880
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -48,6 +48,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Set-StrictMode -Version Latest
 
 # See https://yuruna.link/4213a0b3-0060
@@ -1022,13 +1023,13 @@ function Get-PoolStorageManualTeardown {
     [OutputType([string[]])]
     param([Parameter(Mandatory)][string]$RepoRoot)
 
-    $configPath = Join-Path $RepoRoot 'test/test.config.yml'
+    $configPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot
     if (-not (Test-Path -LiteralPath $configPath)) { return [string[]]@() }
     try {
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
+        if (-not (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
             Import-Module (Join-Path $PSScriptRoot 'Test.Config.psm1') -Global -Force -DisableNameChecking -Verbose:$false
         }
-        $cfg = Read-TestConfig -Path $configPath
+        $cfg = Get-YurunaConfigContent -Id test-config -Path $configPath
         $localPath = ''
         if ($cfg -and $cfg.networkStorage -is [System.Collections.IDictionary] -and $cfg.networkStorage.Contains('pool')) {
             $pool = $cfg.networkStorage.pool
@@ -1038,7 +1039,7 @@ function Get-PoolStorageManualTeardown {
         return [string[]]@(
             "Import-Module $RepoRoot/test/modules/Test.PoolStorage.psm1",
             "Dismount-PoolStoragePoint -MountPoint '$localPath'",
-            "then clear the networkStorage.* keys in test/test.config.yml"
+            "then clear the networkStorage.* keys in config/current/test.config.yml"
         )
     } catch {
         Write-Verbose "Get-PoolStorageManualTeardown: $($_.Exception.Message)"

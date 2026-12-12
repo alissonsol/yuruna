@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42faa836-16da-4910-b038-e5e248e152f1
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -218,7 +218,7 @@ param(
     [string]$GuestKey = $null,
     [switch]$ShowSensitive,
     [switch]$NoConfigGate,
-    [switch]$NoStatusService,
+    [switch]$NoHostService,
     [switch]$NoProjectClone,
     [string]$logLevel
 )
@@ -894,6 +894,28 @@ Describe 'a session operation runs its primitives as a replayed sequence runs th
             Assert-True ([string]$result.error.code -ceq 'workload_field_invalid') "code was $($result.error.code)"
             Assert-Match 'timeoutSeconds' ([string]$result.error.message)
             Assert-Match 'integer' ([string]$result.error.message)
+        }
+
+        It 'validates the optional <Field> for <Action>' -ForEach @(
+            @{ Action = 'startVm'; Field = 'frameIntervalSeconds'; BaseFields = @{} }
+            @{ Action = 'inputTextAndEnter'; Field = 'acknowledgeWithinSeconds'; BaseFields = @{ text = 'fixture' } }
+            @{ Action = 'typeAndEnter'; Field = 'acknowledgeWithinSeconds'; BaseFields = @{ text = 'fixture' } }
+        ) {
+            $fields = $BaseFields.Clone()
+            $result = Test-WorkloadActionField -Action $Action -Fields $fields
+            Assert-True ($null -eq $result.Refusal) 'the timing field is optional'
+            foreach ($value in @(-1, 0.5, '30')) {
+                $fields[$Field] = $value
+                $result = Test-WorkloadActionField -Action $Action -Fields $fields
+                Assert-Equal 'workload_field_invalid' ([string]$result.Refusal.error.code)
+                Assert-Match $Field ([string]$result.Refusal.error.message)
+            }
+            foreach ($value in @(0, 30)) {
+                $fields[$Field] = $value
+                $result = Test-WorkloadActionField -Action $Action -Fields $fields
+                Assert-True ($null -eq $result.Refusal) 'a nonnegative integer is valid'
+                Assert-Equal 0 $result.Warnings.Count 'the schema declares the field'
+            }
         }
 
         It 'refuses a reserved field' {
@@ -2427,8 +2449,8 @@ Write-Output ([string]$claimed)
             }
         }
 
-        It 'the handlers keep the engine out of the worker until a session starts and never start the status service, refresh the project or sweep VMs' {
-            $forbidden = @('Start-YurunaStatusServiceIfEnabled', 'Invoke-CycleCheckoutStep', 'Update-ProjectClone', 'Invoke-CycleAdmissionStep',
+        It 'the handlers keep the engine out of the worker until a session starts and never start the host service, refresh the project or sweep VMs' {
+            $forbidden = @('Start-YurunaHostServiceIfEnabled', 'Invoke-CycleCheckoutStep', 'Update-ProjectClone', 'Invoke-CycleAdmissionStep',
                 'Invoke-HostVmAdmission', 'Start-PerfCycle', 'Save-RecoveryResult')
             $moduleSetCalls = 0
             foreach ($path in @((Join-Path $PSScriptRoot 'Test.WorkloadSession.psm1'), (Join-Path $PSScriptRoot 'Test.WorkloadRuntime.psm1'),

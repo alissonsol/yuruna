@@ -331,6 +331,58 @@ func (s *Server) HandleExtensionHosts(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
+// SyzygyStatus is the /api/v1/syzygy answer: the Syzygy machine as the last
+// poll read it. Every field is always present, so a consumer can read
+// configured and reachable without guarding for absent keys. It names the
+// machine by its opaque host ID only: like every other aggregator view it is
+// open, so it discloses no hostname.
+type SyzygyStatus struct {
+	Configured bool   `json:"configured"`
+	Reachable  bool   `json:"reachable"`
+	HostId     string `json:"hostId"`
+	HostType   string `json:"hostType"`
+	Version    string `json:"version"`
+	BaseURL    string `json:"baseUrl"`
+	// ConfiguredBaseURL is the address host.env names; it differs from
+	// BaseURL when the poll found the Syzygy at another address.
+	ConfiguredBaseURL string            `json:"configuredBaseUrl"`
+	LastSeenUTC       string            `json:"lastSeenUtc"`
+	LastError         string            `json:"lastError"`
+	ActiveExtensions  []string          `json:"activeExtensions"`
+	ExtensionTargets  map[string]string `json:"extensionTargets"`
+}
+
+// HandleSyzygy answers what this aggregator knows about the Syzygy, the
+// machine that builds the lab's service VMs. It is a view of its own because
+// the Syzygy is not a pool host: it appears in no host list, metric, scrape
+// document or pool gate. Read-only and open, like /api/v1/pool-status.
+func (s *Server) HandleSyzygy(w http.ResponseWriter, r *http.Request) {
+	var out SyzygyStatus
+	s.st.Do(func(view *poolstate.View) {
+		sv := view.Syzygy
+		out = SyzygyStatus{
+			Configured: sv.Configured, Reachable: sv.Reachable, HostId: sv.HostId, HostType: sv.HostType,
+			Version: sv.Version, BaseURL: sv.BaseURL, ConfiguredBaseURL: sv.ConfiguredBaseURL, LastError: sv.LastError,
+			ActiveExtensions: append([]string{}, sv.ActiveExtensions...),
+			ExtensionTargets: map[string]string{},
+		}
+		for area, target := range sv.ExtensionTargets {
+			out.ExtensionTargets[area] = target
+		}
+		if sv.LastSeenUnixMs > 0 {
+			out.LastSeenUTC = time.UnixMilli(sv.LastSeenUnixMs).UTC().Format(time.RFC3339)
+		}
+	})
+	body, err := json.Marshal(out)
+	if err != nil {
+		localizedHTTPError(w, r, "aggregator.failed_to_encode_result", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(body)
+}
+
 // ValidForgetHostID mirrors the runner-side 42-prefixed 32-hex host.uuid shape
 // (test/pool/Remove-PoolHost.ps1, Remove-HostFromPool.ps1) so the forget endpoint
 // rejects a typo instead of scanning the maps for a key that cannot exist.

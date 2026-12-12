@@ -98,7 +98,7 @@
       "message": "proibido: o alvo da sonda deve ser um endereço privado (loopback/RFC1918/link-local) ou o IP de cache configurado"
     },
     "status.api_guest_channel_key_absent": {
-      "sourceHash": "a86a7d9cbef73fb87b3047edf5b3dc0aeb5b54c433917ef13f78b42a2df7c725",
+      "sourceHash": "89e1e8af6c2a96a2c74150a8bfd3901102403a1b9e1c807877893d97bfb257ba",
       "message": "este host ainda não possui chave do canal de convidados; ela é criada quando o host gera a primeira seed de convidado"
     },
     "status.api_internal_authentication_key_not_configured_on_this_hos_db3031f0": {
@@ -194,7 +194,7 @@
       "message": "PUT ou POST requerido"
     },
     "status.api_query_invalid": {
-      "sourceHash": "87e6ae34e924853bf34dda6ededd3c5521162c85a5cfcfb05033bf4aba6e3f13",
+      "sourceHash": "9addf93af5a40ad149cb0957b2ac69f88f60a4094dd366752a02972af18f74ec",
       "message": "consulta inválida: {field} {reason}"
     },
     "status.api_runner_script_missing": {
@@ -533,9 +533,10 @@
       "sourceHash": "5f53ea2dba9b2d8cd46b6dbbd12ff4c1683539b0314e895011a560b2c84d696c",
       "message": "stashStorageNetworkUser"
     },
-    "status.config_field_statusservice": {
-      "sourceHash": "5847fffd55d3317958346668860ef3418719fcd1ed42dac8eb6d8bf121c38cb2",
-      "message": "statusService"
+    "status.config_field_hostservice": {
+      "sourceHash": "40dd8dc7e1e305b021004687e0499ef2e6e71871af5159f61b16cd858bd59e0e",
+      "origin": "machine",
+      "message": "hostService"
     },
     "status.config_field_steptimeoutseconds": {
       "sourceHash": "4cbc61ad5276c54220be96d1dfab36853bf4ec34929fdc16ab3af7a473886e7c",
@@ -646,8 +647,9 @@
       "message": "Esta máquina não tem chave de autenticação interna, então o controle remoto é somente loopback. Abra esta página como {address} na máquina, ou inscreva-a: {command} <code from the dashboard’s Lab token tile>. Veja {documentation}"
     },
     "status.control_verifier_unavailable": {
-      "sourceHash": "25ab697d01992ffcc393c0ea27744f1c68a2aa3181b970821211d5818052105b",
-      "message": "O serviço de status desta máquina não pôde carregar seu verificador de token (verifique test/status/runtime/server.err na máquina)."
+      "sourceHash": "0b9e6476cb0fbb005712ce141fa6987b642a0198d2ecec74ae65b48c481b7a00",
+      "origin": "machine",
+      "message": "O serviço do hospedeiro desta máquina não pôde carregar seu verificador de token (verifique test/status/runtime/server.err na máquina)."
     },
     "status.could_not_check_the_cycle_folder_first": {
       "sourceHash": "07c42721e9f5dc5cbb20492a0baf8359b869c8900c3eab291efe95017081d4b5",
@@ -738,11 +740,11 @@
       "message": "Tamanho"
     },
     "status.directory_contents_caption": {
-      "sourceHash": "4d3b29e813a0502d5336c02e6c5949f41a9da3794d30c1c6b0825a1d738d1c61",
+      "sourceHash": "ef12dbc4a4c5414839bc0eb4ed17e712070e4fd4ef1ec0747032e7379479b2d0",
       "message": "Conteúdo de {path}"
     },
     "status.directory_index_title": {
-      "sourceHash": "ab192220ceaabe23563e382a8c1efede64086a5407737649c5e9e4b3e3718bc1",
+      "sourceHash": "df415b643f71e7d034197bf82e393e4708bb0fc6b83cd48ea9177a9d8784b885",
       "message": "Índice de {path}"
     },
     "status.directory_parent": {
@@ -810,11 +812,11 @@
       "message": "{value} (inválido — escolha um)"
     },
     "status.error_file_too_large": {
-      "sourceHash": "eb882db44ba0c8ccf3fcc9b2a966196e99cbf2657e633837b1d7cab792912918",
+      "sourceHash": "1e27bcc40486c0d8835f7e7ce79ef9a037c1b9dc2a37201ed6c26c0d6e7859d1",
       "message": "Arquivo muito grande"
     },
     "status.error_not_found": {
-      "sourceHash": "d986992f935069a0478130d19d0b27e456eb994a8fc808077451e4daa95048ac",
+      "sourceHash": "c412687082e1174baeaa834f1e63ee9ec2a84ff420bcd25c6f0d4a07989619e3",
       "message": "Não encontrado"
     },
     "status.every_guest_folder_under_this_host_is_already_in_the_list": {
@@ -1007,7 +1009,7 @@
       "message": "Menu"
     },
     "status.missing_step_timing": {
-      "sourceHash": "4b81e8075336e565219ba023aa3d488633add04e3c779edef452d6932199561a",
+      "sourceHash": "6109cfef413bf465a3629224efc47d33a25189db00a3355fef07f1d147d80a61",
       "plural": {
         "variants": {
           "one": "O ciclo {count} carece de tempo por passo — desenhado como uma única barra cinzenta. Isto normalmente significa que o processo de serviço de estado desvinculado precede o tempo por passo no {endpoint}. Reinicie-o com: {command}, depois carregue novamente Esta página.",
@@ -1160,9 +1162,10 @@
       "sourceHash": "1329bb7f07f0852c34fbbd5bd4339330ef41ecd23df1506d74d772ccbb8718b0",
       "message": "Carga de trabalho"
     },
-    "status.process_environment_value_the_status_service_inherited_at_startup": {
-      "sourceHash": "350fb53633c2fb1b8d7318201dfbfdfafe757e747765498f6b12160bf4119644",
-      "message": "O valor do ambiente do processo do serviço de estado herdado na inicialização. Somente para leitura aqui; fonte de retorno somente: no início do ciclo o campo vmStart.cachingProxyIp acima é pesquisado primeiro e ganha quando suas respostas de 3128. Exportar isso no shell que lança o Start-TestRunner.ps1 para hosts cujo campo de configuração está vazio."
+    "status.process_environment_value_the_host_service_inherited_at_startup": {
+      "sourceHash": "37a304682ab15a622ea42686fb8b7f8f9f36637a2387ad05c85cacb41240725c",
+      "origin": "machine",
+      "message": "O valor do ambiente do processo do serviço do hospedeiro herdado na inicialização. Somente para leitura aqui; fonte de retorno somente: no início do ciclo o campo vmStart.cachingProxyIp acima é pesquisado primeiro e ganha quando suas respostas de 3128. Exportar isso no shell que lança o Start-TestRunner.ps1 para hosts cujo campo de configuração está vazio."
     },
     "status.quarantine_pinned": {
       "sourceHash": "cbdd272181a458b0009ea754c0ae55d337ba8cb60cc8c249a1405d8510cc5ccb",
@@ -1398,8 +1401,9 @@
       "message": "A prova de controle foi rejeitada. Ela pode ter sido cunhada com uma chave de autenticação interna diferente da que este hospedeiro mantém; a nova inscrição com test/lab/Set-LabToken.ps1 as realinha."
     },
     "status.the_host_could_not_load_its_control_proof_verifier_check_the_stat": {
-      "sourceHash": "aaa1a44999bf9f16cb012cace5db71c1438dd84227754648967732a66bd8b859",
-      "message": "A máquina não pôde carregar o seu verificador à prova de controlo; verifique o registro do serviço de estado."
+      "sourceHash": "bc6d9b42da314c7549123464acc64a94bd7b95fea2a4caf265e85a6279ea8519",
+      "origin": "machine",
+      "message": "A máquina não pôde carregar o seu verificador à prova de controlo; verifique o registro do serviço do hospedeiro."
     },
     "status.the_share_sheet_expired_while_the_host_packed_the_folder": {
       "sourceHash": "c1727c7be81460556c7d371ee0c1de36eccd9f6a856478d8a9ead5300be7b394",
@@ -1529,85 +1533,85 @@
       "message": "Estado do Yuruna"
     },
     "status.api_admission_unavailable": {
-      "sourceHash": "cb17a645fa218a5ce86e12f0da654697943c1951604a441feefb62155d6b441b",
+      "sourceHash": "14c1ce98a45b49f62d364cec7399f6685d6076417a384bdf9c2520ce2856e7a9",
       "message": "o hospedeiro não pôde registrar a solicitação ({reason})"
     },
     "status.api_host_repair_authorization_refused": {
-      "sourceHash": "8dc6b79d408cbe68a2a742a75380f4e9196534b10345dd73c6c06b0812a2ca0b",
+      "sourceHash": "c660ae4fb657840fdc368b8e4b9e296989d074bc645586f9d880dc69513ee87a",
       "message": "autorização de reparo recusada ({reason})"
     },
     "status.api_host_repair_busy": {
-      "sourceHash": "e03e68699bd00a9c6a948e16aef8f33579650a98d21f6ae8ee0d957cee62954b",
+      "sourceHash": "bb19edecaa08e8df470eaf446e9870c1bc7dfd68a526fe0cb6179877825daa89",
       "message": "outra operação do hospedeiro está em andamento"
     },
     "status.api_host_repair_request_closed": {
-      "sourceHash": "543c37d8fb74c65251ea3a98db40e3b6ea85716f30ff880346b290d47c1be761",
+      "sourceHash": "0ccdce52dfc8d948ff9a07ab8d3ad43744c309109cdb7814a14036ae31dbc42d",
       "message": "este ID de solicitação já foi encerrado ({state})"
     },
     "status.api_host_repair_request_conflict": {
-      "sourceHash": "cfde329042d48587ca2ba60d3457353b975822ed7576958d493bca7635cffbf9",
+      "sourceHash": "38a92bddcaba98325454a5431aad1793fa055db835c6953da2277fee119dff38",
       "message": "este ID de solicitação já foi usado com configurações diferentes"
     },
     "status.api_host_repair_unavailable": {
-      "sourceHash": "d2cf39a69b71ab74b2a22fa8a68af6d16c98701bc1b1d49dc0fb6eb4f4a9162d",
+      "sourceHash": "95b685edab27ba65636d22988c217b422f5b71dbba3f32332bd30b3906ae61d9",
       "message": "o reparo do hospedeiro não está disponível neste hospedeiro ({reason})"
     },
     "status.api_host_update_busy": {
-      "sourceHash": "6ef3c79c4a1a01d4ae4caa989c43c789e713997d898ddc7cf1536733c080d450",
+      "sourceHash": "86b4783df35ad3039933a1b71e8f0ccd2ae5dcf326c47fca4e25ffa7d4f21d34",
       "message": "uma atualização do hospedeiro está em andamento neste hospedeiro"
     },
     "status.api_host_update_controller_absent": {
-      "sourceHash": "05342aaa0a3a28d87b77bc18831244acc994231b712ed0e60635ea55e7048cf1",
+      "sourceHash": "8264216585a2131266d7d0b338952cfba2dac7be574088ba2a9351fed46ceb61",
       "message": "nenhum controlador do hospedeiro está em execução neste hospedeiro; nada foi enfileirado"
     },
     "status.api_host_update_proof_missing": {
-      "sourceHash": "ca7d5db83f36dd802719f37560af94d4c2d13f048b064ce15deb58c624f2f90f",
+      "sourceHash": "d57443eabd3ab6f05d0aaef27c46a7ede031914f00fe5d83f8b5a1b61dfcfada",
       "origin": "machine",
       "message": "uma atualização de hospedeiro vinda de outra máquina precisa de uma prova de atualização do pool-control; nada foi enfileirado"
     },
     "status.api_host_update_authorization_refused": {
-      "sourceHash": "bf033579d8fe70956ed361df770661547a995e164e737f86ed68dc63a9926ccb",
+      "sourceHash": "e2405f28fb1fbe1149fa77c7ec1582ec5c6fcd479428341fbb301b7b7cd97e57",
       "origin": "machine",
       "message": "autorização de atualização do hospedeiro recusada ({reason})"
     },
     "status.api_host_update_scope_unavailable": {
-      "sourceHash": "744d4e5f6712275d67213c757fdede2dd31e03f84a59d6217be8300671172891",
+      "sourceHash": "65f2b6924727e014efb481f3e936b92be0ddc6dc88d725f61eeabb3aa016a428",
       "message": "o controlador do hospedeiro não executa o escopo {scope}; nada foi enfileirado"
     },
     "status.api_internal_error": {
-      "sourceHash": "6893746abc9c8de601e7570d4dd42cf0d860bcbf0a9c3a4d58d810b089541897",
+      "sourceHash": "c1fd1a87216a1a3ff947ef70ee39b9bbf32b47ff2391aedabce1b7a04e8e753e",
       "message": "a solicitação falhou no hospedeiro; consulte server.err"
     },
     "status.api_listener_busy": {
-      "sourceHash": "66de8e4488dd15c7ee738026b0f9e88123c5b03f054453140a82357e33e2a531",
+      "sourceHash": "a71e391b9063a2b6b3936981e240e2092f87a19f3949b3749f5bf3274571aae8",
       "message": "há corpos de solicitação demais sendo lidos; tente novamente em instantes"
     },
     "status.api_listener_dependency_missing": {
-      "sourceHash": "7710a12aa231c40ee15c7ad80608fcf34296db69b6aadfc4b684a753a095d43c",
+      "sourceHash": "c7c4b73af5ebf75afb7a112068dc4508ab2be3cf3a54a5965d677fbec98a0ad2",
       "message": "não foi possível carregar um módulo necessário para esta rota; consulte server.err"
     },
     "status.api_payload_too_large_4_kb": {
-      "sourceHash": "e0f5dc6fbd77614bcc0f3b0ebf0c69c2461424c47f8a96949702694f122b62a1",
+      "sourceHash": "663f748b5d012b402d8acd4dd77b5f0c175aa6d0718c378330a2adcd12a25327",
       "message": "carga muito grande (máximo de 4 KB)"
     },
     "status.api_private_state_unavailable": {
-      "sourceHash": "fff5790c1c71a948a3ec7a6da94618ef0c7379da71c1e1520029734ace631c0c",
+      "sourceHash": "71ba01a3b651ce06a03501ebfd04c94afea4d4158736ecdb339f5dc6fe3247bf",
       "message": "o diretório de estado privado do hospedeiro está indisponível ({reason})"
     },
     "status.api_request_body_invalid": {
-      "sourceHash": "2f759cc4377c758c89ef8bd76aa80b1a9e60fd26a1c4f7eed03e006ec23b5db1",
+      "sourceHash": "1339535dcc3e51f5662cb69ed49f7034b7552a50843375ac00bc9d7d2276bc47",
       "message": "corpo da solicitação inválido: {reason} ({field})"
     },
     "status.api_request_body_timeout": {
-      "sourceHash": "9b062f633c59cc65afa4be45101f54a73f6700767c89fc335db6d4c15c7ca86d",
+      "sourceHash": "cddc399d0bcebfd13d477eee53bb2d4d11eee2ff22eb75ed3089b291510f398d",
       "message": "o corpo da solicitação não chegou em 2 segundos"
     },
     "status.api_unsupported_media_type": {
-      "sourceHash": "cfdca8e94b3d6a242819bccb73e9658630afd50e46e60853a633ab457d7ca9bd",
+      "sourceHash": "37357a023689268a4f506bffcadf9368a944a627e4926020c0cbd5fce1a7aecd",
       "message": "Content-Type deve ser application/json"
     },
     "status.api_worker_launcher_failed": {
-      "sourceHash": "550d307cad79a8df1bb806936bd237e570f0bd337c90542707e12348540ef170",
+      "sourceHash": "464049fa7953a6b3425ab038068a0cf8ba6ba6acd4647ae52cf3838f0aa383de",
       "message": "não foi possível iniciar o processo de trabalho ({reason}); a solicitação pode ser repetida"
     },
     "status.host_diagnostic_pending": {
@@ -1800,7 +1804,7 @@
       "message": "O ciclo em execução já dura {elapsed}; ciclos recentes levaram cerca de {median}."
     },
     "status.host_update_unavailable": {
-      "sourceHash": "52bf3a198ce310729249e78b8950bcf39b4b1d0e1f608dd5bae438d56d063877",
+      "sourceHash": "e3f93355b484bb498afc62f91bf660b788738bfbbfbd1c8857609a530d2c14f7",
       "origin": "machine",
       "select": {
         "variants": {
@@ -1810,7 +1814,7 @@
           "host_type": "Atualizações de hospedeiro ainda não estão disponíveis neste tipo de hospedeiro.",
           "journal_unreadable": "O hospedeiro não consegue ler seu diário de operações; verifique o hospedeiro.",
           "session_unusable": "A sessão do controlador do hospedeiro não consegue iniciar um executor funcional: ela não é a sessão da área de trabalho, ou falta ali uma permissão de privacidade. No hospedeiro, encerre a sessão yuruna-controller com {tmux} (no screen, encerre a sessão yuruna-controller que {screen} lista), pare um executor em execução após seu ciclo e inicie o executor de novo em um terminal da sessão da área de trabalho que tenha as permissões.",
-          "listener_dependency_missing": "O serviço de status não carregou o que as atualizações de hospedeiro exigem; reinicie-o no hospedeiro.",
+          "listener_dependency_missing": "O serviço do hospedeiro não carregou o que as atualizações de hospedeiro exigem; reinicie-o no hospedeiro.",
           "remote": "De outra máquina, esta página só acompanha uma atualização de hospedeiro; até que {file} esteja instalado no hospedeiro, pressione Atualizar hospedeiro lá.",
           "scope_unavailable": "Este hospedeiro não pode executar o escopo escolhido agora.",
           "other": "Atualizações de hospedeiro não estão disponíveis neste hospedeiro ({reason})."
@@ -1853,8 +1857,9 @@
       "message": "Atualização de hospedeiro {requestId}: o hospedeiro não a reporta mais, então o resultado é desconhecido aqui; verifique o hospedeiro."
     },
     "status.host_update_countdown": {
-      "sourceHash": "3c4f26eabdfe1300a811c4dafd6ff97d7a614316dec4e27a590e92c35b33f91d",
-      "message": "O serviço de status está reiniciando; previsto de volta em {seconds} segundos."
+      "sourceHash": "8a939936057ecd2a27354de738148cf50a3ef3bccba2ebe4b43a52547ea59a0e",
+      "origin": "machine",
+      "message": "O serviço do hospedeiro está reiniciando; previsto de volta em {seconds} segundos."
     },
     "status.host_update_verdict": {
       "sourceHash": "1e517ff2584e6acb88a7bbf7a4b2ed08f9fc9e2d98dc41e2265880a6c3af0983",
@@ -2017,6 +2022,238 @@
     "status.banner_recovery_disabled": {
       "sourceHash": "a9c3d53b4d9e6073373c5d96b95265a7531ccf3f447c74d7437476087d8e62ba",
       "message": "A recuperação automática está desligada: o registro de recuperação não pode ser lido nem gravado."
+    },
+    "status.api_config_leaf_readonly": {
+      "sourceHash": "cfb7a1f3ab2ad7c28091f59a7915b7212d55093dbea90aeb1580fa2e04cce0c3",
+      "message": "Altere esta configuração no host."
+    },
+    "status.api_config_revision_conflict": {
+      "sourceHash": "297b61d775751013ad6c1ac4d368a86e360a792ed2d824f68fe707d276097fc2",
+      "message": "Esta configuração mudou após a leitura. Recarregue o documento."
+    },
+    "status.api_config_revision_required": {
+      "sourceHash": "0262548c14a5935e52fabdde3bd5094b19bbe29836fc94453d1fae5594bd17ee",
+      "message": "É necessária uma revisão da configuração. Recarregue o documento antes de salvar."
+    },
+    "status.config_add_user": {
+      "sourceHash": "a8de801e39f4de373301534123ae6072e122f02479ab0277506be425d119791d",
+      "message": "Adicionar usuário"
+    },
+    "status.config_conflict_title": {
+      "sourceHash": "9bc45784f1640a66b014dc2221dcd8730971cf97502ea2e180ad3df9fd4cc7b8",
+      "message": "Este documento mudou no host"
+    },
+    "status.config_document_picker": {
+      "sourceHash": "aff30bfdcc46594058f02bff028b2710ac311b8e1401bb2bc52aa65c387c964b",
+      "message": "Documento de configuração"
+    },
+    "status.config_documents_title": {
+      "sourceHash": "3f53231faeb6f31677723b210834ff2efcf9341e5fe60c142e077e94ecc5c3df",
+      "message": "Configuração — Yuruna"
+    },
+    "status.config_edits_at_risk": {
+      "sourceHash": "3c731c2b446af260ea5f6c6f6ae93653e08e0f1c6168783a6244230291e37028",
+      "message": "Continuar descartará {count} valores editados."
+    },
+    "status.config_field_active": {
+      "sourceHash": "0407c565cb6c3c7144b909bfc9569cff31b6dcb1ddfa3d2d74da94f376c508b7",
+      "message": "Extensão ativa"
+    },
+    "status.config_field_address": {
+      "sourceHash": "7e282c97553d4a79ac08820edef6bff6d103660dd29ef653d029f3cfb9c5c522",
+      "message": "Endereço do assinante"
+    },
+    "status.config_field_apikey": {
+      "sourceHash": "85ce138e12ca3f6728a2e56f2b4d26cde6110e72c06ce195781567442e5bdebd",
+      "message": "Chave de API"
+    },
+    "status.config_field_configurationgitpath": {
+      "sourceHash": "b5b57d55808fc39b79e601c09fdce150db9ca62dc7f2f609127cab837624b01a",
+      "message": "Caminho do repositório Git de configuração"
+    },
+    "status.config_field_corporate": {
+      "sourceHash": "984458a7d3f160bb61ddff571ea58a7b61dcfcfea41dc9c99fdfdb34982f5416",
+      "message": "Identidade corporativa"
+    },
+    "status.config_field_createdutc": {
+      "sourceHash": "8c48886cc8383351d0ea3cf938e2eadeaf0149d31034bc603f6515c47791da90",
+      "message": "Criado em (UTC)"
+    },
+    "status.config_field_domain": {
+      "sourceHash": "b72db2539f415877f686f09935b06f5ed504cbf246abe3b957640723347bdf3a",
+      "message": "Domínio"
+    },
+    "status.config_field_fromemail": {
+      "sourceHash": "c22ae340775be8ab48845581066150b500edc171d54e8711e627ed95677ce0f3",
+      "message": "E-mail do remetente"
+    },
+    "status.config_field_lab": {
+      "sourceHash": "52b723e030c451d0aa37ca5841c9f5ddf2f06b13f73eda643e48769e05291cd4",
+      "message": "Laboratório"
+    },
+    "status.config_field_localospasswordref": {
+      "sourceHash": "2b70ce2d2f556b696f8dd1ea172d30f805c5c7afdeec7103daa2cc5c91d39f5f",
+      "message": "Referência da senha do sistema operacional local"
+    },
+    "status.config_field_localosuser": {
+      "sourceHash": "6a231c9d00f3bd9a14e96808c7add1751b619c038ed206d6c9e22376ed662ebf",
+      "message": "Usuário do sistema operacional local"
+    },
+    "status.config_field_name": {
+      "sourceHash": "9c0c88b59a196dccf822ffa88e223669acd2d30395e60fe2fc5fcf2a336aa52d",
+      "message": "Nome"
+    },
+    "status.config_field_poolpath": {
+      "sourceHash": "051113d68a43c5a52c59f3ee9e09b0746d145cd7a94616bb48e17e30cc506d66",
+      "message": "Caminho do pool"
+    },
+    "status.config_field_resend": {
+      "sourceHash": "94c94eab718f8f6a06e441ae46a46da9e5dd2c7f119d37524ee07fdd7c9cef03",
+      "message": "Resend"
+    },
+    "status.config_field_sam": {
+      "sourceHash": "dc9f1934abae7e8f7d9a92df8682226e1e099bd6bb7ae737f84310ec2e86f12f",
+      "message": "Nome da conta SAM"
+    },
+    "status.config_field_schemaversion": {
+      "sourceHash": "25508b021c864b9fbdd52ae08b8e583e75c2f8e3d88d0c50c59b955dea03685b",
+      "message": "Versão do esquema"
+    },
+    "status.config_field_secrets": {
+      "sourceHash": "fd54eaef998466f2eb7b003329f93509015e92712db773cd7375de53372a1e09",
+      "message": "Segredos"
+    },
+    "status.config_field_service": {
+      "sourceHash": "9a84adf28b19df754c78d81fa01f153481ef8e2877de8c5724e66fd5306fa7b2",
+      "message": "Serviço"
+    },
+    "status.config_field_stashpath": {
+      "sourceHash": "99d3e1637b8b29d35818d7b175ea2ebd4ef4cec73030305eba5d5107c8e17dbf",
+      "message": "Caminho do stash"
+    },
+    "status.config_field_strict": {
+      "sourceHash": "7f5943b0f9231b91abdeb768343f336560b385367e1a84b813908597ad8cd3d9",
+      "message": "Exigir usuários declarados"
+    },
+    "status.config_field_subscribers": {
+      "sourceHash": "91397237b492ae8f0e70813bb58ffb0ee37293971ae9c0e0d374828e5e44ca35",
+      "message": "Assinantes"
+    },
+    "status.config_field_transport": {
+      "sourceHash": "67305b604dc58e2ef6d3fa29de00e9e549459b27f507264a8a57d48a04c82cfa",
+      "message": "Transporte"
+    },
+    "status.config_field_transports": {
+      "sourceHash": "e1559df64c5b673afba826aee4a2a573bd1a41d1452e473953c0de3dc4889dcc",
+      "message": "Transportes"
+    },
+    "status.config_field_upn": {
+      "sourceHash": "657c34bd7f2e225a4bb2c23a9a87c74e723eef9e14cbd7dcd4bb6a5b703889df",
+      "message": "Nome principal do usuário"
+    },
+    "status.config_field_users": {
+      "sourceHash": "222c329272d67b7cae76ca83a6d51a03a3b99e61ab719c8e887a6a74c7bd8ed4",
+      "message": "Usuários"
+    },
+    "status.config_field_vaultkey": {
+      "sourceHash": "657f3979c62e37f64e45be1e5a8a823de01618260fd70f3ec670dc26b3755137",
+      "message": "Chave do cofre"
+    },
+    "status.config_host_only": {
+      "sourceHash": "9f360566fbd0a21db4cdf1afbfe2ad727c670d9b04908afaceff0931fae81738",
+      "message": "Editar no host"
+    },
+    "status.config_invalid_response": {
+      "sourceHash": "0640c0d1191d15464a13ba57d03f958476f6b8379d8c6b7cf315787c5dfe55e5",
+      "message": "O host retornou uma resposta de configuração inválida."
+    },
+    "status.config_keep_edits": {
+      "sourceHash": "789edc80f4ba449f8a7a38edea984ebbfc11de0af318bed29efb26721a30d822",
+      "message": "2 Manter minhas alterações"
+    },
+    "status.config_not_created": {
+      "sourceHash": "4d1496b73c6e2bd41b40d94039a73f1259ca2a2462ba4d9f98c56dcd1419a8e9",
+      "message": "Este documento ainda não foi criado."
+    },
+    "status.config_override": {
+      "sourceHash": "ae0ce724dee68af63a2c22b134b8f07e27b92329b1f762f3976b7ce4ea45f90e",
+      "message": "{source} substitui este valor por {value}."
+    },
+    "status.config_override_launch_record": {
+      "sourceHash": "b5eaeeca48d30d41c2fe56c7ddd14894583433eaf36dd176768f2b63ff1f1a25",
+      "message": "O registro de inicialização do runner"
+    },
+    "status.config_override_pool_manifest": {
+      "sourceHash": "99865c521bfcf64e0e5a711c3be8c7e6b1195f8131f0934cd52748e061246a0b",
+      "message": "O manifesto do pool"
+    },
+    "status.config_pool_overlays_hidden": {
+      "sourceHash": "67f3d16612b81554d7032ebd2536aff3aa503d719c790f9feb73654e62eab938",
+      "message": "As substituições do pool para testCycle não aparecem aqui."
+    },
+    "status.config_read_only": {
+      "sourceHash": "8e2f52dfdfcb77b8d05e9e96bdc62ab36c89acc5371a6f07d9311d1cc8d13ff9",
+      "message": "Somente leitura"
+    },
+    "status.config_reload_edits": {
+      "sourceHash": "3e2988e8d7f9ccc9729e9e0f26b5ee098ed1437f58b3953bbd2dd6e16758cc3a",
+      "message": "1 Recarregar e perder minhas alterações"
+    },
+    "status.config_reload_required": {
+      "sourceHash": "b4028dd12512bb77c758364e6ce044bf1a87caa0b918b013f6a74517b0ee8720",
+      "message": "Recarregue este documento antes de salvar novamente."
+    },
+    "status.config_revision_missing": {
+      "sourceHash": "a0b531a29f224e5e3ece91f7a6ffc646ea6678a9f812994828ca7c5c8fed6dde",
+      "message": "O host não forneceu uma revisão. Recarregue antes de salvar."
+    },
+    "status.config_secret_dangling": {
+      "sourceHash": "2fea0a20e807c81fef2deaacdaa9daae4f4bbe657e6bd925a2cb726a20b96558",
+      "message": "A entrada não existe no cofre"
+    },
+    "status.config_secret_host_steps": {
+      "sourceHash": "ae4736d18157ea7b1b106f556849e27a0f9da3e19f5b58fb11d50ec9b66171b0",
+      "message": "1. No host, execute {command} e insira o segredo. 2. Defina {key} como {reference}."
+    },
+    "status.config_secret_on_host": {
+      "sourceHash": "9fc2f3a9e742a7d7b961e27f930ae6f41f67cab4ad038b477fc5f08429be10f1",
+      "message": "Edite este segredo no host."
+    },
+    "status.config_secret_reference": {
+      "sourceHash": "0dbd384eb09a82152827b7c5c8d94a29d2a475e8ea94f3960487a7afd06b914c",
+      "message": "Referência no cofre para {key}"
+    },
+    "status.config_secret_reference_invalid": {
+      "sourceHash": "fa83c0e9fe981aa347035bf41a282b8ce7cb4d0aaa570c959a654ff3e921620c",
+      "message": "Insira uma referência vault: com letras, números, pontos, sublinhados ou hífens."
+    },
+    "status.config_secret_set": {
+      "sourceHash": "7082d2874a2734f7f48c4d2e633bcdcb8c290101de5986d02b9262495a44b51a",
+      "message": "Definido"
+    },
+    "status.config_secret_unset": {
+      "sourceHash": "49959db1acd9c55013749b9f3a5d1f7e8eee536b910dfb9468acb1aba06fce60",
+      "message": "Não definido"
+    },
+    "status.config_switch_edits": {
+      "sourceHash": "ef902c02c0848348339f2d984d9f9a3f5ab85bc7ff425024fcf42406a2099b10",
+      "message": "1 Trocar e perder minhas alterações"
+    },
+    "status.config_switch_title": {
+      "sourceHash": "b122b67254dd5a23cfc32527919160c25605596ecf6d24881cfd17e60dc3f5b4",
+      "message": "Trocar de documento de configuração"
+    },
+    "status.config_user_name": {
+      "sourceHash": "44014fab399d1c7b3cfdbe01e901a0a5769bbe2c6465253d399af69147585815",
+      "message": "Nome lógico do usuário"
+    },
+    "status.config_user_name_in_use": {
+      "sourceHash": "8fdf50742c743012c387f8ca03e69c0a515d3ad3bc24dd588fd6c81e37781abb",
+      "message": "Este nome de usuário já está em uso."
+    },
+    "status.config_user_name_invalid": {
+      "sourceHash": "dd320cc9e0dd84eb10170ecfe0b43e6b5ccae1758586a3858f7c8363b607971c",
+      "message": "Use letras, números, pontos, sublinhados ou hífens."
     }
   }
 }

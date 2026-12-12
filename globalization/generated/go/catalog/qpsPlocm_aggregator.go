@@ -191,6 +191,7 @@ const DataqpsPlocmaggregator = `{
   "aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1": "[!‮ďřóƥ á ħóšţ ƒřóɱ ţħé ƥóóļ ṽíéŵ ţħíš ļóñğ áƒţéř ļášţ çóñţáçţ; íţš ƥéř-çýçļé ďéďúƥ šţáţé íš ķéƥţ áñ ħóúř ļóñğéř šó á řé-áƥƥéáříñğ ħóšţ çáññóţ ďóúƀļé-çóúñţ, áñď ďášħƀóářď ďééƥ ļíñķš řéšóļṽé óṽéř áţ ļéášţ 24ħ řéğářďļéšš. Çúɱúļáţíṽé ƥášš/fail çóúñţéřš ářé ñóţ éẋƥířéď ƀý ţħíš -- úšé ƤÓŠŢ /api/v1/forget-host‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_file_holding_the_shared_bearer_token_that_gates_post_i_bd4b1952": "[!‮ƒíļé çóñţáíñíñğ ţħé šħářéď ƀéářéř ţóķéñ řéʠúířéď ƒóř ƤÓŠŢ /ingest, ƤÓŠŢ /api/v1/forget-host, ƤÓŠŢ /api/v1/handover-host, áñď ĞÉŢ /api/v1/host-history; áñ éɱƥţý ƥáţħ, áƀšéñţ ƒíļé, óř éɱƥţý ƒíļé ďíšáƀļéš ţħéšé óƥéřáţíóñš (ñó úñáúţħéñţíçáţéď çóñţřóļ řóúţé)‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_framework_ring_state_file": "[!‮ƒíļé ţħáţ ķééƥš ţħé ƒřáɱéŵóřķ řéṽíšíóñ éáçħ ħóšţ'š çóɱƥļéţéď çýçļéš řáñ, šó ţħé çáñářý říñğ šúřṽíṽéš á řéšţářţ (éɱƥţý ķééƥš íţ íñ ɱéɱóřý)‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
+  "aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7": "[!‮ħóšţ-šéřṽíçé ƥóřţ ţó ƥřóƀé óñ éáçħ ďíšçóṽéřéď ÍƤ‬ ~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_loki_outbox_dir": "[!‮ƒóļďéř ţħáţ ķééƥš Ļóķí ļíñéš úñţíļ Ļóķí áççéƥţš ţħéɱ (éɱƥţý ķééƥš ţħéɱ íñ ɱéɱóřý, áţ ɱóšţ 64 ⱮíɃ, ļóšţ óñ řéšţářţ)‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_loki_push_api_url_c89d9321": "[!‮Ļóķí ƥúšħ ÁƤÍ ÚŘĻ‬ ~~~~~~~]",
   "aggregator.help_on_startup_restore_cycle_counts_from_loki_over_this_tr_36b6bc4f": "[!‮óñ šţářţúƥ, řéšţóřé çýçļé çóúñţš ƒřóɱ Ļóķí óṽéř ţħíš ţřáíļíñğ ŵíñďóŵ (0 ţó ďíšáƀļé)‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
@@ -201,7 +202,6 @@ const DataqpsPlocmaggregator = `{
   "aggregator.help_reap_a_self_announced_extension_post_announce_not_refr_56b49fce": "[!‮řéáƥ á šéļƒ-áññóúñçéď éẋţéñšíóñ (ƤÓŠŢ /announce) ñóţ řéƒřéšħéď ŵíţħíñ ţħíš ŵíñďóŵ; 0 ďíšáƀļéš ţħé áññóúñçé řóúţé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_rotate_the_dashboard_lab_connection_token_this_often_0_f9f6d959": "[!‮řóţáţé ţħé ďášħƀóářď ļáƀ çóññéçţíóñ ţóķéñ ţħíš óƒţéñ; 0 ďíšáƀļéš ţħé Ļáƀ ţóķéñ ţíļé áñď ţħé ƤÓŠŢ /api/v1/lab-token éẋçħáñğé‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba": "[!‮šʠúíď áççéšš ļóğ ţó ďíšçóṽéř ƥóóļ çļíéñţ ÍƤš ƒřóɱ‬ ~~~~~~~~~~~~~~~~~~~~]",
-  "aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7": "[!‮šţáţúš-šéřṽíçé ƥóřţ ţó ƥřóƀé óñ éáçħ ďíšçóṽéřéď ÍƤ‬ ~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e": "[!‮ţħé ƥóóļ šħářé'š ħóšţš/ ďířéçţóřý óñ ţħíš ɱáçħíñé (e.g. /mnt/ypool-nas/hosts); šéřṽéš ářçħíṽéď çýçļé řéšúļţš áţ /archive/<hostId>/test-cycles/... áñď ļéţš /go/cycle řéšóļṽé ţħéɱ. Éɱƥţý ďíšáƀļéš ƀóţħ -- ţħé řóúţé íš ñóţ řéğíšţéřéď áţ áļļ‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_tls_certificate_file_pem_when_both_tls_cert_and_tls_ke_643d7a8e": "[!‮ŢĻŠ çéřţíƒíçáţé ƒíļé (ƤÉⱮ); ŵħéñ ƀóţħ -ţļš-çéřţ áñď -ţļš-ķéý ñáɱé řéáďáƀļé ƒíļéš ţħé ļíšţéñéř íš ĦŢŢƤŠ, éļšé ƥļáíñ ĦŢŢƤ‬ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
   "aggregator.help_tls_private_key_file_pem_see_tls_cert_28be9018": "[!‮ŢĻŠ ƥříṽáţé-ķéý ƒíļé (ƤÉⱮ); šéé -ţļš-çéřţ‬ ~~~~~~~~~~~~~~~~~]",
@@ -215,7 +215,7 @@ const DataqpsPlocmaggregator = `{
   "aggregator.invalid_control_scope": "[!‮íñṽáļíď çóñţřóļ šçóƥé‬ ~~~~~~~~~]",
   "aggregator.invalid_hostid": "[!‮íñṽáļíď ħóšţÍď‬ ~~~~~~]",
   "aggregator.invalid_hostid_or_area": "[!‮íñṽáļíď ħóšţÍď óř ářéá‬ ~~~~~~~~~]",
-  "aggregator.invalid_statusport": "[!‮íñṽáļíď šţáţúšƤóřţ‬ ~~~~~~~~]",
+  "aggregator.invalid_hostserviceport": "[!‮íñṽáļíď ħóšţŠéřṽíçéƤóřţ‬ ~~~~~~~~~~]",
   "aggregator.invalid_target_address_detail": [
     "[!‮íñṽáļíď ţářğéţ áďďřéšš: ",
     {

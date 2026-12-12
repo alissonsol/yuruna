@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b063c4-f3bc-4a1f-885e-8a2c257e7130
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -148,9 +148,9 @@ Describe 'Write-HostRegistrationRecord' {
                 'assignedBy names the pool and nothing else'
             $names = [string[]]@($rec.PSObject.Properties.Name)
             [Array]::Sort($names, [StringComparer]::Ordinal)
-            Assert-StringEqual -Expected ('activeExtensions,capabilities,capacity,disk,extensionTargets,gating,hostId,hostType,' +
-                    'hostname,hypervisor,ipPool,network,pid,poolGuid,poolId,projectAccess,projectCommit,projectUrl,' +
-                    'runId,schemaVersion,statusPort,supportedGuests,writtenAtUtc') `
+            Assert-StringEqual -Expected ('activeExtensions,capabilities,capacity,disk,extensionTargets,gating,hostId,hostServicePort,' +
+                    'hostType,hostname,hypervisor,ipPool,network,pid,poolGuid,poolId,projectAccess,projectCommit,' +
+                    'projectUrl,runId,schemaVersion,supportedGuests,writtenAtUtc') `
                 -Actual ($names -join ',') 'the registration record gained or lost a top-level field'
         } finally { Remove-RegFixture -Fixture $fx }
     }

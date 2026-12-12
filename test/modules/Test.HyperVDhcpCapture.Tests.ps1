@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4211664b-fb87-4dab-a225-c1006746d404
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -280,8 +280,12 @@ Describe 'hyper-v serial console capture: the guest-side record of a silence' {
     }
     It 'marks the installer lease critical so the installed netplan keeps the address against the clock' {
         $section = [regex]::Match($script:OverlayText, '(?ms)^# === YURUNA_OVERLAY_NETWORK ===\s*$(.*?)^# === YURUNA_OVERLAY_').Groups[1].Value
-        @([regex]::Matches($section, '(?m)^\s*dhcp-identifier: mac\s*\n\s*#[^\n]*KeepConfiguration[^\n]*\n\s*critical: true\s*$')).Count |
-            Should -Be 2 -Because 'both interface families carry the pin, each with the one-line why beside it'
+        $pin = '(?m)^(?<indent>[ \t]*)dhcp-identifier: mac[ \t]*\r?\n(?:[ \t]*#[^\r\n]*\r?\n)*\k<indent>critical: true[ \t]*\r?$'
+        @([regex]::Matches($section, $pin)).Count |
+            Should -Be 2 -Because 'both interface families keep MAC-based DHCP identity and a critical lease'
+        $rationale = '(?m)^[ \t]*# --- REGION: network[ \t]*\r?\n[ \t]*# See https://yuruna\.link/4220a755-000b[ \t]*\r?$'
+        @([regex]::Matches($section, $rationale)).Count |
+            Should -Be 1 -Because 'one ordinary link documents the pins beside the shared network region'
     }
 }
 
@@ -694,6 +698,84 @@ Describe 'hyper-v serial console capture: a stop never waits on a silent guest' 
             $null = Wait-Job -Job $job -Timeout 25
             Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
         }
+    }
+}
+
+Describe 'hyper-v serial console capture: the reader''s account is never half-written' {
+    BeforeAll {
+        Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Force -DisableNameChecking
+        $ast = [Management.Automation.Language.Parser]::ParseInput($script:DriverText, [ref]$null, [ref]$null)
+        foreach ($name in 'Start-VMSerialCapture', 'Stop-VMSerialCapture', 'Get-VMSerialPipeName', 'Get-VMSerialCaptureJob',
+            'Get-VMSerialCaptureRecord', 'Stop-VMSerialCaptureJob') {
+            $definition = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        $script:PriorTemp = Save-YurunaTestEnvironment -Name 'TEMP'
+        $env:TEMP = Join-Path $TestDrive 'temp-account'
+        $null = New-Item -ItemType Directory -Path $env:TEMP -Force
+        New-Module -Name 'Hyper-V' -ScriptBlock {
+            function Get-VMComPort {
+                [CmdletBinding()]
+                param([string]$VMName, [int]$Number)
+                [pscustomobject]@{ Name = "COM $Number"; Path = "\\.\pipe\yuruna-serial-$VMName" }
+            }
+        } | Import-Module -Force
+    }
+    AfterAll {
+        Remove-Module -Name 'Hyper-V' -Force -ErrorAction SilentlyContinue
+        Restore-YurunaTestEnvironment -Saved $script:PriorTemp
+    }
+    It 'never shows a half-written account to a read while the guest comes and goes' {
+        $name = 'vm-account'
+        $jobName = "yuruna-serial-$name"
+        $statePath = Join-Path $env:TEMP "$jobName.state.json"
+        $done = Join-Path $TestDrive "$name.done"
+        $rounds = 150
+        # The guest's end of COM1, in a process of its own for the reason the
+        # silent guest above gives: it takes the reader and lets it go at once,
+        # and each connection and each close rewrites the reader's account.
+        $guest = Start-Job -Name "guest-$name" -ScriptBlock {
+            $PipeName = $using:jobName
+            $Rounds = $using:rounds
+            $DonePath = $using:done
+            $round = 0
+            while ($round -lt $Rounds) {
+                $server = [System.IO.Pipes.NamedPipeServerStream]::new($PipeName, [System.IO.Pipes.PipeDirection]::Out, 1,
+                    [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::Asynchronous)
+                try {
+                    if (-not $server.WaitForConnectionAsync().Wait(10000)) { break }
+                    $round++
+                } finally { $server.Dispose() }
+            }
+            [System.IO.File]::WriteAllText($DonePath, "$round")
+        }
+        $torn = 0
+        $reads = 0
+        try {
+            Start-VMSerialCapture -VMName $name | Should -Be $true
+            $deadline = [DateTime]::UtcNow.AddSeconds(90)
+            while (-not [System.IO.File]::Exists($statePath) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 20 }
+            # A save reads the account while the reader may still rewrite it, and
+            # opens it the way Save-VMSerialCapture does: File.ReadAllText shares
+            # no delete, so on Windows its open and the reader's rename refuse
+            # each other with a sharing violation, which is no half-written account.
+            while (-not [System.IO.File]::Exists($done) -and [DateTime]::UtcNow -lt $deadline) {
+                $reads++
+                try {
+                    $stream = [System.IO.FileStream]::new($statePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+                        ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
+                    try { $text = [System.IO.StreamReader]::new($stream).ReadToEnd() } finally { $stream.Dispose() }
+                    $state = $text | ConvertFrom-Json -ErrorAction Stop
+                    if (-not $state -or [string]$state.pipe -ne $jobName) { $torn++ }
+                } catch { $torn++ }
+            }
+            [int](Get-Content -Raw -LiteralPath $done -ErrorAction SilentlyContinue) | Should -Be $rounds -Because 'the reader took every connection the guest offered'
+        } finally {
+            $null = Stop-VMSerialCapture -VMName $name
+            $null = Wait-Job -Job $guest -Timeout 30
+            Remove-Job -Job $guest -Force -ErrorAction SilentlyContinue
+        }
+        $torn | Should -Be 0 -Because "$torn of $reads reads found no whole account"
     }
 }
 

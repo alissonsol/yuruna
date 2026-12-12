@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b6904c-f865-423b-822a-edb5cb5994fe
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SingleFlightLock.psm1') -DisableNameChecking
@@ -156,7 +157,8 @@ $script:HostRepairRequiredCommand = @(
     @{ Name = 'Test-LibvirtGroupReExecNeeded'; Module = 'Test.HostDetection'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Invoke-LibvirtGroupReExecIfNeeded'; Module = 'Test.HostDetection'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Initialize-YurunaHost'; Module = 'Test.HostBootstrap'; Stage = 'Startup'; ExecutingOnly = $false }
-    @{ Name = 'Read-TestConfig'; Module = 'Test.Config'; Stage = 'Startup'; ExecutingOnly = $true }
+    @{ Name = 'Get-YurunaConfigPath'; Module = 'Yuruna.Configuration'; Stage = 'Startup'; ExecutingOnly = $false }
+    @{ Name = 'Get-YurunaConfigContent'; Module = 'Yuruna.Configuration'; Stage = 'Startup'; ExecutingOnly = $true }
     @{ Name = 'ConvertFrom-Yaml'; Module = 'powershell-yaml'; Stage = 'Startup'; ExecutingOnly = $true }
     @{ Name = 'Write-OuterLog'; Module = 'Test.OuterLog'; Stage = 'Startup'; ExecutingOnly = $false }
     @{ Name = 'Write-YurunaStateFileJson'; Module = 'Test.StateFile'; Stage = 'Startup'; ExecutingOnly = $false }
@@ -1476,12 +1478,12 @@ function New-HostRepairWorkerArgumentList {
 }
 
 # --- REGION: Listener start
-function Start-HostOperationStatusService {
+function Start-HostOperationHostService {
     <#
     .SYNOPSIS
         Bring the status listener back through its non-destructive start mode.
     .DESCRIPTION
-        Runs Start-StatusService.ps1 -NonDestructive as a bounded child and reads
+        Runs Start-HostService.ps1 -NonDestructive as a bounded child and reads
         its private result file; stdout is never parsed. That mode never
         kills a port owner, never restarts a live listener and never sweeps
         control state, so a repair cannot take away the operator's controls
@@ -1516,7 +1518,7 @@ function Start-HostOperationStatusService {
     )
     $result = [ordered]@{ Outcome = 'unavailable'; Reason = $null; Pid = $null; StartTimeUnixMs = $null; ShaMatches = $null }
     if ($Port -eq 0) { $result.Outcome = 'disabled'; $result.Reason = 'disabled'; return [pscustomobject]$result }
-    $script = Join-Path $RepoRoot 'test/service/Start-StatusService.ps1'
+    $script = Join-Path $RepoRoot 'test/service/Start-HostService.ps1'
     $command = $null
     try { $command = Get-Command -CommandType ExternalScript -Name $script -ErrorAction Stop } catch { $command = $null }
     if (-not $command -or -not $command.Parameters.ContainsKey('NonDestructive')) { $result.Reason = 'non-destructive-mode-missing'; return [pscustomobject]$result }
@@ -1720,11 +1722,10 @@ function Resolve-HostRepairContext {
 
         Configuration, first match: an explicit path (refused when a valid
         runner launch record names a different one), the recovery record's
-        path on a retry, the runner's launch record, the source path recorded
-        in the runtime's configuration snapshot envelopes (several distinct
-        sources are narrowed to the live runner's own envelope and otherwise
-        refused), <TestRoot>/test.config.yml. A recorded source that no
-        longer exists is refused rather than guessed.
+        path on a retry, the runner's launch record, or the current default.
+        Recorded defaults resolve to config/current/test.config.yml and may
+        be absent because the next cycle seeds them. Missing custom paths
+        stop the repair.
 
         A preview creates nothing and reports what it found in Observation.
         Nothing is created for an identity that will be refused (root, or
@@ -1769,7 +1770,7 @@ function Resolve-HostRepairContext {
         RuntimeDir = $null; RuntimeSource = $null; ConfigPath = $null; ConfigSource = $null; LaunchRecord = $null
         PrivateRoot = $null; PrivateRootReason = $null; JournalPath = $null; LifetimeLockPath = $null; AdmissionLockPath = $null
         PublicStatePath = $null; OwnerMatches = $true; HomeVerified = 'unverified'; LockQualified = $false; LockQualification = $null
-        Observation = $null; ConfigCandidateCount = 0; RegisteredRuntimeDir = $null; RecordedConfigPath = $null
+        Observation = $null; RegisteredRuntimeDir = $null; RecordedConfigPath = $null
     }
     $finish = {
         param([string]$Reason)
@@ -1859,11 +1860,14 @@ function Resolve-HostRepairContext {
     $launchConfig = $null
     if ($launch -and $launch.Valid -and $launch.Record) {
         $parameters = $launch.Record.parameters
-        if ($parameters -is [System.Collections.IDictionary] -and $parameters['ConfigPath']) { $launchConfig = Resolve-HostRepairCanonicalPath -Path ([string]$parameters['ConfigPath']) }
-        elseif ($parameters -and $parameters.PSObject.Properties['ConfigPath'] -and $parameters.ConfigPath) { $launchConfig = Resolve-HostRepairCanonicalPath -Path ([string]$parameters.ConfigPath) }
+        $recordedPath = if ($parameters -is [System.Collections.IDictionary]) { $parameters['ConfigPath'] }
+                        elseif ($parameters -and $parameters.PSObject.Properties['ConfigPath']) { $parameters.ConfigPath }
+        if ($recordedPath) {
+            $launchConfig = Resolve-HostRepairCanonicalPath -Path (Get-YurunaConfigPath -Id test-config -RepoRoot $context.RepoRoot -Path $recordedPath)
+        }
     }
     if ($ConfigPath) {
-        $context.ConfigPath = Resolve-HostRepairCanonicalPath -Path $ConfigPath
+        $context.ConfigPath = Resolve-HostRepairCanonicalPath -Path (Get-YurunaConfigPath -Id test-config -RepoRoot $context.RepoRoot -Path $ConfigPath)
         $context.ConfigSource = 'explicit'
         if (-not [System.IO.File]::Exists($context.ConfigPath)) { return (& $finish 'config-missing') }
         if ($launchConfig -and $launchConfig -ne $context.ConfigPath) {
@@ -1874,58 +1878,24 @@ function Resolve-HostRepairContext {
         return (& $finish 'ok')
     }
     if ($RecoveryConfigPath) {
-        $context.ConfigPath = Resolve-HostRepairCanonicalPath -Path $RecoveryConfigPath
+        $context.ConfigPath = Resolve-HostRepairCanonicalPath -Path (Get-YurunaConfigPath -Id test-config -RepoRoot $context.RepoRoot -Path $RecoveryConfigPath)
         $context.ConfigSource = 'recovery-record'
-        if (-not [System.IO.File]::Exists($context.ConfigPath)) { return (& $finish 'config-missing') }
+        if (-not [System.IO.File]::Exists($context.ConfigPath) -and
+            (Get-YurunaConfigPath -Id test-config -RepoRoot $context.RepoRoot -Path $RecoveryConfigPath -OverrideOnly)) {
+            return (& $finish 'config-missing')
+        }
         return (& $finish 'ok')
     }
     if ($launchConfig) {
         $context.ConfigPath = $launchConfig
         $context.ConfigSource = 'launch-record'
-        if (-not [System.IO.File]::Exists($context.ConfigPath)) { return (& $finish 'config-missing') }
+        if (-not [System.IO.File]::Exists($context.ConfigPath) -and
+            (Get-YurunaConfigPath -Id test-config -RepoRoot $context.RepoRoot -Path $recordedPath -OverrideOnly)) {
+            return (& $finish 'config-missing')
+        }
         return (& $finish 'ok')
     }
-    $envelopes = [System.Collections.Generic.List[object]]::new()
-    try {
-        $files = @([System.IO.Directory]::GetFiles($context.RuntimeDir, '.test.config.snapshot.*.json') | Sort-Object | Select-Object -First 64)
-        foreach ($file in $files) {
-            try {
-                $info = [System.IO.FileInfo]::new($file)
-                if ($info.LinkTarget -or $info.Length -gt 4194304) { continue }
-                $envelope = [System.IO.File]::ReadAllText($file) | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-                if ($envelope -isnot [System.Collections.IDictionary]) { continue }
-                $source = [string]$envelope['sourcePath']
-                $config = $envelope['config']
-                if ($source -notmatch '(?i)\.ya?ml$') { continue }
-                if (($source -replace '\\', '/') -match '(?i)/test/extension/') { continue }
-                if ($config -isnot [System.Collections.IDictionary] -or -not $config.Contains('testCycle') -or -not $config.Contains('statusService')) { continue }
-                $envelopes.Add([pscustomobject]@{ Source = (Resolve-HostRepairCanonicalPath -Path $source); PublisherPid = $envelope['publisherPid'] })
-            } catch {
-                Write-Verbose "Resolve-HostRepairContext: snapshot envelope '$file' skipped: $($_.Exception.Message)"
-            }
-        }
-    } catch {
-        Write-Verbose "Resolve-HostRepairContext: snapshot envelopes unreadable: $($_.Exception.Message)"
-    }
-    $sources = @($envelopes | ForEach-Object { $_.Source } | Sort-Object -Unique)
-    $context.ConfigCandidateCount = $sources.Count
-    if ($sources.Count -gt 1) {
-        $outer = Get-HostRepairRunnerRecord -PidFile (Join-Path $context.RuntimeDir 'runner.pid') -StartFile (Join-Path $context.RuntimeDir 'runner.start')
-        if ($outer.State -eq 'AliveOwned') {
-            $sources = @($envelopes | Where-Object { "$($_.PublisherPid)" -eq "$($outer.Pid)" } | ForEach-Object { $_.Source } | Sort-Object -Unique)
-        }
-        if ($sources.Count -ne 1) {
-            $context.ConfigSource = 'snapshot-envelope'
-            return (& $finish 'config-ambiguous')
-        }
-    }
-    if ($sources.Count -eq 1) {
-        $context.ConfigPath = [string]$sources[0]
-        $context.ConfigSource = 'snapshot-envelope'
-        if (-not [System.IO.File]::Exists($context.ConfigPath)) { return (& $finish 'config-missing') }
-        return (& $finish 'ok')
-    }
-    $context.ConfigPath = Resolve-HostRepairCanonicalPath -Path (Join-Path $context.TestRoot 'test.config.yml')
+    $context.ConfigPath = Resolve-HostRepairCanonicalPath -Path (Get-YurunaConfigPath -Id test-config -RepoRoot $context.RepoRoot)
     $context.ConfigSource = 'default'
     if (-not [System.IO.File]::Exists($context.ConfigPath)) { return (& $finish 'config-missing') }
     return (& $finish 'ok')
@@ -2260,26 +2230,26 @@ function Invoke-HostRepairCapture {
     $context = $State.Context
     $view = $State.RunnerView
     $config = $null
-    if (Get-HostRepairCommand -Name 'Read-TestConfig') {
-        try { $config = Read-TestConfig -Path $context.ConfigPath } catch { $config = $null }
+    if (Get-HostRepairCommand -Name 'Get-YurunaConfigContent') {
+        try { $config = Get-YurunaConfigContent -Id test-config -RepoRoot $context.RepoRoot -Path $context.ConfigPath } catch { $config = $null }
     }
     $listenerEnabled = $false
     $listenerPort = 8080
-    if ($config -is [System.Collections.IDictionary] -and $config['statusService'] -is [System.Collections.IDictionary]) {
-        $listenerEnabled = [bool]$config['statusService']['enabled']
-        if ($config['statusService']['port']) { $listenerPort = [int]$config['statusService']['port'] }
+    if ($config -is [System.Collections.IDictionary] -and $config['hostService'] -is [System.Collections.IDictionary]) {
+        $listenerEnabled = [bool]$config['hostService']['enabled']
+        if ($config['hostService']['port']) { $listenerPort = [int]$config['hostService']['port'] }
     }
-    $noStatusService = $false
+    $noHostService = $false
     $cleanExit = $null
     $launch = $view.LaunchRecord
     if ($launch -and $launch.Valid -and $launch.Record) {
         $record = $launch.Record
         $parameters = if ($record -is [System.Collections.IDictionary]) { $record['parameters'] } else { $record.parameters }
-        if ($parameters -is [System.Collections.IDictionary]) { $noStatusService = [bool]$parameters['NoStatusService'] }
-        elseif ($parameters) { $noStatusService = [bool]$parameters.NoStatusService }
+        if ($parameters -is [System.Collections.IDictionary]) { $noHostService = [bool]$parameters['NoHostService'] }
+        elseif ($parameters) { $noHostService = [bool]$parameters.NoHostService }
         $cleanExit = if ($record -is [System.Collections.IDictionary]) { $record['cleanExit'] } else { $record.cleanExit }
     }
-    $State.Listener = [ordered]@{ enabled = ($listenerEnabled -and -not $noStatusService); port = $listenerPort; state = [string]$view.Server.State }
+    $State.Listener = [ordered]@{ enabled = ($listenerEnabled -and -not $noHostService); port = $listenerPort; state = [string]$view.Server.State }
     $State.CleanExit = $cleanExit
     $controls = @(Get-HostRepairControlSnapshot -RuntimeDir $context.RuntimeDir)
     $State.ControlsPresent = @($controls | Where-Object { $_.present }).Count -gt 0
@@ -2342,7 +2312,7 @@ function Invoke-HostRepairCapture {
         runner = [ordered]@{
             outer = (& $asIdentity $view.Outer); cycle = (& $asIdentity $view.Cycle); inner = (& $asIdentity $view.Inner); server = (& $asIdentity $view.Server)
             callerOuter = $view.CallerOuter; launchRecordFound = [bool]$launch.Found; launchRecordValid = [bool]$launch.Valid
-            cleanExit = $cleanExit; noStatusService = $noStatusService
+            cleanExit = $cleanExit; noHostService = $noHostService
         }
         listener = $State.Listener
         services = $services; recoverySet = $recoveryKeys; leaveStoppedSet = $leaveKeys; unresolvedSet = $unresolvedKeys
@@ -2920,7 +2890,7 @@ function Invoke-HostRepairConvergence {
         $resultPath = if ($State.WorkDir) { Join-Path $State.WorkDir "status-start.$($State.RequestId).json" } else { $null }
         if ($resultPath) {
             try {
-                $listener = Start-HostOperationStatusService -RepoRoot $State.Context.RepoRoot -RuntimeDir $State.Context.RuntimeDir -Port ([int]$State.Listener['port']) -ResultPath $resultPath -Deadline $deadline -Confirm:$false
+                $listener = Start-HostOperationHostService -RepoRoot $State.Context.RepoRoot -RuntimeDir $State.Context.RuntimeDir -Port ([int]$State.Listener['port']) -ResultPath $resultPath -Deadline $deadline -Confirm:$false
                 if ([string]$listener.Outcome -eq 'started') { $State.Mutated = $true }
                 if ([string]$listener.Outcome -in @('existing-ready', 'started')) {
                     if ($listenerArmed) { $null = Set-HostRepairWorkerObligation -State $State -ObligationId @('listener') -Status discharged -Evidence ([string]$listener.Outcome) -Confirm:$false }
@@ -3220,7 +3190,6 @@ function Invoke-HostRepairWorker {
     }
     if (-not $Context.Resolved) {
         $reasonKey = switch ([string]$Context.Reason) {
-            'config-ambiguous' { 'runner.host_repair_config_ambiguous' }
             'config-missing' { 'runner.host_repair_config_missing' }
             'config-conflict' { 'runner.host_repair_config_conflict' }
             'runtime-missing' { 'runner.host_repair_runtime_missing' }
@@ -3229,7 +3198,7 @@ function Invoke-HostRepairWorker {
             default { 'runner.host_repair_refused' }
         }
         $arguments = @{
-            reason = "$($Context.Reason)"; count = "$($Context.ConfigCandidateCount)"; runtimeDir = "$($Context.RuntimeDir)"; configPath = "$($Context.ConfigPath)"
+            reason = "$($Context.Reason)"; runtimeDir = "$($Context.RuntimeDir)"; configPath = "$($Context.ConfigPath)"
             recordedPath = "$($Context.RecordedConfigPath)"; registeredRuntimeDir = "$($Context.RegisteredRuntimeDir)"
         }
         if ($reasonKey -eq 'runner.host_repair_private_root_unavailable') { $arguments = @{ reason = "$($Context.PrivateRootReason)" } }
@@ -3484,4 +3453,4 @@ Export-ModuleMember -Function Get-VirtualizationRepairRung, Get-HostRepairRungCe
     ConvertTo-HostRepairWireCode, ConvertTo-HostRepairPublicState, Start-HostRepairProgressPublisher, Update-HostRepairProgress, `
     Stop-HostRepairProgressPublisher, Publish-HostRepairQueuedState, Write-HostRepairLog, Write-HostRepairSummary, Resolve-HostRepairContext, `
     Get-HostRepairOperatorIdentity, Get-HostRepairRequiredCommand, Assert-HostRepairCommandSet, Get-HostRepairModuleSet, `
-    New-HostRepairRelaunchParameter, New-HostRepairWorkerArgumentList, Start-HostOperationStatusService, Invoke-HostRepairWorker
+    New-HostRepairRelaunchParameter, New-HostRepairWorkerArgumentList, Start-HostOperationHostService, Invoke-HostRepairWorker

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4202eb15-d68a-475f-9f7f-9e84da9b500a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -247,15 +247,15 @@ if (Test-Path -LiteralPath $hostEnv -PathType Leaf) {
         }
     }
 }
-if ($env:YURUNA_STATUS_SERVICE_IP -and $env:YURUNA_STATUS_SERVICE_PORT -and -not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
-    $livecheckUrl = "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)/livecheck"
+if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT -and -not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
+    $livecheckUrl = "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)/livecheck"
     $tarPath = $null
     try {
         # Probe liveness without downloading a response body.
         $null = Invoke-WebRequest -Uri $livecheckUrl -Method Head -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
         New-Item -ItemType Directory -Path $yurunaRoot -Force | Out-Null
         $tarPath = (New-TemporaryFile -ErrorAction Stop).FullName
-        Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
+        Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
         # tar.exe (bsdtar) ships in-box since Windows 10 1803 and reads .tar.gz directly.
         tar.exe -xzf $tarPath -C $yurunaRoot
         if ($LASTEXITCODE -ne 0) { throw "Framework archive extraction failed (tar exit code $LASTEXITCODE)." }
@@ -336,9 +336,9 @@ Write-Output "<<< Git ready."
 # See https://yuruna.link/42fa6f45-000c
 $frameworkUrl = ''
 $projectUrl   = ''
-if ($env:YURUNA_STATUS_SERVICE_IP -and $env:YURUNA_STATUS_SERVICE_PORT) {
+if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT) {
     try {
-        $served = Get-GuestRepositoryUrl -BaseUrl "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)" -HostId ([string]$env:YURUNA_HOST_ID)
+        $served = Get-GuestRepositoryUrl -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -HostId ([string]$env:YURUNA_HOST_ID)
         $frameworkUrl = $served.FrameworkUrl
         $projectUrl   = $served.ProjectUrl
     } catch {
@@ -346,7 +346,7 @@ if ($env:YURUNA_STATUS_SERVICE_IP -and $env:YURUNA_STATUS_SERVICE_PORT) {
     }
 }
 
-# host.env keeps clone URLs available while the status service is unreachable
+# host.env keeps clone URLs available while the host service is unreachable
 # or its answer is not proven.
 if (-not $frameworkUrl) { $frameworkUrl = [string]$env:YURUNA_FRAMEWORK_URL }
 if (-not $projectUrl) { $projectUrl = [string]$env:YURUNA_PROJECT_URL }
@@ -484,16 +484,16 @@ function Invoke-GuestPinnedGitCommand {
 
 if (-not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
     $hostOk = $false
-    if ($env:YURUNA_STATUS_SERVICE_IP -and $env:YURUNA_STATUS_SERVICE_PORT) {
-        $livecheckUrl = "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)/livecheck"
-        $tarballUrl   = "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)/yuruna-archive.tar.gz"
+    if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT) {
+        $livecheckUrl = "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)/livecheck"
+        $tarballUrl   = "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)/yuruna-archive.tar.gz"
         $tarPath = $null
         try {
             $null = Invoke-WebRequest -Uri $livecheckUrl -Method Head -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
             Write-Output "yuruna: fetching committed tarball from $tarballUrl"
             New-Item -ItemType Directory -Path $yurunaRoot -Force | Out-Null
             $tarPath = (New-TemporaryFile -ErrorAction Stop).FullName
-            Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
+            Get-GuestHostArchive -Archive framework -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
             tar.exe -xzf $tarPath -C $yurunaRoot
             if ($LASTEXITCODE -ne 0) { throw "Framework archive extraction failed (tar exit code $LASTEXITCODE)." }
             if (-not (Test-Path -LiteralPath $frameworkVersion -PathType Leaf) -or (Get-Item -LiteralPath $frameworkVersion).Length -eq 0) {
@@ -536,14 +536,14 @@ if (-not (Test-Path -LiteralPath $yurunaRoot -PathType Container)) {
 $yurunaProject = Join-Path $yurunaRoot 'project'
 if (-not (Test-Path -LiteralPath $yurunaProject -PathType Container)) {
     $projectHostOk = $false
-    if ($env:YURUNA_STATUS_SERVICE_IP -and $env:YURUNA_STATUS_SERVICE_PORT) {
-        $projectTarballUrl = "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)/yuruna-project-archive.tar.gz"
+    if ($env:YURUNA_HOST_SERVICE_IP -and $env:YURUNA_HOST_SERVICE_PORT) {
+        $projectTarballUrl = "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)/yuruna-project-archive.tar.gz"
         Write-Output "yuruna: trying project tarball at $projectTarballUrl"
         $tarPath = $null
         try {
             New-Item -ItemType Directory -Path $yurunaProject -Force | Out-Null
             $tarPath = (New-TemporaryFile -ErrorAction Stop).FullName
-            Get-GuestHostArchive -Archive project -BaseUrl "http://$($env:YURUNA_STATUS_SERVICE_IP):$($env:YURUNA_STATUS_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
+            Get-GuestHostArchive -Archive project -BaseUrl "http://$($env:YURUNA_HOST_SERVICE_IP):$($env:YURUNA_HOST_SERVICE_PORT)" -OutFile $tarPath -HostId ([string]$env:YURUNA_HOST_ID)
             tar.exe -xzf $tarPath -C $yurunaProject
             if ($LASTEXITCODE -ne 0) { throw "Project archive extraction failed (tar exit code $LASTEXITCODE)." }
             if (Get-ChildItem -LiteralPath $yurunaProject -Force -ErrorAction SilentlyContinue) {
@@ -579,4 +579,6 @@ Write-Output ""
 Write-Output ">>> Cleaning up temporary files..."
 # Download scopes remove their private archives; other applications also own TEMP files.
 cleanmgr /sagerun:1 2>$null
+
+# --- REGION: Completion
 Write-Output "<<< Cleanup complete."

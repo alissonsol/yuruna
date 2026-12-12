@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d5eca1-96fc-489c-8979-a63cfc5af2f5
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -25,6 +25,7 @@
 # module under a running session.
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.InnerSpawn.psm1') -DisableNameChecking
 
 # The path bundle of the engine load; set once per worker process.
@@ -84,7 +85,7 @@ function Import-WorkloadEngineModule {
     $env:YURUNA_CHILD_TRANSCRIPT_DIR = $null
     Import-Module (Join-Path $PSScriptRoot 'Test.Prelude.psm1') -Global
     $paths = Initialize-YurunaEntryPoint -ScriptRoot $PSScriptRoot -InsideSubfolder -ConfigPath $ConfigPath
-    $env:YURUNA_CONFIG_PATH = $paths.ConfigPath
+    $env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot -OverrideOnly
     $savedVerbose = $global:VerbosePreference
     try {
         $global:VerbosePreference = 'SilentlyContinue'
@@ -231,7 +232,7 @@ function Start-WorkloadSessionRuntime {
     if ((Test-LibvirtGroupReExecNeeded -HostType $hostType).Needed) {
         return (New-WorkloadRefusal -Code 'workload_libvirt_group_missing' -Key 'runner.workload_libvirt_group_missing' -Arguments @{ tool = $tool })
     }
-    $config = Read-TestConfig -Path $Paths.ConfigPath
+    $config = Get-YurunaConfigContent -Id test-config -Path $Paths.ConfigPath
     if ($null -eq $config) {
         return (New-WorkloadRefusal -Code 'workload_config_unreadable' -Key 'runner.workload_config_unreadable' -Arguments @{ tool = $tool; configPath = [string]$Paths.ConfigPath })
     }

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4206b90b-0499-4c5a-a0ea-3f4bfcca6942
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -484,9 +484,11 @@ foreach ($functionKey in 1..12) {
 }
 
 # The one script this module runs in a page: it selects an option of a native
-# select by its label. The label reaches it only as the bound argument.
+# select by its label. The label and the apply flag reach it only as bound
+# arguments. Without apply it checks and changes nothing, answering pending when
+# applying would select the option, so a refused option is never dispatched.
 $script:WebSelectFunction = @'
-function (label) {
+function (label, apply) {
   var view = this.ownerDocument && this.ownerDocument.defaultView;
   if (!view || !(this instanceof view.HTMLSelectElement)) { return { ok: false, reason: 'not-a-select' }; }
   if (this.multiple) { return { ok: false, reason: 'multiple' }; }
@@ -502,6 +504,7 @@ function (label) {
   if (matches.length === 0) { return { ok: false, reason: off ? 'option-disabled' : 'no-option', options: seen, count: this.options.length }; }
   if (matches.length > 1) { return { ok: false, reason: 'ambiguous-option', options: seen, count: matches.length }; }
   if (matches[0].selected) { return { ok: true, changed: false, index: matches[0].index }; }
+  if (apply !== true) { return { ok: true, changed: false, pending: true, index: matches[0].index }; }
   matches[0].selected = true;
   this.dispatchEvent(new view.Event('input', { bubbles: true, composed: true }));
   this.dispatchEvent(new view.Event('change', { bubbles: true }));
@@ -2697,13 +2700,48 @@ function Invoke-WebPageFill {
     return @{ Navigated = $false; Url = [string]$Connection.Page.Url }
 }
 
+function Invoke-WebSelectFunction {
+    <#
+    .SYNOPSIS
+        Run the fixed select function once on a resolved select element.
+    .DESCRIPTION
+        Without -Apply the function only checks the option and changes nothing.
+    .OUTPUTS
+        System.Collections.IDictionary: the function's answer.
+    #>
+    [CmdletBinding()]
+    [OutputType([System.Collections.IDictionary])]
+    param(
+        [Parameter(Mandatory)][hashtable]$Connection,
+        [Parameter(Mandatory)][string]$SessionId,
+        [Parameter(Mandatory)][string]$ObjectId,
+        [Parameter(Mandatory)][string]$Option,
+        [Parameter(Mandatory)][datetime]$DeadlineUtc,
+        [switch]$Apply
+    )
+    $call = Invoke-WebCdp -Connection $Connection -Method 'Runtime.callFunctionOn' -SessionId $SessionId -DeadlineUtc $DeadlineUtc -Params ([ordered]@{
+        objectId            = $ObjectId
+        functionDeclaration = $script:WebSelectFunction
+        arguments           = @(@{ value = $Option }, @{ value = [bool]$Apply })
+        returnByValue       = $true
+        awaitPromise        = $false
+    })
+    if ($call.Contains('exceptionDetails')) { throw (New-WebFailureException -Kind 'protocol' -Detail 'select function threw') }
+    $outcome = if ($call['result'] -is [System.Collections.IDictionary]) { $call['result']['value'] } else { $null }
+    if ($outcome -isnot [System.Collections.IDictionary]) { throw (New-WebFailureException -Kind 'protocol' -Detail 'select function returned no value') }
+    return $outcome
+}
+
 function Invoke-WebPageSelect {
     <#
     .SYNOPSIS
         Select an option of a native select element by its label.
     .DESCRIPTION
         Runs the fixed function of this module on the element, with the label as
-        its bound argument; no step field reaches the page any other way.
+        its bound argument; no step field reaches the page any other way. The
+        first run only checks the option; the function runs again to select it
+        only when that would change the selection, and only that run counts as
+        dispatched.
     .OUTPUTS
         System.Collections.Hashtable: Navigated, Url.
     #>
@@ -2728,15 +2766,16 @@ function Invoke-WebPageSelect {
         $handle = Invoke-WebCdp -Connection $Connection -Method 'DOM.resolveNode' -Params ([ordered]@{ backendNodeId = [int]$address.BackendNodeId; objectGroup = 'yuruna-web' }) `
             -SessionId $sessionId -DeadlineUtc $DeadlineUtc
         $mark = [long]$Connection.EventSeq
-        $Effect.Dispatched = $true
+        $call = @{ Connection = $Connection; SessionId = $sessionId; ObjectId = [string]$handle['object']['objectId']; Option = $Option; DeadlineUtc = $DeadlineUtc }
         try {
-            $call = Invoke-WebCdp -Connection $Connection -Method 'Runtime.callFunctionOn' -SessionId $sessionId -DeadlineUtc $DeadlineUtc -Params ([ordered]@{
-                objectId            = [string]$handle['object']['objectId']
-                functionDeclaration = $script:WebSelectFunction
-                arguments           = @(@{ value = $Option })
-                returnByValue       = $true
-                awaitPromise        = $false
-            })
+            # Check before selecting. A refused or already selected option is
+            # answered without dispatching anything, so a check that the
+            # deadline cuts while a refusal is retried leaves the effect known.
+            $outcome = Invoke-WebSelectFunction @call
+            if ($outcome['ok'] -eq $true -and $outcome['pending'] -eq $true) {
+                $Effect.Dispatched = $true
+                $outcome = Invoke-WebSelectFunction @call -Apply
+            }
         } finally {
             try {
                 $null = Invoke-WebCdp -Connection $Connection -Method 'Runtime.releaseObjectGroup' -Params @{ objectGroup = 'yuruna-web' } `
@@ -2745,9 +2784,6 @@ function Invoke-WebPageSelect {
                 Write-Verbose "Invoke-WebPageSelect: releasing the element handle failed: $($_.Exception.Message)"
             }
         }
-        if ($call.Contains('exceptionDetails')) { throw (New-WebFailureException -Kind 'protocol' -Detail 'select function threw') }
-        $outcome = if ($call['result'] -is [System.Collections.IDictionary]) { $call['result']['value'] } else { $null }
-        if ($outcome -isnot [System.Collections.IDictionary]) { throw (New-WebFailureException -Kind 'protocol' -Detail 'select function returned no value') }
         if ($outcome['ok'] -ne $true) {
             $Effect.Dispatched = $false
             $reason = [string]$outcome['reason']

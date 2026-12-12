@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42bb1969-e19d-4e56-b3de-fa59dcf949ee
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -17,6 +17,7 @@
 #requires -version 7
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.StateFile.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SingleFlightLock.psm1') -DisableNameChecking
@@ -196,9 +197,7 @@ function Get-HostUpdateStepConfigPath {
     [OutputType([string])]
     param([AllowNull()]$LaunchRecord, [Parameter(Mandatory)][string]$RepoRoot)
     $recorded = [string](Get-HostUpdateStepLaunchParameter -LaunchRecord $LaunchRecord -Name 'ConfigPath')
-    if ($recorded) { return $recorded }
-    if ($env:YURUNA_CONFIG_PATH) { return [string]$env:YURUNA_CONFIG_PATH }
-    return [System.IO.Path]::Combine($RepoRoot, 'test', 'test.config.yml')
+    return (Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $recorded)
 }
 
 function Get-HostUpdateStepCommit {
@@ -499,7 +498,8 @@ function Invoke-HostUpdateStepUpdateSource {
         }
     }
     $config = Get-HostUpdateStepConfigPath -LaunchRecord $launch -RepoRoot $Context.RepoRoot
-    $env:YURUNA_CONFIG_PATH = $config
+    $env:YURUNA_ROOT = $Context.RepoRoot
+    $env:YURUNA_CONFIG_PATH = Get-YurunaConfigPath -Id test-config -Path $config -RepoRoot $Context.RepoRoot -OverrideOnly
     $Result['commit']['before'] = Get-HostUpdateStepCommit -RepoRoot $Context.RepoRoot
     $since = [DateTime]::UtcNow.AddSeconds(-2)
     $pulled = $false
@@ -543,22 +543,22 @@ function Invoke-HostUpdateStepStartListener {
     param([Parameter(Mandatory)][hashtable]$Context, [Parameter(Mandatory)][System.Collections.IDictionary]$Result)
     $launch = Read-YurunaRunnerLaunchRecord -RuntimeDir $Context.RuntimeDir -PrivateRoot $Context.PrivateRoot
     $config = $null
-    try { $config = Read-TestConfig -Path (Get-HostUpdateStepConfigPath -LaunchRecord $launch -RepoRoot $Context.RepoRoot) } catch {
+    try { $config = Get-YurunaConfigContent -Id test-config -RepoRoot $Context.RepoRoot -Path (Get-HostUpdateStepConfigPath -LaunchRecord $launch -RepoRoot $Context.RepoRoot) } catch {
         Write-Verbose "Invoke-HostUpdateStepStartListener: configuration unreadable: $($_.Exception.Message)"
         $config = $null
     }
     $enabled = $false
     $port = 8080
-    if ($config -is [System.Collections.IDictionary] -and $config['statusService'] -is [System.Collections.IDictionary]) {
-        $enabled = [bool]$config['statusService']['enabled']
-        if ($config['statusService']['port']) { $port = [int]$config['statusService']['port'] }
+    if ($config -is [System.Collections.IDictionary] -and $config['hostService'] -is [System.Collections.IDictionary]) {
+        $enabled = [bool]$config['hostService']['enabled']
+        if ($config['hostService']['port']) { $port = [int]$config['hostService']['port'] }
     }
-    if (-not $enabled -or [bool](Get-HostUpdateStepLaunchParameter -LaunchRecord $launch -Name 'NoStatusService')) {
+    if (-not $enabled -or [bool](Get-HostUpdateStepLaunchParameter -LaunchRecord $launch -Name 'NoHostService')) {
         $Result['remarks'].Add('listener_disabled')
         Set-HostUpdateStepOutcome -Result $Result -Outcome skipped
         return
     }
-    $listener = Start-HostOperationStatusService -RepoRoot $Context.RepoRoot -RuntimeDir $Context.RuntimeDir -Port $port `
+    $listener = Start-HostOperationHostService -RepoRoot $Context.RepoRoot -RuntimeDir $Context.RuntimeDir -Port $port `
         -ResultPath ([System.IO.Path]::Combine($Context.WorkDirectory, "listener.$($Context.Attempt).result.json")) -Deadline $Context.Deadline -ReplaceWedged -Confirm:$false
     $Result['detail']['listener'] = "listener_$([string]$listener.Outcome)"
     if ([string]$listener.Outcome -in @('existing-ready', 'started')) { Set-HostUpdateStepOutcome -Result $Result -Outcome done; return }

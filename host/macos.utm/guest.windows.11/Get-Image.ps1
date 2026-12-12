@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42b84cc3-7873-4cc2-800e-3d90a4776081
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -15,6 +15,22 @@
 #>
 
 #requires -version 7
+
+<#
+.SYNOPSIS
+    Stages the Windows 11 ARM64 install ISO + UTM Guest Tools ISO for UTM.
+
+.DESCRIPTION
+    Two artifacts are required to install Windows 11 on macOS UTM:
+      * Windows 11 ARM64 ISO. An ARM64 ISO already in the download folder
+        is adopted; otherwise a download agent that holds the media serves
+        it, or else Fido fetches it. Failing both, this script prints
+        manual-download instructions and exits non-zero until the operator
+        drops the ISO at the expected path.
+        See https://yuruna.link/42ec97cd-0005
+      * UTM Guest Tools ISO (SPICE and VirtIO drivers for ARM64 Windows),
+        a public download.
+#>
 
 # --- REGION: Log level from environment
 # Reuse the caller's log module so an in-process fetch preserves its state.
@@ -116,7 +132,8 @@ if (Test-Path -Path $baseImageFile) {
 }
 
 if (-not $windowsOk) {
-    # --- REGION: https://yuruna.link/42ec97cd-0005
+    # --- REGION: Try the download agent
+    # See https://yuruna.link/42ec97cd-0005
     $agentStagingFile = Join-Path $downloadDir "downloaded.iso"
     # The host driver carries the download-agent client. This script has no other
     # reason to load a driver, so the import is guarded: a driver that cannot

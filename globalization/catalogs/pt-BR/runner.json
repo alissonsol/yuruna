@@ -3,20 +3,84 @@
   "domain": "runner",
   "locale": "pt-BR",
   "messages": {
+    "runner.config_secret_lookup_warning": {
+      "message": "Não foi possível resolver a entrada do cofre para {path}. Verifique o provedor de autenticação e o acesso ao cofre.",
+      "origin": "machine",
+      "sourceHash": "c36ced439d2ac4628dde4317230871da874992959cdcf8a8947738c5b40a24fa"
+    },
+    "runner.config_literal_secret_warning": {
+      "message": "{path} armazena um segredo diretamente. No host, execute Set-Password -Username {entry} e depois defina {path} como vault:{entry}.",
+      "origin": "machine",
+      "sourceHash": "0fb838fafb62f7129a91e23b8a62daff52ba268d2835df8285ec1d10c2d4cf8e"
+    },
+    "runner.config_dangling_secret_warning": {
+      "message": "{path} faz referência à entrada ausente {entry} no cofre. No host, execute Set-Password -Username {entry} e defina {path} como vault:{entry}.",
+      "origin": "machine",
+      "sourceHash": "8a1df920ed42640b8fad13a7d00410269f81899769435e0775dc559a3b17c58b"
+    },
+    "runner.config_invalid_secret_warning": {
+      "message": "{path} contém uma referência inválida ao cofre. No host, execute Set-Password -Username {entry} e depois defina {path} como vault:{entry}.",
+      "origin": "machine",
+      "sourceHash": "221982518a8ff0f76eb140e09d0ee5ad4f62bd29c540aac564526dbe51c4e75e"
+    },
+    "runner.syzygy_github_token_replaced": {
+      "message": "repositories.ghToken: <set> -> <set> (valor anterior preservado na entrada '{entry}' do cofre).",
+      "origin": "machine",
+      "sourceHash": "470dd849b8767a0607e85e73f5bf82a0299c20405837c23f8f57f23d799e82b8"
+    },
+    "runner.syzygy_github_token_set_help": {
+      "message": "No hospedeiro, execute Set-Password -Username {entry} e depois defina repositories.ghToken como vault:{entry} em {path}.",
+      "origin": "machine",
+      "sourceHash": "b97d1bae0cc835e05d040fd7bfa67829fdf96ef20b612b5e1b4ca7637f94365c"
+    },
+    "runner.syzygy_github_token_dangling": {
+      "message": "Token do GitHub para os repositórios de teste: a entrada '{entry}' está ausente no cofre. {instructions}",
+      "origin": "machine",
+      "sourceHash": "ca578af47e6b28279845d7ddc74a4d8b6d68757cc0476036d77b2c3902259907"
+    },
+    "runner.syzygy_github_token_invalid": {
+      "message": "Token do GitHub para os repositórios de teste: referência inválida ao cofre. {instructions}",
+      "origin": "machine",
+      "sourceHash": "6aeb496c919d5a92e78ac88e229a6f1d9a18b3c7ce1e46227a6ffe13edd366fb"
+    },
     "runner.config_gate_attempt_failed": {
       "sourceHash": "dfe83cd8b5988a985ad32d3947c60f072b424ac48d11494c12c7912154e72816",
       "message": "A tentativa do executor terminou com código {exitCode} porque a validação da configuração falhou. Nenhum novo ciclo de testes foi iniciado. Corrija a configuração antes de tentar novamente."
     },
-    "runner.config_value_replaced": {
-      "sourceHash": "a551b4f33b38d1775b7f5c91f0a0e4b558431ed6cfcc68bcb7aea19927aa8c21",
-      "message": "test.config.yml: {path}: {previous} -> {current}. A sobreposição do modelo deve manter todos os valores que você definiu, portanto esta substituição é um defeito na sobreposição, não uma mudança de esquema; restaure o valor anterior manualmente se não foi intencional e relate o defeito."
+    "runner.config_reconciliation_seeded": {
+      "message": "A configuração atual foi criada em {path}.",
+      "origin": "machine",
+      "sourceHash": "a28375f77aa249632ddc076431eec8316da7652a86df1cc5b9aca30066668b39"
     },
-    "runner.config_naming_backup": {
-      "sourceHash": "09b1dd67cd409cdf44458eb072bee871b6590426666cf45beaf0244417b75b5e",
-      "message": "Fazer backup da configuração em {backupPath}"
+    "runner.config_reconciliation_dropped": {
+      "message": "O modelo removeu configurações desconhecidas ({keys}). A versão anterior está em {previousPath}. Use Restore-YurunaConfigDocument para restaurá-la.",
+      "origin": "machine",
+      "sourceHash": "e2971261503d4d8aa73904ef0c95807e166e65084e27c22facc5e4746c17772b"
+    },
+    "runner.config_corrupt_restore": {
+      "message": "Não foi possível ler {path}. Verifique as versões em {previousPath} e execute Restore-YurunaConfigDocument com a versão que deseja recuperar.",
+      "origin": "machine",
+      "sourceHash": "06d044dc511318c74481dcfb2eacb75380f9cc4226ee82f9df6f3582486875d3"
+    },
+    "runner.config_owner_only_warning": {
+      "message": "{path} está com permissões que não são exclusivas do proprietário. Execute {command}.",
+      "origin": "machine",
+      "sourceHash": "f53d23901df0d035a5f754cf50c82e95f046703a5a3949f7c82a95060eff6133"
+    },
+    "runner.config_document_value_replaced_no_history": {
+      "sourceHash": "d0150f6ca8075339f4e06192f7527ee88ac37f722f34a6931cf37bce9d4b12b5",
+      "message": "{document}: {path}: {previous} -> {current} (gravado por {writer})"
+    },
+    "runner.config_document_value_replaced": {
+      "sourceHash": "cf0d2d5220da4319beb6efe7f55e9eeb6c661c1952d51f4c8358edeaa7f76d7a",
+      "message": "{document}: {path}: {previous} -> {current} (gravado por {writer}, versão anterior: {previousPath})"
+    },
+    "runner.config_value_replaced": {
+      "sourceHash": "7033d02ef2f7173506995022187b5702dfe90749ac9fa745558a2c606710e560",
+      "message": "{document}: {path}: {previous} -> {current}. A sobreposição do modelo deve manter todos os valores que você definiu, portanto esta substituição é um defeito na sobreposição, não uma mudança de esquema; restaure o valor anterior manualmente se não foi intencional e relate o defeito."
     },
     "runner.config_naming_change": {
-      "sourceHash": "4057a0c5f5e39ae58a815e4e45918825fdbaef3be5ca464caf1bf95ff2f26004",
+      "sourceHash": "66ccfdc43162ee3cf2a23d3af1da52ef4b091dbea6bbc758ca89566c7622d723",
       "message": "{configPath}: {old}: {previous} -> {new}: {current} (arquivo anterior mantido como {backupPath})"
     },
     "runner.fetch_context_rejected": {
@@ -225,8 +289,9 @@
       "message": "(sem texto reconhecido)"
     },
     "runner.operator_00c73542efa24411": {
-      "sourceHash": "14f41979e98d9a34be017c31906db04467d7246fa0451000be5d77ee89af478d",
-      "message": "iniciar o serviço de status e confirmar runtime/hostaddress.changes.ndjson aparece; veja docs/network.md, 'Host address stability'."
+      "sourceHash": "67f3ddc11c9577e6246ba3a7b7cee012db19ceca3e13b009a2c70b9ef8a4d2fb",
+      "origin": "machine",
+      "message": "iniciar o serviço do hospedeiro e confirmar runtime/hostaddress.changes.ndjson aparece; veja docs/network.md, 'Host address stability'."
     },
     "runner.operator_00d3aca89d9237fa": {
       "sourceHash": "88d992f471bcbd14f59b64bd640f2e58cc3beee23437e29f6ba293757750c7c0",
@@ -269,12 +334,13 @@
       "message": "é servido por esta máquina sobre SMB. Cria contas OS locais,"
     },
     "runner.operator_025b1d211de4d9b7": {
-      "sourceHash": "6f6e41fcec044faed35ddef15d5e6f95f71928253691b538c9a0e329655b3042",
-      "message": "inbound TCP Block regra na porta de status-serviço {statusPort}"
+      "sourceHash": "c8c9d1de5e58027b462e123aefbd60760fd9ecbe10d6df9fd72a1613370d9684",
+      "origin": "machine",
+      "message": "inbound TCP Block regra na porta do serviço do hospedeiro {hostServicePort}"
     },
     "runner.operator_026b26a8abe44831": {
-      "sourceHash": "391f89a7b7a9dc93025aba9213d8d8ff7ea0cd561bd460c0f90f4b90c8a7df91",
-      "message": "status/extension/notification/transports.yml faltando -- até que exista este host envia NO notificações: um ciclo falhou e-mails ninguém e é visível apenas no painel e logs. povoar antes do ciclo seguinte: {notificationTmplPath} -> {notificationCfgPath}"
+      "sourceHash": "3a72a09b2c8deebc4461ab6f6a20950f7df06e04419d107708beaabeb42cfd46",
+      "message": "config/current/transports.yml faltando -- até que exista este host envia NO notificações: um ciclo falhou e-mails ninguém e é visível apenas no painel e logs. povoar antes do ciclo seguinte: {notificationTmplPath} -> {notificationCfgPath}"
     },
     "runner.operator_02a1066126f92854": {
       "sourceHash": "0465bb621848dda25ea98e3a3f59621204752e2665eddb6cf216a57010d66e1c",
@@ -341,7 +407,7 @@
       "message": "Recuperação de inicialização Yuruna: archivedCycles={count} limpaPidFiles={count2} archivedBreakActive={archivedBreakActive} limpaPauseFlags={count3} alertas={count4}"
     },
     "runner.operator_05564109830bf14c": {
-      "sourceHash": "3f0311ea0c7953ff065c4e0f0419217fbe85a3d771df1703a7a6d9feb119b3b3",
+      "sourceHash": "733cfe383eb4f13a10eb33a01a223b803cafc2d7ca78524f982cbdf01c88a0a7",
       "message": "Serviço de cache-proxy: detectado, mapa do porto diferido -- escrito em {cachingProxyServiceFile}"
     },
     "runner.operator_056c2704a3155ed1": {
@@ -349,8 +415,9 @@
       "message": "networkStorage server '{name}' não resolve localmente e o host de referência não pôde fornecer um endereço; adicione-o ao arquivo hosts manualmente (automation/Set-HostAlias.ps1)."
     },
     "runner.operator_0585c7357ad852f5": {
-      "sourceHash": "c3a0d859b464943f34d40971b57b9f27d5027832597468689115aa4cf21ebdec",
-      "message": "O bloco 'statusService' está presente (activado={enabled}, porto={port})."
+      "sourceHash": "b0d06b1bbcaaac4fc94f115f8014f3afe234014dfe6b74f7ac6921f6359bebc8",
+      "origin": "machine",
+      "message": "O bloco 'hostService' está presente (activado={enabled}, porto={port})."
     },
     "runner.operator_05c7282e24926d99": {
       "sourceHash": "4a5262a13370e605bd2d79b6ae5012812be03664181dbd1b1b67d13811bff8a1",
@@ -480,10 +547,6 @@
       "sourceHash": "815c04af3f18fad41d045e5da1b7de2255ee768984274a38204ed7c6859a6d24",
       "message": "YAML é válido e analisado com sucesso."
     },
-    "runner.operator_0a49d84adf649a98": {
-      "sourceHash": "90d62fef2a412c5d085fc652c86c9be7baba791aa44cf917ec81b8f5aa4482af",
-      "message": "o cliente SMB reporta {result} open handle(s) nele"
-    },
     "runner.operator_0a588e19ce2a651f": {
       "sourceHash": "7e6dc1c9eb8813c8f78a4f480895b77b8dc08ce1f8732abed374587c03e8d95a",
       "message": "networkUser (conta NAS somente para armazenamento){curUser}"
@@ -509,8 +572,9 @@
       "message": "Set-HostAlias.ps1 não foi encontrado no {aliasScript}; adicione as linhas alias ao arquivo hosts manualmente."
     },
     "runner.operator_0b5b89a98217c515": {
-      "sourceHash": "6ba7cebda77baed4d86a06441f4a7352bb0fd7274a7f18b913f5986b7fdfe689",
-      "message": "O {referenceHost} não está atendendo a sua configuração em :{statusPort} ({message}). Inicie o serviço de estado aqui (pwsh test/service/Start-StatusService.ps1) e execute novamente."
+      "sourceHash": "f076861b73febc15f24e777ed2860bd2589b4a215d7dfecae3b63779e784eddd",
+      "origin": "machine",
+      "message": "O {referenceHost} não está atendendo a sua configuração em :{hostServicePort} ({message}). Inicie o serviço do hospedeiro aqui (pwsh test/service/Start-HostService.ps1) e execute novamente."
     },
     "runner.operator_0b7720e595aaa54f": {
       "sourceHash": "4a9be6ff241759b27382cde3208215d247353b4b69ed9e27d88821186d73a998",
@@ -549,8 +613,9 @@
       "message": "Armazenamento de laboratório local criado, mas o compartilhamento {count} não montou"
     },
     "runner.operator_0c4975f10de7b90a": {
-      "sourceHash": "8f7540b35b89652afbcdb78a6ed4fc028f70c32c23821654562b54ca22309690",
-      "message": "O serviço de status já está em execução na estrutura atual SHA (PID {oldPid}, porta {port}, sha {length})."
+      "sourceHash": "69f55b68a3cce05d8ea6efe9197ab99d62d6b0a723ab5400aec1feab288f296d",
+      "origin": "machine",
+      "message": "O serviço do hospedeiro já está em execução na estrutura atual SHA (PID {oldPid}, porta {port}, sha {length})."
     },
     "runner.operator_0c5ca3e94b40c48f": {
       "sourceHash": "339dd5db42e7f17f34d10934b1358f179cad160d1887a097ec7dd5772b95caa7",
@@ -745,8 +810,8 @@
       "message": "Raiz de armazenamento: {root}"
     },
     "runner.operator_103bc82ee070925d": {
-      "sourceHash": "632280ef0a876752b42879a7c8957b96f2e221b7216d43a1e4c4cac94c17950c",
-      "message": "2. Defina networkStorage.* em test/test.config.yml em cada host."
+      "sourceHash": "d4e10c5ab8870bb605a008a74ed5f5c3473b512ec014e6532321c0d99acc7f82",
+      "message": "2. Defina networkStorage.* em config/current/test.config.yml em cada host."
     },
     "runner.operator_104c124e03bd7afc": {
       "sourceHash": "8dd697d1c2700192a184b6be9e08d26182609acea03bab3cbd40dd4e540e775a",
@@ -833,8 +898,9 @@
       "message": "este alistamento: {stamp}"
     },
     "runner.operator_119f0ffa59a9f297": {
-      "sourceHash": "6ecf92cc8401d2ab0e469a33ced9428ab3e5da2419e733336f0f08cec55a964a",
-      "message": "{label} Pausado (pedido de serviço de estado). Aguardando para retomar..."
+      "sourceHash": "0e6206aeeed65c6c648f2b9d8b4e0a9a9ee00307f6d7ddb134bede3a7bf65c10",
+      "origin": "machine",
+      "message": "{label} Pausado (pedido do serviço do hospedeiro). Aguardando para retomar..."
     },
     "runner.operator_11a27b5d651f84e3": {
       "sourceHash": "43fc6a418ab32927e6ad2fb03a2428799441dde02ed9ec2226d4fbba2ae3fefe",
@@ -933,8 +999,9 @@
       "message": "Abra test.config.yml e corrija o erro de sintaxe acima."
     },
     "runner.operator_13739a97fa0dd2d6": {
-      "sourceHash": "1926bcd751046b988825bb2b713476477f995f81124f58653616b00c3a8d295b",
-      "message": "networkStorage: instale o drop-in sem senha para que o mount funcione (sudo irá solicitar uma vez para sua senha)? [y/N]"
+      "sourceHash": "47970bf1701ade2c279bc118932147f211399bc77b21490746f824a87e381bfa",
+      "origin": "machine",
+      "message": "networkStorage: instale o drop-in sem senha para que o mount funcione (sudo irá solicitar uma vez para sua senha)?"
     },
     "runner.operator_137d30041e9fa016": {
       "sourceHash": "b98e4b28d37340c7ea350bc8139db422b70ef9edab5714f381d36f77db7125a3",
@@ -1149,8 +1216,8 @@
       "message": "Conjunto de escritaStorage config ({modeWord}) to {cfgPath}"
     },
     "runner.operator_18c33024888b3413": {
-      "sourceHash": "eb4f45e7179c577634b1156f36557584e2580e34f94a8a79a06858a7f35f0305",
-      "message": "Para alterá-lo, sincronize a partir de uma máquina de referência (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) ou edite test/test.config.yml."
+      "sourceHash": "6e3ca75522fdbfec56ae210747bc473847936ce475a961de0437c6b07875986e",
+      "message": "Para alterá-lo, sincronize a partir de uma máquina de referência (pwsh test/lab/Sync-HostConfiguration.ps1 -ReferenceHost <host>) ou edite config/current/test.config.yml."
     },
     "runner.operator_18e115dd3f5303d5": {
       "sourceHash": "7a74aa3f73a6291223360845ebf7fb9d13553f4507800bb338d351039de22df2",
@@ -1197,8 +1264,9 @@
       "message": "Ou à mão:"
     },
     "runner.operator_1ab8b41c49078fda": {
-      "sourceHash": "bdcdc64264a5ef6fa92ba4b50e39c8e1033ae0c5d7190129e41ec0e9788f9810",
-      "message": "Parar com: .\\service\\Stop-StatusService.ps1"
+      "sourceHash": "58b16891dfd16cf7872543594a76c5b5c093b619cab08c2c6a64c0e003183e13",
+      "origin": "machine",
+      "message": "Parar com: .\\service\\Stop-HostService.ps1"
     },
     "runner.operator_1ad8e252ab885e3a": {
       "sourceHash": "afdd958335a611ef8993a1e50d88f375dad06d5e778a015ff8c4b33042764ec7",
@@ -1253,8 +1321,9 @@
       "message": "Pular (passado antes do ponto de retorno quente): {s}"
     },
     "runner.operator_1c454b2f57b2a09f": {
-      "sourceHash": "56890c9ae1ac53809690987d8f24b8dcd9d129758707c8dadfbfe90194ca4104",
-      "message": "projectUrl é um arquivo:// URL -- só o host pode resolvê-lo. Os convidados que acertarem o caminho tarball-fallback (status service 404 no /yuruna-project-archive.tar.gz) irão tentar 'git clone {projectUrlConfigured}' no seu próprio Linux sistema de arquivos e falha. Use um HTTPS/SSH URL os convidados podem chegar se você confiar no backback do convidado."
+      "sourceHash": "010a44cc04e4dcf62943fb07b532e4edc3d31cd7c132482757df01f608938491",
+      "origin": "machine",
+      "message": "projectUrl é um arquivo:// URL -- só o host pode resolvê-lo. Os convidados que acertarem o caminho tarball-fallback (host service 404 no /yuruna-project-archive.tar.gz) irão tentar 'git clone {projectUrlConfigured}' no seu próprio Linux sistema de arquivos e falha. Use um HTTPS/SSH URL os convidados podem chegar se você confiar no backback do convidado."
     },
     "runner.operator_1c5a3042a31dae5a": {
       "sourceHash": "b2d300f3d9ff855a9099e3ff21d26264b2f2b099eb367a677ed00b591667e3de",
@@ -1329,8 +1398,9 @@
       "message": "Desactivando o bloqueio de tela unificado do sysadminctl (precisa da sua senha do macOS Account, que o sudo não pode fornecer)..."
     },
     "runner.operator_1e450b2204f014ac": {
-      "sourceHash": "28c4b1cf9efad32487cc10e28759a9f65cf4061cb750637d37730599c4de7185",
-      "message": "[ciclo externo {cycle}] nova garantia de serviço de estado após falha interna falhou: {message}"
+      "sourceHash": "947c71f3ef8eaab94be46498b9ef212d582bb52730decb86014419dcfae3cc7e",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] nova garantia do serviço do hospedeiro após falha interna falhou: {message}"
     },
     "runner.operator_1e85bba01269d1fa": {
       "sourceHash": "83fa37bdf38d6248a2f184b4a24e5a473c40d6744356d09b60bee382227dc0c0",
@@ -1497,8 +1567,9 @@
       "message": "Diretório de logs: {dIR}"
     },
     "runner.operator_22a9eb2cecee6010": {
-      "sourceHash": "60694b2b15eb35591ef221db943e9f56b600e84419890b39eb5bb443e3fceae1",
-      "message": "O serviço de status foi iniciado (PID {serverPid}, porto {port})."
+      "sourceHash": "ab401f773ebd0d156ad72f439107456d1efff2ed1159e90f244d45427e464c75",
+      "origin": "machine",
+      "message": "O serviço do hospedeiro foi iniciado (PID {serverPid}, porto {port})."
     },
     "runner.operator_22b8204649114e79": {
       "sourceHash": "349ac5c42e5e367c28882a3223e9d038e69c41cd260d40df75ed97777d81e833",
@@ -1561,8 +1632,9 @@
       "message": "Pasta de visita não encontrada para '{guestKey}' no {hostType}: {folder}"
     },
     "runner.operator_24aa5f00a8cd0037": {
-      "sourceHash": "b504381f4ab8b7eeaf820d94df467bc2db372bc03203dfc821309148684ea33b",
-      "message": "nenhuma supervisão automática verificada do corredor/status-service através de uma reinicialização do host"
+      "sourceHash": "86028e089707a3d2f8341bfe0e135a87af214b0c6b342aca28ab93eede35a818",
+      "origin": "machine",
+      "message": "nenhuma supervisão automática verificada do corredor/host-service através de uma reinicialização do host"
     },
     "runner.operator_24ae709675586267": {
       "sourceHash": "86614619ad2663ad9efaab05f2c47dce8622f5f16db44d1cb160e2993a72e69d",
@@ -1779,7 +1851,7 @@
       "message": "Nenhum proxy env processo configurado (HTTP/HTTPS clientes vão direto ou via WinINet para aplicativos WinINet-sabias)"
     },
     "runner.operator_298b29b58a48d4d4": {
-      "sourceHash": "a50fbf7b91475498941b93d380e5bf6c6517109f369d007332c567750f680761",
+      "sourceHash": "4605b681f943dcae4f24031ddd4d56fa5e38caf5c7941ba41c127673b0030054",
       "message": "Alcance da LAN: {message}"
     },
     "runner.operator_298b67c69aa4a722": {
@@ -1831,8 +1903,9 @@
       "message": "Armazenagem de laboratório local."
     },
     "runner.operator_2abc7b8438379497": {
-      "sourceHash": "7c784888846be14e045f761f16fc29ae5e72b489622c57963f3c76857415c083",
-      "message": "{label} pausado (requisito de status-serviço); esperando por currículo."
+      "sourceHash": "c21016b0ea8f45c4eba99dbcd4d8cf17f853a38f5d88f246d02f0ba05b1da9c2",
+      "origin": "machine",
+      "message": "{label} pausado (pedido do serviço do hospedeiro); esperando por currículo."
     },
     "runner.operator_2ac10b82cfb7f59d": {
       "sourceHash": "09ba8cd3a7fc740f76d7bcba718bdb17ba705eb59c58ffc52b9efc78262bab73",
@@ -1957,10 +2030,6 @@
     "runner.operator_2cfe3faa9f28b57b": {
       "sourceHash": "1f6b145e14cbaaa2f6629e49f254dc54757e768591a0c4795ba986f6fa18a2a8",
       "message": "UNEXPECTED: Digite carregado mas a criação do motor retornou null."
-    },
-    "runner.operator_2d081dc4f844e0a1": {
-      "sourceHash": "f4c97f79d02587f0e79f754068a396de2342cfeff2a1493d17fe2eb49a369409",
-      "message": "networkStorage stash: criou a pasta de destino em falta '{networkPath}' no compartilhamento."
     },
     "runner.operator_2d0a11d52e180ee9": {
       "sourceHash": "48fbe4411feb1c0c9a308a06cf05b5eb4a36f13af03405de85fbd8ad29fba0ce",
@@ -2182,10 +2251,6 @@
       "sourceHash": "58dba605a1940bfb52bce820f88c09529bb0ee1eced4cbde431bd344a3110cb2",
       "message": "{message}; o serviço {serviceName} ainda não está registrado. Se o instalador terminou por conta própria depois, o próximo passo encontra-o."
     },
-    "runner.operator_3253a16415bb3bf0": {
-      "sourceHash": "c9bbd1565550297e0eb5d6b6954b4fb92600f62d0689fce72617d2c54e15a412",
-      "message": "Publicar snapshot test.config.yml"
-    },
     "runner.operator_3263486b5384197b": {
       "sourceHash": "94c47dddd7137cea17c596a13bdb13f8b02f10961f77453a083a50b0fdcf784c",
       "message": "O UTM.app sai com sua última janela (com.utmapp.UTM KeepRunningAfterLastWindowClosed não está definido como 1); fechar uma janela VM suspenderia cada VM em execução."
@@ -2227,8 +2292,8 @@
       "message": "poolStorage: extensão de autenticação não carregada; não é possível verificar uma credencial armazenada para '{who}'."
     },
     "runner.operator_33ef5efa4b4f6f93": {
-      "sourceHash": "ee398bef8ba3c3468f0043d4e50e1b03faa7e6d4a32358f149333e01eb9ec1c0",
-      "message": "networkStorage: o host de referência não tem armazenamento {tier} configurado; os valores locais {tier} estão sendo limpos (arquivo anterior mantido no .backup)."
+      "sourceHash": "471039a89a2a2b63b9104afbd2f45aa53f8903a7ffaf67c5a5cad5d45eb09151",
+      "message": "networkStorage: o host de referência não tem armazenamento {tier} configurado. Os valores locais de {tier} estão sendo limpos. O histórico da configuração guarda a versão anterior."
     },
     "runner.operator_33f3e8bbf91dae40": {
       "sourceHash": "2e151c7ed0412dc4505f0459b3d61e4bfb6ae05e46eaab90f30aba9ca5f9c64b",
@@ -2415,8 +2480,8 @@
       "message": "{incomplete} -- Arquivamento de grupo está desligado (opcional). Popule todos os três para arquivar ciclos terminados para a partilha."
     },
     "runner.operator_38846d9c2742bec3": {
-      "sourceHash": "b00d53c10d81221e3f5a48baf7fba302facd2425be6d49acf92441e7a55d62a6",
-      "message": "secrets.resend está definido em test.config.yml -- este bloco foi movido para test/status/extension/notification/transports.yml (transports.resend). Mova-o manualmente antes do próximo ciclo."
+      "sourceHash": "08071bcc000d4cdb7012556d4b7edf2c1b008b4e6c61e97ed22c8555187fce35",
+      "message": "secrets.resend está definido em test.config.yml -- este bloco foi movido para config/current/transports.yml (transports.resend). Mova-o manualmente antes do próximo ciclo."
     },
     "runner.operator_3897cb6768db5aa5": {
       "sourceHash": "dd2f36a2c48c26f9e20a98e34d1af7c13acefdaee00298c555ed1f604308bf74",
@@ -2463,7 +2528,7 @@
       "message": "{leaf} terminou {code} definindo a política de execução para '{name}'; sua política CurrentUser para essa máquina ainda pode ser o padrão.{detail}"
     },
     "runner.operator_39df6dc9ec54e3b4": {
-      "sourceHash": "11f90bb7ee87a3cb2f5c24449a139a918e6b919204c71df2acd62a71028bd9e8",
+      "sourceHash": "f84ee9734297049f2e59e8aba28089542191c1c815bfd87e2a48476a0c7d2af5",
       "message": "status/extensão/autenticação/users.yml E seu modelo estão faltando. Restaurar {usersTemplate} do repositório."
     },
     "runner.operator_39e2bd9c183f2610": {
@@ -2563,11 +2628,12 @@
       "message": "ERRO [{guestKey} / Limpeza]: {err}"
     },
     "runner.operator_3d611df3f14a3a66": {
-      "sourceHash": "f8970a1844de4593486bc87cc9b44e658ec4e1771f2471da25d6e4512695ad51",
-      "message": "o serviço de status responde no loopback, mas em nenhum dos endereços um convidado é entregue, então a busca do convidado falharia"
+      "sourceHash": "734ee49661103a5430708816aed4085c28ccff32387f95f974d9ffd6cb97cfe3",
+      "origin": "machine",
+      "message": "o serviço Syzygy responde no loopback, mas em nenhum dos endereços um convidado é entregue, então a busca do convidado falharia"
     },
     "runner.operator_3d774626ea2cc3a3": {
-      "sourceHash": "821f3898a3ddb84523c0d917d66fb67057b1fe97a67138d5b83e8817b9451033",
+      "sourceHash": "5ee1f67a618d307c485faa4fc34660cda38a7d9774d81386f55510cdf69eae6b",
       "message": "Ver teste/extensão/autenticação/users.yml.template para saber como"
     },
     "runner.operator_3d948aab566ac2da": {
@@ -2770,10 +2836,6 @@
       "sourceHash": "d39791f76f5c912d6fd8f2d924141ec208bfeced83cf71ae6d404bdeb599c5d0",
       "message": "  Resumo da captura DHCP para {guestMac}: o convidado enviou {sent} pacote(s), {replies} resposta(s) unicast chegaram a ele, {others} pacote(s) vieram de {clients} outro(s) cliente(s)"
     },
-    "runner.operator_42325e069d98407d": {
-      "sourceHash": "c66556e4837c3d4319f5a3f87312f3d4c85d21b90488c877ba59d06e8f55e702",
-      "message": "[ciclo externo {cycle}] poolStorage dreno desova erro (não fatal): {message}"
-    },
     "runner.operator_429270c31c75cd44": {
       "sourceHash": "a24de428b5715da6279b8923e7e54e0727902f54a617ae145e62b268b4292df4",
       "message": "{storageGap} -- {incomplete}. Veja docs/test-config.md."
@@ -2899,8 +2961,9 @@
       "message": "Tipos WinRT não podem ser carregados de PowerShell 7+ (.NET 6+)."
     },
     "runner.operator_45df46c63b590ee5": {
-      "sourceHash": "5724c4521148b0c8a9e317564bda8f54d7e40202569e8b0ac6d0aedbfca9c2f5",
-      "message": "cofre: esta chave de autenticação interna não é a mesma que {referenceHost} possui; por isso, não é possível buscar credenciais. Cadastre este host com o token do laboratório exibido no painel (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceStatusService) e execute novamente a sincronização."
+      "sourceHash": "1b09c99475fc3670836b942737ee42ea8f02383f45abccdea4366ad1242412fc",
+      "origin": "machine",
+      "message": "cofre: esta chave de autenticação interna não é a mesma que {referenceHost} possui; por isso, não é possível buscar credenciais. Cadastre este host com o token do laboratório exibido no painel (pwsh test/lab/Set-LabToken.ps1 -LabToken <dashboard-code> -BounceHostService) e execute novamente a sincronização."
     },
     "runner.operator_45ff11c036d9f937": {
       "sourceHash": "7f0f023951bb2784752e9272c2690cf9270acd8e0dfb4f4df129c2e4eee3cc7e",
@@ -2975,8 +3038,9 @@
       "message": "Configurações do sistema > Privacidade e segurança > Automação"
     },
     "runner.operator_47371277eaeea492": {
-      "sourceHash": "71b66d28ef5897fb0e57a70bbe44fb32a6a6dc75178ef02e39cdae449c75fc1b",
-      "message": "Não foi possível iniciar o salto do serviço de status: {message}"
+      "sourceHash": "ae1ad49d7266ee62f004f430c7f567da907e3e3f26c8eb0db360fbbdbcf972ee",
+      "origin": "machine",
+      "message": "Não foi possível iniciar o salto do serviço do hospedeiro: {message}"
     },
     "runner.operator_47513825bfb62345": {
       "sourceHash": "9f30fb0563bdacf2df94f563a5ce04259a4d1924402720a9cf14cbaba35c0cf5",
@@ -3199,12 +3263,14 @@
       "message": "A recarga da configuração do '{configPath}' falhou: {value} -- mantendo valores anteriores."
     },
     "runner.operator_4c14858ef689505d": {
-      "sourceHash": "6e9fb3288e1714e151dab75a40f1ce85c05b246c06f65b67d87cbaca65969450",
-      "message": "o serviço de status está servindo este alistamento em {join}"
+      "sourceHash": "4f5c5451b10d3bd2478bbb59e7f43f3609fac030372c66403c0380c1196a990b",
+      "origin": "machine",
+      "message": "o serviço Syzygy está servindo este alistamento em {join}"
     },
     "runner.operator_4c43a7e1778e8b3d": {
-      "sourceHash": "fdfd470c9a6f0cb5079d532bfb9dc307e1ea4abf3a3fd1ff40650a7dbd0479b3",
-      "message": "esta máquina não executa nenhum serviço de status, então o convidado não tem nada para obter este alistamento de"
+      "sourceHash": "ef3da6eb7ad6c10727222fd8742f00f1bd570f04115285dfcd3ef9bef7fd1260",
+      "origin": "machine",
+      "message": "esta máquina não executa nenhum serviço Syzygy, então a VM de serviço não tem nada para obter este alistamento de"
     },
     "runner.operator_4c506c1c34e3d41a": {
       "sourceHash": "8dcf90138d8200d5d44f5bb31c33edb76c0b08b22a543172616e5b2d0f493219",
@@ -3295,7 +3361,7 @@
       "message": "test.config.yml não foi encontrado; o endereço proxy não foi persistido. Executar Sync-HostConfiguration.ps1 (ou criar a configuração) e voltar a executar com -CachingProxyService {proxyAddress} para vincular."
     },
     "runner.operator_4e4329f6b3a6f23d": {
-      "sourceHash": "e3aa91f7ed91a179d9eeff3f52c1dccb37d190b38cc55797c2eed1c78cb29d68",
+      "sourceHash": "8f736b4e2e83f757c0c4feb5d52d8cddd0e96ddd1a9132cf32e28db36745625b",
       "message": "Serviço de cache-proxy: não detectado -- gravado em {cachingProxyServiceFile}"
     },
     "runner.operator_4e6db46ed2d2007d": {
@@ -3347,8 +3413,9 @@
       "message": "Criar o repositório bare pool-configuration"
     },
     "runner.operator_4f7e838f26c3bf54": {
-      "sourceHash": "05edf532c296e3dd70f5cd3c1db4db70fccd552fef1b0a2903de562fd029bde8",
-      "message": "[5/{steps}] serviço de status: reiniciando para que o processo em execução re-ler users.yml agora (até {bounceTimeoutSeconds}s) ..."
+      "sourceHash": "3f17af35e13483edf2369afa9f0a3fcb753ec2125354f6125b96b499859e5824",
+      "origin": "machine",
+      "message": "[5/{steps}] serviço do hospedeiro: reiniciando para que o processo em execução re-ler users.yml agora (até {bounceTimeoutSeconds}s) ..."
     },
     "runner.operator_4fb40cac594a7bbc": {
       "sourceHash": "f354256e769d29df6b77f19586b5261c48adbfa45f9fcae042ee8f1c2275a40d",
@@ -3367,8 +3434,9 @@
       "message": "Warm-RESUME declinou: '{resumeSequence}' falhou no passo {resumeFromStep}, que executa o trabalho de convidado, e a sequência não tem cargaDiskSnapshot em ou antes dele para restaurar. Replaying iria pousar no estado a tentativa falhada já criado e relatar que em vez de {failureClass}. Adicionar uma cargaDiskSnapshot antes dos passos de carga de trabalho para tornar isso recuperável."
     },
     "runner.operator_4fedc1c554253c53": {
-      "sourceHash": "bc6c67d671cdc620b7f877f98cd696f0335da5143bf02751ec182669ee57307f",
-      "message": "networkStorage pool: armazenar a senha do NAS para '{who}' no cofre agora? [y/N]"
+      "sourceHash": "f174994aa100975aa7b6e30461952d18269955e73712e94eb432ead91ff80543",
+      "origin": "machine",
+      "message": "networkStorage pool: armazenar a senha do NAS para '{who}' no cofre agora?"
     },
     "runner.operator_50198f42d649113b": {
       "sourceHash": "77a485377d9a4ed6801453fc45d847ed18439485e79e1b7e99414b3b16a093c5",
@@ -3747,8 +3815,8 @@
       "message": "test.config.yml: aplicar sobreposição de modelo para pegar mudanças de esquema."
     },
     "runner.operator_591e6636a34d644a": {
-      "sourceHash": "5ceed4c59045ffe00707373053b6c2c32cdb7f29e72ede165a907d5034fe315a",
-      "message": "notification.toEmailAddress está definido em test.config.yml -- esta chave mudou-se para test/status/extension/notification/transports.yml (lista de assinantes). Mova-a manualmente antes do próximo ciclo."
+      "sourceHash": "1eb387db8447eff68424d584d9833862e83df6fa284e427b4857173a32061dcb",
+      "message": "notification.toEmailAddress está definido em test.config.yml -- esta chave mudou-se para config/current/transports.yml (lista de assinantes). Mova-a manualmente antes do próximo ciclo."
     },
     "runner.operator_59212ab250829cab": {
       "sourceHash": "1b01b7ebc53e8195206a45f6f08e4795fd89fcb8b156409271363b6592c86cbf",
@@ -3859,8 +3927,9 @@
       "message": "Rede hospedeira degradada ({cycleHostNetworkVerdict}): re-filada como '{reclassified}' (era '{current}') -- nenhuma re-tentativa de nível de convidado pode influenciá-la."
     },
     "runner.operator_5b98a93cb6af39a9": {
-      "sourceHash": "c02c39952c2c831dc9ba615ce38d4c557614bbc6a5acb496f0c7d296f5db4c13",
-      "message": "[5/{steps}] serviço de status: reiniciado."
+      "sourceHash": "30f7e8afc2d11b4b190220ddb7e353c1ce29f59e283bf2bf494f11080e2e0feb",
+      "origin": "machine",
+      "message": "[5/{steps}] serviço do hospedeiro: reiniciado."
     },
     "runner.operator_5b9a482c08413c57": {
       "sourceHash": "12d1b57324e2c3d5000e785e5116f0ce178baebf8e000f1c5fcf66f79826d72a",
@@ -4083,8 +4152,9 @@
       "message": "Corrigir com: Configurações do sistema > Exibe, fazendo uma Retina exibir a janela principal, ou mover a janela UTM para o painel embutido."
     },
     "runner.operator_605eb1849fd039c2": {
-      "sourceHash": "3f8c282871db39c135e4f993adc20a66d8cf71c1fe340cc58a4e9fc50649691b",
-      "message": "PID {oldPid} não é o serviço de status (iniciado após o arquivo PID -- reciclado em um processo não relacionado); deixando-o em execução e limpando o arquivo PID obsoleto."
+      "sourceHash": "70c5aef86c34ade0258d9b0fc2228489c5ea072e106f2c657d40196da7623200",
+      "origin": "machine",
+      "message": "PID {oldPid} não é o serviço do hospedeiro (iniciado após o arquivo PID -- reciclado em um processo não relacionado); deixando-o em execução e limpando o arquivo PID obsoleto."
     },
     "runner.operator_6068a5ddfdf6d6e5": {
       "sourceHash": "ac11f6db71c0556525c2083158fbcdf7675971e221e0ed9ef9a0d653e441b6a7",
@@ -4327,8 +4397,9 @@
       "message": "{step}. Uma execução real reutilizaria a senha do cofre de autenticação"
     },
     "runner.operator_65f8d9dea572a6b6": {
-      "sourceHash": "93e9d947b8e412f06314aa351a1c7249864735b5ae52501ff0885901b897b5ec",
-      "message": "Este host não tem histórico de endereços, mesmo que seu serviço de status tenha sido iniciado antes (runtime/hostaddress.changes.ndjson nunca foi escrito), então se ele mantém ou altera seu endereço de rede ao longo do tempo não pode ser Verificado."
+      "sourceHash": "e3ec493e6eeedce68c38e8a8cc3a7601e6f8bab6b985848d6e3d581ee0a93eff",
+      "origin": "machine",
+      "message": "Este host não tem histórico de endereços, mesmo que seu serviço do hospedeiro tenha sido iniciado antes (runtime/hostaddress.changes.ndjson nunca foi escrito), então se ele mantém ou altera seu endereço de rede ao longo do tempo não pode ser Verificado."
     },
     "runner.operator_6603f9463ffd92bc": {
       "sourceHash": "76468bd11fcd41f5cb65f4bb0900be95d55b42e60ceba982a79bc04b9488d8eb",
@@ -4520,8 +4591,9 @@
       "message": "Sincronização do grupo: não foi possível acessar o repositório de configuração ({configurationGitUrl}) ({why}); os ciclos serão executados com um único hospedeiro."
     },
     "runner.operator_6a63d02d5ebb8e7d": {
-      "sourceHash": "833a6c5ba2c66e2d0420378530cf0d9bfc2637575fb3a28e511f898284954583",
-      "message": "Não é possível saltar o serviço de status (Start-StatusService.ps1 ou o executável pwsh não foi encontrado); o token é armazenado e faz efeito no ciclo seguinte."
+      "sourceHash": "b127f4c92f7f338f4d2e3bcee6fd790c12f1412373e29835b38c7a67df7de6cb",
+      "origin": "machine",
+      "message": "Não é possível saltar o serviço do hospedeiro (Start-HostService.ps1 ou o executável pwsh não foi encontrado); o token é armazenado e faz efeito no ciclo seguinte."
     },
     "runner.operator_6a6ff8c7e20e3fa6": {
       "sourceHash": "013923b2f48db81ed0011d39a66553c57d07a4fc8d48943710994f548070d695",
@@ -4648,15 +4720,16 @@
       "message": "o serviço não tem linha de comando para ler"
     },
     "runner.operator_6e0d6c63257a47af": {
-      "sourceHash": "43ae7190defad3b5a3476d243d38c9dea7167195ac93952e7664d279d7490679",
-      "message": "Invoke-RemoteDiagnosticsConsole: não foi possível resolver o URL do serviço de estado da máquina; ignorando o caminho da consola."
+      "sourceHash": "db9d949b3bf891240bc3f1b20f667d07bc83027329459ab4366e0e110eed84ef",
+      "origin": "machine",
+      "message": "Invoke-RemoteDiagnosticsConsole: não foi possível resolver o URL do serviço do hospedeiro; ignorando o caminho da consola."
     },
     "runner.operator_6e36ede919616409": {
       "sourceHash": "7db7eb0e92bccf428bfee21867fd839566c5b860e3b7fe13a459c7753700fc47",
       "message": "YURUNA AGGREGATOR READY TIMEOUT SECONDS ('{sECONDS}') não é um inteiro não-negativo; usando {timeoutSeconds} s."
     },
     "runner.operator_6e9385fec86f1e3d": {
-      "sourceHash": "b0ec5a26ad259d86a5f780e701c5287f014a9840fe2812c450ef7b509c607094",
+      "sourceHash": "4a24c2a4ba710a4df83d0f7ae8ad7084064dafb96d76dea793670158524be287",
       "message": "Caching-proxy service: um caching-proxy-service bring-up detém a fechadura -- deixando o mapa da porta para ele."
     },
     "runner.operator_6ec6add9e9a298c1": {
@@ -5012,8 +5085,9 @@
       "message": "inicialização do grupo: '{server}' resolve para {resolved}, um endereço que nenhum convidado consegue acessar, e nenhum endereço do host acessível aos convidados foi fornecido. A VM pool-control tentará resolver '{server}' por conta própria, e a montagem falhará com cifs_mount -111. Veja docs/pool-storage.md."
     },
     "runner.operator_7769fd67a358d3fe": {
-      "sourceHash": "73864ee8f5eb70ff84e705c0a2caaa8e9d11bb32f0dbf379ca3bb1ec88fd6cee",
-      "message": "'statusService' não definido -- status O servidor HTTP será desativado."
+      "sourceHash": "126925338ec406bbb2e19021bf61a210aa3baeff7e5890bce4ee7e3154f0b917",
+      "origin": "machine",
+      "message": "'hostService' não definido -- status O servidor HTTP será desativado."
     },
     "runner.operator_7782e9a6cf3f4795": {
       "sourceHash": "d7a95c7c09d4ace8b6a202db95df5c1751fe3f0d123f0afff9a20033084a9cb4",
@@ -5116,8 +5190,9 @@
       "message": "Host {shownHostId} foi {recentInfo} -- ele ainda pode estar ativo. Recusando sem -Force."
     },
     "runner.operator_79a383bb842b92af": {
-      "sourceHash": "23de1778b93c2b55ac8a18fd2ae966232baf09f55a4738783f1bd23fc097816e",
-      "message": "Não foi possível publicar o marcador de serviço de status: {message}"
+      "sourceHash": "2fb38f85eb04c68e039aad9e94c90c7d008e7c2bd0cf58277c6e03db69c484ee",
+      "origin": "machine",
+      "message": "Não foi possível publicar o marcador de serviço do hospedeiro: {message}"
     },
     "runner.operator_79c2c9d51ebdef1b": {
       "sourceHash": "61d5aa838cb89b79c50fbcc3c34694b9c764886a6f9f3dcd208c7c1d93e38f3f",
@@ -5188,8 +5263,8 @@
       "message": "cache de veredicto de saúde do laboratório"
     },
     "runner.operator_7b1819b1b69bac30": {
-      "sourceHash": "fa482988c98d281c52416b67c03de922aa163e37a3418c249e2d0678b23cc756",
-      "message": "Os alertas do grupo NÃO estão configurados neste host.\nSe este é o host que executa o caching-proxy-service e os painéis, ele se torna\no notificador de alertas do grupo, mas somente depois que o transporte é configurado. Adicione um assinante pool.alert a\ntest/status/extension/notification/transports.yml, por exemplo:\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\nAté lá, os alertas de grupo DEGRADED ficam visíveis no painel, mas não são enviados."
+      "sourceHash": "e778ca6f338e17c9caa1d2d59f44507324de8c19fcb4b864cdb6755fb7e48146",
+      "message": "Os alertas do grupo NÃO estão configurados neste host.\nSe este é o host que executa o caching-proxy-service e os painéis, ele se torna\no notificador de alertas do grupo, mas somente depois que o transporte é configurado. Adicione um assinante pool.alert a\nconfig/current/transports.yml, por exemplo:\n\n  subscribers:\n    pool.alert:\n      - transport: email\n        address: you@example.com\n\nAté lá, os alertas de grupo DEGRADED ficam visíveis no painel, mas não são enviados."
     },
     "runner.operator_7b20400706381dc6": {
       "sourceHash": "79a6418c0b4abf13792de0f91b255450441aee2381bda678c4ec4a28edcfd80d",
@@ -5200,7 +5275,7 @@
       "message": "O UTM não está instalado em {macUtmAppPath}; portanto, não há utmctl para vincular. Instale-o: brew install --cask utm (ou https://mac.getutm.app)."
     },
     "runner.operator_7b24fa88b4b5c43b": {
-      "sourceHash": "64d3713021f249bdfb5a8bd70333e4340d28e518309aba139738b5d5be60b435",
+      "sourceHash": "2d5a0da2cc0e374f9fa7baf5abd83ade69dcb755adc2384fbfe33e80f26ac8a1",
       "message": "Serviço de cache-proxy: detectado, o mapa do porto falhou -- escrito em {cachingProxyServiceFile}"
     },
     "runner.operator_7b3131e52bc106ed": {
@@ -5288,8 +5363,9 @@
       "message": "{macUtmAppPath} não foi encontrado. Instale UTM: brew install --cask utm (ou https://mac.getutm.app)."
     },
     "runner.operator_7d154137c3c42ce0": {
-      "sourceHash": "05da1c730eb65eef235d8fa5874c05e91f4e592c37f72e0c111130b37fc15a9b",
-      "message": "Parou o serviço de status existente (PID {oldPid})."
+      "sourceHash": "55945566504d0598a3ea2e93e6bee985cf9fe9729c66b39411fb6aa9117ad11a",
+      "origin": "machine",
+      "message": "Parou o serviço do hospedeiro existente (PID {oldPid})."
     },
     "runner.operator_7d19d373db6f2996": {
       "sourceHash": "0e4d2f1f378fbc9f12a002a2b06b4eab1a097575ce21944af2cc3c49fa2445fc",
@@ -5304,8 +5380,9 @@
       "message": "Associação: não foi possível abrir o repositório de configuração ({configurationGitUrl}): {error}. Os registros do NAS foram removidos; as associações NÃO foram alteradas."
     },
     "runner.operator_7d74f75db443e9e2": {
-      "sourceHash": "a571b57c3dc6baee74aa0df1b5058a273384ea202ea0a8833aa918dcc412f1f0",
-      "message": "O salto do serviço de status ainda está em execução após {bounceTimeoutSeconds}s; foi deixado como está (encerrá-lo derrubaria o serviço junto). Transcrição: {logPath}. O token é armazenado e produz efeito no ciclo seguinte."
+      "sourceHash": "3e60c1977d32c25246e131043d6a0ca518e6423756d74719f7e8a50113619021",
+      "origin": "machine",
+      "message": "O salto do serviço do hospedeiro ainda está em execução após {bounceTimeoutSeconds}s; foi deixado como está (encerrá-lo derrubaria o serviço junto). Transcrição: {logPath}. O token é armazenado e produz efeito no ciclo seguinte."
     },
     "runner.operator_7d810c19cbdcdd72": {
       "sourceHash": "c9d35d83d44c92a5f9fd33c96992bd5fedb6ad5a5aff6c13da1e7d098f8f24d7",
@@ -5404,8 +5481,9 @@
       "message": "Definir o estado do passo aninhado '{status}'"
     },
     "runner.operator_7f5c0d3fa4f8cdf8": {
-      "sourceHash": "5ced4eb911bdbdaf5af5383f6d70aba3540d5b2415ab62611b7d4cd83d47200f",
-      "message": "O salto do serviço de status terminou {exitCode} (transcript: {logPath}); o token é armazenado e produz efeito no ciclo seguinte."
+      "sourceHash": "9d1ebe38a163be7115799da18fe3ff9cdca7f25c5949c00eb24f6f618588d08a",
+      "origin": "machine",
+      "message": "O salto do serviço do hospedeiro terminou {exitCode} (transcript: {logPath}); o token é armazenado e produz efeito no ciclo seguinte."
     },
     "runner.operator_7f72e9572bce0b62": {
       "sourceHash": "2a04f0f393b521a50d56c9a55031f1e81d8cc8c5e86948deb5df63ed940aa370",
@@ -5420,8 +5498,8 @@
       "message": "Sem CLI, API WinRT apenas CLI Simples (tesseract img out)"
     },
     "runner.operator_7fa12fa1ab73deb3": {
-      "sourceHash": "73e305fdd653ce35ee461ca7adf408a612f5e5d0039fd24c541ccb1ee02fb6ac",
-      "message": "test.config.yml: o esquema mudou e alguns campos anteriores já não o mapeiam.\n- Arquivo anterior feito backup até: {backupPath}\n- Todos os campos que ainda mapeiam o novo esquema foram levados\nnovo test.config.yml automaticamente.\n- Estes valores anteriores NÃO mapeiam e NÃO foram levados -- copie-os através de\nhand from the .backup se ainda necessário, então reinicie:\n{list}\nA execução está parando para que você possa revisar. Reiniciar irá então prosseguir normalmente."
+      "sourceHash": "5ca25b6bde99d79383b1af81eb09fec5cf5cc3f68f021cc6e946cb9f9f0a4454",
+      "message": "O ciclo parou porque test.config.yml tinha configurações que o modelo já não reconhece. A versão anterior está em {backupPath}. Recupere os valores desse arquivo ou use Restore-YurunaConfigDocument para restaurá-lo antes de reiniciar.\n{list}"
     },
     "runner.operator_7fa56a2704d96ae2": {
       "sourceHash": "b2a80c3f3ae450d4dc47ab3d97cd51a6cfc12b4baa3ef5e61c4958218b6dbcab",
@@ -5444,8 +5522,9 @@
       "message": "frescoMatch near miss: {line}"
     },
     "runner.operator_8028cfa409a3186a": {
-      "sourceHash": "3c3f68f5da3be7dc470899e892783d463577b09a23140202efd124e0017262ac",
-      "message": "Falha na detecção do tipo de máquina (continuando com o serviço de estado HTTP): {value}"
+      "sourceHash": "e8118ea5025b69e1c0a85bf6eea284e342a4679b7620501a57d2b29f640cb2ce",
+      "origin": "machine",
+      "message": "Falha na detecção do tipo de máquina (continuando com o serviço do hospedeiro HTTP): {value}"
     },
     "runner.operator_802a4b0de5d5f942": {
       "sourceHash": "65864996a4eaf3124d17986874ad6665d8fa0597c2e054a9da63fd129e042ae8",
@@ -5456,7 +5535,7 @@
       "message": "FAIL {label}: {join}"
     },
     "runner.operator_804eb754aac66717": {
-      "sourceHash": "7ed8003d1db2df9e7cad4089f8394d4044bd5902bf89e744ddd14b4f494fd998",
+      "sourceHash": "f6bed68d031c2a7c43e2b5784b32fd17469333494d69aacdd045185f4e77f710",
       "message": "O PID {oldPid} existe, mas a porta {port} não está respondendo. A substituir o servidor."
     },
     "runner.operator_80631a3ed310d88c": {
@@ -5780,8 +5859,8 @@
       "message": "CYCLE {cycleCount} abortado por /control/start-cycle"
     },
     "runner.operator_885ea33d3fbe29cb": {
-      "sourceHash": "c06055b6c35e87cd5712c6160f6e5da841981c58a75c67c9d351375e830276eb",
-      "message": "Obtendo test.config.yml de http://{referenceHost}:{statusPort}/control/test-config ..."
+      "sourceHash": "1ab7dcc7901df66e80aae174985b1c3b12ab40ad099f5481c9878e9a125f4f79",
+      "message": "Obtendo test.config.yml de http://{referenceHost}:{hostServicePort}/control/test-config ..."
     },
     "runner.operator_886eebfb021d306e": {
       "sourceHash": "7bd6ce64aca642bfd7a1fb332df8dae06770c8011f3d321bc2d4fb2a97a97f6a",
@@ -5900,7 +5979,7 @@
       "message": "Em seguida, reinicie o terminal e repita o teste."
     },
     "runner.operator_8b6ee3aa9ee2accc": {
-      "sourceHash": "cee701bbf3fa883ff69431b6ed02238ed524f5c55aa53adf5b55848ba7bb3815",
+      "sourceHash": "46862c26cd1c75ceef5bbbd344b42cd162dd9de121a6b14ef168631dd6fd9cd3",
       "message": "Serviço de cache-proxy: detectado, mapa da porta OK, painel={dashboardUrl} -- escrito para {cachingProxyServiceFile}"
     },
     "runner.operator_8b7604c0ecddcc5b": {
@@ -5923,10 +6002,6 @@
       "sourceHash": "886b7ed4ff85b669bb12f0e4aa9095d542e259a51f8592f6eb1b9190bd49b535",
       "message": "Localização da sequência: {sequencePathOverride} (nome de base: {sequenceName})"
     },
-    "runner.operator_8c146a9b7bdc38e4": {
-      "sourceHash": "5e9c54120ab040ac95a6f3974fa55214dbc6c679cffcd1f99efb6963dd1d0d20",
-      "message": "networkStorage stash: pasta de destino '{networkPath}' já presente na partilha."
-    },
     "runner.operator_8c18f9a4318c42b8": {
       "sourceHash": "702216d28607c277ec06d8b190e4925e2d73314fae011f256a479fcd9af56ee1",
       "message": "Remover o manifesto de agrupamento velho"
@@ -5948,7 +6023,8 @@
       "message": "networkStorage pool: não foi possível ler a senha ({message}); nada armazenado."
     },
     "runner.operator_8c80c4ba4e9cd7af": {
-      "sourceHash": "67a2647ffd0813226c8ba0afc8fe3b5febf66bd9e99e2f7db2def57c51eae16b",
+      "sourceHash": "b121399071e4c423ee6ea9c34a1c092bfbd2bc2bc622c5f72ff6c48e96d65750",
+      "origin": "machine",
       "message": "Encontradas as regras do bloco TCP que podem sobrepor-se à regra Permitir de estado:"
     },
     "runner.operator_8c9ce555fb00a163": {
@@ -5984,8 +6060,9 @@
       "message": "Extensão '{extensionName}' para a área '{area}' está faltando {count} contract verbo(s): {join}. Veja {contractFile}."
     },
     "runner.operator_8d97213c234d0423": {
-      "sourceHash": "7f250364eacfa9345e792888f3b1a833d8ac95c1bf0ab4cb1cf2eb7f36fa2ecd",
-      "message": "porto {port} é mantido por PID {holderPid} ({comm}), que não é um host PowerShell -- recusando-se a pará-lo. Pare você mesmo ou mova statusService.port."
+      "sourceHash": "db902b71a598d3dd10378beda7208e64ecd96b2147c711ad762639fecad4c417",
+      "origin": "machine",
+      "message": "porto {port} é mantido por PID {holderPid} ({comm}), que não é um host PowerShell -- recusando-se a pará-lo. Pare você mesmo ou mova hostService.port."
     },
     "runner.operator_8d9e40dd307d47d9": {
       "sourceHash": "dc3a2a7e2754b6f3dcfdd855a77cdb8fc9cda1d62aff713d484006bdd301859c",
@@ -6008,7 +6085,7 @@
       "message": "Iniciando o serviço de gerenciamento de máquinas virtuais Hyper-V..."
     },
     "runner.operator_8de82fa7556a6dc9": {
-      "sourceHash": "07fa52917d0ea70c990189c22e1c73b87fc6f00844b8db9295a7d92a85ef213e",
+      "sourceHash": "59c2d81b85bc29f9d34ae362c20aa03ecf90515a42c6a76992a9ec2dbf124856",
       "message": "Falha ao sondar/escrever o estado do 'proxy-cache': {value}"
     },
     "runner.operator_8deca88e1ec08ebb": {
@@ -6589,8 +6666,8 @@
       "message": "Repetir é a outra saída: oferece-se para excluir o"
     },
     "runner.operator_9a76ef7358172f67": {
-      "sourceHash": "d9c1adaba35a53226e40eff015e65332fcb31b1dd5c3795cd537cae6cdba5ac1",
-      "message": "test.config.yml contém configurações de notificação legado (secrets.resend / notification.toEmailAddress) que se mudaram para test/status/extension/notification/transports.yml. test/extension/notification/transports.yml.template to test/status/extension/notification/transports.yml and populate transports.resend + assinants ANTES do próximo ciclo, caso contrário, as notificações serão silenciosamente no-op."
+      "sourceHash": "01b7229070111bed9f296fceb965eb4b221242bb3da820806a2426b1064d5573",
+      "message": "test.config.yml contém configurações de notificação legado (secrets.resend / notification.toEmailAddress) que se mudaram para config/current/transports.yml. config/template/transports.yml.template to config/current/transports.yml and populate transports.resend + assinants ANTES do próximo ciclo, caso contrário, as notificações serão silenciosamente no-op."
     },
     "runner.operator_9a7da697fb6cf571": {
       "sourceHash": "2bca16744f43a53db0ff4a3b6da72a3775d7ba65bc060789f59a1141b98cc37f",
@@ -7151,8 +7228,9 @@
       "message": "(sudo recusou a montagem, então o NAS nunca foi contatado: sudo sem senha para montagem NÃO está em vigor -- ver docs/pool-storage.md)"
     },
     "runner.operator_a9a23fce8657fc58": {
-      "sourceHash": "3e2ea30db751e72152730eee6d90b31d89a4993de8d67febc5527af14b9fe0ab",
-      "message": "O mapeamento SMB '{label}' (o servidor '{serverName}' já não resolve) pode bloquear as montagens NAS. Desmontá-las agora? [y/N]"
+      "sourceHash": "02e83f3aec368788bdbb8a887253efcd864476d5f1698a6f9b6ef56e221e61b6",
+      "origin": "machine",
+      "message": "O mapeamento SMB '{label}' (o servidor '{serverName}' já não resolve) pode bloquear as montagens NAS. Desmontá-las agora?"
     },
     "runner.operator_a9b463e8eefbc554": {
       "sourceHash": "5e31c598945cba923f240e9bd53c7a475372387aabfe4c2bf39d771806a5457d",
@@ -7179,7 +7257,7 @@
       "message": "nenhuma política de execução para esse hospedeiro e nada aqui pode dar-lhe"
     },
     "runner.operator_aabcbb7e32e7daf7": {
-      "sourceHash": "a2151f1d3995ed32577a660471bf77ca2e65531d95d8b6256554f3788677bf86",
+      "sourceHash": "c8ca452e7f94979471b17748789f9160f836b00385607ba10f9be2960f8f22d8",
       "message": "Proxy-cache probe puled -- módulo faltando ou host não detectado."
     },
     "runner.operator_aac480322b602a63": {
@@ -7231,8 +7309,8 @@
       "message": "[ciclo externo {cycle}] last_failure.json sintetizado (failureClass=wait_timeout) após o encerramento pelo watchdog, para permitir nova tentativa pela correção automática."
     },
     "runner.operator_ac5925b7ec6e9ced": {
-      "sourceHash": "2d4ee8a1977958f23535b2447ae34f66f413c33e2695546a9f98ca83685d6e1a",
-      "message": "O Sync-HostConfiguration terminou o {syncExit}; a conversão parou antes de se aposentar de qualquer coisa. Esta máquina ainda tem seus serviços autônomos e, se a sincronização escreveu uma configuração, sua cópia de segurança no test/test.config.yml.backup."
+      "sourceHash": "f1b9319f04df9b53afefb08a00d8722dd5f286bc695bbc85441b4499ea59fe38",
+      "message": "Sync-HostConfiguration terminou com o código {syncExit}. A conversão parou antes de desativar os serviços autônomos. Se a sincronização gravou uma configuração, a versão anterior está no histórico da configuração."
     },
     "runner.operator_ac92ad6675163216": {
       "sourceHash": "cddedd862f65a2c5ddeb8132e6f05dc431395a230e03eb0655328c9597e2c9ab",
@@ -7439,8 +7517,9 @@
       "message": "Uma vez restaurada a conectividade, o corredor irá retomar no próximo tique-loop externo."
     },
     "runner.operator_b188a62cdd3e5530": {
-      "sourceHash": "2ebe865d762b2bb90539966d83f80b9cfcde6f354237e283818b91742ae85b15",
-      "message": "O convidado {serviceLabel} obtém o framework do serviço de status desta máquina e,\nQuando essa busca falha, silenciosamente clona o espelho público:\nhttps://github.com/alissonsol/yuruna\nEsse espelho é um instantâneo de lançamento, então o daemon seria COMPILADO do código antigo\ndo que este alistamento ({stamp}) e iria continuar relatando essa versão mais antiga para o\nvida da VM -- o selo é cozido em tempo de construção e nunca mais lido.\n\nAgora mesmo: {summary}."
+      "sourceHash": "0db8a6c8cb358d12caee6bd37b7a3d4165e3cfbbec4fe899ba856b60a01a6600",
+      "origin": "machine",
+      "message": "O convidado {serviceLabel} obtém o framework do serviço Syzygy desta máquina e,\nQuando essa busca falha, silenciosamente clona o espelho público:\nhttps://github.com/alissonsol/yuruna\nEsse espelho é um instantâneo de lançamento, então o daemon seria COMPILADO do código antigo\ndo que este alistamento ({stamp}) e iria continuar relatando essa versão mais antiga para o\nvida da VM -- o selo é cozido em tempo de construção e nunca mais lido.\n\nAgora mesmo: {summary}."
     },
     "runner.operator_b1b930c492312c50": {
       "sourceHash": "622c70dd36d1149aaa328c780ed344f3e8f7b4811588469e9a8344a9a46f6a13",
@@ -7563,7 +7642,7 @@
       "message": "networkRelease: no release path for guest '{guest}' -- pulando."
     },
     "runner.operator_b4842fc06ed557e0": {
-      "sourceHash": "aee39e4094f0363b20efdd91aedf481956399ec4de3704430572a7baa7fa6319",
+      "sourceHash": "3b5d0ccb231b8c9620fd60371769941913f5bbed5dbbf476d6472bb572978ae5",
       "message": "status/extensão/autenticação/users.yml faltando -- será iniciado do modelo no primeiro ciclo. Para personalizar mapeamentos corporativos antes disso, cópia: {usersTemplate} -> {usersPath}"
     },
     "runner.auth_state_users_restarted": {
@@ -7605,8 +7684,9 @@
       "message": "'{accountName}' fora e de volta antes de tentar -- uma sessão"
     },
     "runner.operator_b4f8483900527385": {
-      "sourceHash": "d961f906455ba7e61381b42d8b57fe9c65bd91be29240736354d640e663948ae",
-      "message": "O porto {port} é mantido pelo {target} -- parando-o{why} para que o serviço de status possa se vincular."
+      "sourceHash": "863a0c5a76c230208263c59e606b9d8fea77cbb554df978504de478fbacca6f1",
+      "origin": "machine",
+      "message": "O porto {port} é mantido pelo {target} -- parando-o{why} para que o serviço do hospedeiro possa se vincular."
     },
     "runner.operator_b503328ba3bb90e8": {
       "sourceHash": "40ba067089e166b68773aed15829df490fe500d7679e1dbc58a0dd633d10c79b",
@@ -7673,7 +7753,7 @@
       "message": "Falha na execução da escala de visualização ao vivo (não fatal): {message}"
     },
     "runner.operator_b679e6af39104f7b": {
-      "sourceHash": "f6138bdc18d290368749f6cce0e866c44b3c0c31ee8aa2d09d784fc4cf607b8e",
+      "sourceHash": "f8ff0e4910c9d52389781602a6c3c5f9cf91a68a782ac788f043da063b2b1031",
       "message": "Não foi possível ler o porto da configuração: {value}"
     },
     "runner.operator_b691b2ed436b4774": {
@@ -7777,8 +7857,9 @@
       "message": "A troca está desabilitada nesse agregador: a rotação está desligada, ou o proxy não possui nenhuma chave de autenticação interna para distribuir."
     },
     "runner.operator_b911fd964c58192d": {
-      "sourceHash": "ca94888f1c89d1673a02fc9ddf38befa1414dd07a15e8c5feadbf0cb1c23110b",
-      "message": "Relógio da máquina: ressincroniza-o agora contra o NTP (precisa de Administrador / sudo)? [y/N]"
+      "sourceHash": "4c48e70396bdcccd79935fe83c83927d6ecf00702501a19f7b98176b37d6938e",
+      "origin": "machine",
+      "message": "Relógio da máquina: ressincroniza-o agora contra o NTP (precisa de Administrador / sudo)?"
     },
     "runner.operator_b9316184e6e485e7": {
       "sourceHash": "71741a135f5558a5ac486700b35c70e69604599461546f7a8fffd3a55a0430f0",
@@ -7961,8 +8042,8 @@
       "message": "poolStorage: não foi possível excluir completamente o '{path}' dentro do {budgetSeconds}s: {lastError}"
     },
     "runner.operator_bce901e7a9cde02e": {
-      "sourceHash": "00a1dbd5ef0eb6abef0e916584fcdda9f804eef213286efb65ef1f384ca5a62e",
-      "message": "networkStorage.moveLogsToPoolStorage: true in test/test.config.yml"
+      "sourceHash": "55ea8c4cfcefe83d17e91a4a13f93a44d198f774435caca8ec3667cacb7d25ef",
+      "message": "networkStorage.moveLogsToPoolStorage: true in config/current/test.config.yml"
     },
     "runner.operator_bd2bb274eb562e76": {
       "sourceHash": "16923768b5c0cc83f169e11589fb5eaecf0aeee5ba2b93fededed18389cd1667",
@@ -7997,11 +8078,11 @@
       "message": "Relógio da máquina: {message}"
     },
     "runner.operator_bdf3488a7845a3ea": {
-      "sourceHash": "4ae974e98e132887daddb2ade6013b65a4c716f7e34a2f2ffe0c68dca95a6a94",
-      "message": "Se os clientes remotos ainda tiverem 'conecção cronometrada' na porta {statusPort}, desabilite estes ou pergunte ao seu administrador -- GPO pode estar empurrando-os."
+      "sourceHash": "6c777d9cb39d6c9406f4fa771af2d0884cc676e69354eb0d17e2ba384c681b89",
+      "message": "Se os clientes remotos ainda tiverem 'conecção cronometrada' na porta {hostServicePort}, desabilite estes ou pergunte ao seu administrador -- GPO pode estar empurrando-os."
     },
     "runner.operator_be11a610adef5489": {
-      "sourceHash": "9311645032f78c5caae4cfb0c56a15a3c7acdd99a7ffe0bd7447c7eaa77fa398",
+      "sourceHash": "6409b6b4a8a39a95760b66818b8776738f6f629e28267619c7db86bc7c60b921",
       "message": "Alcance da LAN: {message}"
     },
     "runner.operator_be1897d75025587a": {
@@ -8193,7 +8274,7 @@
       "message": "[ciclo externo {cycle}] novo framework upstream commits detectados -- pausa final."
     },
     "runner.operator_c369c06124066bbe": {
-      "sourceHash": "308ffdb5a7a9d8b2c7186709a316bc5caf3b6febe8bd69fb673d04d944deb3c4",
+      "sourceHash": "25ac6f105041c563bd2ef386dab71a6ce20e71f14e967024da1e6d7d67e1e039",
       "message": "Root-owning caching-proxy forwarder detectado -- o port-map atualizar abaixo deve pará-lo, que precisa de sudo (você pode ser solicitado para sua senha)..."
     },
     "runner.operator_c36d98127664db55": {
@@ -8285,8 +8366,9 @@
       "message": "Display scaling (OCR)"
     },
     "runner.operator_c4e3ca9f69e0f402": {
-      "sourceHash": "338b01f8a308b499b8623048a7fa78b88593c839e69c49a31fc8f15b649cd4ee",
-      "message": "Corrigir: confirmar o serviço de status deste host está servindo /yuruna-archive.tar.gz no endereço o"
+      "sourceHash": "fa58d7c823d84b5be94cffe66772ed6015a6bbdc4c719db745438e20ecd0b1d4",
+      "origin": "machine",
+      "message": "Corrigir: confirmar o serviço do hospedeiro deste host está servindo /yuruna-archive.tar.gz no endereço o"
     },
     "runner.operator_c507d87ba69cca7d": {
       "sourceHash": "caf29cae6e3ed69ca2dde4481204276872842975e65f657327e5ba958826b508",
@@ -8337,7 +8419,7 @@
       "message": "AVISO ({count}) -- consultivo; o ciclo ainda pode começar:"
     },
     "runner.operator_c60b9cd85c0b5307": {
-      "sourceHash": "f0b15fafcf387fd1edb5c706f5ff14d4a8bd93e8b0d580ca0a4dd343c58fd790",
+      "sourceHash": "d9e2619e24d7b0b2c56d9f3a32d4acd7d6dede9b1ddc4f2b9226cd58b1eaf48a",
       "message": "Não foi possível obter o repoUrl do git remoto: {remote}"
     },
     "runner.operator_c63cab32a51863c0": {
@@ -8517,8 +8599,8 @@
       "message": "Falha na execução do clone/resolução da tela (não fatal): {message}"
     },
     "runner.operator_ca0c975d4a14592a": {
-      "sourceHash": "9f3f0a8ed81ddb2fcf599a3af5fe495981481f0a3fe4c3755814b78c2b18dce7",
-      "message": "Nenhum endereço de serviço de cache-proxy é conhecido neste host, então não há nada para empurrar.\nQualquer um destes dá ao script um alvo:\n* passar diretamente: pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n* set vmStart.cachingProxyIp in test/test.config.yml (persistente), ou\n* exportar YURUNA CACHING PROXY SERVICE IP=<ip> para esta sessão, ou\n* construir um proxy aqui com test/service/Start-CachingProxyServiceVM.ps1."
+      "sourceHash": "cbbaa5c61248d9663c47cc3b7fde2bdeff91ab49851f3ef791d3be79bfe89e04",
+      "message": "Nenhum endereço de serviço de cache-proxy é conhecido neste host, então não há nada para empurrar.\nQualquer um destes dá ao script um alvo:\n* passar diretamente: pwsh test/pool/Sync-PoolDashboardOnProxy.ps1 -ProxyAddress <ip>\n* set vmStart.cachingProxyIp in config/current/test.config.yml (persistente), ou\n* exportar YURUNA CACHING PROXY SERVICE IP=<ip> para esta sessão, ou\n* construir um proxy aqui com test/service/Start-CachingProxyServiceVM.ps1."
     },
     "runner.operator_ca23e4cc60d56e37": {
       "sourceHash": "8f7fb128d2f794d0af788517f55a8824ded3df3111d9c5614a15d2ad90ed9b10",
@@ -8793,7 +8875,7 @@
       "message": "loadDiskSnapshot: Test-VMDiskSnapshot throwd ({message}); procedendo com tentativa de restauração."
     },
     "runner.operator_d1a8b606d415b200": {
-      "sourceHash": "67fffbb14d180f4b2fa030eb2010bab456dc22f45bf6da321d4bff4e07598b41",
+      "sourceHash": "618ee477ffa6b1253a1de9874d377aa14815a204aa71b3d8d8b48604af065c8f",
       "message": "Serviço de cache-proxy: configurado no {configuredCacheIp}, mas sua porta proxy não respondeu -- escrita para {cachingProxyServiceFile}"
     },
     "runner.operator_d1c18cc7ccfc3eb0": {
@@ -8993,7 +9075,7 @@
       "message": "iniciado;:{healthPort} respondendo no {address}"
     },
     "runner.operator_d697f222c6bc539a": {
-      "sourceHash": "1ce71d9db4677bed7ec64f2793070f41c985ea9e9acce370707121fe5ba86c5a",
+      "sourceHash": "6b9f58e9c8ed90b39ecc376c8780d9c4f16eb957324ba44b3b2110266d024621",
       "message": "Não foi possível atualizar repoUrl no status.json: {value}"
     },
     "runner.operator_d6b22af149a28e6c": {
@@ -9077,7 +9159,7 @@
       "message": "networkStorage pool (arquivamento opcional NAS + pool host-identity):"
     },
     "runner.operator_d930446c8044b6fe": {
-      "sourceHash": "39f5dc6fb583c2716caf1152a1e349b6c8a707b6eba31c698a565ee6322d3248",
+      "sourceHash": "112fe0fae3751d09b99c3a95440a2e75d95009d45f90724b76afc90ae8cb1820",
       "message": "Definir reporl no status.json: {repoUrl}"
     },
     "runner.operator_d93099009c5a7d59": {
@@ -9085,8 +9167,9 @@
       "message": "recoverFromSnapshot: campo 'id' obrigatório em falta."
     },
     "runner.operator_d938ab5118c5d2c1": {
-      "sourceHash": "59b80f5a352606dfc7e7802185116c2ecc03df7490f632ed3a376c94ec1e343b",
-      "message": "O processo de serviço de status começou, mas a porta {port} não está respondendo após os segundos {statusServiceReadyTimeoutSeconds}."
+      "sourceHash": "3d62db7c860200c4c028990124f4dd94698e63d1a746e342e0fa384464130bee",
+      "origin": "machine",
+      "message": "O processo de serviço do hospedeiro começou, mas a porta {port} não está respondendo após os segundos {hostServiceReadyTimeoutSeconds}."
     },
     "runner.operator_d99ef639ed95d834": {
       "sourceHash": "5c43ba9a7d29b1c7c64cace9e1038dc2eae8906fc71a2b3ff3981dcf6c334b19",
@@ -9101,8 +9184,9 @@
       "message": "Falha na sequência: {name}"
     },
     "runner.operator_d9b7f7780d748cd8": {
-      "sourceHash": "7c477e01b30bcae925c9aeb67a0663500d411c32b432c81a050545041b008aba",
-      "message": "recuperar-e-executar o backback: '{rel}' difere do HEAD, de modo que o fallback do GitHub não pode corresponder à sua digest. Nocivo enquanto o serviço de estado da máquina é acessível (o convidado obtém a árvore de trabalho); se não for, commit e push -- ou traga o serviço de status de volta."
+      "sourceHash": "d1b9ac6f652aefeec9cb4e01fba4a71ea1df7bbf16e5cb1720310cb83d2f538d",
+      "origin": "machine",
+      "message": "recuperar-e-executar o backback: '{rel}' difere do HEAD, de modo que o fallback do GitHub não pode corresponder à sua digest. Nocivo enquanto o serviço do hospedeiro é acessível (o convidado obtém a árvore de trabalho); se não for, commit e push -- ou traga o serviço do hospedeiro de volta."
     },
     "runner.operator_d9c25172b9533b74": {
       "sourceHash": "caaa58ed3cc16e9d381aae2a1b9bc6d29dcc2ef0dcb9b06c1d3348eb1161a4fb",
@@ -9129,7 +9213,7 @@
       "message": "Reserve o MAC da ponte desta máquina no servidor DHCP, ou dê-lhe um endereço estático."
     },
     "runner.operator_da36587ee2ba9291": {
-      "sourceHash": "74789c21e077205d61d4cefc70798423195fcb598c5448a0d04aa4c0810f7224",
+      "sourceHash": "ef0954d7de55e8a2e441cd68e01f4cd8f5c71695963b2bddc5e11cc378a421c6",
       "message": "Falha ao enumerar/escrever endereços IP: {value}"
     },
     "runner.operator_da650bd0ef8da5a0": {
@@ -9274,8 +9358,9 @@
       "message": "[2] Tentando Add-Type com referência WinRT de pwsh..."
     },
     "runner.operator_debb68d8c02481c1": {
-      "sourceHash": "36447004fb5a5b23a6ecf326e959de64f16fdc39cd4fb9888ecd0d9f1578bbf9",
-      "message": "Nenhum histórico de endereços a verificar ainda: é gravado pelo serviço de estado desta máquina, que nunca começou aqui. O primeiro ciclo inicia-o automaticamente quando o statusService.enabled mantém o seu padrão -- nada a fazer agora. A host deliberadamente executado com o serviço de status desativado permanece desmedido por essa escolha."
+      "sourceHash": "a5d696c02244abb424705c65324ee8a52a36fa2d1e6bd3616e17ddddc5ce9a68",
+      "origin": "machine",
+      "message": "Nenhum histórico de endereços a verificar ainda: é gravado pelo serviço do hospedeiro desta máquina, que nunca começou aqui. O primeiro ciclo inicia-o automaticamente quando o hostService.enabled mantém o seu padrão -- nada a fazer agora. A host deliberadamente executado com o serviço do hospedeiro desativado permanece desmedido por essa escolha."
     },
     "runner.operator_decd1af5026954d6": {
       "sourceHash": "c5f58bfcb786617c1e80ba0fb1ded92d3890bd6b7f0e96237800c5e447935a73",
@@ -9314,8 +9399,9 @@
       "message": "O App Nap deixa cair a janela do UTM da lista de captura enquanto o VM continua em execução, que lê como 'janela UTM não encontrada'. Um UTM que sai com sua última janela salva o estado de cada VM ainda em cima, então o serviço VMs retorna suspenso em vez de começar."
     },
     "runner.operator_dfa46994723032d8": {
-      "sourceHash": "cbcedb459372de72003912e6703314e7706060acf4229d49be4ff39e468bc42b",
-      "message": "o serviço de status não está servindo /yuruna-archive.tar.gz em :{port}"
+      "sourceHash": "e73f3c29be5edbb9f4b7a719ad8c1e75928924202999f1b54133eaa0f6dd2e93",
+      "origin": "machine",
+      "message": "o serviço Syzygy não está servindo /yuruna-archive.tar.gz em :{port}"
     },
     "runner.operator_dfd19c97aaa9ff6e": {
       "sourceHash": "32d9d96d9544a9d5301d00ccacd1300e7ef3675dd24f07064575feef2720b73c",
@@ -9330,7 +9416,7 @@
       "message": "Perdeu a corrida pidfile contra um Start-TestRunner concorrente. Inspecione {runnerPidFile} e tente novamente."
     },
     "runner.operator_e009e767fbf24bd9": {
-      "sourceHash": "9a271a6a761dcfd4092706101b82a7cf519f4c17283773ca64c0e4bf7c0d1c17",
+      "sourceHash": "8b18c907ea22fbec5d1ce4e556e33596519ef7155319b87a4d90f50880c033da",
       "message": "Endereços IP ({reportCount}): escritos em {ipAddressesFile}"
     },
     "runner.operator_e00f34b9d984deb1": {
@@ -9542,8 +9628,9 @@
       "message": "Definir quarentena para '{quarantined}'"
     },
     "runner.operator_e36eb642e8f00a48": {
-      "sourceHash": "13bd4cfc9c34a05ada9b24ba72e4e90c9237d2d46d76a149218378515d81b41d",
-      "message": "O Update-ProjectClone removeu o clone anterior e então o 'git clone {projectUrlConfigured}' falhou, deixando uma pasta de destino vazia. O serviço de status irá 404 /yuruna-project-archive.tar.gz e os convidados irão cair para seu próprio clone do mesmo URL. Delete esta pasta e corrija repositórios.projectUrl antes de executar novamente."
+      "sourceHash": "a92e6c240a30373556493fba2dbf78ee58fc1819316250e4b65855834ceb6fe1",
+      "origin": "machine",
+      "message": "O Update-ProjectClone removeu o clone anterior e então o 'git clone {projectUrlConfigured}' falhou, deixando uma pasta de destino vazia. O serviço do hospedeiro irá 404 /yuruna-project-archive.tar.gz e os convidados irão cair para seu próprio clone do mesmo URL. Delete esta pasta e corrija repositórios.projectUrl antes de executar novamente."
     },
     "runner.operator_e375cb38fde2d093": {
       "sourceHash": "93234cd41abd99e24b997a6501ac2874408578b0c61d6a135361bbc1ae65b56e",
@@ -9763,8 +9850,8 @@
       "message": "networkStorage pool: uma credencial de cofre está configurada para '{networkUser}'."
     },
     "runner.operator_ea6267baeb75b8d8": {
-      "sourceHash": "1be72fdf9583038f5077dae081f09fe2c0ac56d3fd447d0e77f23e732cf0d678",
-      "message": "status/extension/notification/transports.yml não foi encontrado e não há modelo em {notificationTmplPath}"
+      "sourceHash": "83171befcee571dd4319b0612277ced7b6eeb5ecaa89efb8277b5352b11e0888",
+      "message": "config/current/transports.yml não foi encontrado e não há modelo em {notificationTmplPath}"
     },
     "runner.operator_ea69002928c6384f": {
       "sourceHash": "5e66f0cc79fe0eb07649dd7fa7e0a9991944b15db2ed7f6803e7d0e2f3e98a2c",
@@ -10094,10 +10181,6 @@
       "sourceHash": "1ddb894f33f96a82ff096bb2426b076d8f59f98f9d9cf43f3dfa494c818658b4",
       "message": "estado inválido -- o endereço do punho não tem teclado ao vivo: ou ele pertence a um boot anterior (o re-resolver abaixo corrige isso) ou nenhum driver convidado foi anexado ao canal de teclado sintético ainda (um OS convidado sem Controladores VMBus Hyper-V nunca irão)"
     },
-    "runner.operator_f16b33065df96aff": {
-      "sourceHash": "22bd37ce80dbd4f2d1b43428e6dd2451b885b9fd5b9540ad1ceb4814ab4e17be",
-      "message": "networkStorage stash: não foi possível garantir que a pasta de destino '{networkPath}' -- {error}. Start-StashServiceVM será buffer localmente até que isso seja corrigido."
-    },
     "runner.operator_f1955d86617ebb46": {
       "sourceHash": "76640693467fca67f5c83aa72b6187478f6b5742271f3d6090f1d17245b3f3a1",
       "message": "{title}: concedido à {grantSubject}."
@@ -10127,8 +10210,9 @@
       "message": "'{poolId}' é o grupo de destino da autoinscrição e não pode conter repositórios.\n  Os hospedeiros chegam a ele automaticamente e continuam executando o próprio projectUrl; definir um\n  framework e um projeto aqui redirecionaria silenciosamente todos os hospedeiros autoinscritos do laboratório.\n  Para dar um projeto a esses hospedeiros, crie outro grupo e atribua os hospedeiros a ele:\n    ./New-Pool.ps1 -PoolId <name>\n    ./Add-HostToPool.ps1 -PoolId <name> -HostId <hostId>\n    ./Set-PoolRepository.ps1 -PoolId <name> -FrameworkUrl {frameworkUrl} -ProjectUrl {projectUrl}"
     },
     "runner.operator_f1e69844d12e14d2": {
-      "sourceHash": "e4f8d486b6b83e15942813d57a09c4f6a695679ee3981e7cef3b1a5668d3954d",
-      "message": "recuperar-e-executar backback: não foi possível resolver um repo+commit do GitHub para '{repoRoot}' (repositórios.frameworkUrl / git remoto / HEAD). Se o serviço de estado da máquina não for acessível, o convidado não tem retrocesso e irá recusar-se a adivinhar noutro repositório."
+      "sourceHash": "4f06420392acd4bf8bddfd5476bf0e26ed8894b55fcc1bb91549480a82d49332",
+      "origin": "machine",
+      "message": "recuperar-e-executar backback: não foi possível resolver um repo+commit do GitHub para '{repoRoot}' (repositórios.frameworkUrl / git remoto / HEAD). Se o serviço do hospedeiro não for acessível, o convidado não tem retrocesso e irá recusar-se a adivinhar noutro repositório."
     },
     "runner.operator_f2261fdec6afa6d4": {
       "sourceHash": "cc406b2cc70195c50f245005a00917e40a7e19001da5f1230fb9f8b06d44dc5b",
@@ -10141,10 +10225,6 @@
     "runner.operator_f2604472b39532f2": {
       "sourceHash": "f634c58c60be701829d1f8bd412cfd13ea11677fd83b54eefdfa8307d310ce8d",
       "message": "Limpar e re-clonar de {projectUrl}"
-    },
-    "runner.operator_f269de2ad6ee350e": {
-      "sourceHash": "e2c618ccf4973789aac4190577997b50bd28e9a63b937d107c4c1c912d3ab690",
-      "message": "networkStorage stash: localPath montado ('{localPath}' -> '{networkPath}')."
     },
     "runner.operator_f2af1f9ca992cb75": {
       "sourceHash": "3a624a1d44cf249527a5c0a9ff48441f5b2123ceb2b3ab435d21eb276da07e6d",
@@ -10173,10 +10253,6 @@
     "runner.operator_f32f00842fbdbf46": {
       "sourceHash": "6b29704989ca49280d374948d212553607f560a2ca3fdc80eba4fb3a4fe95919",
       "message": "Reset-GuestTtyPrompt: console tty restauration não pousou (Ctrl-C sent={interrupted}, Enter sent={redrawn}); o convidado ainda pode manter uma linha parcial que o texto do próximo passo irá estender."
-    },
-    "runner.operator_f333ab0d208b4279": {
-      "sourceHash": "ac8a27da0848266b282b19c7c314e579f166ff4b06b24d35aa6d0040c3fc038e",
-      "message": "networkStorage stash: a pasta alvo existe mas a montagem '{localPath}' -> '{networkPath}' ainda falhou -- verifique a senha '{networkUser}' e que nenhum outro mapeamento mantém o mesmo NAS sob um conflito credencial. O Start-StashServiceVM irá fazer buffer localmente até que isto seja corrigido."
     },
     "runner.operator_f33c4bb2dd309411": {
       "sourceHash": "f8981b065fd6d6a38edc1fe4efb34c9d7d2b18479a15a333bcb67b672887d02c",
@@ -10383,7 +10459,7 @@
       "message": "requireSnapshot: snapshot '{requiredSnapshotId}' presente em VM persistente '{requiredSnapshotId}' -- pulando a cadeia de recursos (caminho quente)."
     },
     "runner.operator_f8a43d6f86299328": {
-      "sourceHash": "3b74355a40df03121a09d303544488ba47a9fb158719b42a666948e912fd9acd",
+      "sourceHash": "27d004447d29802c1fe06458693ec4b083d87eaa6058d216149ca8c770c59c71",
       "message": "Verifique o registro de erros do servidor: {err}"
     },
     "runner.operator_f8a9850aa3fba4f6": {
@@ -10635,8 +10711,9 @@
       "message": "Monitor {name} está na escala de exibição {percent}% (DpiValue={current}, offset recomendado={recommended})."
     },
     "runner.operator_ff5d44dc6a9f0d66": {
-      "sourceHash": "230262baaf64b9a820eb04f5cf1cc6c71cc56306ae5a75881b195a095d76eddc",
-      "message": "Host address beacon: o serviço de estado desapareceu; a sair."
+      "sourceHash": "5ed16f02ed02220a0c7ee7bfeaa1ebef086121cbb50185ac7a089ada0f9d9101",
+      "origin": "machine",
+      "message": "Host address beacon: o serviço do hospedeiro desapareceu; a sair."
     },
     "runner.operator_ff5eb5c0bc8d9c68": {
       "sourceHash": "48704daae66b4419af94352d2a56a139e3e10c1875cad981ae210c59b5f15b13",
@@ -10694,6 +10771,56 @@
       "sourceHash": "a5d2f47a5d0277eb81b8bc3fe2344793d78a1e18307d24d1c4786671560dead8",
       "message": "O caminho de armazenamento '{word}' não pode ser escrito exatamente na regra do sudoers (contém espaço em branco, aspas ou um caractere curinga); escolha um compartilhamento e um ponto de montagem sem eles."
     },
+    "runner.pool_storage_mount_lock_busy": {
+      "sourceHash": "36e2ca7e32f03e0cbc89d156e53297a6222191542ae476588d53c4c045d57105",
+      "origin": "machine",
+      "message": "A montagem do armazenamento do pool em '{localPath}' não foi tentada: outro processo deste host ficou montando ou liberando-a por {seconds} segundos."
+    },
+    "runner.pool_storage_release_action": {
+      "sourceHash": "ee34190388b0ed4fcc148f34304dfd3795ebc987d1a662e7ca2c4b480a35662a",
+      "origin": "machine",
+      "message": "Liberar o compartilhamento SMB {networkPath}"
+    },
+    "runner.pool_storage_cycle_mount_failed": {
+      "sourceHash": "0dbde215414cd9e8bd39fedecd70b476b91706f070c2539f8e5d24c4f55a615b",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] o compartilhamento do pool {networkPath} não foi montado em {localPath}: {error}. O ciclo é executado sem ele."
+    },
+    "runner.pool_storage_share_released": {
+      "sourceHash": "599e3259962d6b11aff32fe0385071df9c5989be9c5841ae99a4eb4e41ce3ba2",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] o compartilhamento {networkPath} em {localPath} foi liberado."
+    },
+    "runner.pool_storage_share_still_mounted": {
+      "sourceHash": "951a12279042475020430634064227c905ca3e2339b7e5879bbff3e689cb1166",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] o compartilhamento em {localPath} continua montado; assim, este host pode manter as pastas do laboratório abertas no servidor: {detail}"
+    },
+    "runner.pool_storage_copy_unavailable": {
+      "sourceHash": "a90f125ac0580b00b5a15d6fe462e839c7dded2f19bc0c9ff0c74d9f3328c293",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] o modo de cópia está configurado, mas o conjunto de módulos do poolStorage não pôde ser carregado; nada foi copiado, e o próximo ciclo tenta novamente."
+    },
+    "runner.pool_storage_copy_no_host_id": {
+      "sourceHash": "fe3af58e4f4ea0c89950065ba613b917c808bc7540c600d8d71ab2491d454035",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] modo de cópia: este host não tem um id resolvível (runtime/host.uuid); nada foi copiado."
+    },
+    "runner.pool_storage_copy_budget_reached": {
+      "sourceHash": "cd24aa0164e64250ac59cc90ab30a81d5fa490aa47d0b225f22fd22476e6dfde",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] a cópia do poolStorage parou no limite de {seconds} segundos com {pending} ciclo(s) ainda por copiar; o próximo ciclo os copia."
+    },
+    "runner.pool_storage_copy_reported": {
+      "sourceHash": "d351af34aef959d62ee862af5cbb3972c7be8147b105adbe27ba7b021e847ec7",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] a cópia do poolStorage relatou: {error}"
+    },
+    "runner.pool_storage_copy_error": {
+      "sourceHash": "56ee8cc459347e8a87a6d87653fec81ebd3493fb70fdb8ad8812be2c27e88377",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] erro na cópia do poolStorage (não fatal): {message}"
+    },
     "runner.prior_runner_cleanup_action": {
       "sourceHash": "ee10928d58c5b0b5614484f46b54af576bf89bf58283c52a9e93d1b0753fb84c",
       "message": "Ação: parando-o e rodando\nRemove-TestVMFiles.ps1 antes de iniciar"
@@ -10744,24 +10871,28 @@
       }
     },
     "runner.status_beacon_start_failed": {
-      "sourceHash": "4443c47770720986acfe2f33660b088837ac8f0a4085a82a6c7c3d3912c0311c",
-      "message": "Não foi possível iniciar o sinal de endereços da máquina: {detail} -- esta máquina não irá anunciar uma alteração de endereço na pasta do grupo até ao próximo início do serviço de estado. Detalhes: {logPath}"
+      "sourceHash": "9dfe79a929b25a25d5beef9cc4e0d322b647c331b962866776916897917b0436",
+      "origin": "machine",
+      "message": "Não foi possível iniciar o sinal de endereços da máquina: {detail} -- esta máquina não irá anunciar uma alteração de endereço na pasta do grupo até ao próximo início do serviço do hospedeiro. Detalhes: {logPath}"
     },
     "runner.status_forwarder_sudo_unavailable": {
-      "sourceHash": "25cf231f91f3677964b417289130ee1c565a2303ccb20914e9382d184622ddc3",
+      "sourceHash": "37d609348f447f32d7b19b6a388aea5f363002483cef87cb5fc443d6e412ae07",
       "message": "Foi detectado um encaminhador caching-proxy pertencente ao root. Como esta execução não é interativa, ela não pode pará-lo: sudo não tem uma autorização ativa. Execute 'sudo -v' e tente novamente ou pare-o manualmente. Prosseguindo sem ele."
     },
     "runner.status_restart_changed_head": {
-      "sourceHash": "ad9acccd21420c902133c63535091f280cafb6a21feac24dce9fdfde3e313cc2",
-      "message": "Reiniciando o serviço de status (PID {processId}): o framework SHA mudou ({previous} -> {current})."
+      "sourceHash": "de571147470dc4986e53cdfd230cb734a3b4149c68611acf67e86f41bdb6267c",
+      "origin": "machine",
+      "message": "Reiniciando o serviço do hospedeiro (PID {processId}): o framework SHA mudou ({previous} -> {current})."
     },
     "runner.status_restart_missing_pin": {
-      "sourceHash": "6cb05896d198da99db5d7117fa81b6e3152cad578b11fadc2e6d9a5d19f5f78d",
-      "message": "Reiniciando o serviço de status (PID {processId}): não persistiu SHA."
+      "sourceHash": "51962c0e652b1444636f1526257a6285ac8aef978c6b9fed163f636997b5cdcc",
+      "origin": "machine",
+      "message": "Reiniciando o serviço do hospedeiro (PID {processId}): não persistiu SHA."
     },
     "runner.status_restart_unknown_head": {
-      "sourceHash": "25a0f48bc4ea0e96c0aa8ef8bed79fc1200d9f46dfcc51d0c135da4838730552",
-      "message": "Reiniciando o serviço de status (PID {processId}): atual HEAD desconhecido."
+      "sourceHash": "444c77dc97bbedbdcd83ce6f8c579e27b34185e6fce735363a34d80bb1ab7307",
+      "origin": "machine",
+      "message": "Reiniciando o serviço do hospedeiro (PID {processId}): atual HEAD desconhecido."
     },
     "runner.transcript_title": {
       "sourceHash": "23f4d8f2bbfeb64ce2cbceedf8051645b4776d4cd67104ec7477133266baa9c9",
@@ -11094,16 +11225,12 @@
       "sourceHash": "f6493c1d363aa298456a6b06c8d34cd8f09f1fea91f547d57e3a10a0fb580264",
       "message": "Invoke-HostRepair: o comando obrigatório {command} ({module}) não está disponível após carregar o conjunto de módulos de reparo; recusando."
     },
-    "runner.host_repair_config_ambiguous": {
-      "sourceHash": "da72917791d6eb0fad4c53156d992474a5da397a0e1595bcacdd707d385708f8",
-      "message": "Invoke-HostRepair: {count} snapshots de configuração em {runtimeDir} indicam arquivos de origem diferentes; use -ConfigPath para escolher um."
-    },
     "runner.host_repair_config_conflict": {
-      "sourceHash": "57be5232cc35ae7eacf1e8e84b30e6956ae44c3b9235e0bb6c1fa26bcd500509",
+      "sourceHash": "21f9f5158d49775d927d58fb36ab3e52de0a72d28caaeacc1ed419a67a61c857",
       "message": "Invoke-HostRepair: -ConfigPath {configPath} difere da configuração registrada do executor {recordedPath}; recusando em vez de reiniciar o executor com outro arquivo."
     },
     "runner.host_repair_config_missing": {
-      "sourceHash": "52157548c998af97275987927d1403c0fc47d7128578731a4a4a467156f77578",
+      "sourceHash": "455c6f06cf422d691f0abc145c812d6bae65a3d33d74db2b9752ccd46ba043e6",
       "message": "Invoke-HostRepair: a configuração registrada para este runtime ({configPath}) não existe; use -ConfigPath."
     },
     "runner.host_repair_convergence_skipped": {
@@ -11399,8 +11526,9 @@
       "message": "requer uma receita validada para os daemons modulares do libvirt"
     },
     "runner.host_repair_rung_reason_no_reboot_supervision": {
-      "sourceHash": "4b18680d5a9cb18f98d7198594ea3c227db9ec39480846f97b9917898291c8dc",
-      "message": "não existe supervisão verificada do executor e do status-service durante uma reinicialização do hospedeiro"
+      "sourceHash": "33b7b9d8b37effd9ce02c9d0c2666d828f480aa34d15bc583c0d5892680e3295",
+      "origin": "machine",
+      "message": "não existe supervisão verificada do executor e do host-service durante uma reinicialização do hospedeiro"
     },
     "runner.host_repair_rung_reason_not_implemented": {
       "sourceHash": "954c558021f8e1596d6ea2e8e17fb8002945d3fb6b25fe8c26e501a823412ab9",
@@ -11463,7 +11591,7 @@
       "message": "Registrar a admissão da operação do hospedeiro"
     },
     "runner.host_operation_should_process_listener": {
-      "sourceHash": "847bd320eba0dd5f5516ab367c843b2fe6b8db022fc53f915b85e5303142b56e",
+      "sourceHash": "442b7da2a68d07d8e32d3037a147ecd80b8f22c983024e9bbdaa94b494bcb7e7",
       "message": "Iniciar o listener de status em modo não destrutivo"
     },
     "runner.host_repair_should_process_publish": {
@@ -11479,7 +11607,7 @@
       "message": "  Solicitação pendente: {requestId} ({state}, tentativa {attempt})"
     },
     "runner.host_repair_summary_context": {
-      "sourceHash": "b96d1760125db19698640c42b5e4bbca10be48c7bb49cf5c679f20af4bf40904",
+      "sourceHash": "3f2a76c64da4b05235813434444ca970a9eeed78a584f0bc7e424952e769730e",
       "message": "  Runtime:          {runtimeDir} (configuração {configPath}, de {configSource})"
     },
     "runner.host_repair_summary_header": {
@@ -11602,13 +11730,14 @@
       "message": "[ciclo externo {cycle}] o portão do executor liberou o executor; os ciclos são retomados."
     },
     "runner.runner_gate_status_ensure_failed": {
-      "sourceHash": "0fa8d850795ca5bd581257f7c3deeedc0f691a6f2af2d392d57ee55116bca054",
-      "message": "Start-TestRunner: não foi possível iniciar o status-service enquanto o portão retém: {message}"
+      "sourceHash": "d30898ee7188f3b9cc0bd70e242e9c1b8c38e4860de8e7ec4eff35a951cac092",
+      "origin": "machine",
+      "message": "Start-TestRunner: não foi possível iniciar o host-service enquanto o portão retém: {message}"
     },
     "runner.runner_gate_status_ensured": {
-      "sourceHash": "1e83d873aba24d7f6b13ee38372c0f79e0c72b18c3674336334dc4f55759ed58",
+      "sourceHash": "f8ddb8b7c610bd7aab7dcb8cd22ee90b7a429b7f97f54c5b36fb7013467731dc",
       "origin": "machine",
-      "message": "Start-TestRunner: a operação do hospedeiro {requestId} não tem worker ativo; o status-service foi iniciado na porta {port} para que seu painel possa mostrar e retomar a solicitação não resolvida. O início do executor continua recusado até que a solicitação seja resolvida."
+      "message": "Start-TestRunner: a operação do hospedeiro {requestId} não tem worker ativo; o host-service foi iniciado na porta {port} para que seu painel possa mostrar e retomar a solicitação não resolvida. O início do executor continua recusado até que a solicitação seja resolvida."
     },
     "runner.runner_gate_unreadable": {
       "sourceHash": "30eba443f67c9b69768314ef99dae5f1151b2348c3cc4c452879fcf658e7530d",
@@ -11701,13 +11830,14 @@
       "message": "Ciclo encerrado antes de {site}: a operação do hospedeiro {requestId} retém este hospedeiro (portão {state}). Nada foi alterado; o executor aguarda a conclusão dela."
     },
     "runner.runner_gate_status_ensure_orphaned": {
-      "sourceHash": "daa109b84a04055081cc40cb45cbb0967b62fa72fdd56ab2a14cf3dd299ddef8",
+      "sourceHash": "a1b0253ff6b1afc6c5fecb0c0ee86def3e16e22ba681be7ef0d322d4bb6f0c9a",
       "origin": "machine",
-      "message": "[ciclo externo {cycle}] a operação do hospedeiro {requestId} retém o executor (portão {state}) e seu worker não está mais em execução; garantindo novamente o status-service para que seu painel possa mostrar e retomar a solicitação não resolvida."
+      "message": "[ciclo externo {cycle}] a operação do hospedeiro {requestId} retém o executor (portão {state}) e seu worker não está mais em execução; garantindo novamente o host-service para que seu painel possa mostrar e retomar a solicitação não resolvida."
     },
     "runner.runner_gate_status_ensure_skipped": {
-      "sourceHash": "5e71f4fc3f35d0590f2108f89bf06a4e5dacbd48a071486658e32ecbde0cae5f",
-      "message": "[ciclo externo {cycle}] nova garantia do status-service ignorada: uma operação do hospedeiro retém este hospedeiro."
+      "sourceHash": "dda54c086adee5a19c7060025a65b3cd3cf6418b4b5bdd71f435bb061d933269",
+      "origin": "machine",
+      "message": "[ciclo externo {cycle}] nova garantia do host-service ignorada: uma operação do hospedeiro retém este hospedeiro."
     },
     "runner.host_repair_trigger_call_failed": {
       "sourceHash": "8eadea4f6c81ec95228215592e8d51851cb901d52747c7df1c88bd07a6256838",
@@ -11902,7 +12032,7 @@
       "message": "Início de ciclo {operationId}: não foi possível iniciar o executor ({reason})."
     },
     "runner.status_lan_clients_time_out": {
-      "sourceHash": "f08743bb0dba9c8b1b4bc72b1b1b6fd1d2fd75f85bca4f59b483434bb8a0e4e7",
+      "sourceHash": "7c8e99843cb245778e3bc073f6f2e4d9002bdc09fc03a251748e4b4ea10a5aec",
       "message": "http://localhost:{port}/status/ funciona, mas clientes da LAN que acessam http://{address}:{port}/status/ terão o tempo esgotado."
     },
     "runner.config_port_firewall_unconfirmed": {
@@ -11914,44 +12044,53 @@
       "message": "A regra existente do ufw para TCP :{port} foi mantida como está, porque o Yuruna não substitui uma regra que não adicionou: {rule}. Se os clientes da rede local precisam alcançar este host em :{port}, altere essa regra você mesmo, por exemplo: sudo ufw allow {port}/tcp"
     },
     "runner.status_listener_busy": {
-      "sourceHash": "fa084dae446914504db8f229fce6bcd4529e1731f3b1c6e67a22f504d221c2fd",
-      "message": "O serviço de status (PID {processId}) na porta {port} não respondeu em 3 s, mas sua concessão de atividade mostra que ele está atendendo {route} há {seconds} s; ele continua em execução."
+      "sourceHash": "69f79c2e3b8f4c4e657a31c381037fb38e811a98c9ed7d6dab09857b0437fe7d",
+      "origin": "machine",
+      "message": "O serviço do hospedeiro (PID {processId}) na porta {port} não respondeu em 3 s, mas sua concessão de atividade mostra que ele está atendendo {route} há {seconds} s; ele continua em execução."
     },
     "runner.status_listener_lease_verdict": {
-      "sourceHash": "ab4a1332e87f0903fa3ebe0f7a865a3c9956795ff53fe236482164402567bf6c",
-      "message": "Serviço de status (PID {processId}): concessão de atividade {verdict} ({reason}, {seconds} s)."
+      "sourceHash": "eb676d1e77ff7c431852dc6bae5e99602c38c331ee80dcbf21c9157573399ae3",
+      "origin": "machine",
+      "message": "Serviço do hospedeiro (PID {processId}): concessão de atividade {verdict} ({reason}, {seconds} s)."
     },
     "runner.status_listener_replaced": {
-      "sourceHash": "99212a8d4599e274663683701f5ea8230722e0c392d9881cf9648e919d3303de",
-      "message": "Start-StatusService: parando o serviço de status travado (PID {processId}, {state} há {seconds} s em '{route}') e iniciando um novo."
+      "sourceHash": "120058c173e4a9852291573c7c0ccf0452dfaa8dbde5b0c688bd25f592516fdf",
+      "origin": "machine",
+      "message": "Start-HostService: parando o serviço do hospedeiro travado (PID {processId}, {state} há {seconds} s em '{route}') e iniciando um novo."
     },
     "runner.status_listener_replace_in_cycle": {
-      "sourceHash": "5d2c78cf10036d4463f777f97c4b8b56fae4ddf91990881c21ec0880e079e799",
-      "message": "Sinalizador de endereço do hospedeiro: o serviço de status (PID {processId}) não responde e sua concessão indicou travamento ({state} há {seconds} s em '{route}'); o início de substituição terminou com {exitCode}."
+      "sourceHash": "1c4708917a73ec826342491bbb2da914c6189a8c2e82501ba6298a1bd78a1df6",
+      "origin": "machine",
+      "message": "Sinalizador de endereço do hospedeiro: o serviço do hospedeiro (PID {processId}) não responde e sua concessão indicou travamento ({state} há {seconds} s em '{route}'); o início de substituição terminou com {exitCode}."
     },
     "runner.status_non_destructive_existing_ready": {
-      "sourceHash": "6fd5ec75e2b8d5ca39bdaf97e31bdd8f71ad66cc4b86d6e26101451716155a64",
-      "message": "O status service de PID {processId} já responde na porta {port}; o início não destrutivo o manteve em execução."
+      "sourceHash": "9998a986cfa44e89fc61aa3d10e3feab5030c9da544a6d1118cdeb61c289e383",
+      "origin": "machine",
+      "message": "O host service de PID {processId} já responde na porta {port}; o início não destrutivo o manteve em execução."
     },
     "runner.status_non_destructive_not_ready": {
-      "sourceHash": "73953eec44a058b122c27cc52b33df0b40c151d050ab94f1c475004e2e8fae1b",
-      "message": "O status service foi iniciado com PID {processId}, mas não respondeu em {seconds} segundos; ele foi mantido em execução."
+      "sourceHash": "ce2b9e2a9efc5e149314c61e9cdef2fc6bb3eb474341776c5a4237b1d9e75df2",
+      "origin": "machine",
+      "message": "O host service foi iniciado com PID {processId}, mas não respondeu em {seconds} segundos; ele foi mantido em execução."
     },
     "runner.status_non_destructive_partial": {
-      "sourceHash": "1a125c129955ee1669da46be6c1f5d69a8e388ccd9f385a4f6b52b13894767d1",
-      "message": "O início não destrutivo do status service na porta {port} não alterou nada: {outcome} ({reason})."
+      "sourceHash": "718797ca12c8c0443a1de2d73b90bf3bc88d71a40c74536003208cf37f5c2bf9",
+      "origin": "machine",
+      "message": "O início não destrutivo do host service na porta {port} não alterou nada: {outcome} ({reason})."
     },
     "runner.status_non_destructive_refused": {
-      "sourceHash": "ed47606e8c54d6f9170302b821be66362ec14529d58bfd2a312dd501097084f1",
-      "message": "Start-StatusService.ps1 -NonDestructive recusado: {reason}."
+      "sourceHash": "e3ba3fb2d8c93b9f3dc04d96e03a8cbd98a33a1e8432848d58b7c81ab978ddb3",
+      "origin": "machine",
+      "message": "Start-HostService.ps1 -NonDestructive recusado: {reason}."
     },
     "runner.status_non_destructive_result_unwritable": {
-      "sourceHash": "143f795e833eb4a30c6dc23aeea3bb95597daf3101f848ff6a1930c429a878c9",
+      "sourceHash": "a7a29d91cdcf2a1691f30de6c9242a29d8e42f375d95f5e5f77c6ce59754adcc",
       "message": "O início não destrutivo não pôde gravar seu registro de resultado em {path}."
     },
     "runner.status_non_destructive_started": {
-      "sourceHash": "be3879af31806d6ab823b85a55bc24026873822e28e7b26b4d9f358d36747819",
-      "message": "O status service foi iniciado com PID {processId} na porta {port} (início não destrutivo)."
+      "sourceHash": "3170d892cf0ad473afe4c5233d133ec1cd66e2ece19b857fac56a88933e91b47",
+      "origin": "machine",
+      "message": "O host service foi iniciado com PID {processId} na porta {port} (início não destrutivo)."
     },
     "runner.status_worker_directory_prepare_action": {
       "sourceHash": "5fbb67f2da7ab44be5de0950d5fbff65c42f5e8afbf64b02105926ad9b9280ac",
@@ -12327,7 +12466,7 @@
       "message": "Ciclo {cycle}: a condição {failureClass} foi resolvida ({detail}); encerrando a pausa por falha (tentativa {attempt} de {maxAttempts})."
     },
     "runner.config_last_good_used": {
-      "sourceHash": "0449e2bebabd62b9a4385513feec1f4d4d88d91f2906d4a7377ebcbb1fe535ca",
+      "sourceHash": "881fd83a3234d4a4cbd20710162ce97c55976fc50dc4a0d974ee7e8e1c64bc5a",
       "message": "{path} não pode ser interpretado ({problem}); o executor continua decidindo pela última configuração que pôde ser lida até que o arquivo seja corrigido."
     },
     "runner.host_network_sweep_timed_out": {
@@ -12859,7 +12998,7 @@
       "message": "{tool}: este processo não possui o grupo libvirt. Inicie o cliente MCP a partir de uma sessão em que 'id -nG' liste libvirt, ou envolva o comando do servidor em 'sg libvirt -c'."
     },
     "runner.workload_config_unreadable": {
-      "sourceHash": "80bcddc3363bd8eb6dcd20c090ffbac75676579b86d3defe0e278bc64ea6a66e",
+      "sourceHash": "d456d492d3851995abf4b5d1ee1f087c390846b648c76f9368a0cf33d4d9e9c0",
       "origin": "machine",
       "message": "{tool}: não foi possível ler a configuração {configPath}."
     },
@@ -13084,14 +13223,14 @@
       "message": "O git não terminou em {seconds} segundos e foi interrompido; o compartilhamento pode não estar respondendo."
     },
     "runner.proxy_ca_enrollment_requested": {
-      "sourceHash": "adc1b2b4bbcc78ef4c47805777ebbc1949d0d5cdbc4303652fc66854c04fd421",
+      "sourceHash": "bd52c87fa48f23c68977bc184975918f669ae567e0613e72c2aeca46ffda047d",
       "origin": "machine",
-      "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}] (solicitado em {baseUrl}; esse hospedeiro guarda o arquivo anterior como test.config.yml.backup quando aceita a alteração)"
+      "message": "{hostId} repositories.mirror.verificationPublicKeys: [{previous}] -> [{next}] (solicitação enviada a {baseUrl}; ao aceitar, o host guarda a versão anterior no histórico da configuração)"
     },
     "runner.proxy_ca_enrollment_enrolled": {
-      "sourceHash": "1c8796ab4243c99cf0012921e7965aa51dee56b203be0afecbf346df9e990183",
+      "sourceHash": "d1da3ed624b333725a630bf391bac7d65334075648f3926d67a8c2a16dbadbca",
       "origin": "machine",
-      "message": "{hostId}: confiança na CA do proxy registrada; CA sha256={caSha256}; chave de assinatura={keyId}; esse hospedeiro guardou o arquivo anterior como test.config.yml.backup."
+      "message": "{hostId} registrou a confiança na CA do proxy (CA sha256={caSha256}, chave de assinatura={keyId}). O host guardou a versão anterior no histórico da configuração."
     },
     "runner.proxy_ca_enrollment_not_requested": {
       "sourceHash": "a12dafe283077e46ae9906aac795bc6b5f3e20f260d9f72a38a54d2430caa317",
@@ -13099,7 +13238,7 @@
       "message": "{hostId}: nenhuma alteração da confiança na CA do proxy foi solicitada em {baseUrl} ({detail}); o test.config.yml desse hospedeiro não foi alterado."
     },
     "runner.proxy_ca_enrollment_refused": {
-      "sourceHash": "96f636c97dad7c45104f33e168ed5b265555fa6848016a36df3a3357c6374f5f",
+      "sourceHash": "04117aa1200950cdf7fcc16c55aa2b7eb9cd0c937441cbe367d902110ded9010",
       "origin": "machine",
       "message": "{hostId} recusou a alteração da confiança na CA do proxy em {baseUrl} ({detail}); o test.config.yml dele não foi alterado."
     },
@@ -13109,9 +13248,9 @@
       "message": "{hostId}: a alteração da confiança na CA do proxy solicitada em {baseUrl} não foi confirmada ({detail}); o test.config.yml desse hospedeiro pode não conter a nova chave."
     },
     "runner.proxy_ca_enrollment_key_mismatch": {
-      "sourceHash": "b2f8c7a74bc7ac01a0dcd91914c920cbdead1c592e9d2ccac7694f868bbddb31",
+      "sourceHash": "14fac9e02d719dd2bec1fc3bddf56b15608a48f9877fa070731007f9eed91d01",
       "origin": "machine",
-      "message": "Esse hospedeiro não tem a chave de autenticação interna do hospedeiro que criou este proxy. Nesse hospedeiro, execute pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceStatusService, em que <code> é o token do laboratório exibido no momento no painel de hospedeiros Yuruna deste proxy."
+      "message": "Esse hospedeiro não tem a chave de autenticação interna do hospedeiro que criou este proxy. Nesse hospedeiro, execute pwsh test/lab/Set-LabToken.ps1 -LabToken <code> -CachingProxyService {cacheHost} -BounceHostService, em que <code> é o token do laboratório exibido no momento no painel de hospedeiros Yuruna deste proxy."
     },
     "runner.proxy_ca_enrollment_builder_key_refused": {
       "sourceHash": "9f45705cdd124d0016f39881b6c0c5efe3b04d9ecb136e386f7f41a39cf9d07a",
@@ -13119,9 +13258,9 @@
       "message": "A chave de autenticação interna do próprio hospedeiro que criou este proxy foi recusada por conter espaço em branco ou aspas; por isso, este proxy não tem nenhuma chave com a qual os outros hospedeiros possam se registrar. Armazene uma cópia limpa da chave do laboratório no cofre do hospedeiro que criou este proxy e depois execute novamente a inicialização que o criou."
     },
     "runner.proxy_ca_enrollment_identity_mismatch": {
-      "sourceHash": "6ec86b7b25e5905acf432577421c312b7f6f12830756673d5dba7384cfc3b640",
+      "sourceHash": "532347e3c657fcc10726a6b62cb9d05c0d03e3a775fbbb593464e4da1f9ae20e",
       "origin": "machine",
-      "message": "O status service desse hospedeiro responde com o identificador de hospedeiro {reportedHostId}, e não {hostId}: a linha do inventário do grupo está desatualizada ou esse serviço ainda mantém uma identidade antiga. Reinicie-o nesse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart."
+      "message": "O host service desse hospedeiro responde com o identificador de hospedeiro {reportedHostId}, e não {hostId}: a linha do inventário do grupo está desatualizada ou esse serviço ainda mantém uma identidade antiga. Reinicie-o nesse hospedeiro com pwsh test/service/Start-HostService.ps1 -Restart."
     },
     "runner.proxy_ca_enrollment_clock_skew": {
       "sourceHash": "2673ed75ea5cc6ad117fee7ead354d58d6e6d969f22e60e0cead2e8dcf1805d3",
@@ -13129,14 +13268,14 @@
       "message": "O relógio desse hospedeiro marca {hostTime}, enquanto o do hospedeiro que criou este proxy marca {builderTime}: uma diferença grande demais para as provas de controle dele. Acerte a hora naquele dos dois que estiver errado."
     },
     "runner.proxy_ca_enrollment_control_refused": {
-      "sourceHash": "005901a9909db0141944e274ac931b988fb867841da226e4bd220c8e914f9c16",
+      "sourceHash": "d6e9292ffb0797afaeadd8e3ff3b17a1c9d14174d3276a379bb3c957d247f1d9",
       "origin": "machine",
-      "message": "O hospedeiro que criou este proxy não conseguiu determinar por que esse hospedeiro recusou a prova de controle. Verifique se a resposta de /control/control-status desse hospedeiro mostra hostId {hostId}, o mesmo tokenTag da resposta do próprio hospedeiro que criou o proxy e um utcNow próximo do relógio dele; corrija o que for diferente e reinicie o status service desse hospedeiro com pwsh test/service/Start-StatusService.ps1 -Restart."
+      "message": "O hospedeiro que criou este proxy não conseguiu determinar por que esse hospedeiro recusou a prova de controle. Verifique se a resposta de /control/control-status desse hospedeiro mostra hostId {hostId}, o mesmo tokenTag da resposta do próprio hospedeiro que criou o proxy e um utcNow próximo do relógio dele; corrija o que for diferente e reinicie o host service desse hospedeiro com pwsh test/service/Start-HostService.ps1 -Restart."
     },
     "runner.proxy_ca_enrollment_service_check": {
-      "sourceHash": "b0c76de4a2943ec68a4fb9cd08d1e185c57e6d0ef0b66fd16a65485393aee175",
+      "sourceHash": "dd9c3b9d79c87737a9aea294fb6c1df097ac441b86c67088270ee92d1675add8",
       "origin": "machine",
-      "message": "Verifique se o status service desse hospedeiro responde nesse endereço (pwsh test/service/Start-StatusService.ps1 o inicia lá) e leia test/status/runtime/server.err nesse hospedeiro para saber o motivo."
+      "message": "Verifique se o host service desse hospedeiro responde nesse endereço (pwsh test/service/Start-HostService.ps1 o inicia lá) e leia test/status/runtime/server.err nesse hospedeiro para saber o motivo."
     },
     "runner.proxy_ca_enrollment_config_unreadable": {
       "sourceHash": "8054553ee1bd68585e6595e74fb22c961410d7bbcc71581eef7a47b97f6052d8",
@@ -13164,14 +13303,49 @@
       "message": "O proxy de cache '{vmName}' está em execução em {cacheIp}, mas a recuperação da confiança na CA do grupo parou antes de alterar qualquer hospedeiro do grupo: {detail}. Consulte https://yuruna.link/42f6b05f-0038 sobre essa parada e depois, no hospedeiro que criou este proxy, execute novamente pwsh test/lab/Start-Syzygy.ps1 para um Syzygy, ou pwsh test/service/Start-CachingProxyServiceVM.ps1 para qualquer outro proxy (acrescente -Lab se install/setup.ps1 o criou para um laboratório)."
     },
     "runner.port_netsh_queue_unrecognized": {
-      "sourceHash": "0befa12053a3393530352a9b6943e27a1875eb765842ea7dd11a02f4f0bbd667",
+      "sourceHash": "7fd1e934b082ca4a72ab05c25042dda6148f9ad5486967b3dc8ff59f84111653",
       "origin": "machine",
       "message": "{command} lista :{port} sem uma linha 'Request queue name:', então nenhum ID de processo foi associado à porta; execute {command} para ver qual processo a registrou."
     },
     "runner.port_netsh_label_unreadable": {
-      "sourceHash": "c39233438aafdaeb7205238d2bd7ace332da716b16209946b516e26694f15ce8",
+      "sourceHash": "6d58e20855beb91e18838aa211195c347e246e276d5fc8c5fe9e09e9d420d385",
       "origin": "machine",
       "message": "{command} mostra a fila de solicitações desta porta sob um rótulo no idioma de exibição do Windows que esta verificação não consegue ler; por isso, o processo que ocupa a porta não foi identificado nem interrompido, e a elevação não muda isso. Execute {command} para ver qual processo registrou a porta."
+    },
+    "runner.syzygy_service_not_ready": {
+      "sourceHash": "93263a99540efc484acda3a5e447ed5fd2ac93ca9a4399d54a51c6e50f05d176",
+      "origin": "machine",
+      "message": "O processo do serviço Syzygy foi iniciado, mas a porta {port} não responde após {seconds} segundos. Os hospedeiros não podem entrar no laboratório e as VMs de serviço não podem ser construídas até que ele responda."
+    },
+    "runner.syzygy_service_started": {
+      "sourceHash": "c67296ff34ad50d7c5358506f3c698f912625020ef6319b5d651fb096ec0f578",
+      "origin": "machine",
+      "message": "O serviço Syzygy foi iniciado (PID {serverPid}, porta {port})."
+    },
+    "runner.syzygy_service_stop_hint": {
+      "sourceHash": "cb11ad9c3c971974aaec81b1d8fc3216132d55daa43f313e669936523657b40a",
+      "origin": "machine",
+      "message": "Parar com: .\\service\\Stop-SyzygyService.ps1"
+    },
+    "runner.cache_probe_accepted": {
+      "sourceHash": "36152ece0be6326e005875fb9d4901bb906aa448a39d30cbbbb650017ba08aed",
+      "message": "Serviço de proxy de cache em {address} ACEITO (passou em todas as verificações)."
+    },
+    "runner.cache_probe_accepted_http": {
+      "sourceHash": "6545c81c265da1d66a7879484a7b54b462cbe671c93318197ea85edf8f04d159",
+      "message": "Serviço de proxy de cache em {address} ACEITO (proxy HTTP acessível na porta {port}. Consulte os avisos e falhas acima para ver quais verificações não essenciais falharam)."
+    },
+    "runner.cache_probe_invalid_address": {
+      "sourceHash": "07579cd86afa4e2f74c82119e4f112765f08cbfd30c4cc231a9c8dcfd4afb301",
+      "message": "Serviço de proxy de cache '{address}' (origem: {source}): rejeitado por não ser um endereço IPv4 ou IPv6 válido."
+    },
+    "runner.cache_probe_unreachable": {
+      "sourceHash": "5293a25c27b04085e1ac89ae6f9bfc1890ec4f0408e5311465089c30f2097eb8",
+      "message": "Serviço de proxy de cache em {address} REJEITADO porque o proxy HTTP na porta {port} está inacessível."
+    },
+    "runner.cache_zot_self_test_pending": {
+      "sourceHash": "bf2329c7398fedd062c7d5b8426b68257a689ecc1e4e1e2ae7c0dfc56ec90877",
+      "message": "  [WARN] Autoteste de sincronização do zot: nenhum resultado em {minutes} minutos. O cloud-init ainda pode\n    estar em execução. {healthUrl} mostra o resultado quando o zot estiver instalado, e\n    test/Test-CachingProxyService.ps1 o verifica neste hospedeiro."
     }
   }
 }

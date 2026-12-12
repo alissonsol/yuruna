@@ -21,10 +21,24 @@ const statusDoc = {
 function element(tag) {
   const el=makeEl(tag); el.classList={add(c){if(!el.className.split(' ').includes(c))el.className+=' '+c;},remove(c){el.className=el.className.split(' ').filter(x=>x!==c).join(' ');},toggle(c,on){if(on===undefined)on=!this.contains(c);on?this.add(c):this.remove(c);return on;},contains(c){return el.className.split(' ').includes(c);}};
   el.getBoundingClientRect=()=>({top:0,left:0,right:100,bottom:20,width:100,height:20});
+  let html = '';
+  Object.defineProperty(el, 'innerHTML', {
+    configurable: true,
+    get() { return html; },
+    set(value) { html = String(value); el.children.length = 0; }
+  });
   return el;
 }
 function runtime(html, locale, resolver) {
   const byId={}; idsIn(html).forEach(id=>byId[id]=element('div'));
+  function descendants(node) {
+    return node.children.reduce((all, child) => all.concat(child, descendants(child)), []);
+  }
+  const picker = byId['config-document-picker'];
+  if (picker) Object.defineProperties(picker, {
+    options: {get() { return this.children; }},
+    selectedIndex: {get() { return this.options.findIndex(option => option.value === this.value); }}
+  });
   const root=element('html');root.setAttribute('lang',locale);
   const listeners={};const failures=[];const timers=createTimerQueue();
   const box={performance:require('perf_hooks').performance,console:{warn(text){if(/Yuruna i18n/.test(text))failures.push(text);},error(){},log(){}},JSON,Math,Date,Number,Object,Array,RegExp,Promise,isNaN,parseInt,parseFloat,encodeURIComponent,decodeURIComponent,
@@ -32,26 +46,41 @@ function runtime(html, locale, resolver) {
     navigator:{userAgent:'baseline'},location:{hostname:'fixture',origin:'https://fixture.test',pathname:'/',search:'?cycle=000001.2026-09-18.12-00-00.426d17ef0b88426b922180dad1a9e921',hash:'',href:''},
     history:{replaceState(){}},localStorage:{getItem(){return null;},setItem(){},removeItem(){}},confirm(){return true;},YurunaMeasureRenders:true,
     document:{readyState:'loading',title:'',hidden:false,activeElement:null,body:element('body'),documentElement:root,
-      getElementById(id){return byId[id]||null;},createElement:element,createElementNS(_,name){return element(name);},createTextNode(text){return {nodeType:3,textContent:String(text)};},
+      getElementById(id){
+        return byId[id] || (byId['config-tree'] && descendants(byId['config-tree']).find(node => node.id === id)) || null;
+      },
+      createElement(tag) {
+        const node = element(tag);
+        node.focus = () => { box.document.activeElement = node; };
+        return node;
+      },
+      createElementNS(_,name){return element(name);},createTextNode(text){return {nodeType:3,textContent:String(text)};},
       querySelector(selector){if(selector === '#t tbody'){return byId['request-rows'] || (byId['request-rows']=element('tbody'));}return null;},querySelectorAll(){return [];},addEventListener(name,fn){(listeners[name]||(listeners[name]=[])).push(fn);},removeEventListener(){}}
   };
   // The genuine constructor rather than a stub: the pages that bound a request
   // put its signal on the call and abort it when the bound expires.
   box.AbortController=AbortController;
-  box.fetch=url=>{
-    const answer=resolver(String(url).split('?')[0]);
+  Object.values(byId).forEach(node => { node.focus = () => { box.document.activeElement = node; }; });
+  box.fetch=(url, init)=>{
+    const answer=resolver(String(url).split('?')[0], init || {});
     const body=answer.error?'{"ok":false,"error":"Fixture refused"}':(typeof answer.body==='string'?answer.body:JSON.stringify(answer.body));
-    return Promise.resolve({ok:!answer.error,status:answer.error?503:200,statusText:answer.error?'Unavailable':'OK',
+    const status = answer.status || (answer.error ? 503 : 200);
+    return Promise.resolve({ok:status>=200&&status<300,status,statusText:answer.error?'Unavailable':'OK',
+      headers:{get:key=>(answer.headers||{})[key]||null},
       text:()=>Promise.resolve(body),json:()=>new Promise(resolve=>resolve(JSON.parse(body)))});
   };
   box.window=box;box.globalThis=box;vm.createContext(box);vm.runInContext('Intl=undefined;String.prototype.normalize=undefined;',box);
-  return {box,byId,failures,settle:timers.settle,boot(){box.document.readyState='complete';(listeners.DOMContentLoaded||[]).forEach(fn=>fn());}};
+  return {box,byId,failures,descendants,settle:timers.settle,boot(){box.document.readyState='complete';(listeners.DOMContentLoaded||[]).forEach(fn=>fn());}};
 }
 function loadCatalog(box,domain,locale){vm.runInContext(fs.readFileSync(path.join(ROOT,'globalization/generated/browser',locale+'.'+domain+'.js'),'utf8'),box);}
 function statusResponse(page,state,url){
   if(state==='error' && !/caching-proxy-service|host-network/.test(url))return {error:true};
   if(url==='runtime/status.json')return {body:state==='empty'?{}:statusDoc};
   if(url==='control/test-config')return {body:{language:'auto',logLevel:'Information',testCycle:{cycleDelaySeconds:300},guestSequence:['guest.ubuntu.server.26']}};
+  if(url==='control/config')return {body:[{id:'test-config',fileName:'test.config.yml',exists:true}]};
+  if(url==='control/config/test-config')return {body:{id:'test-config',revision:'revision-1',
+    document:{language:'auto',logLevel:'Information',testCycle:{cycleDelaySeconds:300},guestSequence:['guest.ubuntu.server.26']},
+    overrides:{},readOnly:{}}};
   if(url==='control/guest-folders')return {body:['guest.ubuntu.server.26']};
   if(url==='control/perf-aggregates')return {body:{generatedAtUtc:'2026-09-18T12:00:00Z',sequences:state==='empty'?{}:{'project.smoke':[{cycleStartedAtUtc:'2026-09-18T12:00:00Z',durationMs:1000,stepCount:1,steps:[{name:'Setup',durationMs:1000}]}]}}};
   if(url==='control/host-diagnostic')return {body:state==='empty'?'':'cafe\u0301 茶 😀 عربي <external detail>'};
@@ -75,6 +104,244 @@ async function checkStatus(){let checked=0;
   }
   console.log('PASS: '+checked+' status page/locale/state renders with Intl and normalize unavailable');
 }
+async function checkConfigEditing() {
+  const html = fs.readFileSync(path.join(__dirname, 'config.html'), 'utf8');
+  assert.match(html, /id="config-confirmation-keep"[^>]*>2 Keep my edits<\/button>/);
+
+  function setup(resolver) {
+    const calls = [];
+    const returned = [];
+    const env = runtime(html, 'en-US', (url, init) => {
+      calls.push({url, init});
+      return resolver(url, init) || statusResponse('config', 'data', url);
+    });
+    env.box.location.replace = url => { returned.push(url); };
+    env.box.sessionStorage = {getItem: key => key === 'yurunaCtl' ? 'fixture-proof' : null};
+    env.byId['config-confirmation'].hidden = true;
+    vm.runInContext(status, env.box, {filename: 'yuruna.common.js'});
+    // These assertions identify messages by catalog key and their arguments.
+    env.box.YurunaI18n.t = (key, args) => key + (args ? ' ' + JSON.stringify(args) : '');
+    env.boot();
+    return Object.assign(env, {calls, returned});
+  }
+
+  function fire(node, event, fields) {
+    const ev = Object.assign({preventDefault(){}, stopPropagation(){}}, fields);
+    if (node['on' + event]) node['on' + event](ev);
+    (node.listeners[event] || []).forEach(listener => listener(ev));
+  }
+
+  function controls(env) {
+    return env.descendants(env.byId['config-tree']);
+  }
+
+  function byField(env, key) {
+    const row = controls(env).find(node => node.className === 'tree-row' && node.children.some(child => child.title === key));
+    assert.ok(row, 'row for ' + key);
+    return row;
+  }
+
+  function fieldInput(env, key) {
+    const input = env.descendants(byField(env, key)).find(node => node.tagName === 'INPUT');
+    assert.ok(input, 'input for ' + key);
+    return input;
+  }
+
+  function select(env, id) {
+    const picker = env.byId['config-document-picker'];
+    assert.strictEqual(picker.disabled, false);
+    picker.value = id;
+    fire(picker, 'change');
+    return env.settle();
+  }
+
+  function change(input, value) {
+    input.value = value;
+    fire(input, 'input');
+  }
+
+  function revisioned(id, document, readOnly = {}, revision = 'rev-1', overrides = {}) {
+    const headers = typeof revision === 'string' && revision !== 'absent' ? {ETag: '"' + revision + '"'} : {};
+    return {body: {id, revision, document, overrides, readOnly}, headers};
+  }
+
+  const open = setup(url => {
+    if (url === 'control/config') return {status: 403, body: {reason: 'proof-missing'}};
+    if (url === 'control/config/test-config') return revisioned('test-config', {projectUrl: 'file:///operator'}, {}, null);
+  });
+  await open.settle();
+  assert.strictEqual(open.byId['config-document-picker'].options.length, 1);
+  assert.match(open.byId['config-document-note'].textContent, /status\.no_control_proof/);
+  assert.match(open.byId['config-status'].textContent, /config_revision_missing/);
+  assert.strictEqual(open.byId['config-save'].disabled, true);
+  assert.strictEqual(fieldInput(open, 'projectUrl').value, 'file:///operator');
+  assert.strictEqual(open.calls.find(call => call.url === 'control/config').init.headers['X-Yuruna-Control'], 'fixture-proof');
+
+  const docs = [
+    {id: 'test-config', fileName: 'operator.config.yml', exists: true},
+    {id: 'users', fileName: 'users.yml', exists: true},
+    {id: 'transports', fileName: 'transports.yml', exists: false},
+    {id: 'extension:active-one', fileName: 'active-one.config.yml', exists: true}
+  ];
+  const list = {body: docs};
+  let reads = 0;
+  const conflict = setup((url, init) => {
+    if (url === 'control/config') return list;
+    if (url === 'control/config/test-config' && init.method === 'POST') return {status: 409, body: {reason: 'config_revision_conflict'}};
+    if (url === 'control/config/test-config') {
+      reads++;
+      return revisioned('test-config', {projectUrl: 'file:///stored-' + reads, repositories: {ghToken: {secret: 'dangling'}}},
+        {secrets: {'repositories.ghToken': {entry: 'missing-token', defaultEntry: 'github-token', canSetReference: false}}},
+        'rev-' + reads, {projectUrl: {source: 'pool-manifest', value: 'file:///effective'}});
+    }
+  });
+  await conflict.settle();
+  assert.strictEqual(conflict.byId['config-document-picker'].options[0].textContent, 'operator.config.yml');
+  assert.match(envText(conflict, byField(conflict, 'projectUrl')), /file:\/\/\/effective/);
+  assert.match(envText(conflict, byField(conflict, 'ghToken')), /status\.config_secret_dangling/);
+  assert.match(envText(conflict, byField(conflict, 'ghToken')), /vault:missing-token/);
+  assert.strictEqual(conflict.descendants(byField(conflict, 'ghToken')).some(node => node.tagName === 'INPUT'), false);
+  change(fieldInput(conflict, 'projectUrl'), 'file:///my-edit');
+  fire(conflict.byId['config-save-start'], 'click');
+  await conflict.settle();
+  assert.strictEqual(conflict.byId['config-confirmation'].hidden, false);
+  assert.strictEqual(conflict.box.document.activeElement, conflict.byId['config-confirmation-keep']);
+  assert.match(conflict.byId['config-confirmation-detail'].textContent, /"count":1/);
+  assert.strictEqual(conflict.calls.filter(call => call.url === 'control/start-cycle').length, 0);
+  const firstWrite = conflict.calls.find(call => call.init.method === 'POST');
+  assert.strictEqual(firstWrite.init.headers['If-Match'], '"rev-1"');
+  assert.strictEqual(JSON.parse(firstWrite.init.body).projectUrl, 'file:///my-edit');
+  assert.deepStrictEqual(JSON.parse(firstWrite.init.body).repositories.ghToken, {secret: 'dangling'});
+  fire(conflict.byId['config-confirmation-keep'], 'click');
+  assert.strictEqual(conflict.byId['config-save'].disabled, true);
+  assert.strictEqual(conflict.byId['config-save-start'].disabled, true);
+  assert.strictEqual(fieldInput(conflict, 'projectUrl').value, 'file:///my-edit');
+  fire(conflict.byId['config-save'], 'click');
+  await conflict.settle();
+  assert.strictEqual(conflict.calls.filter(call => call.init.method === 'POST').length, 1);
+  assert.strictEqual(reads, 1);
+  await select(conflict, 'users');
+  assert.match(conflict.byId['config-confirmation-title'].textContent, /config_switch_title/);
+  fire(conflict.byId['config-confirmation-keep'], 'click');
+  assert.strictEqual(conflict.byId['config-document-picker'].value, 'test-config');
+  assert.strictEqual(fieldInput(conflict, 'projectUrl').value, 'file:///my-edit');
+
+  const reload = setup((url, init) => {
+    if (url === 'control/config') return list;
+    if (url === 'control/config/test-config' && init.method === 'POST') return {status: 409, body: {reason: 'config_revision_conflict'}};
+    if (url === 'control/config/test-config') return revisioned('test-config', {projectUrl: 'file:///stored-' + (++reads)}, {}, 'rev-' + reads);
+  });
+  await reload.settle();
+  change(fieldInput(reload, 'projectUrl'), 'file:///edit');
+  fire(reload.byId['config-save'], 'click');
+  await reload.settle();
+  fire(reload.byId['config-confirmation-proceed'], 'click');
+  await reload.settle();
+  assert.strictEqual(fieldInput(reload, 'projectUrl').value, 'file:///stored-3');
+  assert.strictEqual(reload.byId['config-save'].disabled, false);
+
+  for (const refusal of [
+    {status: 400, reason: 'config_leaf_readonly', canRetry: true},
+    {status: 428, reason: 'config_revision_required', canRetry: false}
+  ]) {
+    const refused = setup((url, init) => {
+      if (url === 'control/config') return list;
+      if (url === 'control/config/test-config' && init.method === 'POST') {
+        return {status: refusal.status, body: {reason: refusal.reason}};
+      }
+      if (url === 'control/config/test-config') return revisioned('test-config', {projectUrl: 'file:///stored'});
+    });
+    await refused.settle();
+    change(fieldInput(refused, 'projectUrl'), 'file:///my-edit');
+    fire(refused.byId['config-save'], 'click');
+    await refused.settle();
+    assert.match(refused.byId['config-status'].textContent, new RegExp('status\\.api_' + refusal.reason));
+    assert.strictEqual(refused.byId['config-save'].disabled, !refusal.canRetry);
+    assert.strictEqual(fieldInput(refused, 'projectUrl').value, 'file:///my-edit');
+  }
+
+  const transports = setup((url, init) => {
+    if (url === 'control/config') return list;
+    if (url === 'control/config/transports' && init.method === 'POST') return {body: {ok: true, revision: 'written'}};
+    if (url === 'control/config/transports') return revisioned('transports', {
+      transports: {resend: {apiKey: {secret: 'unset'}, fromEmail: 'operator@example.test'}},
+      subscribers: {'cycle.failure': []}
+    }, {secrets: {'transports.resend.apiKey': {defaultEntry: 'resend-api-key', canSetReference: true}}}, 'absent');
+    if (url === 'control/start-cycle') return {body: {ok: true, action: 'spawned'}};
+  });
+  await transports.settle();
+  await select(transports, 'transports');
+  assert.match(transports.byId['config-status'].textContent, /status\.config_not_created/);
+  assert.match(envText(transports, byField(transports, 'apiKey')), /status\.config_secret_unset/);
+  const reference = fieldInput(transports, 'apiKey');
+  change(reference, 'vault:bad/reference');
+  fire(transports.byId['config-save'], 'click');
+  assert.strictEqual(reference.getAttribute('aria-invalid'), 'true');
+  assert.strictEqual(transports.calls.filter(call => call.init.method === 'POST').length, 0);
+  change(reference, 'vault:operator-resend');
+  const subscriberAdd = controls(transports).find(node => node.className === 'tree-array-add');
+  fire(subscriberAdd, 'click');
+  change(fieldInput(transports, 'address'), 'subscriber@example.test');
+  fire(transports.byId['config-save-start'], 'click');
+  await transports.settle();
+  const writes = transports.calls.filter(call => call.init.method === 'POST');
+  assert.deepStrictEqual(writes.map(call => call.url), ['control/config/transports', 'control/start-cycle']);
+  assert.strictEqual(writes[0].init.headers['If-None-Match'], '*');
+  assert.deepStrictEqual(JSON.parse(writes[0].init.body), {
+    transports: {resend: {apiKey: 'vault:operator-resend', fromEmail: 'operator@example.test'}},
+    subscribers: {'cycle.failure': [{transport: 'email', address: 'subscriber@example.test'}]}
+  });
+
+  const users = setup((url, init) => {
+    if (url === 'control/config') return list;
+    if (url === 'control/config/users' && init.method === 'POST') return {body: {ok: true, revision: 'written'}};
+    if (url === 'control/config/users') return revisioned('users', {strict: false, users: {
+      'operator.name': {localOsUser: 'operator', vaultKey: 'host-slot', localOsPasswordRef: 'host-os-slot'}
+    }}, {hostOnlyPaths: [['users', '*', 'vaultKey'], ['users', '*', 'localOsPasswordRef']]});
+  });
+  await users.settle();
+  await select(users, 'users');
+  assert.match(envText(users, byField(users, 'vaultKey')), /host-slot/);
+  assert.strictEqual(users.descendants(byField(users, 'vaultKey')).some(node => node.tagName === 'INPUT'), false);
+  const addUser = () => fire(controls(users).find(node => node.tagName === 'BUTTON' && node.textContent === 'status.config_add_user'), 'click');
+  const newUser = users.box.document.getElementById('config-user-name');
+  change(newUser, 'bad/name');
+  addUser();
+  assert.match(users.box.document.getElementById('config-add-user-error').textContent, /config_user_name_invalid/);
+  change(newUser, 'Operator.Name');
+  addUser();
+  assert.match(users.box.document.getElementById('config-add-user-error').textContent, /config_user_name_in_use/);
+  change(newUser, '__proto__');
+  addUser();
+  fire(users.byId['config-save'], 'click');
+  await users.settle();
+  const body = JSON.parse(users.calls.find(call => call.init.method === 'POST').init.body);
+  assert.strictEqual(body.users['operator.name'].vaultKey, 'host-slot');
+  assert.strictEqual(body.users['operator.name'].localOsPasswordRef, 'host-os-slot');
+  assert.deepStrictEqual(body.users['__proto__'], {localOsUser: '', corporate: {domain: '', sam: '', upn: ''}, vaultKey: '', localOsPasswordRef: ''});
+  assert.deepStrictEqual(users.returned, ['index.html']);
+
+  const extension = setup((url, init) => {
+    if (url === 'control/config') return list;
+    if (url === 'control/config/extension:active-one' && init.method === 'POST') return {body: {ok: true, revision: 'written'}};
+    if (url === 'control/config/extension:active-one') return revisioned('extension:active-one', {active: ['default']},
+      {framework: {service: {port: 4884, hosts: ['host-one']}}});
+  });
+  await extension.settle();
+  await select(extension, 'extension:active-one');
+  assert.match(envText(extension, byField(extension, 'port')), /4884/);
+  const frameworkNodes = extension.descendants(byField(extension, 'port'));
+  assert.strictEqual(frameworkNodes.some(node => node.tagName === 'INPUT'), false);
+  fire(extension.byId['config-save'], 'click');
+  await extension.settle();
+  assert.deepStrictEqual(JSON.parse(extension.calls.find(call => call.init.method === 'POST').init.body), {active: ['default']});
+
+  function envText(env, node) {
+    return env.descendants(node).map(child => child.textContent).join(' ');
+  }
+
+  console.log('PASS: document selection, revisions, conflict default, secret references, host-only leaves, and add-user');
+}
 async function checkGenerated(){let checked=0;
  for(const domain of ['cache','parser']){
   const service=domain==='cache'?'caching-proxy-service':'caching-proxy-parser-service';const source=fs.readFileSync(path.join(ROOT,'test/extension',service,domain==='cache'?'ui.go':'parse.go'),'utf8');const html=/const indexHTML = `([\s\S]*?)`/.exec(source)[1];
@@ -97,5 +364,10 @@ async function checkGenerated(){let checked=0;
 }
 module.exports = {runtime, statusResponse, statusDoc};
 if (require.main === module) {
-  const which=process.argv[2]||'all';Promise.resolve().then(()=>which==='generated'?null:checkStatus()).then(()=>which==='status'?null:checkGenerated()).catch(error=>{console.error(error.stack||error);process.exit(1);});
+  const which = process.argv[2] || 'all';
+  Promise.resolve()
+    .then(() => which === 'all' || which === 'status' ? checkStatus() : null)
+    .then(() => which === 'all' || which === 'config' ? checkConfigEditing() : null)
+    .then(() => which === 'all' || which === 'generated' ? checkGenerated() : null)
+    .catch(error => { console.error(error.stack || error); process.exit(1); });
 }

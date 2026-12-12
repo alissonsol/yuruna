@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fd17d5-cc0b-4b81-94e7-4b54d311a679
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -469,6 +469,17 @@ Describe 'image preparation returns only its boolean outcome' {
         Assert-StringEqual 'Boolean' $result.GetType().Name 'promotion progress belongs outside the return stream'
         Assert-True $result
         Assert-True ([IO.File]::Exists($script:FixtureImage.BaseImageFile))
+    }
+
+    It 'writes no sentinel for a swap that did not put the new image in place' {
+        $script:FixtureImage.Format = 'qcow2'
+        $script:FixtureImage.BaseImageFile = Join-Path $TestDrive 'fixture-extension.qcow2'
+        Mock -ModuleName Yuruna.Image Publish-YurunaBaseImage { throw 'the base image is in use' }
+        $result = Save-UbuntuExtensionImage -Image $script:FixtureImage -MinimumBytes 1 -ErrorAction SilentlyContinue
+        Assert-StringEqual 'Boolean' $result.GetType().Name 'a refused swap reaches the caller as one false value'
+        Assert-False $result
+        Should -Invoke -ModuleName Yuruna.Image Write-ImageSentinel -Times 0 -Exactly
+        Assert-False (Test-Path -Path (Join-Path $TestDrive 'fixture-extension.staging.*'))
     }
 
     It 'rejects an unavailable resize tool with one false value' {

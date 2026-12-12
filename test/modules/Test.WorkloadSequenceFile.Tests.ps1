@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42d5a706-d0d1-4156-aee4-d0f84a00a06d
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -40,6 +40,7 @@ BeforeAll {
     Import-Module (Join-Path $PSScriptRoot 'Test.SequenceResolve.psm1') -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.SequencePlanner.psm1') -Global -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Common.psm1') -Global -DisableNameChecking
+    Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
     Import-Module (Join-Path $PSScriptRoot 'Test.WorkloadRuntime.psm1') -Global -DisableNameChecking
     # The cases read a saved file as the metadata gate and the schema check do.
     Import-Module (Join-Path $PSScriptRoot '../../tools/Source.Identity.psm1') -Global -DisableNameChecking
@@ -93,7 +94,7 @@ BeforeAll {
             RepoRoot           = $root
             TestRoot           = (Join-Path $root 'test')
             SequencesDir       = $sequences
-            ConfigPath         = (Join-Path $root 'test/test.config.yml')
+            ConfigPath         = (Get-YurunaConfigPath -Id test-config -RepoRoot $root -Default)
             Config             = @{}
             RuntimeDir         = $runtime
             StatusPath         = (Join-Path $runtime 'status.json')
@@ -638,7 +639,16 @@ Describe 'publishing a file' {
         $file = Join-Path $folder 'file.yml'
         [IO.File]::WriteAllText($file, 'original')
         $dangling = Join-Path $folder 'dangling.yml'
-        $null = New-Item -ItemType SymbolicLink -Path $dangling -Value (Join-Path $folder 'missing-target.yml')
+        $missingTarget = Join-Path $folder 'missing-target.yml'
+        if ($IsWindows) {
+            # A symbolic link needs a privilege on Windows; a junction does not, but
+            # needs its target to exist when it is made, so the target goes after.
+            $null = New-Item -ItemType Directory -Path $missingTarget
+            $null = New-Item -ItemType Junction -Path $dangling -Value $missingTarget
+            Remove-Item -LiteralPath $missingTarget
+        } else {
+            $null = New-Item -ItemType SymbolicLink -Path $dangling -Value $missingTarget
+        }
         $directory = Join-Path $folder 'directory.yml'
         $null = New-Item -ItemType Directory -Path $directory
         foreach ($final in @($file, $dangling, $directory)) {

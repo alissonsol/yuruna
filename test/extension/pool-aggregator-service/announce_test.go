@@ -18,7 +18,7 @@ import (
 
 // The extension-presence announce (POST /announce): a service VM self-reports
 // the extension it runs so the Extension hosts row survives the owning host's
-// status service being down. These cover the handler's validation + identity
+// host service being down. These cover the handler's validation + identity
 // binding, the metric union with registration rows, the TTL reap, the Loki
 // rehydrate, and the /go/stash + pool-status fallbacks.
 
@@ -49,7 +49,7 @@ func TestAnnounceCreatesExtensionRow(t *testing.T) {
 	// The target derives from the SOURCE address (port 80 -> no port suffix);
 	// baseUrl is empty because the owning host is not in the view. goPath is the
 	// dashboard's ready-made link for the row.
-	want := "yuruna_pool_host_extension{pool=\"default\",hostId=\"" + testHostID + "\",hostIdDashed=\"" + dashedHostID(testHostID) + "\",area=\"stash-service\",baseUrl=\"\",target=\"http://10.0.0.7\",goPath=\"/go/stash?host=" + testHostID + "&area=stash-service\"} 1"
+	want := "yuruna_pool_host_extension{pool=\"default\",hostId=\"" + testHostID + "\",hostIdDashed=\"" + dashedHostID(testHostID) + "\",area=\"stash-service\",address=\"10.0.0.7\",baseUrl=\"\",target=\"http://10.0.0.7\",goPath=\"/go/stash?host=" + testHostID + "&area=stash-service\"} 1"
 	if !strings.Contains(m.Body.String(), want) {
 		t.Errorf("/metrics missing the announce-sourced row.\nwant: %s\ngot:\n%s", want, m.Body.String())
 	}

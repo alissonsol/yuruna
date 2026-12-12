@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42ea130d-a763-42f7-bb26-62f0af898bb7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,7 +20,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('GM-PROXY-OWNER-FIRST', 'GM-PROXY-OLD-CHECKOUT',
-        'GM-PROXY-NO-STATUS-SERVICE', 'GM-FRESH-LAB-JOIN', 'GM-ROTATE-KEY')][string]$Scenario,
+        'GM-PROXY-NO-HOST-SERVICE', 'GM-FRESH-LAB-JOIN', 'GM-ROTATE-KEY')][string]$Scenario,
     [Parameter(Mandatory)][string]$TargetRoot,
     [Parameter(Mandatory)][string]$OldRoot,
     [Parameter(Mandatory)][string]$UpstreamsPath,
@@ -61,6 +61,7 @@ if ($proxyUri.Scheme -notin @('http', 'https') -or $proxyUri.UserInfo -or $proxy
     $proxyUri.Fragment -or $proxyUri.AbsolutePath -ne '/') { throw 'The proxy URL must be a credential-free origin.' }
 if ($provisionProfile.vmName -cnotmatch '^qualification-[A-Za-z0-9._-]+$') { throw 'A qualification-prefixed VM name is required.' }
 Import-Module (Join-Path $root automation/Yuruna.Common.psm1) -Force -DisableNameChecking
+Import-Module (Join-Path $root automation/Yuruna.Configuration.psm1) -DisableNameChecking
 Import-Module (Join-Path $root test/modules/Test.HostGit.psm1) -Force -DisableNameChecking
 Import-Module (Join-Path $root test/modules/Test.SourceSelection.psm1) -Force -DisableNameChecking
 Import-Module (Join-Path $root test/modules/Test.ConfigSync.psm1) -Force -DisableNameChecking
@@ -85,15 +86,19 @@ $runtime = Join-Path $statePath runtime
 if (Test-Path -LiteralPath $runtime) { throw 'Provisioning runtime must be new for this scenario.' }
 $null = New-Item -ItemType Directory -Path $runtime
 if (-not $IsWindows) { [IO.File]::SetUnixFileMode($runtime, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite -bor [IO.UnixFileMode]::UserExecute) }
-$configPath = Join-Path $TargetRoot test/test.config.yml
+$oldCheckout = $Scenario -ceq 'GM-PROXY-OLD-CHECKOUT'
+$configPath = if ($oldCheckout) { Join-Path $TargetRoot 'test/test.config.yml' }
+    else { Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Default }
+$templatePath = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Template
 $result = [ordered]@{
     schema = 'yuruna.git-mirror.native-provision-observation/v1'; scenario = $Scenario
     passed = $false; failure = ''; startedAt = [DateTimeOffset]::UtcNow.ToString('o')
     sourceCommit = ''; sourceTree = ''; status = $null; sourceSelections = @()
     configBackupVerified = $false; rejectedReferencePreserved = $false; oldReferenceRejected = $false
-    keyIds = @(); statusServiceRestored = $false; rotationRestored = $false; cycleSource = $null; origins = $null
+    keyIds = @(); hostServiceRestored = $false; rotationRestored = $false; cycleSource = $null; origins = $null
 }
 $savedRuntime = $env:YURUNA_RUNTIME_DIR
+$savedRoot = $env:YURUNA_ROOT
 $statusStopped = $false
 $rotationActive = $false
 $originsActive = $false
@@ -103,6 +108,12 @@ $handler = [Net.Http.HttpClientHandler]::new()
 $handler.UseProxy = $false; $handler.AllowAutoRedirect = $false
 $client = [Net.Http.HttpClient]::new($handler)
 $client.Timeout = [TimeSpan]::FromSeconds(10)
+
+function Get-ProvisionConfig {
+    $document = Get-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -NoCache
+    if (-not $document.Exists) { throw "The provisioned configuration is missing at $($document.Path)." }
+    return $document
+}
 
 function Invoke-ProvisionGit {
     param([string[]]$Arguments)
@@ -150,7 +161,7 @@ function Invoke-ProvisionCycle {
     # This entry point runs the shipping gate and project cycle. A resolver
     # sample alone does not prove that the next cycle records its selection.
     Invoke-ProvisionEntryPoint -Path (Join-Path $TargetRoot test/Invoke-TestProject.ps1) `
-        -Arguments @('-ConfigPath',$configPath,'-NoStatusService') -TimeoutSeconds 1800
+        -Arguments @('-ConfigPath',$configPath,'-NoHostService') -TimeoutSeconds 1800
     $installed = Read-InstalledGitSource -RepoRoot $TargetRoot
     if (-not $installed.ContainsKey('project') -or $installed.project.verification -cne 'mirror-confirmed') {
         throw 'The real project cycle did not retain mirror-confirmed provenance.'
@@ -179,6 +190,7 @@ function Invoke-ProvisionRotation {
 
 try {
     $env:YURUNA_RUNTIME_DIR = $runtime
+    $env:YURUNA_ROOT = $TargetRoot
     $source = if ($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT') { $OldRoot } else { $framework.localPath }
     $null = Invoke-ProvisionGit @('clone','--no-hardlinks','--no-checkout','--',$source,$TargetRoot)
     $commit = if ($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT') { $fixture.commit } else { $framework.candidateCommit }
@@ -186,26 +198,33 @@ try {
     $null = Invoke-ProvisionGit @('-C',$TargetRoot,'remote','set-url','origin','https://github.com/alissonsol/yuruna.git')
     $result.sourceCommit = Invoke-ProvisionGit @('-C',$TargetRoot,'rev-parse','HEAD')
     $result.sourceTree = Invoke-ProvisionGit @('-C',$TargetRoot,'rev-parse','HEAD^{tree}')
-    Copy-Item -LiteralPath $provisionProfile.configSourcePath -Destination $configPath
-    if (-not $IsWindows) { [IO.File]::SetUnixFileMode($configPath, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
-    if ($Scenario -in @('GM-PROXY-OWNER-FIRST','GM-PROXY-OLD-CHECKOUT','GM-PROXY-NO-STATUS-SERVICE')) {
-        if ($Scenario -ceq 'GM-PROXY-NO-STATUS-SERVICE') {
+    if ($oldCheckout) {
+        Copy-Item -LiteralPath $provisionProfile.configSourcePath -Destination $configPath
+        if (-not $IsWindows) { [IO.File]::SetUnixFileMode($configPath, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite) }
+    } else {
+        $null = New-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath `
+            -Text ([IO.File]::ReadAllText($provisionProfile.configSourcePath)) -Writer 'git-mirror-provision' -Confirm:$false
+    }
+    if ($Scenario -in @('GM-PROXY-OWNER-FIRST','GM-PROXY-OLD-CHECKOUT','GM-PROXY-NO-HOST-SERVICE')) {
+        if ($Scenario -ceq 'GM-PROXY-NO-HOST-SERVICE') {
             # The provisioning entry point honors this setting; merely stopping
             # the service first would let it start it again before seeding.
             # Each read-modify-write of the configuration holds its write lock, so a
             # write another process makes between the read and the write survives.
-            Use-TestConfigLock -Path $configPath -Action {
-                $disabled = Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered
-                if (-not $disabled.statusService.enabled) { throw 'The profile must begin with an enabled status service.' }
-                Write-Information "statusService.enabled: True -> False (backup: $($provisionProfile.configSourcePath))" -InformationAction Continue
-                $disabled.statusService.enabled=$false
-                $null = Write-DocumentedTestConfig -ConfigPath $configPath -Config $disabled -TemplatePath ($configPath+'.template') -Writer 'git-mirror-provision' -Confirm:$false
+            Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
+                $snapshot = Get-ProvisionConfig
+                $disabled = $snapshot.Content
+                if (-not $disabled.hostService.enabled) { throw 'The profile must begin with an enabled host service.' }
+                Write-Information "hostService.enabled: True -> False (backup: $($provisionProfile.configSourcePath))" -InformationAction Continue
+                $disabled.hostService.enabled=$false
+                $null = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -Content $disabled `
+                    -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-provision' -Confirm:$false
             }
             $statusStopped = $true
-            Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Stop-StatusService.ps1) @()
-            if (Test-Path (Join-Path $runtime status-service.json)) { throw 'The status service was not stopped.' }
+            Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Stop-HostService.ps1) @()
+            if (Test-Path (Join-Path $runtime host-service.json)) { throw 'The host service was not stopped.' }
         } else {
-            Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Start-StatusService.ps1) @()
+            Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Start-HostService.ps1) @()
         }
         Invoke-ProvisionEntryPoint -Path (Join-Path $TargetRoot test/service/Start-CachingProxyServiceVM.ps1) `
             -Arguments @('-VMName',$provisionProfile.vmName,'-ForceRebuild') -TimeoutSeconds 3600
@@ -217,14 +236,18 @@ try {
         $result.status = Get-ProvisionStatus -AllowMissing:($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT')
         if ($Scenario -ceq 'GM-PROXY-OLD-CHECKOUT') {
             if ($null -ne $result.status) { throw 'The public old proxy unexpectedly advertises mirror capability.' }
-            $context = (Get-GitSourceConfiguration -ConfigPath $configPath).context
+            # Read the frozen checkout as an explicit external fixture, so its
+            # legacy path is not remapped as the candidate's current default.
+            $env:YURUNA_ROOT = $root
+            try { $context = (Get-GitSourceConfiguration -ConfigPath $configPath).context }
+            finally { $env:YURUNA_ROOT = $TargetRoot }
             $context.url = $proxyUri.AbsoluteUri.TrimEnd('/')
             if (@($context.verificationPublicKeys).Count -eq 0) { throw 'Old-proxy fallback needs an enrolled test key to exercise capability discovery.' }
             $selected = Get-ProvisionSelection $context
             if (-not $selected.success -or $selected.verification -cne 'origin-direct' -or
                 $selected.fallbackReason -cne 'mirror-unavailable') { throw 'The old proxy did not select bounded origin fallback.' }
         } else {
-            $expectedSource = if ($Scenario -ceq 'GM-PROXY-NO-STATUS-SERVICE') { 'github' } else { 'host' }
+            $expectedSource = if ($Scenario -ceq 'GM-PROXY-NO-HOST-SERVICE') { 'github' } else { 'host' }
             if ($result.status.buildSource.source -cne $expectedSource -or
                 $result.status.buildSource.commit -cne $commit -or -not $result.status.keyId -or
                 $result.status.version -cne ([IO.File]::ReadAllText((Join-Path $TargetRoot VERSION))).Trim()) {
@@ -244,45 +267,45 @@ try {
                 Start-Sleep -Seconds 5
             } while ([DateTimeOffset]::UtcNow -lt $deadline)
             Assert-ProvisionMirror $selected
-            $result.keyIds = @((Get-Content $configPath -Raw | ConvertFrom-Yaml).repositories.mirror.verificationPublicKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value $_ })
+            $result.keyIds = @(((Get-ProvisionConfig).Content).repositories.mirror.verificationPublicKeys | ForEach-Object { Get-ConfigMirrorKeyId -Value $_ })
             Invoke-ProvisionCycle
         }
     } elseif ($Scenario -ceq 'GM-FRESH-LAB-JOIN') {
-        $before = [IO.File]::ReadAllBytes($configPath)
+        $before = (Get-ProvisionConfig).Revision
         $rejected = $false
-        try { $null = Sync-HostConfiguration -ReferenceHost $provisionProfile.referenceHost -StatusPort $provisionProfile.referencePort -RepoRoot $TargetRoot -NonInteractive -SkipValidation -NoPool }
+        try { $null = Sync-HostConfiguration -ReferenceHost $provisionProfile.referenceHost -ReferencePort $provisionProfile.referencePort -RepoRoot $TargetRoot -NonInteractive -SkipValidation -NoPool }
         catch { if ($_.Exception.Message -notmatch 'mirror-key-confirmation-required') { throw }; $rejected=$true }
-        if (-not $rejected -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($configPath)) -cne [Convert]::ToBase64String($before)) { throw 'Unconfirmed reference trust changed the local file.' }
+        if (-not $rejected -or (Get-ProvisionConfig).Revision -cne $before) { throw 'Unconfirmed reference trust changed the local file.' }
         $reports = [Collections.Generic.List[string]]::new()
-        $null = Sync-HostConfiguration -ReferenceHost $provisionProfile.referenceHost -StatusPort $provisionProfile.referencePort -RepoRoot $TargetRoot `
+        $join = Sync-HostConfiguration -ReferenceHost $provisionProfile.referenceHost -ReferencePort $provisionProfile.referencePort -RepoRoot $TargetRoot `
             -NonInteractive -SkipValidation -NoPool -AcceptMirrorKey -InformationVariable enrollmentReports
         foreach ($report in $enrollmentReports) { $reports.Add([string]$report) }
         if (-not ($reports -match 'repositories.mirror.verificationPublicKeys:.* -> ')) { throw 'Enrollment did not report previous and new fingerprints.' }
-        $result.configBackupVerified = [Convert]::ToBase64String([IO.File]::ReadAllBytes($configPath+'.backup')) -ceq [Convert]::ToBase64String($before)
+        $result.configBackupVerified = $join.BackupPath -and (Get-FileHash -LiteralPath $join.BackupPath -Algorithm SHA256).Hash -ieq $before
         if (-not $result.configBackupVerified) { throw 'Sync backup does not preserve the previous configuration.' }
         Assert-ProvisionMirror (Get-ProvisionSelection)
         Invoke-ProvisionCycle
         foreach ($reference in @(@{host=$provisionProfile.tamperedReferenceHost;port=$provisionProfile.tamperedReferencePort;kind='tampered'},@{host=$provisionProfile.oldReferenceHost;port=$provisionProfile.oldReferencePort;kind='old'})) {
             $referenceConfig = Get-ConfigSyncReferenceConfig -ReferenceHost $reference.host -Port $reference.port
             if ($reference.kind -ceq 'old') {
-                $freshness = Test-ConfigSyncReferenceFreshness -Reference $referenceConfig -TemplatePath ($configPath+'.template')
+                $freshness = Test-ConfigSyncReferenceFreshness -Reference $referenceConfig -TemplatePath $templatePath
                 if ($freshness.IsCurrent -or 'repositories.mirror.verificationPublicKeys' -notin $freshness.Missing) {
                     throw 'The old reference fixture must actually lack the mirror schema.'
                 }
             } else {
-                $changes = @(Get-ConfigMirrorChange -Current (Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered) -Proposed $referenceConfig)
+                $changes = @(Get-ConfigMirrorChange -Current ((Get-ProvisionConfig).Content) -Proposed $referenceConfig)
                 if (-not @($changes | Where-Object Path -CEQ repositories.mirror.verificationPublicKeys).Count) {
                     throw 'The tampered reference must actually propose a different trust list.'
                 }
             }
-            $before = [IO.File]::ReadAllBytes($configPath)
+            $before = (Get-ProvisionConfig).Revision
             $rejected=$false
-            try { $null = Sync-HostConfiguration -ReferenceHost $reference.host -StatusPort $reference.port -RepoRoot $TargetRoot -NonInteractive -SkipValidation -NoPool }
+            try { $null = Sync-HostConfiguration -ReferenceHost $reference.host -ReferencePort $reference.port -RepoRoot $TargetRoot -NonInteractive -SkipValidation -NoPool }
             catch {
                 if ($reference.kind -ceq 'tampered' -and $_.Exception.Message -notmatch 'mirror-key-confirmation-required') { throw }
                 $rejected=$true
             }
-            if (-not $rejected -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($configPath)) -cne [Convert]::ToBase64String($before)) { throw 'An unconfirmed reference changed the enrolled configuration.' }
+            if (-not $rejected -or (Get-ProvisionConfig).Revision -cne $before) { throw 'An unconfirmed reference changed the enrolled configuration.' }
             if ($reference.kind -ceq 'old') { $result.oldReferenceRejected=$true } else { $result.rejectedReferencePreserved=$true }
         }
     } else {
@@ -294,16 +317,18 @@ try {
         $prepared = Invoke-ProvisionRotation Prepare
         $keyId = Get-ConfigMirrorKeyId -Value $prepared.publicKey
         if ($keyId -cne $prepared.keyId) { throw 'Prepared rotation public identity is invalid.' }
-        Use-TestConfigLock -Path $configPath -Action {
-            $overlap = (Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered)
+        Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
+            $snapshot = Get-ProvisionConfig
+            $overlap = (Get-ProvisionConfig).Content
             $overlap.repositories.mirror.verificationPublicKeys = @($overlap.repositories.mirror.verificationPublicKeys) + @($prepared.publicKey)
-            $before = [IO.File]::ReadAllBytes($configPath)
-            foreach ($change in @(Get-ConfigMirrorChange -Current (Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered) -Proposed $overlap)) {
-                Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (backup: $configPath.backup)" -InformationAction Continue
+            $previous = Get-YurunaConfigPath -Id test-config -RepoRoot $TargetRoot -Path $configPath -Previous
+            foreach ($change in @(Get-ConfigMirrorChange -Current $snapshot.Content -Proposed $overlap)) {
+                Write-Information "$($change.Path): $($change.Previous) -> $($change.Current) (previous versions: $previous)" -InformationAction Continue
             }
-            Copy-Item $configPath ($configPath+'.backup')
-            $null = Write-DocumentedTestConfig -ConfigPath $configPath -Config $overlap -TemplatePath ($configPath+'.template') -Writer 'git-mirror-provision' -Confirm:$false
-            $result.configBackupVerified = [Convert]::ToBase64String([IO.File]::ReadAllBytes($configPath+'.backup')) -ceq [Convert]::ToBase64String($before)
+            $write = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -Content $overlap `
+                -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-provision' -Confirm:$false
+            $result.configBackupVerified = $write.PreviousPath -and
+                (Get-FileHash -LiteralPath $write.PreviousPath -Algorithm SHA256).Hash -ieq $snapshot.Revision
         }
         if (-not $result.configBackupVerified) { throw 'Rotation enrollment lost its recoverable configuration.' }
         Assert-ProvisionMirror (Get-ProvisionSelection)
@@ -324,14 +349,16 @@ finally {
     }
     if ($statusStopped) {
         try {
-            Use-TestConfigLock -Path $configPath -Action {
-                $enabled = Get-Content $configPath -Raw | ConvertFrom-Yaml -Ordered
-                Write-Information "statusService.enabled: False -> True (backup: $($provisionProfile.configSourcePath))" -InformationAction Continue
-                $enabled.statusService.enabled=$true
-                $null = Write-DocumentedTestConfig -ConfigPath $configPath -Config $enabled -TemplatePath ($configPath+'.template') -Writer 'git-mirror-provision' -Confirm:$false
+            Use-YurunaConfigLock -Id test-config -RepoRoot $TargetRoot -Path $configPath -RequireLock -Action {
+                $snapshot = Get-ProvisionConfig
+                $enabled = $snapshot.Content
+                Write-Information "hostService.enabled: False -> True (backup: $($provisionProfile.configSourcePath))" -InformationAction Continue
+                $enabled.hostService.enabled=$true
+                $null = Set-YurunaConfigDocument -Id test-config -RepoRoot $TargetRoot -Path $configPath -Content $enabled `
+                    -ExpectedRevision $snapshot.Revision -Writer 'git-mirror-provision' -Confirm:$false
             }
-            Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Start-StatusService.ps1) @()
-            $result.statusServiceRestored=$true
+            Invoke-ProvisionEntryPoint (Join-Path $TargetRoot test/service/Start-HostService.ps1) @()
+            $result.hostServiceRestored=$true
         }
         catch { $result.passed=$false; $result.failure=($result.failure+' Status restore: '+$_.Exception.Message).Trim() }
     }
@@ -341,7 +368,7 @@ finally {
                 -SshKeyPath $provisionProfile.sshKeyPath -RunId $originsId -OutputPath ($output+'.origins-restored.json') -DisposableTarget
         } catch { $result.passed=$false; $result.failure=($result.failure+' Origin restore: '+$_.Exception.Message).Trim() }
     }
-    $client.Dispose(); $env:YURUNA_RUNTIME_DIR=$savedRuntime; $clock.Stop()
+    $client.Dispose(); $env:YURUNA_RUNTIME_DIR=$savedRuntime; $env:YURUNA_ROOT=$savedRoot; $clock.Stop()
     $result.durationSeconds=$clock.Elapsed.TotalSeconds
     [IO.File]::WriteAllText($output, ($result | ConvertTo-Json -Depth 25)+"`n")
 }

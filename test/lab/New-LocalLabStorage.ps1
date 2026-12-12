@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 425548c6-683c-4519-9712-2f32b36e15e8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -175,10 +175,7 @@ function Confirm-Step {
     # somebody made. Nobody made it, and the cancel path exits 0, so the caller
     # would record a clean PASS over a step that created nothing.
     Assert-YurunaPromptable -Question $Question -ParameterName '-Force'
-    $suffix = if ($DefaultYes) { '[Y/n]' } else { '[y/N]' }
-    $answer = Read-Host "$Question $suffix"
-    if ([string]::IsNullOrWhiteSpace($answer)) { return $DefaultYes }
-    return ($answer.Trim() -match '^(y|yes)$')
+    return (Read-YurunaYesNo -Question "${Question}?" -DefaultYes:$DefaultYes)
 }
 
 # --- REGION: Step progress
@@ -211,10 +208,6 @@ function Write-LabStorageStep {
 }
 
 # --- REGION: Test-IsElevated
-# Windows refuses rather than prompting, so checking first costs the operator
-# nothing: a session that cannot do the work should not be asked to confirm it
-# or to name a storage root. Sudo is primed further down, after the local-only
-# consent, because priming spends a real password. -WhatIf skips both.
 function Test-IsElevated {
     if ($IsWindows) {
         $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -223,6 +216,11 @@ function Test-IsElevated {
     return $true
 }
 
+# --- REGION: Elevation check
+# Windows refuses rather than prompting, so checking first costs the operator
+# nothing: a session that cannot do the work should not be asked to confirm it
+# or to name a storage root. Sudo is primed further down, after the local-only
+# consent, because priming spends a real password. -WhatIf skips both.
 if (-not $WhatIfPreference -and $IsWindows -and -not (Test-IsElevated)) {
     throw "Creating local accounts, SMB shares, and hosts-file entries requires an elevated session. Re-run this script from an Administrator PowerShell."
 }
@@ -287,15 +285,16 @@ if ($WhatIfPreference) {
             throw ("Creating accounts, shares and hosts entries needs root, and this run cannot ask for a password. " +
                    "Run 'sudo -v' in the same terminal first, or start this through install/setup.ps1, which takes the run's one authorization up front.")
         }
-        Write-Information ""
-        Write-Information "sudo will prompt for YOUR login password ($invokingUser) -- NOT for either storage account."
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_9c1ed292a1d4be12')
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0f3a9b6b8be0ca79' -Arguments @{ poolAccount = "$PoolAccount"; stashAccount = "$StashAccount" })
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_991c952416c4a937')
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_3a2e2fe3744a8041')
-        Write-Information ""
-        & sudo -v
-        if ($LASTEXITCODE -ne 0) {
+        $notice = @(
+            ''
+            "sudo will prompt for YOUR login password ($invokingUser) -- NOT for either storage account."
+            (Format-YurunaOperatorMessage -Key 'runner.operator_9c1ed292a1d4be12')
+            (Format-YurunaOperatorMessage -Key 'runner.operator_0f3a9b6b8be0ca79' -Arguments @{ poolAccount = "$PoolAccount"; stashAccount = "$StashAccount" })
+            (Format-YurunaOperatorMessage -Key 'runner.operator_991c952416c4a937')
+            (Format-YurunaOperatorMessage -Key 'runner.operator_3a2e2fe3744a8041')
+            ''
+        )
+        if (-not (Request-YurunaSudoAuthorization -Reason 'create the storage accounts, publish the SMB shares and add the storage aliases' -Notice $notice)) {
             throw "sudo authentication failed (exit $LASTEXITCODE)."
         }
     }
@@ -306,7 +305,7 @@ $previousConfig = $null
 $previousStorage = @{}
 if ($PSBoundParameters.ContainsKey('LabFolder')) {
     $LabFolder = Resolve-YurunaLabFolder -LabFolder $LabFolder
-    if (Test-Path -LiteralPath $paths.ConfigPath) { $previousConfig = Read-TestConfig -Path $paths.ConfigPath -NoCache }
+    if (Test-Path -LiteralPath $paths.ConfigPath) { $previousConfig = Get-YurunaConfigContent -Id test-config -Path $paths.ConfigPath -RepoRoot $paths.RepoRoot -NoCache }
     if ($Redefine -and $previousConfig -and -not $WhatIfPreference) {
         foreach ($kind in @('pool', 'stash')) {
             $config = if ($kind -eq 'pool') { Get-YurunaPoolStorageConfig -Config $previousConfig }
@@ -443,7 +442,7 @@ if ($WhatIfPreference) {
                 $copyParameters[$copyKey] = $source
             }
         }
-        & $newLab -Name $LabName -Root $storageRoot -User @($PoolAccount, $StashAccount) @copyParameters
+        & $newLab -Name $LabName -Root $storageRoot -User @($PoolAccount, $StashAccount) -SyzygyStorage:([bool]$LabFolder) @copyParameters
         if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
             throw "New-Lab.ps1 exited $LASTEXITCODE; storage was not created."
         }
@@ -458,9 +457,8 @@ if ($WhatIfPreference) {
     }
 }
 
-$labVault = Join-Path -Path $paths.RepoRoot -ChildPath 'test' `
-    -AdditionalChildPath 'status', 'extension', 'authentication', "lab.$LabName.vault.yml"
-$labPassword = Get-YurunaLabVaultPassword -Path $labVault
+$labVault = Get-YurunaConfigPath -Id "lab-vault:$LabName" -RepoRoot $paths.RepoRoot
+$labPassword = Get-YurunaLabVaultPassword -Path $labVault -RepoRoot $paths.RepoRoot
 if (-not $WhatIfPreference) {
     foreach ($t in $tiers) {
         if ([string]::IsNullOrEmpty([string]$labPassword[$t.Account])) {
@@ -613,10 +611,10 @@ $configPath = $paths.ConfigPath
 if (-not (Test-Path -LiteralPath $configPath) -and -not $WhatIfPreference) {
     # Seed from the template so the write EXTENDS a complete config instead of
     # producing a networkStorage-only file that drops every other setting.
-    $template = Join-Path $PSScriptRoot '../test.config.yml.template'
+    $template = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $paths.RepoRoot
     if (Test-Path -LiteralPath $template) {
-        Copy-Item -LiteralPath $template -Destination $configPath -Force
-        Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0662379096e5f8cc')
+        $seed = New-YurunaConfigDocument -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -Writer 'local-lab-storage' -Confirm:$false
+        if ($seed.Wrote) { Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_0662379096e5f8cc') }
     }
 }
 $storageConfig = @{ ConfigPath = $configPath; Tier = $tiers }
@@ -628,7 +626,7 @@ if (-not $LabFolder -or $PSBoundParameters.ContainsKey('MoveLogs')) { $storageCo
 $wrote = Set-LocalLabStorageConfigValue @storageConfig
 $effectiveMoveLogs = [bool]$MoveLogs
 if ($wrote) {
-    $writtenStorage = (Read-TestConfig -Path $configPath -NoCache).networkStorage
+    $writtenStorage = (Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -NoCache).networkStorage
     $effectiveMoveLogs = ConvertTo-PoolStorageBool -Value $writtenStorage.moveLogsToPoolStorage
     foreach ($t in $tiers) {
         foreach ($field in 'NetworkPath', 'NetworkUser', 'LocalPath') {
@@ -654,7 +652,7 @@ if ($WhatIfPreference -or -not $wrote) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_b641c763e543a0f7' -Arguments @{ networkPath = "$($t.NetworkPath)"; localPath = "$($t.LocalPath)"; account = "$($t.Account)" })
     }
 } else {
-    $configDoc  = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Yaml -Ordered
+    $configDoc  = Get-YurunaConfigContent -Id test-config -Path $configPath -RepoRoot $paths.RepoRoot -ThrowOnError
     $mountConfig = @{
         pool  = Get-YurunaPoolStorageConfig  -Config $configDoc
         stash = Get-YurunaStashStorageConfig -Config $configDoc
@@ -693,7 +691,8 @@ if ($WhatIfPreference -or -not $wrote) {
 Complete-LabStorageStep
 $failed = @($tiers | Where-Object { -not $mounted[$_.Kind] })
 if ($LabFolder -and $Redefine -and -not $WhatIfPreference -and $failed.Count -eq 0) {
-    Set-LocalLabStorageVaultPath -Path $labVault -Root $storageRoot -Confirm:$false
+    $labSettings = Get-YurunaConfigPath -Id "lab:$LabName" -RepoRoot $paths.RepoRoot
+    Set-LocalLabStorageVaultPath -Path $labSettings -Root $storageRoot -RepoRoot $paths.RepoRoot -Confirm:$false
 }
 Write-Information ""
 Write-Information "========"

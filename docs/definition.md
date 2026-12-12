@@ -56,13 +56,13 @@ base URL for `curl`-style fetches in priority order:
 
 1. **`$EXEC_BASE_URL`** -- explicit per-call override, used verbatim;
    always wins over auto-discovery. Classified by scheme: an
-   `http://` override is treated as a host status service (`--no-proxy`,
+   `http://` override is treated as a host service (`--no-proxy`,
    eligible for the perf-checkpoint POST);
    anything else is remote and gets neither.
 2. **`/etc/yuruna/host.env`** -- written by `New-VM.ps1` at provision
-   time. Holds `YURUNA_STATUS_SERVICE_IP` / `YURUNA_STATUS_SERVICE_PORT` for the dev
+   time. Holds `YURUNA_HOST_SERVICE_IP` / `YURUNA_HOST_SERVICE_PORT` for the dev
    iteration loop. We probe `/livecheck` with a short timeout; on
-   success the host status service takes precedence over GitHub. No
+   success the host service takes precedence over GitHub. No
    `/etc/yuruna/host.env` (CI, fresh demo) or a stopped server falls
    through to the GitHub fallback below.
 3. **GitHub, same repository, pinned commit** -- the final fallback.
@@ -131,24 +131,24 @@ Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh).
 
 ### Defining fetch-and-execute host environment variables
 
-When `/etc/yuruna/host.env` defines `YURUNA_STATUS_SERVICE_IP` and
-`YURUNA_STATUS_SERVICE_PORT`, `fetch-and-execute.sh` probes
-`http://${YURUNA_STATUS_SERVICE_IP}:${YURUNA_STATUS_SERVICE_PORT}/livecheck` and, on success,
-serves files from the host status service. Two probe details are
+When `/etc/yuruna/host.env` defines `YURUNA_HOST_SERVICE_IP` and
+`YURUNA_HOST_SERVICE_PORT`, `fetch-and-execute.sh` probes
+`http://${YURUNA_HOST_SERVICE_IP}:${YURUNA_HOST_SERVICE_PORT}/livecheck` and, on success,
+serves files from the host service. Two probe details are
 load-bearing:
 
-**`--no-proxy`.** The host status service lives on a Hyper-V Default
+**`--no-proxy`.** The host service lives on a Hyper-V Default
 Switch / VZ Shared NAT IP. If anything (subiquity leakage,
 `/etc/wgetrc`, the harness itself on the host) left `http_proxy`
 pointing at the caching-proxy-service, the probe rewrites to that proxy -- which
 is meant for external mirrors and cannot route to the host's internal
 IP -- and times out. We then silently fall through to GitHub even
-though the host status service is right there. `NO_PROXY` won't save us: this
+though the host service is right there. `NO_PROXY` won't save us: this
 is a private 172.x address that any custom `NO_PROXY` list might
 omit.
 
 **GET (not `--spider`).** `wget --spider` issues HEAD, and the host's
-`HttpListener`-backed status service RSTs HEAD on endpoints that
+`HttpListener`-backed host service RSTs HEAD on endpoints that
 declare `Content-Length` and write a body (HTTP.sys closes the
 connection rather than truncating the body). The `/livecheck` body is
 88 bytes -- discarding to `/dev/null` is cheap. The server handles
@@ -195,7 +195,7 @@ the framework archive the host serves, and of the project archive when the
 host holds a project checkout of its own: `E_ARCHIVE_COMMIT` and
 `E_ARCHIVE_SHA`, `E_PROJECT_ARCHIVE_COMMIT` and `E_PROJECT_ARCHIVE_SHA`. The
 digest is of the archive `Export-YurunaGitArchive` builds for that commit,
-which is what the status service sends for `?commit=`. The script asks for
+which is what the host service sends for `?commit=`. The script asks for
 each archive by its commit and unpacks it only when the bytes match; a mismatch
 is reported, and the script falls back as it does when the host serves
 nothing. Only these scripts carry the fields, because a console guest types the
@@ -247,7 +247,7 @@ dead cycle rather than a degraded one. So `resolve_fetch_source` tries to
 consults the pool directory only once that has gone dead, so the common path
 costs a single LAN round trip -- which is what makes it affordable in front of
 every fetch. A guest seeded with its host's guest-channel key
-(`/etc/yuruna/guest-channel.key`) sends a fresh nonce and accepts a status
+(`/etc/yuruna/guest-channel.key`) sends a fresh nonce and accepts a host
 service only when it answers with the key's HMAC for this guest's host id, so
 neither a stale address nor a directory answer can hand it to another
 responder; the plain probe of the seeded address that follows a failed resolve
@@ -301,7 +301,7 @@ GitHub would hide the real problem. Common causes:
   renewed across a host reboot, or Wi-Fi roamed to another subnet. The
   address in `host.env` was baked at New-VM time; if host-address
   mobility cannot find the new address, a reused VM outlives it.
-- Host status service crashed.
+- Host service crashed.
 - Host firewall change.
 - Default Switch / VZ Shared NAT gateway changed.
 
@@ -331,7 +331,7 @@ through to `github` -- which will fail too, but for a reason the artifact
 names correctly at the top instead of contradicting itself several
 screens later.
 
-The predicate is the *address*, not the default route: a status service
+The predicate is the *address*, not the default route: a host service
 on the same L2 segment is reachable with no default route at all, so
 keying on the route would divert guests that could still have fetched
 from the host. The check is skipped when `ip` is absent, leaving such a
@@ -478,10 +478,10 @@ trace file for debugging.
 
 **How they reach the host.** When the script was fetched from the host
 (not the GitHub fallback), the wrapper POSTs the collected checkpoints to
-`control/perf-checkpoints` on the status service **after** printing the
+`control/perf-checkpoints` on the host service **after** printing the
 completion marker. The host's step window remains open until OCR observes
 that marker, so the POST can still arrive inside it. The POST is best-effort: a failed or skipped POST never
-changes the exit code or the end-tag markers above. The status service
+changes the exit code or the end-tag markers above. The host service
 host-stamps the arrival time and writes one sidecar JSON under
 `status/perf/checkpoints/`.
 
@@ -497,7 +497,7 @@ fetch/preamble `(setup)`, and the slice after the last checkpoint runs to
 the step's end. Steps without checkpoints render unchanged.
 
 Source: [`automation/fetch-and-execute.sh`](../automation/fetch-and-execute.sh),
-[`test/service/Start-StatusService.ps1`](../test/service/Start-StatusService.ps1),
+[`test/service/Start-HostService.ps1`](../test/service/Start-HostService.ps1),
 [`test/status/yuruna.common.js`](../test/status/yuruna.common.js).
 
 <a id="42fa6f45-000b"></a>
@@ -537,7 +537,7 @@ scheme so framework + project URLs are NOT duplicated across them:
    (cloud-init-populated; Windows guests read the same keys from
    `C:\ProgramData\yuruna\host.env`).
 2. Pull `repositories.frameworkUrl` / `repositories.projectUrl` from
-   the host status service's `/control/test-config` endpoint. A guest
+   the host service's `/control/test-config` endpoint. A guest
    seeded with its host's guest-channel key asks with a fresh nonce and
    takes the two URLs only from an answer that proves the key over them
    for its host id; any other answer counts as no answer. A guest without
@@ -554,7 +554,7 @@ scheme so framework + project URLs are NOT duplicated across them:
    `YURUNA_POOL_FRAMEWORK_URL` and `YURUNA_POOL_PROJECT_URL` for the
    New-VM processes it starts, and `Get-YurunaGitHubSource` prefers that
    pair over this host's configuration. The endpoint still serves this
-   host's own pair from `test/test.config.yml`, because the pool
+   host's own pair from `config/current/test.config.yml`, because the pool
    override changes only the runner's in-memory configuration. A guest
    that gets a proven answer in step 2 therefore uses this host's pair,
    including for the clone fallbacks in steps 4 and 5; only a guest
@@ -610,12 +610,12 @@ job needs. See
 for the exact settings; one fine-grained token can only cover repositories
 under a single owner.
 
-**`--no-proxy` on host probes.** The host status service lives on a private
+**`--no-proxy` on host probes.** The host service lives on a private
 NAT IP that any inherited `http_proxy` (e.g. the caching-proxy-service) cannot
 route to.
 
 Sources (every guest script that needs framework/project repositories
-re-implements this same scheme):
+reimplements the scheme):
 
 - [`guest/ubuntu.server.24/ubuntu.server.24.update.sh`](../guest/ubuntu.server.24/ubuntu.server.24.update.sh)
 - [`guest/amazon.linux.2023/amazon.linux.2023.update.sh`](../guest/amazon.linux.2023/amazon.linux.2023.update.sh)
@@ -1098,7 +1098,7 @@ vmCores = min(hostCores - 1, max(2, floor(hostCores / 2)))
 
 **Rationale.** Floor-half-of-host is generous enough for typical yuruna
 test workloads (k8s cluster bring-up, image pulls, helm renders, .NET /
-Java builds) without starving the host of cycles for the runner, status
+Java builds) without starving the host of cycles for the runner, host
 service, and VM management itself. The 4-core floor is the practical
 minimum for `kubeadm` + `containerd` + `dockerd` plus a small workload:
 below 4 the guest churns at startup and cycles flake (kubelet self-heal
@@ -1155,23 +1155,23 @@ Source files (the guest wrappers apply the policy directly or through shared bui
 
 ### Defining the VM memory policy
 
-Unlike the core count, memory is **not** derived from the host: each
-`New-VM.ps1` writes a fixed value for its guest. The default is **12 GB**;
-the exceptions are deliberate.
+Unlike the core count, the memory default does not depend on host capacity.
+The table lists defaults for direct `New-VM.ps1` builds. The caching-proxy
+service launcher selects a memory profile separately.
 
 | Guest               | Hyper-V | macOS UTM        | Ubuntu KVM |
 |---------------------|---------|------------------|------------|
-| `amazon.linux.2023` | 12 GB   | 12 GB            | 4 GB       |
-| `ubuntu.server.24`  | 12 GB   | 12 GB            | 8 GB       |
-| `ubuntu.server.26`  | 12 GB   | 12 GB            | 8 GB       |
-| `windows.11`        | 12 GB   | 12 GB            | 8 GB       |
-| `caching-proxy-service`     | 12 GB   | 12 GB            | 12 GB      |
-| `stash-service`     | 2 GB    | 2 GB             | 2 GB       |
-| `download-agent-service` | 2 GB | 2 GB           | 2 GB       |
-| `pool-control-service` | 2 GB  | 2 GB             | 2 GB       |
-| `macos.26`          | --       | 8 GB (`-MemoryMb`) | --        |
+| `amazon.linux.2023` | 12 GiB  | 12 GiB           | 4 GiB      |
+| `ubuntu.server.24`  | 12 GiB  | 12 GiB           | 8 GiB      |
+| `ubuntu.server.26`  | 12 GiB  | 12 GiB           | 8 GiB      |
+| `windows.11`        | 12 GiB  | 12 GiB           | 8 GiB      |
+| `caching-proxy-service`     | 12 GiB  | 12 GiB           | 12 GiB     |
+| `stash-service`     | 2 GiB   | 2 GiB            | 2 GiB      |
+| `download-agent-service` | 2 GiB | 2 GiB          | 2 GiB      |
+| `pool-control-service` | 2 GiB | 2 GiB            | 2 GiB      |
+| `macos.26`          | --       | 8 GiB (`-MemoryMb`) | --        |
 
-**Rationale.** 12 GB carries the heaviest guest workload the cycles run: a
+**Rationale.** 12 GiB carries the heaviest guest workload the cycles run: a
 single-node `kubeadm` cluster (control plane + containerd + pulled images,
 ~3-4 GB) alongside a `dotnet-sdk` build/run. It is a ceiling, not a
 reservation the guest is expected to fill.
@@ -1183,17 +1183,19 @@ starves the next one with `0x800705AA` (insufficient system resources)
 until it is torn down -- the runner's cleanup paths exist for exactly that.
 
 **KVM guests are sized down** to the minimum that carries the workload
-rather than matching the Hyper-V / UTM allocation, because every extra GB
+rather than matching the Hyper-V / UTM allocation, because every extra GiB
 per VM subtracts from how many guests a KVM host can run concurrently in a
 busy pool.
 
-**The caching-proxy-service 12 GB is load-bearing**, not a default that happens to
-match: Squid's `cache_mem` is tuned to 7 GB (58 % of the VM) with 2 GB left
-for the zot registry cache, and swap is masked, so an OOM is unrecoverable.
+**The caching-proxy launcher pairs VM memory with Squid's `cache_mem`.**
+`Start-CachingProxyServiceVM.ps1` sets 8 GiB with `cache_mem 3 GB` for a
+standalone host, or 12 GiB with `cache_mem 7 GB` for a shared lab beacon.
+The larger Squid cache uses 58% of the VM. Both profiles leave room for the
+zot registry cache, which needs about 2 GiB. With swap masked, an OOM is unrecoverable.
 Tune VM RAM, `cache_mem`, and zot together -- see
 [caching.md](caching.md#caching-proxy-service--test-harness-operator-reference).
 
-**The extension services share one 2 GB default allocation**, a working-set fit
+**The extension services share one 2 GiB default allocation**, a working-set fit
 rather than a budget. None of the three holds a large resident set: the
 stash streams an SCP receive to disk next to a SQLite metadata writer,
 the download-agent streams artifacts through to the pool share instead
@@ -1202,7 +1204,7 @@ short-lived pwsh CLI invocations. Because all three hosts pin the
 allocation, the number that matters on a host carrying several of these
 at once -- a standalone host runs the caching-proxy-service and stash, plus
 the download-agent when it opts in -- is their **sum**, committed whether or
-not the guests touch it. Every GB left in them subtracts directly from
+not the guests touch it. Every GiB left in them subtracts directly from
 what the test guests on the same machine can start with. The
 caching-proxy-service is the one that cannot join the default allocation, for the
 `cache_mem` reason above.
@@ -1215,7 +1217,7 @@ biggest compile in any of the graphs -- and peaks near 1.1 GB cold, on
 both `amd64` and `arm64`; the download-agent and pool-control build
 stdlib-only graphs in about 0.4 GB. The peak does not grow with the
 guest's vCPU count, so a large host's wider `go build` parallelism does
-not raise it. That is the number the 2 GB has to carry, and the reason
+not raise it. That is the number the 2 GiB has to carry, and the reason
 it cannot go lower without moving the build out of the guest. The size
 is not only a measurement: complete cycles carry it on all three host
 drivers, both against a central pool and standalone, with every service
@@ -1225,8 +1227,8 @@ built from scratch in-guest.
 differently per host -- Hyper-V takes `-MemoryStartupBytes` /
 `-MemoryMinimumBytes` / `-MemoryMaximumBytes`, which must move **together**
 (a Startup above Maximum is rejected); macOS UTM substitutes
-`__MEMORY_SIZE__` (MB) into the `config.plist` template; KVM passes
-`--memory` (MB) to `virt-install`. A change affects **newly created** VMs
+`__MEMORY_SIZE__` (MiB) into the `config.plist` template; KVM passes
+`--memory` (MiB) to `virt-install`. A change affects **newly created** VMs
 only -- an existing guest keeps its allocation until it is recreated, or is
 resized in place per [host/read.more.md](../host/read.more.md).
 
@@ -1352,7 +1354,7 @@ countdown resets to 0 so the operator sees a fresh reload at once.
 
 ### Defining the status-page cache policy
 
-Every `.html` response from `Start-StatusService.ps1` carries
+Every `.html` response from `Start-HostService.ps1` carries
 `Cache-Control: public, max-age=60, must-revalidate`, and each HTML
 file includes a matching `<meta http-equiv="Cache-Control">` tag.
 Operators often browse the status page through a shared caching-proxy-service
@@ -1455,7 +1457,7 @@ for the host the page is being served from (not any guest).
 Round trip:
 
 1. The page's bootstrap fires a `GET /control/host-diagnostic`.
-2. The status service launches the detached worker
+2. The host service launches the detached worker
    [`test/modules/Invoke-HostDiagnosticWorker.ps1`](../test/modules/Invoke-HostDiagnosticWorker.ps1)
    and answers `202` with `{action: "pending", runId, retryAfterSeconds: 3}`.
    The worker runs the script in a child `pwsh` (`pwsh -NoLogo -NoProfile
@@ -1477,7 +1479,7 @@ Round trip:
    `white-space: pre-wrap` so the diagnostic's column-aligned tables
    keep their layout while still wrapping on narrow viewports.
 
-**Why a child `pwsh`.** The status service already runs in pwsh, but
+**Why a child `pwsh`.** The host service already runs in pwsh, but
 invoking the diagnostic in-process would interleave the script's
 transcript writes with the server's own logging and could mutate
 global preference variables
@@ -1489,10 +1491,10 @@ side-effects isolated.
 `$HOME/.yuruna/host-repair/host-diagnostic/result.txt` -- one canonical
 "most recent host diagnostic" an operator can read from the shell
 without timestamped clutter. That directory is outside every tree the
-status service serves; reading the report through the server takes the
+host service serves; reading the report through the server takes the
 same `/control/host-diagnostic` request.
 
-**Why a detached worker.** The status service handles one request at a
+**Why a detached worker.** The host service handles one request at a
 time, and the diagnostic reaches tools that can take minutes or never
 answer (`system_profiler`, `scutil`, `lsof`, the hypervisor client).
 Run inside the request loop, one slow call parked every route --
@@ -1521,7 +1523,7 @@ The Config page keeps **Save and start cycle**.
 ### Defining the status-page caching-proxy-service banner
 
 `$env:YURUNA_RUNTIME_DIR/caching-proxy-service.txt` is rewritten when
-`Start-StatusService.ps1` launches the status service and runs its
+`Start-HostService.ps1` launches the host service and runs its
 `Test-CachingProxyServiceAvailable` probe. A cycle reuses a healthy server
 at the same framework commit; restart the service to refresh the reading
 after bringing the cache up or down. The file contains trusted
@@ -1588,7 +1590,7 @@ stale on the editor pages longer than the cache window.
 
 **User-account row** (`diagnostics.html` only). The right-aligned
 `User account: <name>` text shows the OS account the
-`Start-StatusService.ps1` pwsh process is running as -- surfaced via
+`Start-HostService.ps1` pwsh process is running as -- surfaced via
 `GET /control/runtime-env` -> `serverUserAccount`
 (`[Environment]::UserName`, cross-platform). Useful when sudo /
 Run-As elevation is in play or on a host with multiple operator
@@ -1744,7 +1746,7 @@ the rendering side lives in
 ### Defining the status-page config editor
 
 [`test/status/config.html`](../test/status/config.html).
-Live edit of `test/test.config.yml`. GET `/control/test-config` parses
+Live edit of `config/current/test.config.yml`. GET `/control/test-config` parses
 the YAML on disk and returns JSON; the page renders it as an
 expandable tree. Save POSTs the in-memory JSON back; server converts
 to YAML and atomically replaces the file. Subsystems covered:
@@ -1791,7 +1793,7 @@ Page-specific behavior:
   fresh mark from probe-N.
 - **Env-var mirror.** Beneath the editable `vmStart.cachingProxyIp`
   row, a read-only mirror shows whatever
-  `$env:YURUNA_CACHING_PROXY_SERVICE_IP` the status service inherited at
+  `$env:YURUNA_CACHING_PROXY_SERVICE_IP` the host service inherited at
   startup. At cycle start the persisted value is probed first and
   wins when its `:3128` answers; the env var is the fallback probed
   only when the config value is absent or unreachable (see
@@ -1841,7 +1843,7 @@ Page-specific behavior:
   `startedAtUtc` / `endedAtUtc` window used only for untagged legacy
   checkpoint-sidecar joins; current sidecars match invocation IDs.
   Cache lives in the detached server's memory; endpoint edits in
-  `Start-StatusService.ps1` require a server restart to take effect.
+  `Start-HostService.ps1` require a server restart to take effect.
 - **Hierarchy by time containment.** The page builds each cycle's step
   tree from the `[startedMs, endedMs]` windows: a step whose window
   sits inside another's becomes its child, one level deeper. A `retry`
@@ -1864,7 +1866,7 @@ Page-specific behavior:
   (10) cycles per sequence, newest first, however many the server
   returns. The server still scans up to
   `testCycle.recentDisplayCount` (default 30, from
-  `test/test.config.yml` -- the same cap that bounds
+  `config/current/test.config.yml` -- the same cap that bounds
   `status.json.history[]`); files are sorted name-descending (ISO-8601
   filename prefixes make lexical order chronological) and clipped to
   that N before the scan.
@@ -1885,7 +1887,7 @@ Page-specific behavior:
 - **Fallback for missing step timing.** A cycle whose steps lack usable
   `startedMs` / `endedMs` is drawn as ONE gray bar and increments
   `staleCycleCount`; after the pass, `staleCycleCount > 0` inserts an
-  amber `.stale-banner` explaining that the detached status-service
+  amber `.stale-banner` explaining that the detached host-service
   process predates the icicle endpoint, and how to restart it.
 - **Recalculate button.** Right-aligned in the banner area. POSTs to
   `/control/perf-aggregates`; server invalidates the cache and
@@ -1991,10 +1993,9 @@ runtime-only files live under `<runtimeDir>/` (typically
 | `runner-attempts/<attempt>/runner-fault.queued` | `<runtimeDir>` | `Start-LogFile` in [Test.Log.psm1](../test/modules/Test.Log.psm1), once a `runner_fault` for the failed attempt is queued, found queued by the runner or found in an earlier cycle's stream | removed with its attempt folder | `{ attemptGeneration, queuedAtUtc }`: the attempt's fault reached the pending queue or a cycle stream, so no later cycle queues it again. Not served. |
 | `cycle-events.pending.json` | `<runtimeDir>` | `Add-PendingCycleEvent` in [Test.Log.psm1](../test/modules/Test.Log.psm1), for events raised while no cycle is open (boot recovery, runner faults, an orchestration cycle's leftover-VM record) | emptied by `Send-PendingCycleEvent` once the next cycle's stream holds the events | Events waiting for a cycle stream, oldest first, each with its own `timestamp` and an `eventId`; at most 200 events and 512 KiB, the oldest dropped and counted past either bound; an event larger than 512 KiB on its own is the only one dropped. Changed only under the held-open `cycle-events.pending.json.lock`. Not served. |
 | `recovery.health.json` | `<runtimeDir>` | `Set-RecoveryLedgerHealth` in [Test.RecoveryLedger.psm1](../test/modules/Test.RecoveryLedger.psm1) when the recovery ledger cannot be read or written | removed once a ledger line is written again | Why automatic recovery is disabled (`ledger-unreadable` or `ledger-unwritable`); `/control/runner-status` reports it as `recoveryDisabled`, the status page shows it, and the pool notifier queues one `pool.alert` notice per episode. |
-| `server.lease.json` | `<runtimeDir>` | the status service's listener loop (`Update-StatusServiceLease` in [Test.StatusControlRoute.psm1](../test/modules/Test.StatusControlRoute.psm1)), renewed while idle and stamped with each request | replaced by the next listener; a lease naming another process is ignored | The listener's liveness: `idle` or `busy`, the route being served and since when. A start whose probe times out leaves a listener the lease shows serving, and the host-address beacon replaces one whose lease reads wedged (`Get-StatusServiceLeaseVerdict`). Not served. |
-| `status-replace.out`, `status-replace.err` | `<runtimeDir>` | the host-address beacon, from the `Start-StatusService.ps1 -NonDestructive -ReplaceWedged` run that replaced a wedged listener | replaced by the next replacement | That start's console output, for the operator who wants to know why a listener was replaced. Not served. |
+| `server.lease.json` | `<runtimeDir>` | the host service's listener loop (`Update-HostServiceLease` in [Test.StatusControlRoute.psm1](../test/modules/Test.StatusControlRoute.psm1)), renewed while idle and stamped with each request | replaced by the next listener; a lease naming another process is ignored | The listener's liveness: `idle` or `busy`, the route being served and since when. A start whose probe times out leaves a listener the lease shows serving, and the host-address beacon replaces one whose lease reads wedged (`Get-HostServiceLeaseVerdict`). Not served. |
+| `status-replace.out`, `status-replace.err` | `<runtimeDir>` | the host-address beacon, from the `Start-HostService.ps1 -NonDestructive -ReplaceWedged` run that replaced a wedged listener | replaced by the next replacement | That start's console output, for the operator who wants to know why a listener was replaced. Not served. |
 | `runner.watchdog-kill.json` | `<runtimeDir>` | [Test.RunnerWatchdog.psm1](../test/modules/Test.RunnerWatchdog.psm1) before terminating a matching stale inner; `Write-OuterStopRecord` in [Test.RunnerOuterLoop.psm1](../test/modules/Test.RunnerOuterLoop.psm1), in the same shape, for a cycle the resident stopped | cleared before the next spawn | Attempt-bound evidence that termination was initiated by the watchdog; a non-zero gate exit alone is not a stall. |
-| `.test.config.snapshot.json` | `<runtimeDir>` | `Publish-TestConfigSnapshot` in [Test.Config.psm1](../test/modules/Test.Config.psm1), auto-fired by every `Read-TestConfig` parse | overwritten on next parse | Cross-process parsed-config snapshot (envelope: sourcePath, sourceMtime, sourceHash, publishedAt, publisherPid, config). `Read-TestConfigOrSnapshot` validates the envelope's mtime+hash against the live YAML and uses the snapshot when both still match, avoiding a redundant YAML parse in the inner. |
 | `.caching-proxy-service.env.json` | `<runtimeDir>` | no longer written | removed by [test/service/Start-CachingProxyServiceVM.ps1](../test/service/Start-CachingProxyServiceVM.ps1) | Older versions kept the cleared `*_proxy` values here for a restore that was never built. A proxy URL can carry credentials, so the cleared names are logged and the values are not kept. |
 | `yuruna-caching-proxy-service.yml` | `<runtimeDir>` | `Save-CachingProxyServiceState` in [Test.CachingProxyService.psm1](../test/modules/Test.CachingProxyService.psm1) (temp-file + Move-Item + `.backup` rotation) | merged on next save | Cache-VM password + IP. Has a `.backup` sibling rotated on each successful write; `Read-CachingProxyServiceState` falls back to the backup when the main is corrupt and rotates the bad copy to `.corrupt.<UTC>` for forensics. |
 
@@ -2662,6 +2663,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

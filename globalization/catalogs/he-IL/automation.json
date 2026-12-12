@@ -3,6 +3,11 @@
   "domain": "automation",
   "locale": "he-IL",
   "messages": {
+    "automation.config_github_token_unreadable": {
+      "message": "לא ניתן לאתר את אסימון GitHub בנתיב {path}. האורח יאותחל ללא אסימון.",
+      "origin": "machine",
+      "sourceHash": "a9be52ba6a8df39dc72be21b62ece039c238c8938ad5eef66ee0199a2eae9294"
+    },
     "automation.deploy_phase_reused": {
       "sourceHash": "21524b0a7bc92d3bb53acf3dc81019c396a437ef4ee4d1344a03b6b400e29d79",
       "message": "השלב {phase} דולג: הוא עבר עם הקלטים האלה לפני שהשלב {failedPhase} נכשל, והפלטים שלו עדיין במקומם. מחקו את {ledgerPath} כדי להריץ שוב את כל השלבים."
@@ -396,7 +401,7 @@
       "message": "גרסאות המינימום של כלי המארח מתוך {requirementFile}"
     },
     "automation.operator_19cd199193631c68": {
-      "sourceHash": "147770cce87a88bd3662356d8f7aa96a2d2087ea6ce1970e4db10f4bd60a468e",
+      "sourceHash": "5d482b692de3060f764214a97df9b62e07220ad4752cee0f55ac12e1ef388b89",
       "message": "  הזינו מספר בין 1 לבין {count}."
     },
     "automation.operator_19fa10611ea08e8b": {
@@ -548,8 +553,8 @@
       "message": "{count} שלבים נכשלו -- ההגדרה של מכונה זו לא הושלמה. רשימת השלבים שנכשלו לעיל מפרטת כל אחד מהם."
     },
     "automation.operator_2cf639068f11200e": {
-      "sourceHash": "ff96e2eaee805e1dd86d87e7b70aef661456e7b662688bbc0cd71fea22ff376f",
-      "message": "⁦downloadAgentService.enabled⁩: false בקובץ test⁦/test.config.yml⁩ מדלג רק על סוכן ההורדות{daSize}"
+      "sourceHash": "6ce34205b190310e0c2dfa0a4fd6a3ef1660c5dd96f4963bd3971c5b315e17fd",
+      "message": "⁦downloadAgentService.enabled⁩: false בקובץ ⁦config/current/test.config.yml⁩ מדלג רק על סוכן ההורדות{daSize}"
     },
     "automation.operator_2e15c2e53d3f7ff5": {
       "sourceHash": "e367e3f062d664e059d579766abdfa1f234c7ff9226bb668296d5344300e5f39",
@@ -644,8 +649,9 @@
       "message": "אבחון: הסריקה הרקורסיבית של {label} חרגה ממגבלת הזמן לאחר {timeoutSeconds}s; ייתכן שהתוצאות שלהלן אינן מלאות."
     },
     "automation.operator_3a9c0f6767b77dc5": {
-      "sourceHash": "5fe9bb7c1af582a50ebf8cea4ecda42535055d1c155da8367a77f6bf997a0fde",
-      "message": "YURUNA_STATUS_SERVICE_IP חסר או ריק בקובץ {hostEnvFile}"
+      "sourceHash": "69988d89ed8bfebdfef2f1dd4ee2ce0902944b91c0be2ba23e1ed178e2ac3ee2",
+      "origin": "machine",
+      "message": "YURUNA_HOST_SERVICE_IP חסר או ריק בקובץ {hostEnvFile}"
     },
     "automation.operator_3ae794313d668573": {
       "sourceHash": "667584e7992eac05550f76143e7d9291724d53290252f577125cad8d2c91ee3f",
@@ -1006,8 +1012,9 @@
       "message": "  - מכונה זו היא כעת נקודת הכשל היחידה של אחסון המאגר;"
     },
     "automation.operator_545f599c8329b23f": {
-      "sourceHash": "6c78b8b1d944b45d1983ffae0644c2426caa208dd03208f71be4c0eae3570974",
-      "message": "⁦/etc/hosts⁩ ממפה את yuruna-host לכתובת {mappedIp}, אך YURUNA_STATUS_SERVICE_IP הוא {hostIp} -- מיפוי שם->IP מיושן; כתובות URL המבוססות על שם יפנו למארח שגוי."
+      "sourceHash": "1c609048dd003d2f6a7463e9655b59843ec64c64b365539cb7436fd2db83b65b",
+      "origin": "machine",
+      "message": "⁦/etc/hosts⁩ ממפה את yuruna-host לכתובת {mappedIp}, אך YURUNA_HOST_SERVICE_IP הוא {hostIp} -- מיפוי שם->IP מיושן; כתובות URL המבוססות על שם יפנו למארח שגוי."
     },
     "automation.operator_5462f41e8c0e63b5": {
       "sourceHash": "542ca99792b106828d138fa71f85dadf0a3e0e39a0f82b5c88cdf6a57d4c3c90",
@@ -1022,8 +1029,9 @@
       "message": "גרסת Yuruna: {yurunaVersion}"
     },
     "automation.operator_55a6da533049c54d": {
-      "sourceHash": "c0ed62394fbab9d6d0cb652c1a5343f594210e571f0d47adf5d4cef4b503d29e",
-      "message": "תוכן JSON של ⁦/livecheck⁩ אינו מזדהה בתור yuruna-status-service (service='{service}')"
+      "sourceHash": "ff6361ddc677f300a380fa29d709c234ce4b2c64b96aa91ad23d2cace2b7d27c",
+      "origin": "machine",
+      "message": "תוכן JSON של ⁦/livecheck⁩ אינו מזדהה בתור yuruna-host-service (service='{service}')"
     },
     "automation.operator_55c150c8e52ed5c6": {
       "sourceHash": "f550ea589d73685bcd99e94342ef81d082e4cba0e0aeca65f75bf8d32e68cf1c",
@@ -1198,8 +1206,9 @@
       "message": "התקנה זו דורשת sudo פעם אחת, כעת, עבור:"
     },
     "automation.operator_657d36ac7fd4580a": {
-      "sourceHash": "cea5ae67c6170fe5aee9ea7ea7a99a73cb1526ec55768483cb025bdd83ba6430",
-      "message": "ודאו תחילה כי status service פועל במארח:"
+      "sourceHash": "a3bb17506bf68aed584f0f643de302f8128a9b1a6d3e326e4b5ff28ba3460f6e",
+      "origin": "machine",
+      "message": "ודאו תחילה כי host service פועל במארח:"
     },
     "automation.operator_659703929bd102c5": {
       "sourceHash": "753f7a0374700e1373826823dc01321b1d204029ea1002d69ce71d9609abf4ea",
@@ -1326,8 +1335,9 @@
       "message": "לוח הבקרה של מארחי Yuruna: ⁦http://{proxyIp}:3000{path}⁩"
     },
     "automation.operator_74cd64678d9ced5d": {
-      "sourceHash": "a19c4bf749c13469f0559d6cd3ae2f337c01a3bfcb0384ac77860fef02503cd2",
-      "message": "status service של המארח אינו נגיש. התיקון הנתמך הוא לבנות מחדש"
+      "sourceHash": "097e678e0057a5eb7d33b42b8e211d6cf81041520ca0808fb479a7338988b6cb",
+      "origin": "machine",
+      "message": "host service של המארח אינו נגיש. התיקון הנתמך הוא לבנות מחדש"
     },
     "automation.operator_74de2e28a089729b": {
       "sourceHash": "d2daaf528808a1d5d5f9031a020034c7d94814f865a26e4ae48a8834cbc6269d",
@@ -1438,8 +1448,9 @@
       "message": "תצורת CNI (⁦/etc/cni/net.d/⁩)"
     },
     "automation.operator_80503e4a3d349cc5": {
-      "sourceHash": "1266fb8ad79eafd56d6f09b32e61d2000abadfbaf8e217fffc5f79eeefb08771",
-      "message": "⁦/etc/hosts⁩ ממפה את yuruna-host ל־{mappedIp} (תואם ל־YURUNA_STATUS_SERVICE_IP)."
+      "sourceHash": "3630f8579dbf308da8a9762a0f0d73453a2ca90b3153b2fd966aa3e9b9fbda37",
+      "origin": "machine",
+      "message": "⁦/etc/hosts⁩ ממפה את yuruna-host ל־{mappedIp} (תואם ל־YURUNA_HOST_SERVICE_IP)."
     },
     "automation.operator_806ec1c40ae4b734": {
       "sourceHash": "c75259226626d929836cbd489fc289d1370311afe5af6eba651d97e43e22e8d0",
@@ -1466,8 +1477,9 @@
       "message": "DOCKER:‏ Docker אינו פועל או אינו תקין."
     },
     "automation.operator_83e94a134a825b6e": {
-      "sourceHash": "d4b3980d0786c3b888195610d45635a491d4ba15fdfd86204139ed6fd616d5c1",
-      "message": "YURUNA_STATUS_SERVICE_PORT חסר או ריק ב־{hostEnvFile}"
+      "sourceHash": "1606a460aca5129ab9137591819aee31b09c03e3226fe533fc2ed683572f727c",
+      "origin": "machine",
+      "message": "YURUNA_HOST_SERVICE_PORT חסר או ריק ב־{hostEnvFile}"
     },
     "automation.operator_842502c243d9b6fe": {
       "sourceHash": "d904449592d3d21bcc26dc0854f397d1e0900a826a5c25a79070209d39c790e9",
@@ -2565,12 +2577,12 @@
       "message": "REGISTRY: zot {version} של המטמון מסנכרן את תמונות המעבדה רק משום שבדיקת הסנכרון העצמית הוסיפה את http.compat {modes} לקובץ /etc/zot/config.json, שחסר בתצורה שגרסה זו של Yuruna מספקת; כל בנייה מחדש חוזרת על התיקון. דווחו על כך כדי שגרסה תכלול את המצב. פרטים: {healthUrl}"
     },
     "automation.system_diagnostic_registry_zot_incompatible": {
-      "sourceHash": "664c9679228330e3dca6574de9bec26a6491acbd2a448c0a575eba2415c5a846",
-      "message": "REGISTRY: zot {version} של המטמון מסרב לתמונות שהמעבדה מושכת: בדיקת הסנכרון העצמית קיבלה HTTP {status} עבור {image}, שהמקור מגיש, ויומן zot מבקש את http.compat {modes} (נדחו {refused} תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: במטמון, הריצו sudo /usr/local/bin/zot-sync-selftest.py --heal; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ test/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: {healthUrl}"
+      "sourceHash": "d3c309ee4fda0c0ba96147a90fafeebd2b36b744b7bc3b2d396ccc7ed77b66db",
+      "message": "REGISTRY: zot {version} של המטמון מסרב לתמונות שהמעבדה מושכת: בדיקת הסנכרון העצמית קיבלה HTTP {status} עבור {image}, שהמקור מגיש, ויומן zot מבקש את http.compat {modes} (נדחו {refused} תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: במטמון, הריצו sudo /usr/local/bin/zot-sync-selftest.py --heal; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ config/current/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: {healthUrl}"
     },
     "automation.system_diagnostic_registry_zot_incompatible_unexplained": {
-      "sourceHash": "4a680527e88e38d4be82343f6ec3684d1c3c34b3405456d2d5efcc1db7c254b7",
-      "message": "REGISTRY: zot {version} של המטמון מסרב לתמונות שהמעבדה מושכת: בדיקת הסנכרון העצמית קיבלה HTTP {status} עבור {image}, שהמקור מגיש (נדחו {refused} תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: שנו את /etc/zot/config.json במטמון כפי ששורת היומן של zot בדף התקינות מציינת, הפעילו מחדש את zot והריצו sudo /usr/local/bin/zot-sync-selftest.py; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ test/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: {healthUrl}"
+      "sourceHash": "f87753972c30fa9fb4ba3d13a295aa20e08b5d20d54fbacdfd26d2d6e53d7e74",
+      "message": "REGISTRY: zot {version} של המטמון מסרב לתמונות שהמעבדה מושכת: בדיקת הסנכרון העצמית קיבלה HTTP {status} עבור {image}, שהמקור מגיש (נדחו {refused} תמונות בדיקה). הרצה חוזרת לא תעזור. תיקונים שאינם דורשים שינוי קוד: שנו את /etc/zot/config.json במטמון כפי ששורת היומן של zot בדף התקינות מציינת, הפעילו מחדש את zot והריצו sudo /usr/local/bin/zot-sync-selftest.py; או הגדירו את vmStart.cachingProxyZotVersion ואת vmStart.cachingProxyZotSha256 בקובץ config/current/test.config.yml לגרסת zot שעובדת ובנו מחדש את המטמון; או עדכנו את Yuruna ובנו מחדש את המטמון. פרטים: {healthUrl}"
     },
     "automation.system_diagnostic_restart_pending": {
       "sourceHash": "4e4e3d04b7a5c704f1f88e71d7f7ab47a6ebdc7d5da52577eb8c7a8c41ae186e",
@@ -2849,8 +2861,9 @@
       "message": "--- {fullName}  ({length} bytes, זמן שינוי mtime {mtime}){sizeNote}{rcNote} ---"
     },
     "automation.operator_3afa1715b4f04e1b": {
-      "sourceHash": "891545110ef5ea3f22ac0024c0d530dc5e9e1338695f3a43c8a56d6993a6d58b",
-      "message": "הגדרות ⁦host.env⁩: YURUNA_STATUS_SERVICE_IP={hostIp} YURUNA_STATUS_SERVICE_PORT={hostPort}"
+      "sourceHash": "bc3a2d854227e1cfae71dec349bdd85cb72c5b4522bd8cef8f8f23731a672dc4",
+      "origin": "machine",
+      "message": "הגדרות ⁦host.env⁩: YURUNA_HOST_SERVICE_IP={hostIp} YURUNA_HOST_SERVICE_PORT={hostPort}"
     },
     "automation.operator_3c1dd62a526940d8": {
       "sourceHash": "fb1293785cc56b9a0ce54b936290f94975d9d95f90d39045fa4f9ef10131eab8",
@@ -3051,6 +3064,41 @@
     "automation.private_state_migration_lock_held": {
       "sourceHash": "85e7a7721014da777cdcea330049531c9d45aeba2650eaffc7e32a8f75513464",
       "message": "שורש המצב הפרטי הקודם {legacy} לא הועבר: {lockFile} מוחזק בידי תהליך אחר, כגון מריץ, מאזין סטטוס או בקר מארח ישנים. עצרו את התהליך הזה והפעילו שוב."
+    },
+    "automation.prompt_yes": {
+      "sourceHash": "738b0c16c1fd05973014d85a1bc297519049f9211567d5b5cedcf2b9e92a349b",
+      "origin": "machine",
+      "message": "כן"
+    },
+    "automation.prompt_no": {
+      "sourceHash": "487baa01ecff0ee70e1e3ef824a30ce598851cf92199fd6893acb164214e9cc0",
+      "origin": "machine",
+      "message": "לא"
+    },
+    "automation.prompt_default_option": {
+      "sourceHash": "0bd36a98fb458521e51a3911b8de99f7bedb922f8a8bfcc0eefed815234d79f4",
+      "origin": "machine",
+      "message": "{label} (ברירת מחדל)"
+    },
+    "automation.prompt_choice": {
+      "sourceHash": "4303cb251dbe4e5e937c4840367d9298ee7b090e86ada7158e198ffe8cfd7a75",
+      "origin": "machine",
+      "message": "בחירה"
+    },
+    "automation.prompt_destructive_confirm": {
+      "sourceHash": "f28f4ca82cc77292c29248f43da64dc8e9fa789122e38d1dd610c21bc49f17c7",
+      "origin": "machine",
+      "message": "אשרו את הפעולה ההרסנית הזו על ידי הקלדת {word}"
+    },
+    "automation.prompt_destructive_confirmed": {
+      "sourceHash": "2af1bb383124019a69ba0f659906c6fe0004dfd6775443bfbd5b09f3808a60d9",
+      "origin": "machine",
+      "message": "אושר. ממשיכים; הפעולה עשויה להימשך זמן מה."
+    },
+    "automation.prompt_destructive_word": {
+      "sourceHash": "b32246a7a59471a081a4628ba672e3a033246ba1cd8e2e0666b832dcc797da9e",
+      "origin": "machine",
+      "message": "אישור"
     }
   }
 }

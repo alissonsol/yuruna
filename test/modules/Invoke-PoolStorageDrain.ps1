@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42370011-0231-4e74-92a9-2c8cee1d8a15
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -62,12 +62,21 @@ try {
         # configured for. The orchestrator owns the single-instance lock, so nothing
         # here has to (and a lock taken out here would deadlock against it).
         $moveLogs = $false
+        $modeCfg = $null
         try {
             $modeCfg = Get-YurunaPoolStorageConfig
             if ($modeCfg) { $moveLogs = [bool]$modeCfg.MoveLogs }
         } catch { Write-Verbose "poolStorage drain: mode resolution failed: $($_.Exception.Message)" }
-        $summary = Invoke-PoolStorageDrain -HostId $HostId -LogDir $logDir -RuntimeDir $runtimeDir `
-            -MoveLogs:$moveLogs -SpaceCheck:$moveLogs -Confirm:$false
+        # A lease for the run, so the share this run mounts is released when it
+        # ends unless a runner cycle or the host service still uses it. The drain
+        # mounts through its own checks, which report a failure in its ledger.
+        $leased = $modeCfg -and (Enter-PoolStorageMount -Config $modeCfg -Holder 'drain' -RuntimeDir $runtimeDir -NoMount -Confirm:$false)
+        try {
+            $summary = Invoke-PoolStorageDrain -HostId $HostId -LogDir $logDir -RuntimeDir $runtimeDir `
+                -MoveLogs:$moveLogs -SpaceCheck:$moveLogs -Confirm:$false
+        } finally {
+            if ($leased) { $null = Exit-PoolStorageMount -Config $modeCfg -Holder 'drain' -RuntimeDir $runtimeDir -Confirm:$false }
+        }
         if ($summary) {
             $tail = if ($moveLogs) { " moved=$($summary.moved) deleted=$($summary.deleted) spaceShort=$($summary.spaceShort)" } else { '' }
             Write-Information ((Format-YurunaOperatorMessage -Key 'runner.operator_4f22b6f3e5bff59b' -Arguments @{ connectOk = "$($summary.connectOk)"; copied = "$($summary.copied)"; pending = "$($summary.pending)"; tail = "$tail"; error = "$($summary.error)" })) -InformationAction Continue

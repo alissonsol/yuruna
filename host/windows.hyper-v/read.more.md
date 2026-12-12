@@ -63,9 +63,14 @@ winget install --id SoftwareFreedomConservancy.QEMU --exact --silent `
 OCR for [Test.Tesseract.psm1](../../test/modules/Test.Tesseract.psm1):
 
 ```
-winget install --id UB-Mannheim.TesseractOCR --exact --silent `
+winget install --id tesseract-ocr.tesseract --exact --silent `
     --accept-package-agreements --accept-source-agreements
 ```
+
+Check `tesseract --version` in the account that runs the harness. Versions
+below 5.5.5 lack the fixes in the [upstream 5.5.5 release](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5).
+An older WinGet installation may use the `UB-Mannheim.TesseractOCR` package
+ID. Preserve its language data and other files before migrating it.
 
 ## 6) Enable Hyper-V
 
@@ -131,9 +136,9 @@ Resolve-QemuImgCommand -Detailed
 ## 9) Seed the Test Config
 
 ```
-cd $HOME\git\yuruna\test
-Copy-Item .\test.config.yml.template .\test.config.yml
-notepad .\test.config.yml
+cd $HOME\git\yuruna
+pwsh .\test\Test-Config.ps1
+notepad .\config\current\test.config.yml
 ```
 
 ## 10) Disable Display Timeout and Screen Lock
@@ -172,6 +177,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

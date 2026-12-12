@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 422479fd-5b54-4d62-b01f-3b7e571dd9dc
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -123,10 +123,28 @@ function Read-NativeRunnerState {
     return $record
 }
 
+function Resolve-NativeOutagePython {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    # Resolving is not proof: the Windows app execution alias for python3 is
+    # an application that exits 9009 without running anything, and a Windows
+    # Python install often provides only python. Take the first that runs.
+    foreach ($name in 'python3', 'python') {
+        foreach ($candidate in @(Get-Command $name -CommandType Application -ErrorAction SilentlyContinue)) {
+            try {
+                $null = & $candidate.Source -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' 2>&1
+                if ($LASTEXITCODE -eq 0) { return $candidate.Source }
+            } catch { continue }
+        }
+    }
+    throw 'Python 3.8 or newer is required to serve the controlled Git origin.'
+}
+
 try {
     Set-NativeOutageMode healthy
     [IO.File]::WriteAllText($fixtureConfig, (ConvertTo-Json @{ repositories = $repositories; controlPath = $control; evidencePath = $traffic }))
-    $start = [Diagnostics.ProcessStartInfo]::new((Get-Command python3 -CommandType Application).Source)
+    $start = [Diagnostics.ProcessStartInfo]::new((Resolve-NativeOutagePython))
     foreach ($argument in @((Join-Path $PSScriptRoot git_mirror_outage_fixture.py), '--config', $fixtureConfig, '--exit-on-stdin-close')) { $start.ArgumentList.Add($argument) }
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true; $start.RedirectStandardInput = $true
@@ -137,7 +155,7 @@ try {
     $endpoint = $ready.Result | ConvertFrom-Json -AsHashtable
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Process -Id $PID).Path)
     foreach ($argument in @('-NoProfile', '-NonInteractive', '-File', (Join-Path $target 'test/Start-TestRunner.ps1'),
-            '-ConfigPath', [IO.Path]::GetFullPath($ConfigPath), '-NoStatusService', '-NoGitPull', '-logLevel', 'Verbose', '-Verbose')) { $start.ArgumentList.Add($argument) }
+            '-ConfigPath', [IO.Path]::GetFullPath($ConfigPath), '-NoHostService', '-NoGitPull', '-logLevel', 'Verbose', '-Verbose')) { $start.ArgumentList.Add($argument) }
     $start.WorkingDirectory = $target
     $start.UseShellExecute = $false
     $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true; $start.RedirectStandardInput = $true

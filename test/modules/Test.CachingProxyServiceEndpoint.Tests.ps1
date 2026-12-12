@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 424c3d85-6f03-4c68-b42d-34204ceb41ef
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -180,9 +180,9 @@ Describe 'Test-CachingProxyService.ps1 resolves through the shared runner-order 
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($discoveryTestCpPath, [ref]$null, [ref]$null)
         $readsConfig = @($ast.FindAll({ param($n)
             $n -is [System.Management.Automation.Language.CommandAst] -and
-            $n.GetCommandName() -eq 'Read-TestConfig'
+            $n.GetCommandName() -eq 'Get-YurunaConfigContent'
         }, $true))
-        Assert-True ($readsConfig.Count -ge 1) 'the script loads test.config.yml (Read-TestConfig)'
+        Assert-True ($readsConfig.Count -ge 1) 'the script loads test.config.yml through the configuration module'
         $keyRefs = @($ast.FindAll({ param($n)
             ($n -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $n.Value -eq 'cachingProxyIp') -or
             ($n -is [System.Management.Automation.Language.MemberExpressionAst] -and $n.Member.Extent.Text -eq 'cachingProxyIp')
@@ -201,5 +201,54 @@ Describe 'Test-CachingProxyService.ps1 resolves through the shared runner-order 
             $n.Left.Extent.Text -match '(?i)^\$env:YURUNA_CACHING_PROXY_SERVICE_IP$'
         }, $true))
         Assert-True ($envWrites.Count -eq 0) 'the runner publishes the winner; the smoke test must not mutate the session'
+    }
+}
+
+Describe 'local caching-proxy enrollment preserves operator settings' {
+    It 'keeps a different existing proxy and fills a blank proxy without replacing the project URL' {
+        Import-Module powershell-yaml -ErrorAction Stop
+        $script:EnrollmentRoot = Join-Path $TestDrive 'enrollment'
+        $config = Get-YurunaConfigPath -Id test-config -Default -RepoRoot $script:EnrollmentRoot
+        $template = Get-YurunaConfigPath -Id test-config -Template -RepoRoot $script:EnrollmentRoot
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $config))
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $template))
+        [IO.File]::WriteAllText($template, @'
+repositories:
+  mirror:
+    mode: prefer
+    url: ""
+    verificationPublicKeys: []
+  projectUrl: file:///template/project
+vmStart:
+  cachingProxyIp: ""
+'@)
+        $operator = @'
+repositories:
+  projectUrl: file:///operator/project
+vmStart:
+  cachingProxyIp: 192.0.2.21
+'@
+        [IO.File]::WriteAllText($config, $operator)
+        Mock -ModuleName Test.CachingProxyService Get-CachingProxyServiceStatePath {
+            Join-Path $script:EnrollmentRoot 'yuruna-caching-proxy-service.yml'
+        }
+        Set-YurunaConfigRoot $script:EnrollmentRoot
+        try {
+            Set-CachingProxyGitMirrorEnrollment -ConfigPath $config -ProxyIp '192.0.2.22' -Confirm:$false | Should -BeFalse
+            [IO.File]::ReadAllText($config) | Should -BeExactly $operator
+
+            $blank = $operator.Replace('192.0.2.21', '""')
+            [IO.File]::WriteAllText($config, $blank)
+            Set-CachingProxyGitMirrorEnrollment -ConfigPath $config -ProxyIp '192.0.2.22' -Confirm:$false | Should -BeTrue
+            $after = Get-YurunaConfigContent -Id test-config -Path $config -NoCache -ThrowOnError
+            $after.repositories.projectUrl | Should -BeExactly 'file:///operator/project'
+            $after.vmStart.cachingProxyIp | Should -BeExactly '192.0.2.22'
+            $history = @(Get-YurunaConfigHistory -Id test-config -Path $config -RepoRoot $script:EnrollmentRoot)
+            $history.Count | Should -Be 1
+            [IO.File]::ReadAllText($history[0].Path) | Should -BeExactly $blank
+            [IO.File]::Exists("$config.backup") | Should -BeFalse
+        } finally {
+            Set-YurunaConfigRoot $null
+        }
     }
 }

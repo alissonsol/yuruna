@@ -41,16 +41,16 @@ import (
 )
 
 const (
-	defaultListenAddr = ":9400"
-	defaultSquidLog   = "/var/log/squid/yuruna_access.log"
-	defaultLokiURL    = "http://127.0.0.1:3100/loki/api/v1/push"
-	defaultPool       = "default"
-	defaultStatusPort = 8080
-	defaultInterval   = 30 * time.Second
-	defaultHostTtl    = 24 * time.Hour     // keep a hostId in the view this long after last contact
-	defaultRehydrate  = 7 * 24 * time.Hour // restore cycle counts from Loki on startup over this trailing window
-	probeTimeout      = hostpoll.ProbeTimeout
-	pushTimeout       = loki.RequestTimeout
+	defaultListenAddr      = ":9400"
+	defaultSquidLog        = "/var/log/squid/yuruna_access.log"
+	defaultLokiURL         = "http://127.0.0.1:3100/loki/api/v1/push"
+	defaultPool            = "default"
+	defaultHostServicePort = 8080
+	defaultInterval        = 30 * time.Second
+	defaultHostTtl         = 24 * time.Hour     // keep a hostId in the view this long after last contact
+	defaultRehydrate       = 7 * 24 * time.Hour // restore cycle counts from Loki on startup over this trailing window
+	probeTimeout           = hostpoll.ProbeTimeout
+	pushTimeout            = loki.RequestTimeout
 	// lokiReadyWait bounds the startup wait for Loki's /ready, and then the
 	// delivery of what an earlier run left queued, before the startup reads run
 	// regardless.
@@ -110,6 +110,12 @@ const (
 	// caller asks for it, and the cross-language route test pins that map
 	// one-for-one against the constants listed there.
 	routePromTargets = "/api/v1/prometheus-targets"
+	// The builder identity from the last successful Syzygy read. Worker setup
+	// discovers it directly through Get-YurunaSyzygyLab.
+	routeSyzygy = "/api/v1/syzygy"
+	// The caching-proxy VM's host.env, which names the Syzygy service address
+	// (YURUNA_SYZYGY_SERVICE_IP and _PORT) and the builder's host id.
+	defaultSyzygyHostEnv = "/etc/yuruna/host.env"
 	// The key file the provisioned unit names on -auth-token-file. Matching this
 	// path exactly is what licenses the legacy fallback: an operator who named some
 	// other path meant that path, and quietly reading a different file would hand
@@ -180,16 +186,16 @@ var (
 type poolState struct {
 	// st owns the pool view and its lock: hosts, cycle counters, incidents,
 	// announces, lab codes, address counts, aliases and the canary ring.
-	st          *poolstate.State
-	pool        string
-	statusPort  int
-	incidentN   int           // open an incident at >= this many fails within incidentWin
-	incidentWin time.Duration // trailing window for the fail-burst rule
-	crossN      int           // distinct hosts failing within crossWin to open a pool-wide incident
-	crossWin    time.Duration // window for cross-host "failing together"
-	announceTtl time.Duration // reap an announce entry not refreshed within this window (0 disables /announce)
-	hostTtl     time.Duration // drop a hostId from the view this long after last contact
-	repairTTL   time.Duration // how long a repair capability reading stays current (RepairView)
+	st              *poolstate.State
+	pool            string
+	hostServicePort int
+	incidentN       int           // open an incident at >= this many fails within incidentWin
+	incidentWin     time.Duration // trailing window for the fail-burst rule
+	crossN          int           // distinct hosts failing within crossWin to open a pool-wide incident
+	crossWin        time.Duration // window for cross-host "failing together"
+	announceTtl     time.Duration // reap an announce entry not refreshed within this window (0 disables /announce)
+	hostTtl         time.Duration // drop a hostId from the view this long after last contact
+	repairTTL       time.Duration // how long a repair capability reading stays current (RepairView)
 	// Push-ingest: the shared bearer token gating POST /ingest (empty ->
 	// ingest disabled, never an unauthenticated write route), plus the Loki push URL
 	// + client the handler needs.
@@ -235,6 +241,10 @@ type poolState struct {
 	// so a failing disk is logged once rather than every poll.
 	ringStateFile   string
 	ringWriteFailed bool
+	// syzygyHostEnv is the host.env each poll reads the Syzygy service
+	// address from; empty leaves the Syzygy unread and /api/v1/syzygy
+	// reporting it as not configured.
+	syzygyHostEnv string
 }
 
 // poolStatsCacheEntry is one memoized /api/v1/pool-stats answer.
@@ -243,10 +253,10 @@ type poolStatsCacheEntry struct {
 	payload []byte
 }
 
-func newPoolState(pool string, statusPort int) *poolState {
+func newPoolState(pool string, hostServicePort int) *poolState {
 	return &poolState{
 		st:   poolstate.New(),
-		pool: pool, statusPort: statusPort, incidentN: defaultIncidentN, incidentWin: defaultIncidentWin,
+		pool: pool, hostServicePort: hostServicePort, incidentN: defaultIncidentN, incidentWin: defaultIncidentWin,
 		crossN: defaultCrossN, crossWin: defaultCrossWin,
 		announceTtl: defaultAnnounceTtl,
 		hostTtl:     defaultHostTtl,
@@ -281,7 +291,7 @@ func (s *poolState) deepLinkLookback() time.Duration {
 // the collector's own ring code.
 func (s *poolState) poller() *poll.Poller {
 	return poll.New(poll.Config{
-		State: s.st, Pool: s.pool, StatusPort: s.statusPort, HostTTL: s.hostTtl, SeenTTL: s.seenTtl(),
+		State: s.st, Pool: s.pool, HostServicePort: s.hostServicePort, SyzygyHostEnv: s.syzygyHostEnv, HostTTL: s.hostTtl, SeenTTL: s.seenTtl(),
 		AnnounceTTL: s.announceTtl, IncidentN: s.incidentN, IncidentWindow: s.incidentWin,
 		CrossN: s.crossN, CrossWindow: s.crossWin, EventCursors: s.eventCur,
 		ProxyTag: controlTagFor(s.authToken), Outbox: s.outbox,
@@ -393,6 +403,10 @@ func (s *poolState) handlePrometheusTargets(w http.ResponseWriter, r *http.Reque
 
 func (s *poolState) handleExtensionHosts(w http.ResponseWriter, r *http.Request) {
 	s.routeServer().HandleExtensionHosts(w, r)
+}
+
+func (s *poolState) handleSyzygy(w http.ResponseWriter, r *http.Request) {
+	s.routeServer().HandleSyzygy(w, r)
 }
 
 func (s *poolState) handlePoolStats(w http.ResponseWriter, r *http.Request) {
@@ -561,7 +575,7 @@ func main() {
 	squidLog := flag.String("squid-log", defaultSquidLog, operatorMessage("aggregator.help_squid_access_log_to_discover_pool_client_ips_from_93473aba", nil))
 	lokiURL := flag.String("loki", defaultLokiURL, operatorMessage("aggregator.help_loki_push_api_url_c89d9321", nil))
 	pool := flag.String("pool", defaultPool, operatorMessage("aggregator.help_pool_name_label_31358a97", nil))
-	statusPort := flag.Int("status-port", defaultStatusPort, operatorMessage("aggregator.help_status_service_port_to_probe_on_each_discovered_ip_e5073cc7", nil))
+	hostServicePort := flag.Int("host-service-port", defaultHostServicePort, operatorMessage("aggregator.help_host_service_port_to_probe_on_each_discovered_ip_e5073cc7", nil))
 	hostMetricsPort := flag.Int("host-metrics-port", defaultHostMetricsPort, operatorMessage("aggregator.help_port_the_machine_metrics_exporter_listens_on_for_each__0ae78ba6", nil))
 	interval := flag.Duration("interval", defaultInterval, operatorMessage("aggregator.help_poll_discover_interval_a9ec46cd", nil))
 	rehydrateWin := flag.Duration("rehydrate-window", defaultRehydrate, operatorMessage("aggregator.help_on_startup_restore_cycle_counts_from_loki_over_this_tr_36b6bc4f", nil))
@@ -573,6 +587,7 @@ func main() {
 	hostTtl := flag.Duration("host-ttl", defaultHostTtl, operatorMessage("aggregator.help_drop_a_host_from_the_pool_view_this_long_after_last_co_58ed8eb1", nil))
 	poolArchiveRoot := flag.String("pool-archive-root", "", operatorMessage("aggregator.help_the_pool_share_s_hosts_directory_on_this_machine_e_g_m_bd4bd40e", nil))
 	handoverStateFile := flag.String("handover-state-file", "", "")
+	syzygyHostEnv := flag.String("syzygy-host-env", defaultSyzygyHostEnv, "")
 	backfillStateDir := flag.String("backfill-state-dir", defaultBackfillStateDir, "")
 	lokiOutboxDir := flag.String("loki-outbox-dir", defaultLokiOutboxDir, operatorMessage("aggregator.help_loki_outbox_dir", nil))
 	frameworkRingStateFile := flag.String("framework-ring-state-file", defaultFrameworkRingStateFile, operatorMessage("aggregator.help_framework_ring_state_file", nil))
@@ -587,12 +602,13 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	go func() { <-sig; cancel() }()
 
-	state := newPoolState(*pool, *statusPort)
+	state := newPoolState(*pool, *hostServicePort)
 	state.handoverFile = strings.TrimSpace(*handoverStateFile)
 	if err := state.loadHandovers(); err != nil {
 		log.Fatal(err)
 	}
 	state.ringStateFile = strings.TrimSpace(*frameworkRingStateFile)
+	state.syzygyHostEnv = strings.TrimSpace(*syzygyHostEnv)
 	state.loadRingState()
 	// A port outside the valid range would publish a document Prometheus rejects
 	// whole, taking every host's machine metrics with it; keep the default and
@@ -711,6 +727,11 @@ func main() {
 	// knowing only the caching-proxy-service address it already has. Read-only and open,
 	// the same posture as /api/v1/pool-status.
 	mux.HandleFunc(routeExtensionHosts, state.handleExtensionHosts)
+	// /api/v1/syzygy: the machine that builds the lab's service VMs, read from
+	// the address host.env names. Kept out of pool-status, /metrics and the
+	// scrape document: it is not a pool host. Read-only and open, like
+	// /api/v1/pool-status.
+	mux.HandleFunc(routeSyzygy, state.handleSyzygy)
 	// /api/v1/pool-stats: per-HOST terminal-cycle counts over a preset window,
 	// the numbers behind the pool-control board's cards. Per-host, not per-pool,
 	// because membership lives in the configuration store this service never reads --
@@ -730,7 +751,7 @@ func main() {
 	}
 	// /go/cycle: dashboard timeline click -> 302 to the host's cycle-results folder,
 	// resolving the host's CURRENT IP live (so the link survives an IP change). Open
-	// (no auth): it only redirects to a host's already-open status service.
+	// (no auth): it only redirects to a host's already-open host service.
 	mux.HandleFunc("/go/cycle", state.handleGoCycle)
 	mux.HandleFunc("/go/host-event", state.handleGoHostEvent)
 	// /go/cycle-share: the same click, resolved the same way, but landing on the
@@ -821,7 +842,7 @@ func main() {
 		scheme = "https+http"
 		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
-	log.Print(operatorMessage("aggregator.log_pool_aggregator_service_listening_on_value1_value2_poo_b30f8764", map[string]any{"value1": fmt.Sprintf("%s", *addr), "value2": fmt.Sprintf("%s", scheme), "value3": fmt.Sprintf("%q", *pool), "value4": fmt.Sprintf("%s", *squidLog), "value5": fmt.Sprintf("%d", *statusPort), "value6": fmt.Sprintf("%s", *lokiURL), "value7": fmt.Sprintf("%s", *interval), "value8": fmt.Sprintf("%s", authState)}))
+	log.Print(operatorMessage("aggregator.log_pool_aggregator_service_listening_on_value1_value2_poo_b30f8764", map[string]any{"value1": fmt.Sprintf("%s", *addr), "value2": fmt.Sprintf("%s", scheme), "value3": fmt.Sprintf("%q", *pool), "value4": fmt.Sprintf("%s", *squidLog), "value5": fmt.Sprintf("%d", *hostServicePort), "value6": fmt.Sprintf("%s", *lokiURL), "value7": fmt.Sprintf("%s", *interval), "value8": fmt.Sprintf("%s", authState)}))
 	var serveErr error
 	if useTLS {
 		// With the leaf present, :9400 answers both protocols on one port: TLS for the

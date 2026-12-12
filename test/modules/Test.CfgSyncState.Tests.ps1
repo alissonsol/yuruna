@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4241d9f0-ad34-48bf-acbd-de2cff3f7bf7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,12 +20,12 @@
 .SYNOPSIS
     Get-YurunaHostId persists the host UUID with create-exclusive atomicity (one id
     per host under concurrent first use, $null on a genuine persist failure), and
-    Update-TestConfigFromTemplate rewrites test.config.yml through the atomic
+    Configuration reconciliation rewrites test.config.yml through the atomic
     Write-YurunaStateFile primitive.
 .DESCRIPTION
     Behavioral tests for Get-YurunaHostId (Test.YurunaDir); AST guards for the
     create-exclusive Move and for the atomic config-rewrite routing in
-    Test.ConfigSync. The throw-free Should assertions run under Pester 6.x.
+    Test.ConfigSync and its configuration provider. The throw-free Should assertions run under Pester 6.x.
 #>
 
 BeforeAll {
@@ -33,6 +33,7 @@ Import-Module (Join-Path $PSScriptRoot 'Test.Assert.psm1') -Global -DisableNameC
 $here        = Split-Path -Parent $PSCommandPath
 $yurunaDir   = Join-Path $here 'Test.YurunaDir.psm1'
 $script:configSync  = Join-Path $here 'Test.ConfigSync.psm1'
+$script:configuration = Join-Path $here '../../automation/Yuruna.Configuration.psm1'
 Import-Module $yurunaDir -Force -ErrorAction SilentlyContinue
 
 # --- REGION: https://yuruna.link/42d69dfa-0015
@@ -164,21 +165,31 @@ Describe 'Get-YurunaHostId persists a stable host UUID atomically' {
     }
 }
 
-Describe 'Update-TestConfigFromTemplate rewrites test.config.yml atomically (AST)' {
+Describe 'Configuration reconciliation rewrites test.config.yml atomically (AST)' {
     It 'never writes the config path with a non-atomic Set-Content' {
         (Get-CommandWithTextCount -Ast (Get-FileAst $script:configSync) -Name 'Set-Content' -Text '$ConfigPath') | Should -Be 0
     }
-    It 'routes every config rewrite through the atomic Write-YurunaStateFile' {
-        (Get-CommandWithTextCount -Ast (Get-FileAst $script:configSync) -Name 'Write-YurunaStateFile' -Text '$ConfigPath') | Should -BeGreaterOrEqual 3
+    It 'routes reconcile, seed, set and restore through the atomic document provider' {
+        $syncAst = Get-FileAst $script:configSync
+        foreach ($command in 'Set-YurunaConfigDocument', 'Restore-YurunaConfigDocument') {
+            (Get-CommandWithTextCount -Ast $syncAst -Name $command -Text '$ConfigPath') | Should -BeGreaterOrEqual 1
+        }
+        $runner = Get-FileAst (Join-Path $PSScriptRoot 'Invoke-TestRunnerInnerLoop.ps1')
+        (Get-CommandWithTextCount -Ast $runner -Name 'Update-YurunaConfigDocument' -Text '$ConfigPath') | Should -Be 1
+        $validator = Get-FileAst (Join-Path (Split-Path -Parent $PSScriptRoot) 'Test-Config.ps1')
+        (Get-CommandWithTextCount -Ast $validator -Name 'New-YurunaConfigDocument' -Text '$ConfigPath') | Should -Be 1
+        (Get-CommandWithTextCount -Ast (Get-FileAst $script:configuration) -Name 'Write-YurunaStateFile' -Text '$Location.Path') |
+            Should -Be 1
     }
-    It 'resolves Write-YurunaStateFile when only Test.ConfigSync is imported (self-loads its dependency)' {
-        # The rewrite routes through Write-YurunaStateFile (Test.StateFile). Every consumer
-        # of Test.ConfigSync -- including the operator validator Test-Config.ps1, which does
-        # not load the full runner set -- must have that primitive in scope, so the module
-        # imports it itself. Guard against a future top-level import removal.
+    It 'writes a documented configuration with only Test.ConfigSync imported' {
         Get-Module Test.StateFile, Test.ConfigSync | Remove-Module -Force -ErrorAction SilentlyContinue
+        Import-Module powershell-yaml -ErrorAction Stop
         Import-Module $script:configSync -Force -DisableNameChecking
-        (Get-Command Write-YurunaStateFile -ErrorAction SilentlyContinue) | Should -Not -BeNullOrEmpty
+        $path = Join-Path $TestDrive documented.yml
+        $config = @{ repositories = @{ projectUrl = 'file:///operator/project' } }
+        Write-DocumentedTestConfig -ConfigPath $path -Config $config -Confirm:$false | Should -BeTrue
+        (Get-Content -LiteralPath $path -Raw | ConvertFrom-Yaml -Ordered).repositories.projectUrl |
+            Should -BeExactly 'file:///operator/project'
     }
 }
 

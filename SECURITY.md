@@ -60,11 +60,12 @@ Out of scope:
 Yuruna's design assumes the operator controls the host. Treat the
 following as your responsibility, not the project's:
 
-- **Credentials** -- files matching `*.config.yml`,
-  `transports.yml` (notification), and the per-cycle authentication
-  vault under `test/status/extension/authentication/`
-  hold secrets and are gitignored. Never commit them.
-- **Network exposure** -- Kubernetes deployments, the status service,
+- **Credentials** -- the gitignored directories `vault/current/` and
+  `vault/previous/` hold vault credentials. The gitignored directories
+  `config/current/` and `config/previous/` hold local settings and can contain
+  credentials, including notification transport keys. Keep all four directories
+  private and never commit their contents.
+- **Network exposure** -- Kubernetes deployments, the host service,
   and the caching-proxy-service bind to the host. Restrict ingress before
   running outside a trusted LAN.
 - **Cloud cost and blast radius** -- see the cost warning in
@@ -92,6 +93,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](README.md)

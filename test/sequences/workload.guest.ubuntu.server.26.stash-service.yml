@@ -50,7 +50,7 @@ workload:
     text: "/usr/local/lib/yuruna/fetch-and-execute.sh guest/ubuntu.server.26/ubuntu.server.26.stash-service.sh"
     description: "ubuntu.server.26.stash-service.sh"
     waitPattern: "FETCHED AND EXECUTED:"
-    timeoutSeconds: 900
+    timeoutSeconds: 1800
 
   - action: inputTextAndEnter
     text: "clear; exit;"

@@ -117,9 +117,9 @@ pwsh ./Enable-TestAutomation.ps1
 ## 6) Seed the Test Config
 
 ```
-cd ~/git/yuruna/test
-cp test.config.yml.template test.config.yml
-$EDITOR test.config.yml
+cd ~/git/yuruna
+pwsh test/Test-Config.ps1
+$EDITOR config/current/test.config.yml
 ```
 
 ## 7) First Launch of UTM
@@ -148,6 +148,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../README.md)

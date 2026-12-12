@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42904a4e-7e96-4d32-883d-8326239ad090
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -44,6 +44,7 @@
 # explicitly so the helpers stay testable.
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.OuterLog.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.HostGit.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Test.SourceSelection.psm1') -DisableNameChecking
@@ -146,7 +147,7 @@ function Test-OuterNewCommitsAvailable {
         [string]$ConfigPath,
         [datetime]$DeadlineUtc = [datetime]::UtcNow.AddSeconds(30)
     )
-    if (-not $ConfigPath) { $ConfigPath = Join-Path $RepoRoot 'test/test.config.yml' }
+    $ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
     # The failure pause polls this every few minutes while the operator may be
     # saving test.config.yml; a config that does not parse, or a mirror block
     # that is invalid, ends this probe and never the resident runner.
@@ -253,7 +254,7 @@ function Invoke-OuterGitPull {
     $script:LastOuterPullFailure = ''
     $script:LastOuterPullFailureClass = 'bootstrap_sync'
     $script:LastOuterSourceSelection = $null
-    if (-not $ConfigPath) { $ConfigPath = Join-Path $RepoRoot 'test/test.config.yml' }
+    $ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $RepoRoot -Path $ConfigPath
     try {
         $snapshot = Get-GitSourceConfiguration -ConfigPath $ConfigPath
         $prior = Read-InstalledGitSource -RepoRoot $RepoRoot
@@ -321,7 +322,7 @@ function Get-OuterRemoteSha {
         [string]$ConfigPath,
         [datetime]$DeadlineUtc = [datetime]::UtcNow.AddSeconds(30))
     if ([string]::IsNullOrWhiteSpace($RemoteUrl)) { return $null }
-    if (-not $ConfigPath) { $ConfigPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'test.config.yml' }
+    if (-not $ConfigPath) { $ConfigPath = Get-YurunaConfigPath -Id test-config }
     # Same contract as Test-OuterNewCommitsAvailable: a failed probe is "no answer".
     try {
         $snapshot = Get-GitSourceConfiguration -ConfigPath $ConfigPath
@@ -590,11 +591,10 @@ function Get-OuterTimeoutValue {
         # default). Empty @{} for a no-pool host -> identical to single-host.
         [Parameter()][hashtable]$PoolTestCycleOverride = @{}
     )
-    # -NoCache so a mid-cycle operator edit (the "lower stepTimeout for
-    # the next cycle" workflow documented in test/README.md) takes effect
-    # at the spawn boundary even if Read-TestConfig's mtime-keyed cache
-    # hasn't noticed yet on a low-resolution filesystem.
-    $cfg = Read-TestConfig -Path $ConfigPath -NoCache -LastGoodOnError
+    # Re-read the timeout at cycle startup so operator edits can affect the
+    # next cycle. -NoCache bypasses the revision cache for parsing.
+    # If parsing fails, -LastGoodOnError uses an available cached configuration.
+    $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache -LastGoodOnError
     $v = Get-TestConfigValue -Config $cfg -Path ("testCycle." + $Key)
     $result = $DefaultSeconds
     # TryParse rather than a bare [int] cast: this is re-read on EVERY cycle, so
@@ -692,7 +692,7 @@ function Get-OuterAutoRemediation {
     $enabled = $false
     $maxAttempts = 2
     try {
-        $cfg = Read-TestConfig -Path $ConfigPath -NoCache -LastGoodOnError
+        $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -NoCache -LastGoodOnError
         $e = Get-TestConfigValue -Config $cfg -Path 'testCycle.autoRemediation.enabled'
         if ($null -ne $e) { $enabled = [bool]$e }
         $m = Get-TestConfigValue -Config $cfg -Path 'testCycle.autoRemediation.maxAttemptsPerCycle'
@@ -742,7 +742,7 @@ function Get-OuterProjectUrl {
     [CmdletBinding()]
     [OutputType([string])]
     param([Parameter(Mandatory)][string]$ConfigPath)
-    $cfg = Read-TestConfig -Path $ConfigPath -LastGoodOnError
+    $cfg = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -LastGoodOnError
     $v = Get-TestConfigValue -Config $cfg -Path 'repositories.projectUrl'
     if ($v) { return [string]$v }
     return $null
@@ -751,7 +751,7 @@ function Get-OuterProjectUrl {
 function Get-OuterStatusBaseUrl {
     <#
     .SYNOPSIS
-        Scheme + host + port of this host's status service, as another machine
+        Scheme + host + port of this host's host service, as another machine
         on the LAN would address it. Empty string when no routable address
         exists.
     .DESCRIPTION
@@ -767,12 +767,12 @@ function Get-OuterStatusBaseUrl {
         after Initialize-YurunaHost, which the outer runner does not call.
 
         runtime/ipaddresses.txt is not used: it is rewritten only when the
-        status service starts, so it goes stale the moment the host changes
+        host service starts, so it goes stale the moment the host changes
         network -- exactly when a wrong link is most costly.
     .PARAMETER ConfigPath
-        test.config.yml, read for the statusService gate + port.
+        test.config.yml, read for the hostService gate + port.
     .PARAMETER ArgList
-        The inner-spawn argv, checked for a forwarded -NoStatusService.
+        The inner-spawn argv, checked for a forwarded -NoHostService.
     .OUTPUTS
         [string] e.g. 'http://192.168.7.101:8080', or '' when there is no
         server to link to.
@@ -795,8 +795,8 @@ function Get-OuterStatusBaseUrl {
     # worse than printing no link.
     $port = 8080
     try {
-        $decision = Resolve-StatusServiceStart -Config (Read-TestConfig -Path $ConfigPath -LastGoodOnError) `
-            -NoStatusService:(Test-OuterNoStatusServiceForwarded -ArgList $ArgList)
+        $decision = Resolve-HostServiceStart -Config (Get-YurunaConfigContent -Id test-config -Path $ConfigPath -LastGoodOnError) `
+            -NoHostService:(Test-OuterNoHostServiceForwarded -ArgList $ArgList)
         if (-not $decision.ShouldStart) { return '' }
         if ($decision.Port) { $port = [int]$decision.Port }
     } catch {
@@ -838,7 +838,7 @@ function Get-OuterCycleSummaryLine {
         a planned guest. The cycle number and the guest rows come from the
         status document, which the inner writes before it exits.
 
-        The link is the status service's /cycle/<number> alias, not the
+        The link is the host service's /cycle/<number> alias, not the
         transcript's real path: that path carries the cycle's timestamp and
         host id, which makes it too long to paste into a message, and the
         number is the only part of it a reader can recognize. The server
@@ -886,22 +886,22 @@ function Get-OuterCycleSummaryLine {
     return "Cycle $number - ${verdict}: $baseUrl/cycle/$number"
 }
 
-function Test-OuterNoStatusServiceForwarded {
+function Test-OuterNoHostServiceForwarded {
     <#
     .SYNOPSIS
-        True when -NoStatusService was forwarded to the inner runner.
+        True when -NoHostService was forwarded to the inner runner.
     .DESCRIPTION
         New-InnerRunnerArgList folds the forwarded switches into a single
         combined -Command string element, so the token is embedded mid-string
         rather than a standalone arg -- a start-anchored per-element test would
-        never see it. Match -NoStatusService as a whole token in the joined list
-        so a hypothetical -NoStatusServiceFoo cannot false-match.
+        never see it. Match -NoHostService as a whole token in the joined list
+        so a hypothetical -NoHostServiceFoo cannot false-match.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
     param([string[]]$ArgList)
     if (-not $ArgList) { return $false }
-    return (($ArgList -join ' ') -match '(?<![\w-])-NoStatusService(?![\w-])')
+    return (($ArgList -join ' ') -match '(?<![\w-])-NoHostService(?![\w-])')
 }
 
 # --- REGION: Forward-env helper
@@ -1000,8 +1000,8 @@ function Invoke-OuterPoolNotifierTick {
     $State['PoolNotifierTickMs'] = $now
     if (-not (Get-Command Start-ThreadJob -ErrorAction SilentlyContinue)) { return }
     $notifierCfg = $null
-    if (Get-Command Read-TestConfig -ErrorAction SilentlyContinue) {
-        try { $notifierCfg = Read-TestConfig -Path $State.ConfigPath -LastGoodOnError } catch { $null = $_ }
+    if (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue) {
+        try { $notifierCfg = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -LastGoodOnError } catch { $null = $_ }
     }
     $notifierModulesDir = $PSScriptRoot
     try {
@@ -1230,7 +1230,7 @@ function Import-OuterPoolStorageModuleSet {
     credential and every archiving attempt would exit "vault credential not configured"
     -- silently, once per cycle, forever. Test.HostIdentity additionally re-enables the
     per-run hosts/info.<hostId>.yml refresh. Mirrors the import set of
-    Invoke-PoolStorageDrain.ps1, which is what the detached copy-mode path uses.
+    Invoke-PoolStorageDrain.ps1, the script for a drain run by hand.
     #>
     [CmdletBinding()]
     [OutputType([bool])]
@@ -1258,8 +1258,8 @@ function Get-OuterPoolStorageMoveMode {
         if (-not (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue)) {
             if (-not (Import-OuterPoolStorageModuleSet)) { return $false }
         }
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) { return $false }
-        $doc = Read-TestConfig -Path $ConfigPath -LastGoodOnError
+        if (-not (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) { return $false }
+        $doc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -LastGoodOnError
         $cfg = Get-YurunaPoolStorageConfig -Config $doc -WarningAction SilentlyContinue
         return [bool]($cfg -and $cfg.MoveLogs)
     } catch {
@@ -1338,8 +1338,8 @@ function Test-OuterPoolStorageSpaceReady {
         if (-not (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue)) {
             if (-not (Import-OuterPoolStorageModuleSet)) { return $ok }
         }
-        if (-not (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) { return $ok }
-        $cfg = Get-YurunaPoolStorageConfig -Config (Read-TestConfig -Path $ConfigPath -LastGoodOnError) -WarningAction SilentlyContinue
+        if (-not (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) { return $ok }
+        $cfg = Get-YurunaPoolStorageConfig -Config (Get-YurunaConfigContent -Id test-config -Path $ConfigPath -LastGoodOnError) -WarningAction SilentlyContinue
         if (-not $cfg -or -not $cfg.MoveLogs) { return $ok }
         if (-not (Get-Command Test-PoolStorageMountEntry -ErrorAction SilentlyContinue)) { return $ok }
         if (-not (Test-PoolStorageMountEntry -Config $cfg)) {
@@ -1414,6 +1414,161 @@ function Invoke-OuterPoolStorageMove {
         return $summary
     } catch {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_1ca511b6e23b3f3a' -Arguments @{ cycle = "$Cycle"; message = "$($_.Exception.Message)" })
+        return $null
+    }
+}
+
+# --- REGION: Pool share held only during a cycle
+# A cycle mounts the pool share when it starts. On every path out of the cycle
+# it releases that share and any stash share left mounted, unless another live
+# lease (Enter-PoolStorageMount), such as the host service's, still holds it.
+# See https://yuruna.link/428405a0-0015
+
+# The pool configuration this cycle's lease was taken for; $null when the cycle
+# holds none.
+$script:OuterCycleMount = $null
+
+# The copy-mode budget: cycles not copied in this time wait for the next cycle.
+$script:OuterPoolStorageCopySeconds = 600
+
+<#
+.SYNOPSIS
+The pool and stash storage records of the configuration, each $null when unset. Imports only the storage module, which is enough to read and release.
+#>
+function Get-OuterPoolStorageTier {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)][string]$ConfigPath)
+    $tier = @{ Pool = $null; Stash = $null }
+    try {
+        foreach ($m in @('Test.PoolStorage.psm1', 'Test.Config.psm1')) {
+            $p = Join-Path $PSScriptRoot $m
+            if (Test-Path -LiteralPath $p) { Import-Module $p -Global -ErrorAction SilentlyContinue }
+        }
+        if (-not (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) { return $tier }
+        $doc = Get-YurunaConfigContent -Id test-config -Path $ConfigPath -LastGoodOnError
+        # Without a document the storage readers fall back to YURUNA_CONFIG_PATH,
+        # which may name another configuration than this runner's.
+        if (-not $doc) { return $tier }
+        $tier.Pool = Get-YurunaPoolStorageConfig -Config $doc -WarningAction SilentlyContinue
+        $tier.Stash = Get-YurunaStashStorageConfig -Config $doc -WarningAction SilentlyContinue
+    } catch {
+        Write-Verbose "Get-OuterPoolStorageTier: $($_.Exception.Message)"
+    }
+    return $tier
+}
+
+<#
+.SYNOPSIS
+Mounts the pool share for this cycle under the runner's lease. Never throws: a share that does not mount is reported, and the cycle runs without it as it always has.
+#>
+function Enter-OuterPoolStorageCycleMount {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter()][int]$Cycle = 0
+    )
+    try {
+        $pool = (Get-OuterPoolStorageTier -ConfigPath $ConfigPath).Pool
+        if (-not $pool) { return }
+        # The mount reads the share's password from the vault, which needs the
+        # authentication extension the storage module set loads.
+        $null = Import-OuterPoolStorageModuleSet
+        $script:OuterCycleMount = $pool
+        if (-not (Enter-PoolStorageMount -Config $pool -Holder 'runner' -Confirm:$false)) {
+            Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.pool_storage_cycle_mount_failed' -Arguments @{ cycle = "$Cycle"; networkPath = "$($pool.NetworkPath)"; localPath = "$($pool.LocalPath)"; error = "$(Get-PoolStorageLastMountError)" })
+        }
+    } catch {
+        Write-Verbose "Enter-OuterPoolStorageCycleMount: $($_.Exception.Message)"
+    }
+}
+
+<#
+.SYNOPSIS
+Releases the pool and stash shares unless another live lease on this host still uses them, and reports what stayed mounted. Never throws.
+.PARAMETER Label
+What the report names: the cycle number, or runner at the runner's start and exit, where this releases a share a previous runner left mounted.
+#>
+function Exit-OuterPoolStorageCycleMount {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [Parameter()][string]$Label = 'runner'
+    )
+    try {
+        $tier = Get-OuterPoolStorageTier -ConfigPath $ConfigPath
+        $script:OuterCycleMount = $null
+        foreach ($storage in @($tier.Pool, $tier.Stash)) {
+            if (-not $storage) { continue }
+            $release = Exit-PoolStorageMount -Config $storage -Holder 'runner' -Confirm:$false
+            if ($release.Released) {
+                $line = Format-YurunaOperatorMessage -Key 'runner.pool_storage_share_released' -Arguments @{ cycle = "$Label"; networkPath = "$($storage.NetworkPath)"; localPath = "$($storage.LocalPath)" }
+                Write-Information $line -InformationAction Continue
+                Write-OuterLog $line
+            } elseif ($release.Kept) {
+                Write-Verbose "[outer cycle $Label] $($storage.LocalPath) stays mounted for: $(@($release.Holders) -join ', ') $($release.Detail)"
+            } elseif ($release.Detail) {
+                $line = Format-YurunaOperatorMessage -Key 'runner.pool_storage_share_still_mounted' -Arguments @{ cycle = "$Label"; localPath = "$($storage.LocalPath)"; detail = "$($release.Detail)" }
+                Write-Warning $line
+                Write-OuterLog $line
+            }
+        }
+    } catch {
+        Write-Verbose "Exit-OuterPoolStorageCycleMount: $($_.Exception.Message)"
+    }
+}
+
+<#
+.SYNOPSIS
+Copies finished cycles to the pool share at cycle end, while the cycle still holds the share mounted, for at most OuterPoolStorageCopySeconds. Returns the archiver's summary hashtable (or $null when it did not run). Never throws.
+.DESCRIPTION
+Copy mode keeps every local folder, so nothing here can fail a cycle. Cycles the
+budget did not reach stay pending in the ledger and are copied first by the next
+cycle's run, newest first and then oldest first, as a backlog always is.
+#>
+function Invoke-OuterPoolStorageCopy {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter()][int]$Cycle = 0
+    )
+    try {
+        if (-not (Import-OuterPoolStorageModuleSet)) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_storage_copy_unavailable' -Arguments @{ cycle = "$Cycle" })
+            return $null
+        }
+        $hid = ''
+        if (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) {
+            try { $hid = [string](Get-YurunaHostId) } catch { Write-Verbose "Invoke-OuterPoolStorageCopy: host id: $($_.Exception.Message)" }
+        }
+        if ([string]::IsNullOrWhiteSpace($hid)) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_storage_copy_no_host_id' -Arguments @{ cycle = "$Cycle" })
+            return $null
+        }
+        $started = Get-OuterMonotonicTime
+        $summary = Invoke-PoolStorageDrain -HostId $hid -LogDir $env:YURUNA_LOG_DIR -RuntimeDir $env:YURUNA_RUNTIME_DIR `
+            -DeadlineSeconds $script:OuterPoolStorageCopySeconds -Confirm:$false
+        $elapsed = [int]((Get-OuterMonotonicTime) - $started)
+        if (-not $summary) { return $null }
+        if ($summary.lockBusy) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_7a3882ba7f42809e' -Arguments @{ cycle = "$Cycle" })
+            return $null
+        }
+        $line = "[outer cycle $Cycle] poolStorage copy: copied=$($summary.copied) pending=$($summary.pending) in ${elapsed}s"
+        Write-Information $line -InformationAction Continue
+        Write-OuterLog $line
+        if ($summary.deadlineReached) {
+            $left = [math]::Max(0, [int]$summary.pending - [int]$summary.copied)
+            $budget = Format-YurunaOperatorMessage -Key 'runner.pool_storage_copy_budget_reached' -Arguments @{ cycle = "$Cycle"; seconds = "$($script:OuterPoolStorageCopySeconds)"; pending = "$left" }
+            Write-Information $budget -InformationAction Continue
+            Write-OuterLog $budget
+        }
+        if ($summary.error) {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_storage_copy_reported' -Arguments @{ cycle = "$Cycle"; error = "$($summary.error)" })
+        }
+        return $summary
+    } catch {
+        Write-Warning (Format-YurunaOperatorMessage -Key 'runner.pool_storage_copy_error' -Arguments @{ cycle = "$Cycle"; message = "$($_.Exception.Message)" })
         return $null
     }
 }
@@ -1622,7 +1777,7 @@ Make the shared status-file lock resolvable before a fault-path rewrite of statu
 .DESCRIPTION
 The lock lives in Test.Status, which the outer process loads only when it
 needs the history-row builder. The fault stamp replaces the whole document,
-so it has to hold the same lock as the status service's pause routes and
+so it has to hold the same lock as the host service's pause routes and
 the start-cycle worker: without it, a stamp either side makes between this
 writer's read and its write is lost.
 .OUTPUTS
@@ -2086,7 +2241,7 @@ function Update-RunnerFaultStatus {
     $statusFile = Join-Path $RuntimeDir 'status.json'
     if (-not $PSCmdlet.ShouldProcess($statusFile, (Format-YurunaOperatorMessage -Key 'runner.operator_83c012a12dddac6a' -Arguments @{ runnerState = "$RunnerState" }))) { return $false }
     # The whole document is read, changed and replaced, so the read and the
-    # write hold the shared status-file lock that the status service's pause
+    # write hold the shared status-file lock that the host service's pause
     # routes and the start-cycle worker take: a stamp from either side between
     # this read and this write would otherwise be lost. A lock that cannot be
     # resolved leaves the stamp unlocked rather than unwritten, as the state
@@ -2303,6 +2458,31 @@ function Get-RunnerPreambleStallStreak {
 function Invoke-RunnerOuterCycle {
     <#
     .SYNOPSIS
+        Run ONE cycle (Invoke-RunnerOuterCycleBody) and release the pool share
+        it mounted, whichever way the cycle ends.
+    .DESCRIPTION
+        The release sits here, around the whole cycle, because the cycle has many
+        return paths and a throw can end it too; a share left mounted between
+        cycles keeps the server's folders open. Takes and returns what
+        Invoke-RunnerOuterCycleBody does, and streams its output as it comes.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][hashtable]$State,
+        [int]$cycle = 1
+    )
+    $script:OuterCycleMount = $null
+    try {
+        Invoke-RunnerOuterCycleBody -State $State -cycle $cycle
+    } finally {
+        if ($script:OuterCycleMount) { Exit-OuterPoolStorageCycleMount -ConfigPath $State.ConfigPath -Label "$cycle" }
+    }
+}
+
+function Invoke-RunnerOuterCycleBody {
+    <#
+    .SYNOPSIS
         Run ONE cycle: repo pull, pool-configuration gate, pre-spawn cleanup,
         watchdog, the inner spawn, and the cycle-end hooks.
     .DESCRIPTION
@@ -2465,8 +2645,8 @@ function Invoke-RunnerOuterCycle {
             }
             return ($script:LastOuterCycleResult = [pscustomobject]@{ Outcome = 'gate-held'; ExitCode = 0; CycleGeneration = $cycleGeneration })
         }
-        # Wipe last cycle's runtime files BEFORE arming the watchdog.
         # --- REGION: https://yuruna.link/42f909ad-000f
+        # Wipe last cycle's runtime files BEFORE arming the watchdog.
         $innerPidFile    = Join-Path $env:YURUNA_RUNTIME_DIR 'inner.pid'
         $innerStartFile  = Join-Path $env:YURUNA_RUNTIME_DIR 'inner.start'
         $stepHbFile      = Join-Path $env:YURUNA_RUNTIME_DIR 'runner.stepHeartbeat'
@@ -2483,6 +2663,11 @@ function Invoke-RunnerOuterCycle {
         if (-not $preflight) {
             Remove-Item -LiteralPath $lastFailureFile -Force -ErrorAction SilentlyContinue
         }
+
+        # The cycle holds the pool share from here to its end, where
+        # Invoke-RunnerOuterCycle releases it. A paused, drained or held cycle
+        # returned above without touching the share.
+        if (-not $preflight) { Enter-OuterPoolStorageCycleMount -ConfigPath $State.ConfigPath -Cycle $cycle }
 
         # --- REGION: Pre-spawn pool-storage space check (move mode only)
         # See https://yuruna.link/4213a0b3-010c
@@ -2705,13 +2890,13 @@ function Invoke-RunnerOuterCycle {
         }
 
         # --- REGION: poolStorage health surfacing (best-effort)
-        # The drain below runs DETACHED + best-effort, so a host that has STOPPED
+        # The archiving below is best-effort, so a host that has STOPPED
         # replicating (bad credential, read-only share, a Windows drive-letter /
         # credential collision) records the failure ONLY in the ledger -- where no
-        # operator looks. Read the PRIOR drain's ledger (the one fired at the end of
-        # the previous cycle has had a full cycle to finish) and WARN to console +
-        # outer.log when replication is failing/stalled, so a silent failure becomes
-        # visible. Never throws; a missing module / config / ledger just skips it.
+        # operator looks. Read the PRIOR run's ledger, written at the end of the
+        # previous cycle, and WARN to console + outer.log when replication is
+        # failing/stalled, so a silent failure becomes visible. Never throws; a
+        # missing module / config / ledger just skips it.
         try {
             if (-not (Get-Command Get-PoolStorageHealthWarning -ErrorAction SilentlyContinue)) {
                 $psHealthMod = Join-Path $PSScriptRoot 'Test.PoolStorage.psm1'
@@ -2720,10 +2905,10 @@ function Invoke-RunnerOuterCycle {
             if ((Get-Command Read-PoolStorageLedger -ErrorAction SilentlyContinue) -and
                 (Get-Command Get-PoolStorageHealthWarning -ErrorAction SilentlyContinue) -and
                 (Get-Command Get-YurunaPoolStorageConfig -ErrorAction SilentlyContinue) -and
-                (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
+                (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
                 $psArchiveCfg = $null
                 try {
-                    $psCfgNow = Read-TestConfig -Path $State.ConfigPath -LastGoodOnError
+                    $psCfgNow = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -LastGoodOnError
                     $psArchiveCfg = Get-YurunaPoolStorageConfig -Config $psCfgNow -WarningAction SilentlyContinue
                 } catch { $null = $_ }
                 if ($psArchiveCfg) {
@@ -2739,28 +2924,12 @@ function Invoke-RunnerOuterCycle {
             Write-Verbose "poolStorage health check skipped: $($_.Exception.Message)"
         }
 
-        # --- REGION: Pool-storage archiving, COPY mode (best-effort, DETACHED)
-        # See https://yuruna.link/4213a0b3-010f
         $psMoveMode = Get-OuterPoolStorageMoveMode -ConfigPath $State.ConfigPath
-        try {
-            $drainScript = Join-Path $PSScriptRoot 'Invoke-PoolStorageDrain.ps1'
-            if ((-not $psMoveMode) -and (Test-Path -LiteralPath $drainScript)) {
-                $hid = if (Get-Command Get-YurunaHostId -ErrorAction SilentlyContinue) { [string](Get-YurunaHostId) } else { '' }
-                $drainErr = Join-Path $env:YURUNA_RUNTIME_DIR 'poolstorage.drain.err'
-                Import-Module (Join-Path $PSScriptRoot 'Test.InnerSpawn.psm1') -Global -DisableNameChecking
-                $launch = Start-YurunaDetachedProcess -FilePath $drainScript -ArgumentList @('-HostId', $hid) `
-                    -WorkingDirectory $State.RepoRoot -StdOutPath (Join-Path $env:YURUNA_RUNTIME_DIR 'poolstorage.drain.out') `
-                    -StdErrPath $drainErr -PrivateDirectory $env:YURUNA_RUNTIME_DIR -Confirm:$false
-                if (-not $launch.Launched) { throw "pool storage drain launch failed: $($launch.Reason)" }
-            }
-        } catch {
-            Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_42325e069d98407d' -Arguments @{ cycle = "$cycle"; message = "$($_.Exception.Message)" })
-        }
 
         # --- REGION: Pool push forwarder (best-effort, DETACHED)
         # Ship this cycle's NDJSON events to the aggregator's /ingest so they reach Loki
-        # without waiting for the next 30s pull. Runs in its OWN detached process (same
-        # idiom as the drain) so a slow/absent aggregator can NEVER delay the next cycle
+        # without waiting for the next 30s pull. Runs in its OWN detached process so a
+        # slow/absent aggregator can NEVER delay the next cycle
         # (preserving read-side decoupling); pull backfills anything push drops. The
         # forwarder self-gates: it is a fast no-op unless the internal authentication key is configured
         # (enrollment is the push opt-in) AND a caching-proxy-service is reachable. Spawn failure is
@@ -2810,6 +2979,12 @@ function Invoke-RunnerOuterCycle {
                 # running the next cycle into the same wall.
                 $spaceFailure = $moveResult
             }
+        } elseif ($script:OuterCycleMount) {
+            # --- REGION: Pool-storage archiving, COPY mode (SYNCHRONOUS, time-bounded)
+            # See https://yuruna.link/4213a0b3-010f
+            # Inside the cycle, while it holds the share, so the release at its end
+            # finds nothing of this host still writing there.
+            $null = Invoke-OuterPoolStorageCopy -Cycle $cycle
         }
 
         # --- REGION: Pool alert notifier (best-effort, BOUNDED cycle-end hook)
@@ -2824,8 +2999,8 @@ function Invoke-RunnerOuterCycle {
             }
             if (Get-Command Invoke-PoolNotifierCycle -ErrorAction SilentlyContinue) {
                 $notifierCfg = $null
-                if (Get-Command Read-TestConfig -ErrorAction SilentlyContinue) {
-                    try { $notifierCfg = Read-TestConfig -Path $State.ConfigPath -LastGoodOnError } catch { $null = $_ }
+                if (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue) {
+                    try { $notifierCfg = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -LastGoodOnError } catch { $null = $_ }
                 }
                 $notifySummary = $null
                 # The notifier touches the poolStorage NAS in-process (it needs the delivery
@@ -3491,7 +3666,7 @@ function Invoke-OuterCycleDispatch {
         $argList += @('-ConfigPath', ('"' + $State.ConfigPath + '"'))
     }
     if ($State.ContainsKey('NoGitPull') -and $State.NoGitPull) { $argList += '-NoGitPull' }
-    if ($State.ContainsKey('NoStatusService') -and $State.NoStatusService) { $argList += '-NoStatusService' }
+    if ($State.ContainsKey('NoHostService') -and $State.NoHostService) { $argList += '-NoHostService' }
     if ($State.ContainsKey('NoConfigGate') -and $State.NoConfigGate) { $argList += '-NoConfigGate' }
     if ($State.ContainsKey('CycleDelaySeconds') -and $State.CycleDelaySeconds) {
         $argList += @('-CycleDelaySeconds', "$($State.CycleDelaySeconds)")
@@ -3835,6 +4010,9 @@ function Invoke-RunnerOuterLoop {
     # Cycles that run in their own process deliver at their end; the resident
     # adds the cadence between them. An in-process cycle needs neither.
     if ($State.ContainsKey('CycleScript') -and $State.CycleScript) { $script:OuterWaitTickState = $State }
+    # A runner that stopped mid-cycle left its share mounted; release it before
+    # the first cycle, so a host that starts paused holds nothing open.
+    Exit-OuterPoolStorageCycleMount -ConfigPath $State.ConfigPath
     while (-not $State.ShutdownState['Requested']) {
         if ((Wait-DiagnosticVmPreservation -ShutdownState $State.ShutdownState -ConfigPath $State.ConfigPath) -eq 'shutdown') { break }
         $cycle++
@@ -4139,8 +4317,8 @@ function Invoke-RunnerOuterLoop {
             $stallStreak     = [int]$stall.Streak
             $pauseMultiplier = [int]$stall.Multiplier
             $cycleConfig = $null
-            if (Get-Command Read-TestConfig -ErrorAction SilentlyContinue) {
-                try { $cycleConfig = Read-TestConfig -Path $State.ConfigPath -LastGoodOnError } catch { $null = $_ }
+            if (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue) {
+                try { $cycleConfig = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -LastGoodOnError } catch { $null = $_ }
             }
             $gating = Update-RunnerCrashGating -RuntimeDir $env:YURUNA_RUNTIME_DIR `
                 -SpawnedAtUtc $cycleSpawnedAtUtc -Config $cycleConfig -Cycle $cycle -ExitCode $exitCode `
@@ -4179,14 +4357,14 @@ function Invoke-RunnerOuterLoop {
             }
         }
 
-        # Re-ensure the status service before pausing after a watchdog stop.
+        # Re-ensure the host service before pausing after a watchdog stop.
         # See https://yuruna.link/42e220c4-0008
         $gateAllowsEnsure = (-not (Get-Command Test-YurunaRunnerSpawnAllowed -ErrorAction SilentlyContinue)) -or
             (Test-YurunaRunnerSpawnAllowed -RuntimeDir $env:YURUNA_RUNTIME_DIR)
         # A held gate normally holds this ensure too: a live worker may be
         # mid-repair, deliberately stopping or restarting the listener. An
         # orphaned gate -- owner provably dead or recycled, no live handoff
-        # token -- has no such worker, and a down status service would cut
+        # token -- has no such worker, and a down host service would cut
         # off the dashboard carrying the unresolved request's resume
         # controls, leaving a remote operator no way to see or relaunch it.
         # The hold on cycle dispatch stands either way.
@@ -4201,13 +4379,13 @@ function Invoke-RunnerOuterLoop {
             Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.runner_gate_status_ensure_skipped' -Arguments @{ cycle = "$cycle" })
         }
         try {
-            if ($gateAllowsEnsure -and -not (Test-OuterNoStatusServiceForwarded -ArgList $State.ArgList) -and
-                (Get-Command Resolve-StatusServiceStart -ErrorAction SilentlyContinue) -and
-                (Get-Command Read-TestConfig -ErrorAction SilentlyContinue)) {
-                $ensureStartScript = Join-Path $State.RepoRoot 'test/service/Start-StatusService.ps1'
+            if ($gateAllowsEnsure -and -not (Test-OuterNoHostServiceForwarded -ArgList $State.ArgList) -and
+                (Get-Command Resolve-HostServiceStart -ErrorAction SilentlyContinue) -and
+                (Get-Command Get-YurunaConfigContent -ErrorAction SilentlyContinue)) {
+                $ensureStartScript = Join-Path $State.RepoRoot 'test/service/Start-HostService.ps1'
                 if (Test-Path -LiteralPath $ensureStartScript) {
-                    $ensureCfg      = Read-TestConfig -Path $State.ConfigPath -LastGoodOnError
-                    $ensureDecision = Resolve-StatusServiceStart -Config $ensureCfg
+                    $ensureCfg      = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -LastGoodOnError
+                    $ensureDecision = Resolve-HostServiceStart -Config $ensureCfg
                     if ($ensureDecision.ShouldStart) { & $ensureStartScript -Port $ensureDecision.Port }
                 }
             }
@@ -4243,11 +4421,6 @@ function Invoke-RunnerOuterLoop {
             (Test-RunnerConfigGateNetworkOnly -Gate $attemptFault.Evidence.structuredResult)
         $baselineProjectSha  = if ($baselineProjectUrl -and -not $networkGateOnly) { Get-OuterRemoteSha -RemoteUrl $baselineProjectUrl -ConfigPath $State.ConfigPath } else { $null }
         $baselineConfigMtime = Get-OuterConfigMtime -ConfigPath $State.ConfigPath
-        # The pause runs on a monotonic clock, in seconds from its start: a
-        # daylight-saving change or a clock correction moves Get-Date, which
-        # would cut the pause short or stretch it by an hour.
-        $pauseStart  = Get-OuterMonotonicTime
-        $pauseElapsed = { (Get-OuterMonotonicTime) - $pauseStart }
         # A repeated stall in the same preamble phase widens the pause. The
         # triggers that end it early -- a commit, a config edit, an operator
         # restart -- all still apply, so widening costs nothing when somebody
@@ -4302,6 +4475,14 @@ function Invoke-RunnerOuterLoop {
                 -AttemptGeneration ([string]$State['CycleGeneration']) -SpawnedAtUtc $cycleSpawnedAtUtc `
                 -FrameworkCommitSha $faultCommitSha -ExitCode $exitCode -AttemptEvidence $attemptFault.Evidence -Confirm:$false
         }
+        # The pause runs on a monotonic clock, in seconds from its start: a
+        # daylight-saving change or a clock correction moves Get-Date, which
+        # would cut the pause short or stretch it by an hour. It starts after
+        # the bookkeeping above, so every pause polls its triggers at least
+        # once: on a loaded host the status writes can outlast a short pause,
+        # which would then end without a single commit, config or probe check.
+        $pauseStart  = Get-OuterMonotonicTime
+        $pauseElapsed = { (Get-OuterMonotonicTime) - $pauseStart }
         try {
             while ((& $pauseElapsed) -lt $deadline -and -not $State.ShutdownState['Requested']) {
                 $remainingPoll = if ($networkGateOnly) {
@@ -4474,6 +4655,8 @@ function Invoke-RunnerOuterLoop {
             }
         }
     }
+    # A cycle process taken down by Ctrl+C never reached its own release.
+    Exit-OuterPoolStorageCycleMount -ConfigPath $State.ConfigPath
 }
 function Write-OuterCyclePhase {
     <#
@@ -4645,7 +4828,7 @@ function Invoke-OuterFrameworkRescue {
                 -Reason $reason -AttemptGeneration ([string]$State['CycleGeneration']) -SpawnedAtUtc $SpawnedAtUtc `
                 -FrameworkCommitSha ([string]$Health.Sha) -ExitCode $ExitCode `
                 -AttemptEvidence @{ stage = 'FrameworkRescue'; description = $reason; frameworkCommitSha = [string]$Health.Sha } -Confirm:$false
-            $config = Read-TestConfig -Path $State.ConfigPath -NoCache -LastGoodOnError
+            $config = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -NoCache -LastGoodOnError
             $null = Update-RunnerCrashGating -RuntimeDir $env:YURUNA_RUNTIME_DIR -SpawnedAtUtc $SpawnedAtUtc -Config $config `
                 -Cycle $Cycle -ExitCode $ExitCode -FailureClass 'cycle_killed' -Description $reason -Confirm:$false
         } catch { Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.outer_poll_failed' -Arguments @{ probe = 'fault-status'; message = (ConvertTo-RecoverySafeText -Text ([string]$_.Exception.Message)) }) }
@@ -4717,7 +4900,7 @@ function Invoke-RunnerOuterSupervisor {
                     $commitSha = Get-OuterCommitSha -RepoRoot $State.RepoRoot
                     $null = Update-RunnerFaultStatus -RuntimeDir $env:YURUNA_RUNTIME_DIR -RunnerState 'paused' -FailureClass 'script_error' `
                         -Reason $line -SpawnedAtUtc $now -FrameworkCommitSha ([string]$commitSha) -Confirm:$false
-                    $config = Read-TestConfig -Path $State.ConfigPath -NoCache -LastGoodOnError
+                    $config = Get-YurunaConfigContent -Id test-config -Path $State.ConfigPath -NoCache -LastGoodOnError
                     $null = Update-RunnerCrashGating -RuntimeDir $env:YURUNA_RUNTIME_DIR -SpawnedAtUtc $now -Config $config `
                         -Cycle ([int]$State['OuterCycleCounter']) -FailureClass 'script_error' -Description $line -Confirm:$false
                 } catch { Write-OuterLog (Format-YurunaOperatorMessage -Key 'runner.outer_poll_failed' -Arguments @{ probe = 'fault-status'; message = (ConvertTo-RecoverySafeText -Text ([string]$_.Exception.Message)) }) }
@@ -4730,7 +4913,7 @@ function Invoke-RunnerOuterSupervisor {
 Export-ModuleMember -Function Test-YurunaCycleAborted, `
     Get-OuterCommitSha, Test-OuterNewCommitsAvailable, Invoke-OuterGitPull, Get-OuterSourceSelection, Invoke-OuterNetworkGit, Invoke-OuterPoolNotifierTick, `
     Get-OuterRemoteSha, Get-OuterConfigMtime, Get-OuterStepTimeoutSeconds, Get-OuterPreambleTimeoutSeconds, Get-OuterMaxCycleSeconds, Get-OuterCycleCeilingSeconds, Get-OuterCyclePlannedRunCount, Test-OuterCycleHeld, Read-OuterWatchdogLapseBound, Step-OuterHeartbeatGuard, Get-OuterProjectUrl, `
-    Get-OuterPoolTestCycleOverride, Get-OuterAutoRemediation, Test-OuterNoStatusServiceForwarded, `
+    Get-OuterPoolTestCycleOverride, Get-OuterAutoRemediation, Test-OuterNoHostServiceForwarded, `
     Get-OuterStatusBaseUrl, Get-OuterCycleSummaryLine, `
     Sync-ForwardEnv, Write-OuterLog, `
     Clear-TerminalNotifierJob, `
@@ -4744,5 +4927,6 @@ Export-ModuleMember -Function Test-YurunaCycleAborted, `
     Read-RunnerAttemptEvidence, Get-RunnerAttemptFault, Get-RunnerStalledPreamblePhase, Update-RunnerCrashGating, Update-RunnerFaultStatus, Get-RunnerFaultCause, `
     Get-RunnerPreambleStallStreak, Test-RunnerConfigGateNetworkOnly, Test-OuterRepositoryAccess, `
     Get-LastOuterPullFailure, Publish-OuterRecoveryResult, Invoke-OuterRecovery, Set-OuterRecoveryDecision, Write-OuterRecoveryApplied, `
-    Import-OuterPoolStorageModuleSet, `
+    Import-OuterPoolStorageModuleSet, Get-OuterPoolStorageTier, Enter-OuterPoolStorageCycleMount, `
+    Exit-OuterPoolStorageCycleMount, Invoke-OuterPoolStorageCopy, `
     Get-OuterRunnerGateCycleMode, Resolve-OuterRunnerGateDispatch, ConvertTo-OuterRunnerHandoff

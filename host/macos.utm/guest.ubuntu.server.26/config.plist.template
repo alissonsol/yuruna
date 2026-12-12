@@ -177,10 +177,8 @@
 		</dict>
 	</array>
 	<!-- REGION: Serial -->
-	<!-- Loopback TCP servers that never wait for a client: the guest's UART,
-	     which the runner's serial reader logs, and QEMU's monitor (HMP), which
-	     the wedge snapshot reads. Ports follow the VNC display:
-	     Get-UtmConsolePortForDisplay. -->
+	<!-- See https://yuruna.link/42885ada-0011 -->
+	<!-- Keep both listeners on loopback and let the VM start without a client. -->
 	<key>Serial</key>
 	<array>
 		<dict>

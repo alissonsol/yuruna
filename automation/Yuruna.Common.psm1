@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fcd8c5-0a6a-4e17-b89b-9c4d030faa8e
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -221,7 +221,9 @@ function Get-SudoPwshArgumentList {
     exactly as designed, which is the least diagnosable way to fail.
 
     sudo expands %u to the invoking user, so a prompt built with it stays right
-    on a host where the account differs from whoever wrote the caller.
+    on a host where the account differs from whoever wrote the caller. Build it
+    with Get-YurunaSudoPrompt. Without one, an interactive vector carries the
+    standard prompt naming the script.
 #>
     [CmdletBinding()]
     [OutputType([string[]])]
@@ -237,6 +239,7 @@ function Get-SudoPwshArgumentList {
     # After -n: a prompt is pointless when -n guarantees there will not be one,
     # but harmless, and ordering the option list this way keeps the vector
     # readable in a transcript.
+    if (-not $Prompt -and -not $NonInteractive) { $Prompt = Get-YurunaSudoPrompt -Reason "run $(Split-Path -Leaf $ScriptPath) as root" }
     if ($Prompt)         { $sudoOption += @('-p', $Prompt) }
     return [string[]]@($sudoOption + @((Get-PwshApplicationPath), '-NoProfile', '-File', $ScriptPath) + $ScriptArgument)
 }
@@ -272,6 +275,75 @@ function Test-YurunaSudoRefusal {
     param([Parameter()][AllowEmptyString()][AllowNull()][string]$Output)
     if ([string]::IsNullOrWhiteSpace($Output)) { return $false }
     return [bool]("$Output" -match '(?i)(a password is required|a terminal is required|no tty present|interactive authentication is required|may not run|is not in the sudoers file|not allowed to execute|no askpass)')
+}
+
+function Get-YurunaSudoPrompt {
+<#
+.SYNOPSIS
+    The password prompt for sudo -p, in yellow, naming why root is needed.
+.DESCRIPTION
+    sudo's own "Password:" names neither the account nor the reason, and an
+    operator reading it right after lines about vault keys, tokens or storage
+    accounts answers with the credential those lines discussed. The prompt
+    names the reason, says the password is the login password of the account
+    on this machine (%u, which sudo expands), and is yellow like every sudo
+    ask, so it reads as a request and not as a stalled run. A % in the reason
+    is doubled, since sudo expands its own escapes in a prompt.
+.PARAMETER Reason
+    What root is needed for, completing "to ...". Without one, the prompt says
+    the step that is running needs it.
+.OUTPUTS
+    [string] the prompt.
+#>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowEmptyString()][string]$Reason = '')
+    $text = ($Reason -replace '[\x00-\x1f\x7f]', ' ').Trim().TrimEnd('.') -replace '%', '%%'
+    if (-not $text) { $text = 'run the step in progress' }
+    $esc = [char]27
+    return "$esc[33m[sudo] Administrator rights are needed to $text. Login password for %u on this machine: $esc[0m"
+}
+
+function Write-YurunaSudoNotice {
+<#
+.SYNOPSIS
+    Write the lines that explain a sudo password ask, in yellow, to the console.
+#>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '',
+        Justification = 'The notice belongs on the console next to sudo''s own prompt, in yellow; callers often discard the success stream.')]
+    [CmdletBinding()]
+    param([AllowEmptyCollection()][string[]]$Line = @())
+    foreach ($text in $Line) { Write-Host $text -ForegroundColor Yellow }
+}
+
+function Request-YurunaSudoAuthorization {
+<#
+.SYNOPSIS
+    Ask the operator for sudo: a yellow notice that says why, then sudo's own
+    prompt, also yellow and naming the same reason.
+.DESCRIPTION
+    Every explicit sudo password ask goes through here, so each one looks the
+    same and carries its motivation. A credential that is already warm is
+    renewed silently: a notice announcing a password nobody is then asked for
+    is the confusing half of the exchange. The caller decides whether an ask is
+    allowed at all (an unattended run, a console that cannot answer).
+.PARAMETER Reason
+    What root is needed for, completing "to ...".
+.PARAMETER Notice
+    Lines to show before the prompt. Without them, one line names the reason.
+.OUTPUTS
+    [bool] $true when sudo authorized the account.
+#>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][string]$Reason, [AllowEmptyCollection()][string[]]$Notice = @())
+    $PSNativeCommandUseErrorActionPreference = $false
+    & sudo -n -v 2>$null
+    if ($LASTEXITCODE -eq 0) { return $true }
+    $lines = if ($Notice.Count) { $Notice } else { @("Administrator rights (sudo) are needed to $(($Reason).Trim().TrimEnd('.')).") }
+    Write-YurunaSudoNotice -Line $lines
+    & sudo -p (Get-YurunaSudoPrompt -Reason $Reason) -v
+    return ($LASTEXITCODE -eq 0)
 }
 
 function Invoke-YurunaSudo {
@@ -310,6 +382,9 @@ function Invoke-YurunaSudo {
     sudo takes the password from /dev/tty regardless.
 .PARAMETER TolerateBlocked
     Return the result instead of throwing when sudo says it needs a password.
+.PARAMETER Reason
+    What root is needed for, shown in sudo's password prompt when it asks.
+    Without one, the prompt names the command.
 .OUTPUTS
     [hashtable] @{ ExitCode; Output; Blocked }.
 #>
@@ -318,7 +393,8 @@ function Invoke-YurunaSudo {
     param(
         [Parameter(Mandatory)][string[]]$Argument,
         [string]$InputText,
-        [switch]$TolerateBlocked
+        [switch]$TolerateBlocked,
+        [string]$Reason = ''
     )
     # Pinned locally so THIS function's exit-code contract governs regardless of
     # the caller's preferences. A non-zero sudo is the NORMAL path here -- it is
@@ -329,8 +405,27 @@ function Invoke-YurunaSudo {
     # of the /etc/sudoers.d rule that repairs the host.
     $PSNativeCommandUseErrorActionPreference = $false
     $unattended = ($env:YURUNA_NONINTERACTIVE -eq '1')
+    # The command sudo was asked to run is the first element that is not one of
+    # sudo's OWN options. Callers legitimately lead with them --
+    # Get-SudoPwshArgumentList emits '-E' on macOS -- and taking element 0 blindly
+    # names a flag as the command, in the prompt below and in the sudoers rule
+    # the refusal message prints.
+    $argv = @($Argument)
+    $cmd = ''
+    for ($i = 0; $i -lt $argv.Count; $i++) {
+        $token = "$($argv[$i])"
+        if ($token -notlike '-*') { $cmd = $token; break }
+        # These carry a value in the NEXT token; skipping only the flag would
+        # mistake that value for the command name.
+        if ($token -in @('-u', '-g', '-p', '-C', '-r', '-t', '-h')) { $i++ }
+    }
+    if (-not $cmd) { $cmd = "$($argv[0])" }
     $sudoArgs = @()
     if ($unattended) { $sudoArgs += '-n' }
+    else {
+        $why = if ($Reason) { $Reason } else { "run $(Split-Path -Leaf $cmd) as root" }
+        $sudoArgs += @('-p', (Get-YurunaSudoPrompt -Reason $why))
+    }
     $sudoArgs += $Argument
 
     $raw = if ($PSBoundParameters.ContainsKey('InputText')) {
@@ -345,22 +440,6 @@ function Invoke-YurunaSudo {
     $result = @{ ExitCode = $rc; Output = $out; Blocked = $blocked }
     if (-not $blocked) { return $result }
 
-    # The command sudo was asked to run is the first element that is not one of
-    # sudo's OWN options. Callers legitimately lead with them --
-    # Get-SudoPwshArgumentList emits '-E' on macOS -- and taking element 0 blindly
-    # names a flag as the command, so the remedy below prints a sudoers rule
-    # granting NOPASSWD on '-E'. That rule repairs nothing and, pasted, teaches
-    # the operator the message is noise.
-    $argv = @($Argument)
-    $cmd = ''
-    for ($i = 0; $i -lt $argv.Count; $i++) {
-        $token = "$($argv[$i])"
-        if ($token -notlike '-*') { $cmd = $token; break }
-        # These carry a value in the NEXT token; skipping only the flag would
-        # mistake that value for the command name.
-        if ($token -in @('-u', '-g', '-p', '-C', '-r', '-t', '-h')) { $i++ }
-    }
-    if (-not $cmd) { $cmd = "$($argv[0])" }
     $who  = try { "$(& '/usr/bin/id' -un 2>$null)".Trim() } catch { "$($env:USER)".Trim() }
     $full = (Get-Command -CommandType Application -Name (Split-Path -Leaf "$cmd") -ErrorAction SilentlyContinue | Select-Object -First 1).Source
     if (-not $full) { $full = $cmd }
@@ -4384,7 +4463,7 @@ function Get-YurunaPrivateStateRoot {
 .DESCRIPTION
     Everything the host-repair protocol treats as authoritative -- the
     lifetime single-flight lock, the request journal, the recovery snapshot
-    -- has to live outside every HTTP-served root. The status service serves
+    -- has to live outside every HTTP-served root. The host service serves
     runtime/, log/, test/status/ and the whole repository by deny-list, not
     allow-list, so anything written under a served tree is public unless its
     name shape happens to be denied; this root is never inside one of those
@@ -4686,7 +4765,7 @@ function Get-YurunaGuestChannelKey {
     This host's guest-channel key, 64 lowercase hex characters, or '' when there
     is none and -Create was not given.
 .DESCRIPTION
-    The key lets a guest tell its own host's status service from any other
+    The key lets a guest tell its own host's host service from any other
     responder at an address it was handed: every seed this host renders carries
     it, and /livecheck?nonce= answers with an HMAC under it
     (Get-YurunaGuestChannelProof). Generated once from a CSPRNG and kept in the
@@ -5358,7 +5437,7 @@ $script:YurunaStaleTempPattern = [ordered]@{
     'dlagent-test'          = @{ Pattern = '^yrn-dlagent(?:-client)?-\d+$'; Source = 'test/modules/Test.DownloadAgentService.Tests.ps1'; Literal = 'yrn-dlagent-client-' }
     'configpreflight-test'  = @{ Pattern = '^yuruna-configpreflight-[0-9a-f]{32}$'; Source = 'test/modules/Test.ConfigPreflight.Tests.ps1'; Literal = 'yuruna-configpreflight' }
     'image-test'            = @{ Pattern = '^yuruna-image-test-[0-9a-f]{32}$'; Source = 'host/modules/Yuruna.Image.Tests.ps1'; Literal = 'yuruna-image-test' }
-    'non-destructive-test'  = @{ Pattern = '^yuruna-non-destructive-[0-9a-f]{32}$'; Source = 'test/modules/Test.StatusServiceNonDestructive.Tests.ps1'; Literal = 'yuruna-non-destructive' }
+    'non-destructive-test'  = @{ Pattern = '^yuruna-non-destructive-[0-9a-f]{32}$'; Source = 'test/modules/Test.HostServiceNonDestructive.Tests.ps1'; Literal = 'yuruna-non-destructive' }
     'chain-test'            = @{ Pattern = '^yrn-chain-[0-9a-f]{32}$'; Source = 'test/modules/Test.RunnerThreeProcess.Tests.ps1'; Literal = 'yrn-chain' }
     'utmctl-outside-test'   = @{ Pattern = '^utmctl-outside-[0-9a-f]{32}$'; Source = 'test/modules/Test.UtmctlOutsideDriver.Tests.ps1'; Literal = 'utmctl-outside' }
     'status-test'           = @{ Pattern = '^yrn-status-test-[0-9a-z]{8}\.[0-9a-z]{3}$'; Source = 'test/modules/Test.Status.Tests.ps1'; Literal = 'yrn-status-test' }
@@ -5757,4 +5836,9 @@ function New-YurunaVirtualizationProbeRecord {
     }
 }
 
-Export-ModuleMember -Function New-YurunaVirtualizationProbeRecord, Save-YurunaHostProxyBackup, Read-YurunaHostProxyBackup, Remove-YurunaHostProxyBackup, ConvertFrom-YurunaPemCertificate, Test-Utf8TextByte, Test-YurunaServiceHealth, Invoke-YurunaTcpProbeSet, Get-YurunaProcessIdentityLiveness, Get-YurunaProcessStartUtc, Test-YurunaPidFileLockLive, Enter-YurunaPidFileLock, Exit-YurunaPidFileLock, Get-YurunaPlatformName, Format-YurunaVirtualizationProbeDiagnostic, New-YurunaVirtualizationStartAction, New-YurunaVirtualizationStartResult, New-YurunaTimestampedBackup, Get-HostProxyBackupPath, ConvertTo-ProxyHostPort, Get-PortMapStatePath, Test-IsAdministrator, Get-PwshApplicationPath, Get-SudoPwshArgumentList, Invoke-YurunaSudo, Test-YurunaSudoRefusal, Test-YurunaCanPrompt, Assert-YurunaPromptable, Get-CachingProxyServicePort, Get-CachingProxyMemoryProfile, Test-Ipv4Address, Test-Ipv6Address, Format-IpUrlHost, Test-IpAddress, Select-YurunaRoutableAddress, ConvertTo-Sha512CryptHash, Get-YurunaGitInstallRoot, ConvertTo-YurunaMacAddress, Get-YurunaHostMacSeed, Get-YurunaGuestMacAddress, Test-YurunaGuestMacMatchesName, Resolve-YurunaRenameMac, Register-YurunaRenameMac, ConvertTo-Ipv4UInt32, Get-HostIpv4Subnet, Get-Ipv4OnLinkVerdict, Get-PoolFacingIpv4Segment, Get-Ipv4PoolSegmentVerdict, Test-TcpConnectOutcome, Get-TcpOutcomeExplanation, Select-DhcpLeaseIpAddress, Select-StaleDhcpLeaseBlock, Remove-DhcpLeaseBlockText, Get-UtmGuestSeedHostname, ConvertTo-MemoryStartupBytes, Get-GuestBuilderMemoryMb, Get-ServiceVmMemoryMb, Select-SetupServiceVmKey, Get-ServiceVmMemoryVerdict, Get-HostPhysicalMemoryMb, Select-NameByPrefix, Get-YurunaServiceVmName, Test-YurunaSyzygyServiceVmName, Invoke-BoundedNativeCommand, Get-BoundedNativeOutputLine, Test-BoundedNativeResultComplete, New-YurunaDeadline, New-YurunaDeadlineFromExpiry, Get-YurunaDeadlineRemainingMs, Test-YurunaDeadlineExpired, Get-YurunaDeadlineBoundedSeconds, Wait-YurunaDeadlineInterval, Get-YurunaIoFailureKind, Get-YurunaTempRoot, Get-YurunaRuntimeIpcEntry, Get-YurunaRuntimeIpcOwnerState, Test-YurunaProcessNameMatch, Remove-YurunaOrphanedRuntimeIpc, Test-YurunaPowerShellTranscriptFile, Remove-YurunaStaleTempEntry, Get-YurunaStaleTempPattern, Resolve-YurunaCanonicalPath, Get-YurunaPathDriveInfo, Get-YurunaPathOwnerId, Get-YurunaCurrentOwnerId, Get-YurunaPrivateStateRoot, Get-YurunaPrivateStatePath, Get-YurunaGuestChannelKey, Get-YurunaGuestChannelProof
+# sudo reads SUDO_PROMPT when a call gives no -p, so every sudo this process
+# starts without a reason of its own still asks in yellow and says why. An
+# operator's own SUDO_PROMPT is kept.
+if (-not $env:SUDO_PROMPT) { $env:SUDO_PROMPT = Get-YurunaSudoPrompt }
+
+Export-ModuleMember -Function New-YurunaVirtualizationProbeRecord, Save-YurunaHostProxyBackup, Read-YurunaHostProxyBackup, Remove-YurunaHostProxyBackup, ConvertFrom-YurunaPemCertificate, Test-Utf8TextByte, Test-YurunaServiceHealth, Invoke-YurunaTcpProbeSet, Get-YurunaProcessIdentityLiveness, Get-YurunaProcessStartUtc, Test-YurunaPidFileLockLive, Enter-YurunaPidFileLock, Exit-YurunaPidFileLock, Get-YurunaPlatformName, Format-YurunaVirtualizationProbeDiagnostic, New-YurunaVirtualizationStartAction, New-YurunaVirtualizationStartResult, New-YurunaTimestampedBackup, Get-HostProxyBackupPath, ConvertTo-ProxyHostPort, Get-PortMapStatePath, Test-IsAdministrator, Get-PwshApplicationPath, Get-SudoPwshArgumentList, Get-YurunaSudoPrompt, Write-YurunaSudoNotice, Request-YurunaSudoAuthorization, Invoke-YurunaSudo, Test-YurunaSudoRefusal, Test-YurunaCanPrompt, Assert-YurunaPromptable, Get-CachingProxyServicePort, Get-CachingProxyMemoryProfile, Test-Ipv4Address, Test-Ipv6Address, Format-IpUrlHost, Test-IpAddress, Select-YurunaRoutableAddress, ConvertTo-Sha512CryptHash, Get-YurunaGitInstallRoot, ConvertTo-YurunaMacAddress, Get-YurunaHostMacSeed, Get-YurunaGuestMacAddress, Test-YurunaGuestMacMatchesName, Resolve-YurunaRenameMac, Register-YurunaRenameMac, ConvertTo-Ipv4UInt32, Get-HostIpv4Subnet, Get-Ipv4OnLinkVerdict, Get-PoolFacingIpv4Segment, Get-Ipv4PoolSegmentVerdict, Test-TcpConnectOutcome, Get-TcpOutcomeExplanation, Select-DhcpLeaseIpAddress, Select-StaleDhcpLeaseBlock, Remove-DhcpLeaseBlockText, Get-UtmGuestSeedHostname, ConvertTo-MemoryStartupBytes, Get-GuestBuilderMemoryMb, Get-ServiceVmMemoryMb, Select-SetupServiceVmKey, Get-ServiceVmMemoryVerdict, Get-HostPhysicalMemoryMb, Select-NameByPrefix, Get-YurunaServiceVmName, Test-YurunaSyzygyServiceVmName, Invoke-BoundedNativeCommand, Get-BoundedNativeOutputLine, Test-BoundedNativeResultComplete, New-YurunaDeadline, New-YurunaDeadlineFromExpiry, Get-YurunaDeadlineRemainingMs, Test-YurunaDeadlineExpired, Get-YurunaDeadlineBoundedSeconds, Wait-YurunaDeadlineInterval, Get-YurunaIoFailureKind, Get-YurunaTempRoot, Get-YurunaRuntimeIpcEntry, Get-YurunaRuntimeIpcOwnerState, Test-YurunaProcessNameMatch, Remove-YurunaOrphanedRuntimeIpc, Test-YurunaPowerShellTranscriptFile, Remove-YurunaStaleTempEntry, Get-YurunaStaleTempPattern, Resolve-YurunaCanonicalPath, Get-YurunaPathDriveInfo, Get-YurunaPathOwnerId, Get-YurunaCurrentOwnerId, Get-YurunaPrivateStateRoot, Get-YurunaPrivateStatePath, Get-YurunaGuestChannelKey, Get-YurunaGuestChannelProof

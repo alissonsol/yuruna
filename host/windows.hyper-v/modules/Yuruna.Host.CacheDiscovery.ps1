@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4220bbab-79ca-404d-a1ce-4cb14b7a89c7
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -251,8 +251,8 @@ function Test-YurunaSwitchOnDefaultRoute {
     return (Test-YurunaAdapterOnSwitchSegment -SwitchRecord $SwitchRecord -Adapter $routeAdapter)
 }
 
-# See https://yuruna.link/4220a755-0021
 # --- REGION: Test-YurunaExternalSwitchUplink
+# See https://yuruna.link/4220a755-0021
 function Test-YurunaExternalSwitchUplink {
     <#
     .SYNOPSIS

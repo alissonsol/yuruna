@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42208271-79d6-4f13-84cb-51fe46e67ef4
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -55,9 +55,9 @@ try {
 # --- REGION: Resolve the proxy address
 if (-not $ProxyAddress) {
     $configIp = ''
-    $configPath = Join-Path $PSScriptRoot '../test.config.yml'
+    $configPath = $paths.ConfigPath
     if (Test-Path -LiteralPath $configPath) {
-        $config = Read-TestConfig -Path $configPath
+        $config = Get-YurunaConfigContent -Id test-config -Path $configPath
         if ($config.vmStart) { $configIp = [string]$config.vmStart.cachingProxyIp }
     }
     $endpoint = Resolve-CachingProxyServiceEndpoint -ConfigIp $configIp -EnvIp "$env:YURUNA_CACHING_PROXY_SERVICE_IP"

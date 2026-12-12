@@ -7,7 +7,7 @@
 # === YURUNA_OVERLAY_HOST_AGENT_PKG ===
   - qemu-guest-agent
 # === YURUNA_OVERLAY_NIC_OFFLOAD ===
-  # See https://yuruna.link/42f6b05f-0025
+  # --- REGION: https://yuruna.link/42f6b05f-0025
   - path: /etc/systemd/network/10-yuruna-no-offload.link
     permissions: '0644'
     owner: root:root
@@ -34,6 +34,7 @@
       echo "${GW} macos-host" >> /etc/hosts
     fi
 # === YURUNA_OVERLAY_RUNCMD_HOST_AGENT ===
+  # --- REGION: Start the QEMU guest agent
   - systemctl enable qemu-guest-agent.service || true
   - systemctl start qemu-guest-agent.service || true
 # === YURUNA_OVERLAY_FIRMWARE_PKGS ===

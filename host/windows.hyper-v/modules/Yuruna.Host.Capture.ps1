@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4259cf8a-3a2a-4cee-b176-bd4cd6e611ba
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -176,9 +176,24 @@ function Start-VMSerialCapture {
                 pipe = $PipeName; connectAttempts = 0; connectedCount = 0; lastConnectUtc = $null
                 lastDisconnectUtc = $null; lastError = $null; bytesRead = 0L; earlierBytes = 0L; updatedUtc = $null
             }
+            # The account is replaced by a rename, never rewritten in place: a
+            # save reads it while this reader may still write, and a reader
+            # killed at the stop cap must not leave it truncated. Windows
+            # refuses the rename while another process holds the file open
+            # without delete sharing, as a scanner can, so it is retried.
+            $stateNext = "$StatePath.$PID.next"
             $save = {
                 $state.updatedUtc = [DateTime]::UtcNow.ToString('o')
-                try { [IO.File]::WriteAllText($StatePath, ($state | ConvertTo-Json -Compress)) } catch { $null = $_ }
+                try {
+                    [IO.File]::WriteAllText($stateNext, ($state | ConvertTo-Json -Compress))
+                    for ($attempt = 1; ; $attempt++) {
+                        try { [IO.File]::Move($stateNext, $StatePath, $true); break }
+                        catch { if ($attempt -ge 5) { throw }; Start-Sleep -Milliseconds 50 }
+                    }
+                } catch {
+                    $state.lastError = "state: $($_.Exception.Message)"
+                    try { [IO.File]::Delete($stateNext) } catch { $state.lastError += "; $($_.Exception.Message)" }
+                }
             }
             & $save
             while ($true) {
@@ -309,9 +324,20 @@ function Save-VMSerialCapture {
         # of state. Without it, 0 bytes reads the same whether the reader never
         # reached the pipe or reached it and heard nothing.
         $reader = $null
+        # Read once, sharing delete so the reader's rename is never refused,
+        # and the copy is the text the summary below was taken from.
         if ($capture.StatePath -and (Test-Path -LiteralPath $capture.StatePath)) {
-            try { $reader = Get-Content -LiteralPath $capture.StatePath -Raw | ConvertFrom-Json } catch { $reader = $null }
-            Copy-Item -LiteralPath $capture.StatePath -Destination (Join-Path $OutputDirectory 'serial-console.reader.json') -Force -ErrorAction SilentlyContinue
+            $readerText = $null
+            try {
+                $stream = [System.IO.FileStream]::new($capture.StatePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+                    ([System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete))
+                try { $readerText = [System.IO.StreamReader]::new($stream).ReadToEnd() } finally { $stream.Dispose() }
+                $reader = $readerText | ConvertFrom-Json
+            } catch { $reader = $null; Write-Verbose "Serial console reader state unreadable at $($capture.StatePath): $($_.Exception.Message)" }
+            if ($null -ne $readerText) {
+                try { [System.IO.File]::WriteAllText((Join-Path $OutputDirectory 'serial-console.reader.json'), $readerText) }
+                catch { Write-Verbose "Serial console reader state not copied: $($_.Exception.Message)" }
+            }
         }
         $connects = if ($reader) { [int]$reader.connectedCount } else { 0 }
         $attempts = if ($reader) { [int]$reader.connectAttempts } else { 0 }

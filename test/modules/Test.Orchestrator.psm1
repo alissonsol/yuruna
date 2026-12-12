@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42fb91f9-ac3c-48ec-849f-108167698afd
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -289,7 +289,7 @@ function Invoke-OrchestratorGuestRun {
     $chainNames = @()
     $fail = { param($msg) return @{ ok = $false; vmName = $null; guestKey = $null; reason = $msg; sequences = @($chainNames) } }
 
-    # --- REGION: Derive GuestKey from the sequence's baseline map
+    # --- REGION: Derive GuestKey from the sequence's resource map
     # First OS key, the same source of truth Debug-TestSequence reads.
     $osKeys = @()
     if ($Sequence.baseline -is [System.Collections.IDictionary] -and $Sequence.baseline.Keys.Count -gt 0) {
@@ -746,7 +746,7 @@ function Invoke-OrchestrationSequence {
         param([string]$Label)
         if (-not $orchCycleRestartFlag -or -not (Test-Path -LiteralPath $orchCycleRestartFlag)) { return }
         Write-OrchestratorLine (Format-YurunaOperatorMessage -Key 'runner.operator_5bce4dcd946bfee3' -Arguments @{ label = "$Label" })
-        $restart = [System.Management.Automation.RuntimeException]::new("YurunaCycleRestart: status-service /control/start-cycle requested mid-cycle abort at $Label")
+        $restart = [System.Management.Automation.RuntimeException]::new("YurunaCycleRestart: host-service /control/start-cycle requested mid-cycle abort at $Label")
         $restart.Data['YurunaCycleRestart'] = $true
         throw $restart
     }

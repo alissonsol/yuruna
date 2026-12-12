@@ -120,7 +120,7 @@ icacls D:\work\yuruna.stash /grant 'yuruna-stash:(OI)(CI)M'
 Then, on each machine you configure by hand -- the shared-services
 machine now and the first cycle machine in
 [A.6](#a6-bring-up-the-first-machine) -- fill `networkStorage.*` in
-`test/test.config.yml` and store both share passwords in the host
+`config/current/test.config.yml` and store both share passwords in the host
 vault ([Setting the SMB passwords in the vault](test-config.md#setting-the-smb-passwords-in-the-vault)).
 Machines enrolled in [A.7](#a7-enroll-each-additional-machine)
 receive both through the sync.
@@ -200,7 +200,7 @@ auto-enrollment ([B.5](#b5-start-the-pool-control-service)).
 ### A.6 Bring up the first machine
 
 On the machine that will run cycles first: edit
-`test/test.config.yml` -- at minimum `repositories.projectUrl` (and
+`config/current/test.config.yml` -- at minimum `repositories.projectUrl` (and
 `GH_TOKEN` if private) and `guestSequence`, plus the
 `networkStorage.*` values and share passwords from
 [A.2](#a2-create-lab-storage) and the `vmStart.cachingProxyIp` from
@@ -221,7 +221,7 @@ leave the runner cycling -- it serves the status dashboard at
 `http://<host>:8080/`.
 
 **Guided path** -- on the beacon, `install/setup.ps1` has already
-created `test/test.config.yml`, set `repositories.projectUrl` (if
+created `config/current/test.config.yml`, set `repositories.projectUrl` (if
 given) and `vmStart.cachingProxyIp`, and run this `Test-Config` gate;
 the [A.5](#a5-start-the-pool-control-service) enrollment also seeds
 `pool.enabled` and `pool.configurationGitUrl`. `guestSequence` and `GH_TOKEN`
@@ -266,13 +266,16 @@ pwsh test/Start-TestRunner.ps1
 ```
 
 **Guided path** -- run `pwsh install/setup.ps1` on the machine joining the lab.
-Answer **Yes** to **Join lab with Syzygy server?** and enter the caching proxy's
+Choose **1** (Yes) at **Join lab with Syzygy server?** and enter the caching proxy's
 landing URL. Setup discovers the lab services, enrolls the host, configures its
 pool settings, and assigns it to the lab's Syzygy pool if it has no pool
 membership, or to `default` in a lab set up before Syzygy pools. With neither
-pool, the host stays unassigned and setup warns. It
-asks for confirmation before retiring local service VMs or shares. You can
-then run `pwsh test/Start-TestRunner.ps1` on the worker.
+pool, the host stays unassigned and setup warns. It asks for confirmation
+before retiring local service VMs or shares. After joining, setup offers to
+enable test automation and then runs `Test-Config.ps1`.
+If automation was enabled and setup finishes without failures or unmet
+conditions, setup leaves the prompt in `test/` and prints
+`pwsh -NoProfile -File ./Start-Runner.ps1`.
 
 ---
 
@@ -312,7 +315,7 @@ half-removed, or missing one. `-Rebuild` replaces every service VM in the
 run; budget roughly 15 minutes for the proxy.
 
 An interactive run writes the answers it *resolved* to
-`install/setup.answers.lab.yml`; feed that back with `-AnswerFile` to
+`config/current/setup.answers.lab.yml`; feed that back with `-AnswerFile` to
 build the next beacon the same way. The only lab key is `lab.name` on
 top of the standalone set. The Syzygy's pool is not a choice. It is named
 `syzygy-<host type>-N`, as in `syzygy-macos-159`, where `N` is the suffix
@@ -374,9 +377,14 @@ Durable network tiers ([pool-storage.md](pool-storage.md),
 [stash-guide.md](stash-guide.md)) are backed by two SMB3 shares --
 `yuruna.pool` and `yuruna.stash` -- on a NAS if you have one, otherwise
 on the machine hosting the shared services. `test/lab/New-Lab.ps1` creates
-the folders, the lab vault, and the seeded pool-configuration repository in
-one idempotent step, run where the storage lives; commands:
-[A.2](#a2-create-lab-storage).
+the folders, the lab settings and vault, and the seeded pool-configuration
+repository in one idempotent step. See [A.2](#a2-create-lab-storage) for the
+commands.
+
+`config/current/lab.<lab-name>.yml` records the lab name, creation time,
+pool and stash paths, and configuration Git path. The corresponding
+`vault/current/lab.<lab-name>.vault.yml` holds the lab name and share
+credentials. Both YAML documents use schema version 3.
 
 When `Start-Syzygy.ps1` defines storage, it asks for a relative `LabFolder`
 and a separate storage parent. The defaults are `syzygy/macos`,
@@ -387,8 +395,8 @@ For storage on this machine, the local parent contains that same folder
 layout and SMB still exports `yuruna.pool` and `yuruna.stash`.
 
 Choose a distinct `LabFolder` for another lab of the same host type, or
-accept sharing the existing storage. Answer **Yes** to **Continue with
-current settings?** to keep a configured lab's paths. Answer **No** to
+accept sharing the existing storage. Choose **1** (Yes) at **Continue with
+current settings?** to keep a configured lab's paths. Choose **2** (No) to
 redefine storage. Storage without a `LabFolder` is not kept: Start-Syzygy
 asks for a `LabFolder` as it does for new storage and offers the previous
 folders as copy sources. `Update-Syzygy.ps1` asks for it in its settings
@@ -396,8 +404,8 @@ review, before it waits for a commit. A start that cannot ask, such as an
 unattended `Update-Syzygy.ps1` start whose review recorded no `LabFolder`,
 stops instead. When a destination changes, Syzygy checks the previous pool
 and stash folders separately. If it
-finds a folder, it asks whether to copy its data. Choose **No** (the default)
-to skip the copy.
+finds a folder, it asks whether to copy its data. Choose **2** (No, the
+default) to skip the copy.
 If the previous folder is missing, setup continues with the selected folder,
 creating it if needed. Let writes to the previous storage finish before
 starting a copy so it captures a consistent set of files. A copy retains
@@ -512,8 +520,8 @@ Brings up the `yuruna-pool-control-service` VM -- operator UI + API for
 pool configuration: create pools, add hosts, set each pool's repositories. Elevated on
 Windows, unelevated on macOS. With UTM Shared NAT ([B.4](#b4-start-the-stash-service)),
 the host forwards the service and peers
-open `http://<host-lan-ip>:8081/` (the per-service forwards never
-move: caching-proxy `:80`, stash `:2222`, pool-control `:8081`,
+open `http://<host-lan-ip>:8091/` (the per-service forwards never
+move: caching-proxy `:80`, stash `:2222`, pool-control `:8091`,
 download-agent `:8082`). Cloud-init builds the daemon inside the guest
 (no host `go` needed) and persists its audit log + status under
 `poolStorageNetworkPath` -- set up the shares
@@ -546,7 +554,7 @@ On the machine that will run cycles first (any of them):
    [B.5](#b5-start-the-pool-control-service). Without the token the
    host still cycles standalone but never reports to the lab
    dashboards.
-2. **Configure and validate** -- edit `test/test.config.yml` and run
+2. **Configure and validate** -- edit `config/current/test.config.yml` and run
    `pwsh test/Test-Config.ps1`
    ([operator guide B.6](operator.md#b6-configure-and-validate));
    include the `networkStorage.*` values and share passwords from
@@ -681,7 +689,7 @@ sudo sysadminctl -resetPasswordFor yuruna-pool -newPassword '<the lab-vault pass
 
 The hash type only affects passwords set *afterward*, so the re-set
 is required. The password is in
-`test/status/extension/authentication/lab.<lab-name>.vault.yml`.
+`vault/current/lab.<lab-name>.vault.yml`.
 
 **A service VM script reports success but the VM is not running, or
 blames cloud-init / the daemon build / the NAS for a VM that never
@@ -698,6 +706,31 @@ such a name; to add it by hand, run from an elevated shell
 On a VM built from the current seeds, the 30-minute NAS credential
 refresh then mounts the share and runs the VM's bring-up again; an older
 VM needs a rebuild.
+
+**Worker setup reports that the caching proxy does not reach the Syzygy
+service.** A joining host finds the Syzygy through the pool aggregator in the
+caching proxy, which polls the Syzygy service of the machine that built the
+proxy (`syzygyService.port`, 8081 by default). Run `pwsh test/lab/Start-Syzygy.ps1`
+on that machine; it starts the Syzygy service and opens the port in the
+firewall as the rule `Yuruna: Allow inbound TCP :8081 (Syzygy service)`. The
+service VMs of an older build still look for the host service on 8080; rebuild
+them with the same command.
+
+The aggregator reads the Syzygy service once per poll, every 30 seconds by
+default, so a lab built moments ago, or one read that timed out, looks
+unconfirmed until a later poll. Setup waits up to 90 seconds for the
+aggregator to confirm the service before it fails, and the message names the
+reason it still reports: the caching proxy VM has no Syzygy service address
+(rebuild it with `Start-Syzygy.ps1`), the last read of the address failed,
+with the aggregator's error, or the address answers as another machine.
+`Start-Syzygy.ps1` runs the same discovery on the Syzygy before it shows the
+lab dashboard address, so an address it printed was discoverable then.
+
+**A joining host warns that the Syzygy has no enrolled Git mirror signing
+key.** The host joins without a key and its Git mirror reads stay unverified.
+`Start-Syzygy.ps1` enrolls its caching proxy's key in its own
+`config/current/test.config.yml` after the proxy starts; run it on the Syzygy, then join
+again. A key that fails validation is never copied.
 
 **The pool-control VM never mounts the pool share --
 `cifs_mount failed w/return code = -111`.** The share's server name
@@ -839,6 +872,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 421b40b9-fcaf-4a1a-bb31-9464b1ad442a
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -20,6 +20,7 @@
 # for the shared path bundle and the 0/1 exit-code contract. -- Test.Prelude.psm1
 
 Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot '../../automation/Yuruna.Configuration.psm1') -Global -DisableNameChecking
 function Initialize-YurunaEntryPoint {
     <#
     .SYNOPSIS
@@ -34,7 +35,8 @@ function Initialize-YurunaEntryPoint {
         caller sits in.
     .PARAMETER ConfigPath
         Optional override; when null, the path an entry point that started this
-        one published in YURUNA_CONFIG_PATH, else <TestRoot>/test.config.yml.
+        one published in YURUNA_CONFIG_PATH, else config/current/test.config.yml
+        under the checkout.
     .OUTPUTS
         [ordered]@{ TestRoot; RepoRoot; ModulesDir; SequencesDir; StatusDir; ConfigPath }
     #>
@@ -50,10 +52,8 @@ function Initialize-YurunaEntryPoint {
     $repoRoot     = Split-Path -Parent $testRoot
     $sequencesDir = Join-Path $testRoot 'sequences'
     $statusDir    = Join-Path $testRoot 'status'
-    # An entry point started by another inherits that one's -ConfigPath through
-    # YURUNA_CONFIG_PATH; resolving the in-tree default instead sent a child
-    # (the status service, a service VM start, the config gate) to another file.
-    if (-not $ConfigPath) { $ConfigPath = if ($env:YURUNA_CONFIG_PATH) { $env:YURUNA_CONFIG_PATH } else { Join-Path $testRoot 'test.config.yml' } }
+    $ConfigPath = Get-YurunaConfigPath -Id test-config -RepoRoot $repoRoot -Path $ConfigPath
+    $env:YURUNA_ROOT = $repoRoot
     return [ordered]@{
         TestRoot     = $testRoot
         RepoRoot     = $repoRoot
@@ -106,7 +106,7 @@ function Initialize-YurunaEntryPointModuleSet {
         adding a new shared module one edit, not four.
 
         Entry points still issue their own Import-Module calls for
-        modules outside the shared core (e.g. status-service-only helpers,
+        modules outside the shared core (e.g. host-service-only helpers,
         per-host drivers). The "shared core" here is the set of modules
         that every entry point of the same kind loads.
 
@@ -114,7 +114,7 @@ function Initialize-YurunaEntryPointModuleSet {
         cycle boundaries refreshes mid-run git-pull'd code changes.
     .PARAMETER For
         Which entry-point kind is calling: Outer, Inner, Project, Sequence,
-        StatusService, CachingProxyService, PoolAdmin, Repair (the
+        HostService, CachingProxyService, PoolAdmin, Repair (the
         host-repair entry point and its worker, which must not load the
         outer loop's tree-kill helpers), HostUpdateController (the host
         controller, from its snapshot) or HostUpdate (a host update's step
@@ -127,7 +127,7 @@ function Initialize-YurunaEntryPointModuleSet {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions',
         '', Justification = 'Module-import side effects only; the operator has no -WhatIf intent here.')]
     param(
-        [Parameter(Mandatory)][ValidateSet('Outer','Inner','Project','Sequence','StatusService','CachingProxyService','PoolAdmin','Repair','HostUpdateController','HostUpdate')][string]$For,
+        [Parameter(Mandatory)][ValidateSet('Outer','Inner','Project','Sequence','HostService','CachingProxyService','PoolAdmin','Repair','HostUpdateController','HostUpdate')][string]$For,
         [Parameter(Mandatory)][string]$ModulesDir
     )
     # Canonical per-kind module lists. Order matters where a downstream
@@ -188,7 +188,7 @@ function Initialize-YurunaEntryPointModuleSet {
             # Test.ConfigSync (test.config.yml <-> template overlay) is leaf
             # apart from Get-EntryPointExitCode (Test.Prelude, always loaded)
             # and powershell-yaml; loaded early so the cycle-start
-            # Update-TestConfigFromTemplate call resolves it.
+            # cycle-start reconciliation resolves the registered policy.
             'Test.ConfigSync.psm1',
             # Test.RunnerInnerLoop holds the inner runner's per-cycle helpers
             # (Write-InnerLog, working-tree-drift guard, caching-proxy-service
@@ -321,7 +321,7 @@ function Initialize-YurunaEntryPointModuleSet {
             # (Repair-ScreenshotRing).
             'Test.VncProvider.psm1', 'Test.ScreenshotProvider.psm1'
         )
-        StatusService = @(
+        HostService = @(
             # See https://yuruna.link/4213a0b3-00d5
             'Test.YurunaDir.psm1', 'Test.VMUtility.psm1',
             'Test.CachingProxyService.psm1', 'Test.PortOwner.psm1',
@@ -334,8 +334,7 @@ function Initialize-YurunaEntryPointModuleSet {
         )
         PoolAdmin = @(
             # The pool admin CLI (New-Pool / Add-HostToPool / ... / Test-PoolConfiguration):
-            # Test.YurunaDir for the runtime dir (default clone path), Test.Config
-            # for Read-TestConfig (Get-YurunaPoolConfig path resolution),
+            # Test.YurunaDir for the runtime dir (default clone path),
             # Test.ConfigValidator for Test-AgainstSchema (it pulls Test.Output +
             # Test.HostGit), and Test.PoolSync for Get-YurunaPoolConfig + the
             # bounded, credential-prompt-proof Invoke-PoolSyncGit the CLI shares.
@@ -371,10 +370,8 @@ function Initialize-YurunaEntryPointModuleSet {
             'Test.RunnerElevation.psm1', 'Test.DiagnosticPreservation.psm1', 'Test.HostUpdate.psm1'
         )
     }
-    # Every module is checked before any is imported. A missing one used to be
-    # skipped with a warning, and the entry point then ran until its first call
-    # into that module failed somewhere deep in a cycle; refusing here names
-    # the file and leaves nothing half-imported.
+    # Report a missing dependency before starting the import loop, so the
+    # entry point stops here without partially importing the module set.
     foreach ($modName in $sets[$For]) {
         $modPath = Join-Path $ModulesDir $modName
         if (-not (Test-Path -LiteralPath $modPath)) {
@@ -407,7 +404,7 @@ function Wait-WithProgress {
         Exceptions inside $Test are swallowed (treated as "not done")
         so a transient probe failure doesn't abort the wait.
     .PARAMETER Activity
-        Bar title (e.g. "Status service", "inter-cycle delay").
+        Bar title (e.g. "Host service", "inter-cycle delay").
     .PARAMETER TotalSeconds
         Maximum time to wait. <= 0 returns $null immediately.
     .PARAMETER PollSeconds
@@ -585,7 +582,7 @@ function Initialize-YurunaOneShotEntryPoint {
         writes runner.pid and then reads the lease, so of two starts at the same
         moment at least one sees the other. A refusal releases the lease again.
         Invoke-TestProject and Debug-TestSequence call this before their first
-        side effect (the checkout swap, the status-service restart, VM work), and
+        side effect (the checkout swap, the host-service restart, VM work), and
         release the lease with Exit-YurunaOneShotLease in a finally block.
     .PARAMETER CallerName
         The entry point, for the refusal banner.
@@ -682,12 +679,12 @@ function Unregister-EntryPointCancelHandler {
     Remove-Job -Name $SourceIdentifier -Force -ErrorAction SilentlyContinue
 }
 
-function Resolve-StatusServiceStart {
+function Resolve-HostServiceStart {
     <#
     .SYNOPSIS
-        Decide whether the built-in HTTP status service should start this run and
-        on which port, from test.config.yml's statusService node plus the
-        caller's -NoStatusService switch.
+        Decide whether the built-in HTTP host service should start this run and
+        on which port, from test.config.yml's hostService node plus the
+        caller's -NoHostService switch.
     .DESCRIPTION
         Pure decision: the single source of the gating + port-resolution rules
         the entry points share (the inner runner, Debug-TestSequence, Invoke-TestProject).
@@ -699,50 +696,50 @@ function Resolve-StatusServiceStart {
     [OutputType([hashtable])]
     param(
         [AllowNull()]$Config,
-        [switch]$NoStatusService
+        [switch]$NoHostService
     )
-    $svc     = if ($Config -is [System.Collections.IDictionary]) { $Config['statusService'] } else { $null }
+    $svc     = if ($Config -is [System.Collections.IDictionary]) { $Config['hostService'] } else { $null }
     $enabled = [bool]($svc -is [System.Collections.IDictionary] -and $svc['enabled'])
     $port    = if ($svc -is [System.Collections.IDictionary] -and $svc['port']) { [int]$svc['port'] } else { 8080 }
-    return @{ ShouldStart = ($enabled -and -not $NoStatusService); Port = $port }
+    return @{ ShouldStart = ($enabled -and -not $NoHostService); Port = $port }
 }
 
-function Start-YurunaStatusServiceIfEnabled {
+function Start-YurunaHostServiceIfEnabled {
     <#
     .SYNOPSIS
-        Start (or restart) the status service when statusService.enabled and
-        -NoStatusService was not requested -- the one gate the entry-point trio shares
-        so they honor enabled, -NoStatusService, the port, and the restart policy
+        Start (or restart) the host service when hostService.enabled and
+        -NoHostService was not requested -- the one gate the entry-point trio shares
+        so they honor enabled, -NoHostService, the port, and the restart policy
         identically.
     .DESCRIPTION
         -Restart forces a kill+relaunch (Debug-TestSequence, which must pick up
         file/config edits on every re-invocation). -CacheRebuild passes on that
         the caller has just removed the caching proxy it is rebuilding. Omitting -Restart lets
-        Start-StatusService.ps1 compare the running server's persisted
+        Start-HostService.ps1 compare the running server's persisted
         server.sha against the current framework HEAD and skip the relaunch when
         the code in memory is still current -- zero downtime on the common
         no-change cycle (the inner runner's startup and per-cycle calls).
     .OUTPUTS
-        [hashtable] the Resolve-StatusServiceStart decision (ShouldStart, Port).
+        [hashtable] the Resolve-HostServiceStart decision (ShouldStart, Port).
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Thin gate over Start-StatusService.ps1, which owns its own start/restart/compare-and-skip semantics; -WhatIf here would only duplicate that.')]
+        Justification = 'Thin gate over Start-HostService.ps1, which owns its own start/restart/compare-and-skip semantics; -WhatIf here would only duplicate that.')]
     [OutputType([hashtable])]
     param(
         [AllowNull()]$Config,
         [Parameter(Mandatory)][string]$StartScript,
-        [switch]$NoStatusService,
+        [switch]$NoHostService,
         [switch]$Restart,
         [switch]$CacheRebuild
     )
-    $decision = Resolve-StatusServiceStart -Config $Config -NoStatusService:$NoStatusService
+    $decision = Resolve-HostServiceStart -Config $Config -NoHostService:$NoHostService
     if ($decision.ShouldStart) {
         try {
             if ($Restart) { & $StartScript -Port $decision.Port -Restart -CacheRebuild:$CacheRebuild | ForEach-Object { Write-Information $_ -InformationAction Continue } }
             else          { & $StartScript -Port $decision.Port -CacheRebuild:$CacheRebuild | ForEach-Object { Write-Information $_ -InformationAction Continue } }
         } catch {
-            # Start-StatusService.ps1 tags an unrecoverable status-port conflict
+            # Start-HostService.ps1 tags an unrecoverable status-port conflict
             # (port owned by another user / another checkout) so the cycle can
             # refuse instead of running blind without its dashboard + breakpoint
             # controls. The banner is already printed there; exit terminates the
@@ -758,6 +755,55 @@ function Start-YurunaStatusServiceIfEnabled {
     return $decision
 }
 
+function Resolve-SyzygyServiceStart {
+    <#
+    .SYNOPSIS
+        Decide the Syzygy service port from test.config.yml's syzygyService
+        node.
+    .DESCRIPTION
+        Pure decision, the twin of Resolve-HostServiceStart. The Syzygy
+        service has no enabled switch: every service VM build reads the
+        framework from it, so a builder always starts it. Default port 8081.
+    .OUTPUTS
+        [hashtable] @{ ShouldStart = $true; Port = [int] }
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([AllowNull()]$Config)
+    $svc  = if ($Config -is [System.Collections.IDictionary]) { $Config['syzygyService'] } else { $null }
+    $port = if ($svc -is [System.Collections.IDictionary] -and $svc['port']) { [int]$svc['port'] } else { 8081 }
+    return @{ ShouldStart = $true; Port = $port }
+}
+
+function Start-YurunaSyzygyService {
+    <#
+    .SYNOPSIS
+        Start the Syzygy service a service VM build reads the framework from.
+    .DESCRIPTION
+        Best-effort: a service VM whose builder does not answer builds from
+        the public mirror instead, so a failed start is a warning and the
+        caller verifies the port itself. Start-SyzygyService.ps1 leaves a
+        running service whose code is current alone.
+    .OUTPUTS
+        [hashtable] the Resolve-SyzygyServiceStart decision (ShouldStart, Port).
+    #>
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Thin gate over Start-SyzygyService.ps1, which owns its own start/restart/compare-and-skip semantics.')]
+    [OutputType([hashtable])]
+    param(
+        [AllowNull()]$Config,
+        [Parameter(Mandatory)][string]$StartScript
+    )
+    $decision = Resolve-SyzygyServiceStart -Config $Config
+    try {
+        & $StartScript -Port $decision.Port | ForEach-Object { Write-Information $_ -InformationAction Continue }
+    } catch {
+        Write-Warning $_.Exception.Message
+    }
+    return $decision
+}
+
 function Resolve-ConfigServiceStart {
     <#
     .SYNOPSIS
@@ -765,7 +811,7 @@ function Resolve-ConfigServiceStart {
         should run this host, and on which port, from test.config.yml's
         configService node.
     .DESCRIPTION
-        Pure decision (no I/O), the twin of Resolve-StatusServiceStart. The
+        Pure decision (no I/O), the twin of Resolve-HostServiceStart. The
         service defaults to ENABLED when the node/flag is absent so existing
         configs (and any host that has not adopted the configService node) still
         serve NAS credentials -- matching the in-code defaults in
@@ -788,12 +834,12 @@ function Start-YurunaConfigServiceIfEnabled {
     .SYNOPSIS
         Ensure the config service is running when configService.enabled --
         the gate every entry point shares so the mTLS NAS-credential endpoint has
-        the SAME runner-managed lifecycle as the status service.
+        the SAME runner-managed lifecycle as the host service.
     .DESCRIPTION
         Idempotent + best-effort. Start-ConfigService.ps1 is a no-op when a
         healthy instance is already serving (so the runner can call this every
         cycle cheaply) and re-launches when none is, so the service self-heals
-        after a host reboot or crash -- the same way the status service is kept
+        after a host reboot or crash -- the same way the host service is kept
         alive, rather than relying on a one-shot Start-CachingProxyServiceVM run. A failure
         here NEVER aborts the caller: the harness keeps testing even when the
         NAS-credential channel (Extension hosts + ypool-nas rotation) is down; it
@@ -842,4 +888,4 @@ function Get-GitHubHeadingSlug {
     return $t.Replace(' ', '-')
 }
 
-Export-ModuleMember -Function Get-GitHubHeadingSlug, Initialize-YurunaEntryPoint, Get-EntryPointExitCode, Initialize-YurunaEntryPointModuleSet, Wait-WithProgress, Initialize-SequenceEngineRegistry, Assert-NoOtherRunner, Initialize-YurunaOneShotEntryPoint, Register-EntryPointCancelHandler, Unregister-EntryPointCancelHandler, Resolve-StatusServiceStart, Start-YurunaStatusServiceIfEnabled, Resolve-ConfigServiceStart, Start-YurunaConfigServiceIfEnabled
+Export-ModuleMember -Function Get-GitHubHeadingSlug, Initialize-YurunaEntryPoint, Get-EntryPointExitCode, Initialize-YurunaEntryPointModuleSet, Wait-WithProgress, Initialize-SequenceEngineRegistry, Assert-NoOtherRunner, Initialize-YurunaOneShotEntryPoint, Register-EntryPointCancelHandler, Unregister-EntryPointCancelHandler, Resolve-HostServiceStart, Start-YurunaHostServiceIfEnabled, Resolve-SyzygyServiceStart, Start-YurunaSyzygyService, Resolve-ConfigServiceStart, Start-YurunaConfigServiceIfEnabled

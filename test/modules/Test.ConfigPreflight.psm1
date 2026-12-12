@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 426aeda1-aa39-4af4-ab2d-2e9d00f2ca45
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -58,7 +58,8 @@ function Invoke-ConfigGate {
         knows this, so it is passed in rather than inferred.
     .OUTPUTS
         @{ passed = [bool]; exitCode = [int]; skipped = [bool]; lines = [string[]]
-           failureLines = [string[]]; structuredResult = <child sidecar> }
+           failureLines = [string[]]; warningLines = [string[]]
+           structuredResult = <child sidecar>; startedAtUtc = [string] }
 
         The sidecar is preserved verbatim, including optional per-failure cause
         and class fields. Older children may omit them; callers must not infer a
@@ -72,6 +73,9 @@ function Invoke-ConfigGate {
         this with it. Such a caller re-emits these lines on a stream it keeps, so
         the operator still learns WHY the gate refused; without the field it
         would have to re-parse the transcript to find out.
+
+        `warningLines` contains run-level advisories, without formatting, for
+        callers that surface them on either a passing or failing gate.
 
         `lines` is the child's full transcript, on every path INCLUDING success.
         This is the one step whose whole job is to describe the machine, and a
@@ -96,14 +100,15 @@ function Invoke-ConfigGate {
     # waiting for the day someone puts Set-StrictMode on a caller.
     $startedAtUtc = [DateTime]::UtcNow.ToString('o')
     $capturedLines = [System.Collections.Generic.List[string]]::new()
+    [string[]]$warningLines = @()
     $gateScript = Join-Path $TestRoot 'Test-Config.ps1'
     if (-not (Test-Path -LiteralPath $gateScript)) {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_bfd82336e946d877' -Arguments @{ callerName = "$CallerName"; gateScript = "$gateScript" })
-        return @{ passed = $true; exitCode = 0; skipped = $true; lines = $capturedLines.ToArray(); failureLines = @(); structuredResult = $null; startedAtUtc = $startedAtUtc }
+        return @{ passed = $true; exitCode = 0; skipped = $true; lines = $capturedLines.ToArray(); failureLines = @(); warningLines = $warningLines; structuredResult = $null; startedAtUtc = $startedAtUtc }
     }
     if ($Skip) {
         Write-Information (Format-YurunaOperatorMessage -Key 'runner.operator_6c78ee15c3d85e9a' -Arguments @{ callerName = "$CallerName"; skipReason = "$SkipReason" }) -InformationAction Continue
-        return @{ passed = $true; exitCode = 0; skipped = $true; lines = $capturedLines.ToArray(); failureLines = @(); structuredResult = $null; startedAtUtc = $startedAtUtc }
+        return @{ passed = $true; exitCode = 0; skipped = $true; lines = $capturedLines.ToArray(); failureLines = @(); warningLines = $warningLines; structuredResult = $null; startedAtUtc = $startedAtUtc }
     }
     # See https://yuruna.link/4213a0b3-0036
     if (-not (Get-Module -Name 'Test.InnerSpawn')) {
@@ -143,6 +148,9 @@ function Invoke-ConfigGate {
         }
     } finally {
         Remove-Item -LiteralPath $sidecarPath -Force -ErrorAction SilentlyContinue
+    }
+    if ($sidecar -and $sidecar.PSObject.Properties['warnings']) {
+        $warningLines = @($sidecar.warnings)
     }
     if ($gateExit -ne 0) {
         # See https://yuruna.link/4213a0b3-0037
@@ -225,14 +233,14 @@ function Invoke-ConfigGate {
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_4ebb5d5bd4b1c67b')
         Write-Warning (Format-YurunaOperatorMessage -Key 'runner.operator_e34abeb2a0f88379')
         Write-Warning "========"
-        return @{ passed = $false; exitCode = $gateExit; skipped = $false; lines = $capturedLines.ToArray(); failureLines = $failureLines.ToArray(); structuredResult = $sidecar; startedAtUtc = $startedAtUtc }
+        return @{ passed = $false; exitCode = $gateExit; skipped = $false; lines = $capturedLines.ToArray(); failureLines = $failureLines.ToArray(); warningLines = $warningLines; structuredResult = $sidecar; startedAtUtc = $startedAtUtc }
     }
     # Silent on success -- the cycle/sequence flow that follows is the
     # operator's signal that the gate cleared. A "gate PASSED" line here
     # would just be noise stacked above the rest of the entry-point banner.
     # The transcript still goes back to the caller, which can file it somewhere
     # a reader will find it later without spending a line of console now.
-    return @{ passed = $true; exitCode = 0; skipped = $false; lines = $capturedLines.ToArray(); failureLines = @(); structuredResult = $sidecar; startedAtUtc = $startedAtUtc }
+    return @{ passed = $true; exitCode = 0; skipped = $false; lines = $capturedLines.ToArray(); failureLines = @(); warningLines = $warningLines; structuredResult = $sidecar; startedAtUtc = $startedAtUtc }
 }
 
 function Invoke-ProjectStorageGate {
@@ -341,7 +349,7 @@ function Write-ConfigGateArtifact {
         $statusPath = Join-Path $RuntimeDir 'status.json'
         if (Test-Path -LiteralPath $statusPath -PathType Leaf) {
             # A whole-document read-modify-write under the shared status-file
-            # lock (Test.Status), the lock the status service's pause routes and
+            # lock (Test.Status), the lock the host service's pause routes and
             # the start-cycle worker hold: a stamp from either side between this
             # read and this write would otherwise be lost.
             if (-not (Get-Command Enter-StatusLock -ErrorAction SilentlyContinue)) {

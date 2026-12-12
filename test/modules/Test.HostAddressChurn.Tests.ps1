@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42218fa5-018e-4ea0-a6fe-a80cc7202613
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -310,7 +310,7 @@ Describe 'Get-HostAddressChurnVerdict -- periodic, or merely frequent?' {
 
     It 'calls a beacon-started, never-moved host stable rather than unknown' {
         # A restarted beacon writes a fresh baseline. If that were counted, a
-        # motionless host whose status service restarted three times would read
+        # motionless host whose host service restarted three times would read
         # as 'moved' -- and on a long lease that is the reading that sends an
         # operator hunting for leaked addresses that were never leaked.
         $d = New-YurunaTestTempDir -Prefix 'yrn-churn'

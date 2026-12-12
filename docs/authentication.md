@@ -54,7 +54,7 @@ unattended, and the threat model for the test harness's credential store.
     - Create a service account with the role 'Container Registry Service Agent' (or reuse the one [auto-added](https://cloud.google.com/container-registry/docs/overview#container_registry_service_account) when you enabled the Container Registry API).
     - Create the JSON access key file:
       - Open the [API credentials](https://console.cloud.google.com/apis/credentials?project=yuruna) page and click the service account.
-      - Under "Keys", select `Add Key` -> `Create new key` -> `JSON` -> `CREATE`. Save the downloaded file as `global/config/gcp/gcp-access-key.json`.
+      - Under "Keys", select `Add Key` -> `Create new key` -> `JSON` -> `CREATE`. Save the downloaded file as `vault/current/gcp-access-key.json`.
 
 - Per-session authentication:
   - Check defaults: `gcloud config list`
@@ -197,7 +197,7 @@ provider-supplied credentials.
 ## Test-harness vault — threat model
 
 The test harness keeps a separate, lightweight credential store at
-`test/status/extension/authentication/vault.yml`. **This file is
+`vault/current/vault.yml`. **This file is
 plaintext YAML by design.** It is NOT a production secrets vault.
 
 What lands in it:
@@ -216,8 +216,16 @@ What lands in it:
 - the optional `dockerhub-token` and `github-mirror-token`, and the proxy
   owner's `github-mirror-signing-key`.
 
-Every write keeps the value it replaces as `previousPassword`, so a
-half-applied rotation can recover.
+A password rotation keeps the replaced value as `previousPassword`.
+A write that changes the vault archives the preceding bytes under
+`vault/previous/vault.yml/`. The pre-cycle check can archive the exact
+bytes of a damaged vault or user mapping before recreating it. A newly
+created vault starts empty.
+
+The default provider initializes `config/current/users.yml` from
+`config/template/users.yml.template`. It can append new credential-free
+entries when `users:` is the last top-level key. Existing mappings and
+comments remain intact.
 
 What never lands in it: cloud-provider credentials (`aws configure` /
 `az login` / `gcloud auth ...` keep their own files, see sections
@@ -227,9 +235,9 @@ Trust boundary:
 
 | Layer | Mechanism | Why plaintext is acceptable |
 |-------|-----------|----------------------------|
-| Filesystem | The file is gitignored (`.gitignore` rule `test/status/*/`); never committed, never synced. | An attacker with filesystem read access is already on the operator's machine, with equivalent or greater capability. |
-| Process | Normal read+write serialized by a SHA-1-of-path named mutex; atomic temp+rename. Read-only previews read the current atomic snapshot. | Concurrent cycles cannot corrupt the file; not a confidentiality control. |
-| Audit | Normal reads / writes / rotations append one JSON line to `events.log`. Read-only previews write no audit event. Passwords never appear in the log. | Tampering detection, not encryption. |
+| Filesystem | Active vault files and previous versions are gitignored and owner-only. The host service denies access to both locations. | An attacker with filesystem read access is already on the operator's machine, with equivalent or greater capability. |
+| Process | Normal reads and writes use the vault lock. Writers replace the file atomically. Read-only previews read the current atomic snapshot. | Concurrent cycles cannot corrupt the file; not a confidentiality control. |
+| Audit | Normal reads / writes / rotations append one JSON line to `test/status/extension/authentication/events.log`. Read-only previews write no audit event. Passwords never appear in the log. | Tampering detection, not encryption. |
 
 Service-builder previews use the selected provider's optional
 `Get-Password -ReadOnly` capability. The default provider reads existing
@@ -289,6 +297,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

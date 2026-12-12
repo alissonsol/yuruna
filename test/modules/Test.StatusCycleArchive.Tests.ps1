@@ -1,9 +1,9 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4225e4e5-9e96-476f-b10c-41d45c8308df
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
-.TAGS yuruna test status-service archive share-cycle pester
+.TAGS yuruna test host-service archive share-cycle pester
 .LICENSEURI https://yuruna.link/license
 .PROJECTURI https://yuruna.com
 .ICONURI
@@ -39,7 +39,7 @@
     this cannot pass against a guard that has been widened or deleted
     somewhere else in the file.
 
-    Read from test/service/Invoke-StatusServiceRuntime.ps1, the tracked
+    Read from test/service/Invoke-HostServiceRuntime.ps1, the tracked
     runtime the service runs.
 
     Throw-based assertions (no Should), so the file runs standalone.
@@ -49,7 +49,7 @@
 BeforeAll {
 $here      = Split-Path -Parent $PSCommandPath
 $repoRoot  = Split-Path -Parent (Split-Path -Parent $here)
-$svcPath   = Join-Path $repoRoot 'test/service/Invoke-StatusServiceRuntime.ps1'
+$svcPath   = Join-Path $repoRoot 'test/service/Invoke-HostServiceRuntime.ps1'
 $statusDir = Join-Path $repoRoot 'test/status'
 
 Import-Module (Join-Path (Split-Path -Parent $PSCommandPath) 'Test.Assert.psm1') -Force -Global -DisableNameChecking
@@ -374,7 +374,7 @@ Describe 'the share page and the host agree on one grammar' {
     }
 
     It 'falls back to a download when the browser cannot attach a file itself' {
-        # navigator.share is secure-context gated and the status service speaks
+        # navigator.share is secure-context gated and the host service speaks
         # plain HTTP over the LAN, so the fallback is the path a lab host
         # actually takes -- it is the feature, not a corner case.
         Assert-True ($ShareJs -match 'function offerDownloadAndDraft') 'the download fallback is gone'

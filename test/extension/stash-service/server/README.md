@@ -205,7 +205,7 @@ With `--aggregator-url` + `--host-id` set (the bring-up bakes both from the
 host seed), the daemon POSTs `<aggregator>/announce` at startup, every
 `--presence-interval`, and (best-effort, `active:false`) at shutdown. This
 keeps the pool dashboard's **Extension hosts** row alive **without the owning
-host's status service**: the registration path goes dark whenever that server
+host's host service**: the registration path goes dark whenever that server
 is down (routinely, after a host reboot), while this VM auto-restarts and
 keeps serving. The announce carries only the host's `hostId` + this UI's
 port; the aggregator derives the URL from the connection's source address,
@@ -297,6 +297,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../../../../README.md)

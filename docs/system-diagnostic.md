@@ -4,7 +4,7 @@
 
 [`automation/Get-SystemDiagnostic.ps1`](../automation/Get-SystemDiagnostic.ps1)
 is a read-only diagnostic dump invoked from the host (and pulled
-through the status service during incident triage) when a Yuruna cycle
+through the host service during incident triage) when a Yuruna cycle
 wedges or returns an empty cluster. It enumerates host facts, Docker
 state, Kubernetes state, install-time evidence (Linux only), and a
 "problems detected" summary aggregating signals that typically
@@ -110,7 +110,12 @@ directory index. An index is small and rarely revalidated, so a cache
 answers it in single-digit milliseconds while the `InRelease` beside it
 stalls; probing the index reports the path healthy during the outage
 this probe exists to catch. Guests with no codename (non-Ubuntu) fall
-back to the index and the output says so.
+back to the index and the output says so. Ubuntu's mirrors refuse a
+listing of `dists/` with 403 from most addresses, so on that fallback a
+4xx status counts as the origin answering; a 5xx (a proxy's 502 or 504
+for an origin it could not reach), a DNS or connection failure, or a
+timeout still counts as unreachable. The `InRelease` probe counts every
+error status as a failure, because apt meets the same one.
 
 Two things are reported that a plain pass/fail would hide. Squid's
 `X-Cache` header is printed when present: a HIT means the upstream was
@@ -194,7 +199,7 @@ logic.
 - Walks descendants iteratively with a visited set so a process
   recycling its parent's pid can't loop the walker.
 - When invoked outside a runner cycle, `$env:YURUNA_RUNTIME_DIR` is
-  derived from the script location (the status service publishes its
+  derived from the script location (the host service publishes its
   own copy of the env var to its child pwsh).
 
 <a id="423ef7f5-000a"></a>
@@ -641,6 +646,6 @@ LICENSEURI https://yuruna.link/license
 
 Copyright (c) 2019-2026 by Alisson Sol et al.
 
-Last review: 2026.12.07
+Last review: 2026.12.11
 
 Back to [Yuruna](../README.md)

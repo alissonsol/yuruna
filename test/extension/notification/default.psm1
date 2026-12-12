@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 4289a687-9c25-47df-950d-d43149e821f8
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -24,32 +24,23 @@
 # Split-Path -Parent calls reach the repo root.
 $script:ExtensionDir = $PSScriptRoot
 $script:RepoRoot     = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $script:ExtensionDir))
-$script:StateDir     = Join-Path -Path $script:RepoRoot -ChildPath 'test' `
-                          -AdditionalChildPath 'status', 'extension', 'notification'
-$script:ConfigPath   = Join-Path $script:StateDir 'transports.yml'
-
-Import-Module (Join-Path $PSScriptRoot '../../../automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Globalization.psm1') -DisableNameChecking
+Import-Module (Join-Path $script:RepoRoot 'automation/Yuruna.Configuration.psm1') -DisableNameChecking
+$script:ConfigPath = Get-YurunaConfigPath -Id transports -RepoRoot $script:RepoRoot
 
 function Read-NotificationConfig {
-    if (-not (Test-Path $script:ConfigPath)) {
+    if (-not (Test-Path -LiteralPath $script:ConfigPath)) {
         Write-Verbose "transports.yml not found at $script:ConfigPath; treating as empty."
         return [ordered]@{ transports = [ordered]@{}; subscribers = [ordered]@{} }
     }
-    $parsed = $null
     try {
-        $parsed = Get-Content -Raw $script:ConfigPath | ConvertFrom-Yaml -Ordered
+        $parsed = Get-YurunaConfigContent -Id transports -Path $script:ConfigPath -RepoRoot $script:RepoRoot -ThrowOnError
     } catch {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'notification.config_parse_failed' -Arguments @{ detail = $_.Exception.Message })
-        return [ordered]@{ transports = [ordered]@{}; subscribers = [ordered]@{} }
-    }
-    # Normalize the success path to one stable shape so every consumer sees an
-    # IDictionary carrying both transports and subscribers. A valid-but-odd
-    # transports.yml -- empty or comment-only (ConvertFrom-Yaml returns $null),
-    # a top-level scalar or list, or a mapping missing either key -- would
-    # otherwise reach Send-Notification's $cfg.Contains('subscribers') and
-    # throw, since a null / non-dictionary has no key-membership contract.
-    if ($parsed -isnot [System.Collections.IDictionary]) {
-        Write-Warning (Format-YurunaOperatorMessage -Key 'notification.config_mapping_required')
+        if ($_.Exception.Message -like '*does not contain a mapping.') {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'notification.config_mapping_required')
+        } else {
+            Write-Warning (Format-YurunaOperatorMessage -Key 'notification.config_parse_failed' -Arguments @{ detail = $_.Exception.Message })
+        }
         return [ordered]@{ transports = [ordered]@{}; subscribers = [ordered]@{} }
     }
     if (-not $parsed.Contains('transports') -or $parsed['transports'] -isnot [System.Collections.IDictionary]) {
@@ -68,11 +59,12 @@ function Send-EmailViaResend {
         [Parameter(Mandatory)][string]$Subject,
         [Parameter(Mandatory)][string]$BodyText
     )
-    if (-not $ResendCfg -or -not $ResendCfg.apiKey -or -not $ResendCfg.fromEmail) {
+    $secret = Get-YurunaConfigValue -Id transports -Key 'transports.resend.apiKey' -Path $script:ConfigPath -RepoRoot $script:RepoRoot -ResolveSecret
+    if (-not $ResendCfg -or -not $secret.Value -or -not $ResendCfg.fromEmail) {
         throw (Format-YurunaOperatorMessage -Key 'notification.resend_config_required')
     }
     $headers = @{
-        'Authorization' = "Bearer $($ResendCfg.apiKey)"
+        'Authorization' = "Bearer $($secret.Value)"
         'Content-Type'  = 'application/json'
     }
     # Both parts, always. With html alone the provider synthesizes whatever

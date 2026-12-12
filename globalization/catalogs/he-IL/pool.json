@@ -50,8 +50,9 @@
       "message": "להחיל את \"{value1}\" על כל {value2} המארחים במאגר {value3}?"
     },
     "pool.asks_every_address_in_the_network_for_a_yuruna_host_status_servic": {
-      "sourceHash": "00ec6bbebc90d02f9fe56f8650303d97acd99c9f0274926ca4a5600346df0084",
-      "message": "פונה לכל כתובת ברשת בבקשה ל-status service של מארח Yuruna ומוסיף את המארחים\n      המשיבים למארחים המנוטרים — בין שהם במאגר ובין שלא, בין שהם רשומים ובין שלא.\n      הסריקה אינה משנה דבר במארחים עצמם."
+      "sourceHash": "4975d1886e11a548f56abca8506b54da9eda527c38cf6fd7df373fda79f8a6e0",
+      "origin": "machine",
+      "message": "פונה לכל כתובת ברשת בבקשה ל-host service של מארח Yuruna ומוסיף את המארחים\n      המשיבים למארחים המנוטרים — בין שהם במאגר ובין שלא, בין שהם רשומים ובין שלא.\n      הסריקה אינה משנה דבר במארחים עצמם."
     },
     "pool.board": {
       "sourceHash": "3780e851a9e0840d1fbb36c3cd10e9a43b59a1457aa13bad56d2f8ee4395471b",
@@ -246,20 +247,23 @@
       "message": "git מדווח על {git} אך בקובץ {file} רשום {sidecar}"
     },
     "pool.diagnostic_revision_corrupt": {
-      "sourceHash": "4e03168980e5d79e486bfb54cf19f133d61d77dd093a7822260aebf76e411af7",
-      "message": "קובץ הגרסה הנלווה פגום, ולכן לא ניתן לאמת את השינוי שנפרס. הורידו שוב את ארכיון התשתית מתוך status service והפעילו מחדש את ⁦pool-control-service.service⁩."
+      "sourceHash": "3f663795877a6c670a4f84451cff79db6818587ca5d32751616d3333282a4390",
+      "origin": "machine",
+      "message": "קובץ הגרסה הנלווה פגום, ולכן לא ניתן לאמת את השינוי שנפרס. הורידו שוב את ארכיון התשתית מתוך host service והפעילו מחדש את ⁦pool-control-service.service⁩."
     },
     "pool.diagnostic_revision_git": {
       "sourceHash": "074cd510e08d5e8d1bded2cb9ab9f4d1f9aa5e2b55d8669d194627a1e33207c9",
       "message": "{revision} (עותק עבודה של Git)"
     },
     "pool.diagnostic_revision_missing": {
-      "sourceHash": "d446044d03aab268eb62c397644925ac338d0267610891362731ac00e890e7e1",
-      "message": "אין בעותק העבודה מידע המזהה שינוי, ולכן לא ניתן לקשר פריסה זו לקוד מקור שעבר סקירה. הורידו שוב את ארכיון התשתית מתוך status service והפעילו מחדש את ⁦pool-control-service.service⁩."
+      "sourceHash": "24eebf9a454868ea4cb9590fea5dc0faacdf729ccdf06371997713f6b959d9ba",
+      "origin": "machine",
+      "message": "אין בעותק העבודה מידע המזהה שינוי, ולכן לא ניתן לקשר פריסה זו לקוד מקור שעבר סקירה. הורידו שוב את ארכיון התשתית מתוך host service והפעילו מחדש את ⁦pool-control-service.service⁩."
     },
     "pool.diagnostic_revision_mixed": {
-      "sourceHash": "4d8c13eceaabd4bf2b542fe88c894639fc1f0c884dd9e6add5a72008e97337f1",
-      "message": "עותק העבודה וקובץ הגרסה הנלווה שלו מתארים שינויים שונים; העץ משלב מקורות שונים. הורידו שוב את ארכיון התשתית מתוך status service והפעילו מחדש את ⁦pool-control-service.service⁩."
+      "sourceHash": "1d815222f0d71cbdd106dac7ca37d33142ed64577041fc1e198da5d6d0d1afdf",
+      "origin": "machine",
+      "message": "עותק העבודה וקובץ הגרסה הנלווה שלו מתארים שינויים שונים; העץ משלב מקורות שונים. הורידו שוב את ארכיון התשתית מתוך host service והפעילו מחדש את ⁦pool-control-service.service⁩."
     },
     "pool.diagnostic_revision_no_source": {
       "sourceHash": "54a70340e1f81ef735209e6886a9770bf817f1290cb7ae8c60e6a3ec6449e67e",
@@ -448,7 +452,7 @@
       "message": "בקשת התיקון כללה את השדה הלא נתמך {field}; אפשרויות כפייה ועצירה כפויה אינן מתקבלות לעולם מרחוק."
     },
     "pool.host_repair_host_address_unknown": {
-      "sourceHash": "104e3767b3218b7df3b905c0acd721383e9ad9c2f7471b13ec1c3951d5bd952d",
+      "sourceHash": "9dc18bc36ef7106c1617f141015dbb0ec3d2f06d730748d0129846799afc0e07",
       "message": "מרכז נתוני המאגר מכיר את המארח {hostId} אך אין לו כתובת עבורו."
     },
     "pool.host_repair_host_id_invalid": {
@@ -1355,8 +1359,8 @@
       "message": "התקינו את PowerShell באורח. באתר ⁦packages.microsoft.com⁩ אין חבילת powershell לגרסת Ubuntu זו; השתמשו בארכיון tar של המהדורה באתר GitHub, ואז הפעילו מחדש את ⁦pool-control-service.service⁩."
     },
     "pool.diagnostic_configuration_configure": {
-      "sourceHash": "55685dbe1826e4676945d171e837dfa8d9319237ea5fc2ae952c78a9c9ea85ef",
-      "message": "תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationGitUrl⁩ בקובץ test⁦/test.config.yml⁩ לפני בנייה מחדש."
+      "sourceHash": "fbb8cfd4bce910c035b5730547352e230d6d65f6cc54f707ffaedc33c8da9a98",
+      "message": "תהליך ההקמה של האורח יוצר אחסון שניתן לכתוב אליו בהתקן NAS של המאגר אם אין כזה; ערך ריק כאן מציין שהתקן NAS לא היה מעוגן בעת ההקמה. הגדירו את POOL_CONTROL_CONFIGURATION_GIT_URL בקובץ ⁦/etc/yuruna/pool-control-service.env⁩ (נקרא מחדש בכל בקשה, אין צורך בהפעלה מחדש), או את ⁦pool.configurationGitUrl⁩ בקובץ ⁦config/current/test.config.yml⁩ לפני בנייה מחדש."
     },
     "pool.diagnostic_configuration_initialize": {
       "sourceHash": "82aabbb5add0c4a8a7bc3f4f5ad5e35574b2829221a06fbecbfe1b052e1b1e26",

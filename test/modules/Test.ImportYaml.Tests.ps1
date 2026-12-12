@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.07
+.VERSION 2026.12.11
 .GUID 42e4327a-7096-4725-be4a-7aa76f2b35c0
 .AUTHOR Alisson Sol et al.
 .COPYRIGHT (c) 2019-2026 by Alisson Sol et al.
@@ -235,7 +235,7 @@ Describe 'Import.Yaml exports' {
     }
 
     It 'exports nothing else' {
-        $expected = 'ConvertFrom-Content, ConvertFrom-File, Format-YurunaOperatorMessage, Get-YurunaOperatorLocale, Resolve-YurunaOperatorProjectLabel'
+        $expected = 'ConvertFrom-Content, ConvertFrom-File, Format-YurunaOperatorMessage, Get-YurunaOperatorLocale, Read-YurunaChoice, Read-YurunaYesNo, Resolve-YurunaOperatorProjectLabel'
         Assert-True (($script:Exported -join ', ') -ceq $expected) "the exports are: $($script:Exported -join ', ')"
     }
 }

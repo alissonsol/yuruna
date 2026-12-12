@@ -11,6 +11,7 @@
   # See https://yuruna.link/4220a755-000b
   # See https://yuruna.link/429f3d06-0015
   # Pin the installer lease before /target exists, and refuse IPv6 router advertisements.
+  # Critical interfaces keep a valid DHCP address through guest clock jumps.
   network:
     version: 2
     ethernets:
@@ -19,7 +20,6 @@
         dhcp6: false
         accept-ra: false
         dhcp-identifier: mac
-        # netplan renders this as networkd KeepConfiguration=, which installs the DHCP address with an infinite kernel lifetime so a guest clock anomaly cannot expire it while the lease is valid.
         critical: true
 # === YURUNA_OVERLAY_SHUTDOWN ===
   # --- REGION: shutdown
@@ -37,7 +37,8 @@
     # The live system's 15-minute tmpfiles-clean timer otherwise races curtin's /target/run unmount.
     - systemctl stop systemd-tmpfiles-clean.timer 2>/dev/null || true
 # === YURUNA_OVERLAY_LATE_HOST_AGENT ===
-    # --- REGION: https://yuruna.link/42885ada-0014
+    # --- REGION: Copy the journal to the serial console
+    # See https://yuruna.link/42885ada-0014
     # Copy the installed system's journal, every priority, to the PL011 UART the
     # runner's serial reader logs. UTM's Ubuntu templates are aarch64 only, so the
     # device is ttyAMA0, the UART the kernel already takes from SPCR.

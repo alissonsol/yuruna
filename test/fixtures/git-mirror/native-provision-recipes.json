@@ -80,7 +80,7 @@
       ]
     },
     {
-      "id": "GM-PROXY-NO-STATUS-SERVICE",
+      "id": "GM-PROXY-NO-HOST-SERVICE",
       "platform": "*",
       "commands": [
         {
@@ -88,7 +88,7 @@
           "path": "tools/Invoke-GitMirrorNativeProvision.ps1",
           "arguments": [
             "-Scenario",
-            "GM-PROXY-NO-STATUS-SERVICE",
+            "GM-PROXY-NO-HOST-SERVICE",
             "-TargetRoot",
             "${TargetRoot}",
             "-OldRoot",
